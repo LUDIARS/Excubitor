@@ -16,6 +16,8 @@ import { meshRequestHeaders } from './security/client-auth.js';
 import type { OperationRequest } from './operations/types.js';
 import { operationScope } from './security/operation-scope.js';
 import { REAUTHORIZE_PATH, reauthorizationRequest, type ReauthorizationScope } from './security/reauthorization.js';
+import { BUILD_ACTION, BUILD_TARGET, MAX_BUILD_RESULT_BODY_BYTES, MESH_BUILD_PATH } from '../revisor-build/protocol.js';
+import { readBoundedResponse } from '../shared/bounded-response.js';
 
 /** @implements SPEC-FEDERATION-MUTUAL-AUTH */
 
@@ -36,8 +38,9 @@ async function call<T>(
   resource: string,
   payload?: unknown,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  maxResponseBytes?: number,
 ): Promise<PeerCallResult<T>> {
-  const body = payload !== undefined ? JSON.stringify(payload) : '';
+  const body = typeof payload === 'string' ? payload : payload !== undefined ? JSON.stringify(payload) : '';
   try {
     const res = await fetch(`${peer.base_url}${path}`, {
       method,
@@ -46,7 +49,7 @@ async function call<T>(
       body: body || undefined,
       signal: AbortSignal.timeout(timeoutMs),
     });
-    const text = await res.text();
+    const text = maxResponseBytes === undefined ? await res.text() : (await readBoundedResponse(res, maxResponseBytes)).toString('utf8');
     let data: T | null = null;
     try {
       data = text ? (JSON.parse(text) as T) : null;
@@ -88,6 +91,16 @@ export function fetchHealth(peer: RemotePeer, timeoutMs: number): Promise<PeerCa
 export function requestOperation(peer: RemotePeer, request: OperationRequest): Promise<PeerCallResult<unknown>> {
   const { action, resource } = operationScope(request);
   return call<unknown>(peer, 'POST', '/api/v1/federation/operations', action, resource, request, 15_000);
+}
+
+export function requestRevisorBuild(peer: RemotePeer, body: string): Promise<PeerCallResult<unknown>> {
+  const { action, resource } = operationScope({ action: BUILD_ACTION, target: BUILD_TARGET });
+  return call(peer, 'POST', MESH_BUILD_PATH, action, resource, body, 60_000, 64 * 1024);
+}
+
+export function fetchRevisorBuild(peer: RemotePeer, id: string): Promise<PeerCallResult<unknown>> {
+  return call(peer, 'GET', `${MESH_BUILD_PATH}/${encodeURIComponent(id)}`, 'monitor', 'node:self',
+    undefined, 60_000, MAX_BUILD_RESULT_BODY_BYTES);
 }
 
 /** 受けた依頼が待ち行列で認可期限を過ぎたとき、依頼元へ同じ範囲の実行 token を取り直しに行く。 */

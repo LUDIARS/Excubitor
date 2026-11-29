@@ -32,6 +32,7 @@ export const OPERATION_LABEL: Record<OperationAction, string> = {
   'data-export': 'データ書き出し',
   'data-import': 'データ取り込み',
   'concordia-federation-site': 'Cc 連合設定',
+  'revisor-build': 'Revisor ビルド',
 };
 
 export const OPERATION_STATUS_LABEL: Record<OperationStatus, string> = {

@@ -41,6 +41,7 @@ export interface PeerAuthDeps {
   migration?: () => LegacyMonitorMigration | null;
   introspect?: typeof introspectWorkload;
   remember?: typeof rememberMeshNonce;
+  maxBodyBytes?: (method: string, path: string) => number;
 }
 
 export function requireMutualPeer(deps: PeerAuthDeps = {}): MiddlewareHandler<FederationEnv> {
@@ -66,7 +67,8 @@ export function requireMutualPeer(deps: PeerAuthDeps = {}): MiddlewareHandler<Fe
       return c.json({ error: 'signature_required' }, 401);
     }
     const body = c.req.method === 'GET' || c.req.method === 'HEAD' ? '' : await c.req.text();
-    if (Buffer.byteLength(body, 'utf8') > 64 * 1024) return c.json({ error: 'body_too_large' }, 413);
+    const maxBodyBytes = deps.maxBodyBytes?.(c.req.method, url.pathname) ?? 64 * 1024;
+    if (Buffer.byteLength(body, 'utf8') > maxBodyBytes) return c.json({ error: 'body_too_large' }, 413);
     const parts = { method: c.req.method, path: url.pathname + url.search, timestamp, nonce, body };
     const mode = c.req.header(MESH_MODE_HEADER);
 

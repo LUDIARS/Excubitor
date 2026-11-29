@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { meshRequestHeaders } from '../federation/security/client-auth.js';
 import type { RemotePeer } from '../federation/store.js';
 import { verifyArtifactBytes } from './artifact-integrity.js';
-import { readBoundedResponse } from './bounded-response.js';
+import { readBoundedResponse } from '../shared/bounded-response.js';
 import {
   artifactManifest, artifactSchema, COLAB_RESOURCE, colabActions, MAX_ARTIFACT_BYTES,
   MAX_RESULT_BYTES, MESH_JOBS, RESULT_NAME, type ColabSubmit,

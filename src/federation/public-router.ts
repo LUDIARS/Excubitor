@@ -29,6 +29,8 @@ import { buildVaultPublicRoutes } from '../vault/vault-federation.js';
 import { sharedVault } from '../vault/vault.js';
 import { permitsMeshAction } from './security/grants.js';
 import { bodyLimit } from 'hono/body-limit';
+import { buildRevisorMeshRoutes } from '../revisor-build/mesh-routes.js';
+import { MAX_BUILD_BODY_BYTES, MESH_BUILD_PATH } from '../revisor-build/protocol.js';
 
 /** @implements SPEC-FEDERATION-MUTUAL-AUTH */
 
@@ -43,7 +45,9 @@ export function buildFederationPublicRouter(deps: FederationPublicDeps): Hono<Fe
   const app = new Hono<FederationEnv>();
   // ルート単位で付ける: このルーターは本体 (17332) にも route() で載るので、
   // `/api/v1/federation/*` 全体に掛けると同じ prefix の管理面 (loopback 用) まで塞いでしまう。
-  const auth = requireMutualPeer();
+  const auth = requireMutualPeer({
+    maxBodyBytes: (method, path) => method === 'POST' && path === MESH_BUILD_PATH ? MAX_BUILD_BODY_BYTES : 64 * 1024,
+  });
   app.use('/api/v1/federation/operations', bodyLimit({ maxSize: 64 * 1024 }));
   app.use('/api/v1/federation/vault/env', bodyLimit({ maxSize: 64 * 1024 }));
   app.use(REAUTHORIZE_PATH, bodyLimit({ maxSize: 4 * 1024 }));
@@ -63,6 +67,7 @@ export function buildFederationPublicRouter(deps: FederationPublicDeps): Hono<Fe
 
   // 静的 path の再認可を `/operations/:id` より先に載せる。
   app.route('/', buildReauthorizeRoutes({ auth }));
+  app.route('/', buildRevisorMeshRoutes({ auth, runner: deps.runner, getCatalog: deps.getCatalog }));
   app.route('/', buildOperationPublicRoutes({ getCatalog: deps.getCatalog, runner: deps.runner, auth }));
   app.route('/', buildBundleRoutes(deps.getCatalog, auth));
   app.route('/', buildVaultPublicRoutes({ auth, vault: sharedVault }));

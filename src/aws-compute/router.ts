@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AwsCredentialSource } from './credentials.js';
 import type { JobJournal } from './job-journal.js';
 import { toJobReceipt } from './job-receipt.js';
-import { isAwsComputeLoopback } from './loopback.js';
+import { isLocalHttpRequest } from '../security/local-http.js';
 import type { OrphanSweep } from './orphan-sweep.js';
 import type { ComputeRegistry } from './registry.js';
 import { computeTargetSchema, submitJobSchema } from './target-schema.js';
@@ -27,7 +27,7 @@ const listQuery = z.object({
 
 export function buildAwsComputeRouter(deps: RouterDeps): Hono {
   const app = new Hono();
-  const isLoopback = deps.isLoopback ?? isAwsComputeLoopback;
+  const isLoopback = deps.isLoopback ?? isLocalHttpRequest;
   const now = deps.now ?? Date.now;
   app.use('*', async (context, next) => {
     if (!isLoopback(context)) return context.json({ error: 'loopback_required' }, 403);

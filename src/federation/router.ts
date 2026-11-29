@@ -21,6 +21,7 @@ import type { OperationRunner } from './operations/runner.js';
 import type { FederationListenerStatus } from './listener.js';
 import type { FederationEnv } from './peer-auth.js';
 import type { RemotePeer } from './store.js';
+import { buildRevisorSourceRoutes } from '../revisor-build/source-routes.js';
 
 /** @implements SPEC-FEDERATION-MESH */
 
@@ -41,6 +42,7 @@ export function buildFederationRouter(options: FederationRouterOptions): Hono {
   app.route('/', buildPeerTestRoutes(options.getCatalog));
   app.route('/', buildOperationLocalRoutes({ getCatalog: options.getCatalog, runner: options.runner }));
   app.route('/', buildPeerOperationRoutes(options.getCatalog));
+  app.route('/', buildRevisorSourceRoutes(options.getCatalog));
   return app;
 }
 

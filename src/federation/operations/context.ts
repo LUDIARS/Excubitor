@@ -14,6 +14,7 @@ export interface OperationContext {
   actor: string;
   /** 依頼元ピア (自拠点からの依頼なら null)。 mesh 取得元はここから bundle を受け取る。 */
   requester: RemotePeer | null;
+  signal?: AbortSignal;
   /** 手順を 1 つ記録する (DB に積み、 依頼元から見えるようにする)。 */
   record: (step: StepResult) => void;
 }

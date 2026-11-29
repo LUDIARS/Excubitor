@@ -1,9 +1,9 @@
 import type { Context } from 'hono';
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { EMPTY_BROWSER_ALLOWLIST, evaluateBrowserRequest } from '../security/browser-allowlist.js';
+import { EMPTY_BROWSER_ALLOWLIST, evaluateBrowserRequest } from './browser-allowlist.js';
 
-/** Public MCP and reverse proxies must not turn remote requests into loopback AWS operations. */
-export function isAwsComputeLoopback(context: Context): boolean {
+/** Requests forwarded by a reverse proxy do not originate on loopback. */
+export function isLocalHttpRequest(context: Context): boolean {
   const request = context.req;
   if (['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'cf-connecting-ip', 'cf-access-jwt-assertion']
     .some((header) => request.header(header) !== undefined)) return false;

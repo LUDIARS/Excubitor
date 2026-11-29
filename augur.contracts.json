@@ -1,6 +1,9 @@
 {
   "version": 1,
   "contracts": [
+    {"id":"C-48","criterion":"C-48 planBuildDispatch(os, expiresAt, now, peerId, receipt, digest): macOS の新規依頼だけを指定拠点へ送り、送信記録がある場合は固定した宛先へ照会し、Linux と期限切れには理由を返す","symbol":"planBuildDispatch","file":"src/revisor-build/dispatch-policy.ts","module":"src/revisor-build/dispatch-policy.contract.ts"},
+    {"id":"C-49","criterion":"C-49 verifyBuildInput(file, bytes): 入力のサイズと SHA-256 の両方が一致したときだけ受け入れる","symbol":"verifyBuildInput","file":"src/revisor-build/protocol.ts","module":"src/revisor-build/input.contract.ts"},
+    {"id":"C-50","criterion":"C-50 bindBuildResult(request, digest, result): 依頼 ID・head・shard・nonce・digest が一致した結果だけを Revisor に渡す","symbol":"bindBuildResult","file":"src/revisor-build/protocol.ts","module":"src/revisor-build/result.contract.ts"},
     {"id":"C-29","criterion":"C-29 resolveDeadline(deadline, now, maxRuntimeSeconds): 過去の期限を拒否し実効期限を対象の最大実行時間以内に制限する","symbol":"resolveDeadline","file":"src/aws-compute/limits.ts","module":"src/aws-compute/deadline.contract.ts"},
     {"id":"C-30","criterion":"C-30 selectRunnerInputs(allowed, inputs): 登録済みキーだけをワーカーに渡す","symbol":"selectRunnerInputs","file":"src/aws-compute/limits.ts","module":"src/aws-compute/inputs.contract.ts"},
     {"id":"C-31","criterion":"C-31 nextJobAction(job, now): 送信開始を記録したジョブは再起動後も照会だけで復旧する","symbol":"nextJobAction","file":"src/aws-compute/job-action.ts","module":"src/aws-compute/job-action.contract.ts"},

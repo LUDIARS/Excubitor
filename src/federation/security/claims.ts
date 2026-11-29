@@ -7,7 +7,8 @@ export const WorkloadId = z.string().regex(/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/)
 export const GrantSchema = z.object({
   action: z.enum(['monitor', 'bundle', 'vault', 'hq-config',
     'operation:update', 'operation:restart', 'operation:deploy', 'operation:reflect',
-    'operation:start', 'operation:stop', 'operation:bootstrap', 'operation:data-export', 'operation:data-import']),
+    'operation:start', 'operation:stop', 'operation:bootstrap', 'operation:data-export', 'operation:data-import',
+    'operation:revisor-build']),
   resource: z.string().min(1).max(400),
   keys: z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).max(200)).max(500).optional(),
 }).strict();

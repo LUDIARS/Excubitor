@@ -25,6 +25,8 @@ import { recoverSelfService } from './self-recovery.js';
 import { runSelfOperation, selfRepoOf } from './self-operation.js';
 import { runServiceOperation } from './service-operation.js';
 import { runStashOperation } from './stash-operation.js';
+import { BUILD_ACTION } from '../../revisor-build/protocol.js';
+import { executeBuildOperation } from '../../revisor-build/operation.js';
 import {
   appendStep,
   createOperation,
@@ -42,6 +44,7 @@ const logger = createNamedLogger('excubitor.federation.operations');
 export type OperationExecutor = (op: OperationRecord, ctx: OperationContext, catalog: Catalog) => Promise<ExecutionOutcome>;
 
 export const executeOperation: OperationExecutor = async (op, ctx, catalog) => {
+  if (op.action === BUILD_ACTION) return executeBuildOperation(op, catalog, ctx.signal);
   if (op.action === 'stash') return runStashOperation(ctx, catalog);
   if (op.target.kind === 'excubitor') return runSelfOperation(selfRepoOf(catalog), ctx);
   const code = op.target.code;
@@ -89,6 +92,7 @@ export function createOperationRunner(deps: OperationRunnerDeps): OperationRunne
   let active: Promise<void> | null = null;
   let stopped = false;
   let retryScheduled = false;
+  const shutdown = new AbortController();
 
   const runOne = async (op: OperationRecord): Promise<RunOutcome> => {
     if (!beginManualUpdate(op.id)) return { kind: 'deferred' };
@@ -97,6 +101,7 @@ export function createOperationRunner(deps: OperationRunnerDeps): OperationRunne
       op,
       actor: op.requester_peer_id ? `federation:${op.requested_by}` : 'local',
       requester: op.requester_peer_id ? findPeer(op.requester_peer_id) : null,
+      signal: shutdown.signal,
       record: (step: StepResult) => appendStep(op.id, step),
     };
     try {
@@ -195,6 +200,7 @@ export function createOperationRunner(deps: OperationRunnerDeps): OperationRunne
     },
     stop: () => {
       stopped = true;
+      shutdown.abort();
       clearOperationPermits();
     },
   };

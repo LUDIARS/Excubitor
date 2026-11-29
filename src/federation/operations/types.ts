@@ -14,13 +14,14 @@
 import { z } from 'zod';
 import { BootstrapOptionsSchema, DataOptionsSchema } from '../../bootstrap/options.js';
 import { CONCORDIA_SERVICE_CODE, CONCORDIA_SITE_ACTION, ConcordiaSiteOptionsSchema } from './concordia-site.js';
+import { BUILD_ACTION, BUILD_TARGET } from '../../revisor-build/protocol.js';
 
 /** @implements SPEC-FEDERATION-OPERATIONS */
 
 export const OperationActionSchema = z.enum([
   'update', 'restart', 'deploy', 'reflect', 'start', 'stop', 'stash', 'bootstrap', 'data-export', 'data-import',
   // 拠点の Concordia に連合の拠点設定を入れる (concordia-site.ts)。 対象は service concordia だけ。
-  'concordia-federation-site',
+  'concordia-federation-site', BUILD_ACTION,
 ]);
 export type OperationAction = z.infer<typeof OperationActionSchema>;
 
@@ -54,6 +55,9 @@ export const OperationRequestSchema = z.object({
   if (siteConfig !== Boolean(value.federation_site)) issue('federation_site options required only for concordia-federation-site');
   if (siteConfig && !(value.target.kind === 'service' && value.target.code === CONCORDIA_SERVICE_CODE)) {
     issue('concordia-federation-site targets service concordia only');
+  }
+  if (value.action === BUILD_ACTION && !(value.target.kind === 'service' && value.target.code === BUILD_TARGET.code)) {
+    issue('revisor-build targets service revisor only');
   }
 });
 export type OperationRequest = z.infer<typeof OperationRequestSchema>;

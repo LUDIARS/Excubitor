@@ -8,6 +8,9 @@
       "pathPattern": "(^|/)src/federation/"
     },
     {
+      "pathPattern": "(^|/)src/revisor-build/"
+    },
+    {
       "pathPattern": "(^|/)src/federation/[^/]+$"
     },
     {
@@ -46,7 +49,8 @@
     "spec/feature/main-thread-stall-budget.md",
     "構成 / src/federation/",
     "注意 (federation)",
-    "spec/feature/aws-site.md"
+    "spec/feature/aws-site.md",
+    "spec/feature/revisor-os-build.md"
   ],
   "rationale": "src/federation (6 files) is the multi-site coordination domain with its own auth surface."
 }

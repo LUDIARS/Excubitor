@@ -28,6 +28,7 @@ export interface OperationRecord extends OperationDetail {
 }
 
 export interface NewOperation {
+  id?: string;
   requestedBy: string;
   requesterPeerId: string | null;
   target: OperationTarget;
@@ -108,7 +109,7 @@ export function toDetail(record: OperationRecord): OperationDetail {
 }
 
 export function createOperation(input: NewOperation): OperationRecord {
-  const id = randomUUID();
+  const id = input.id ?? randomUUID();
   const code = input.target.kind === 'service' ? input.target.code : null;
   db().run(sql`
     INSERT INTO federation_operations (

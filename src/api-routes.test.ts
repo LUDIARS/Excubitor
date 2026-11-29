@@ -457,6 +457,8 @@ vi.mock('./federation/client.js', () => ({
   requestOperation: mocks.requestOperation,
   fetchOperation: mocks.fetchOperation,
   requestReauthorization: vi.fn(),
+  requestRevisorBuild: vi.fn(),
+  fetchRevisorBuild: vi.fn(),
   downloadBundle: vi.fn(),
 }));
 vi.mock('./federation/peer-poller.js', () => ({ startPeerPoller: mocks.startPeerPoller }));
