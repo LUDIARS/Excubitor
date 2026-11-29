@@ -1,14 +1,14 @@
 /**
  * Vault の管理 API (loopback の本体のみ。拠点間リスナーには載せない)。
  *
- *   GET    /api/v1/vault                           名前・更新日時・紐付け・取得元 (値は返さない)
- *   PUT    /api/v1/vault/entries/:name             { value }  値を登録 / 差し替え
+ *   GET    /api/v1/vault                           名前・更新日時・機密区分・紐付け・取得元。値は非機密エントリだけ返す
+ *   PUT    /api/v1/vault/entries/:name             { value, secret? }  値を登録 / 差し替え (secret 既定 true)
  *   DELETE /api/v1/vault/entries/:name
  *   PUT    /api/v1/vault/bindings/:code            { names }  サービスが使う環境変数
  *   PUT    /api/v1/vault/overrides/:code           { names }  拠点の上書き: 本社の値より優先する環境変数 (空で外す)
  *   PUT    /api/v1/vault/source                    { peer_id } 拠点: 値を受け取る本社 (null で本社扱い)
  *
- * 平文を返す口は作らない。値を確かめたいときは差し替える。
+ * 機密エントリの平文を返す口は作らない。値を確かめたいときは差し替える。
  */
 
 import { Hono } from 'hono';
@@ -19,7 +19,7 @@ import { VaultError, type Vault } from './vault.js';
 
 const logger = createNamedLogger('excubitor.vault.router');
 
-const ValueSchema = z.object({ value: z.string() });
+const ValueSchema = z.object({ value: z.string(), secret: z.boolean().optional() });
 const BindingsSchema = z.object({ names: z.array(z.string()).max(256) });
 const SourceSchema = z.object({ peer_id: z.string().min(1).nullable() });
 const ProjectSchema = z.object({ name: z.string().trim().min(1).max(128) });
@@ -33,7 +33,7 @@ export interface VaultRouterDeps {
 export function buildVaultRouter(deps: VaultRouterDeps): Hono {
   const app = new Hono();
   const peerExists = deps.peerExists ?? ((id: string) => getPeer(id) !== null);
-  app.get('/api/v1/vault', (c) => c.json(deps.vault().status()));
+  app.get('/api/v1/vault', async (c) => c.json(await deps.vault().statusWithPlainValues()));
 
   const scoped = (project: string | undefined): Vault => {
     const vault = deps.vault();
@@ -54,8 +54,9 @@ export function buildVaultRouter(deps: VaultRouterDeps): Hono {
     const parsed = ValueSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
     return handle(c, async () => {
-      await scoped(c.req.query('project')).setEntry(c.req.param('name'), parsed.data.value);
-      logger.info({ name: c.req.param('name') }, 'vault entry saved');
+      const secret = parsed.data.secret ?? true;
+      await scoped(c.req.query('project')).setEntry(c.req.param('name'), parsed.data.value, { secret });
+      logger.info({ name: c.req.param('name'), secret }, 'vault entry saved');
       return { ok: true };
     });
   });

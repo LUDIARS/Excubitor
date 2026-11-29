@@ -50,6 +50,8 @@
     {"id":"C-44","criterion":"C-44 planTokenHeader(current, header): 送る本体は read_service_tokens_from_header だけを header に変え、読み取り専用 (id・aud 等) 以外の現行設定を落とさない","symbol":"planTokenHeader","file":"src/cf-tunnel/access-token-header-service.ts","module":"src/cf-tunnel/contracts/c-44.contract.ts"},
     {"id":"C-45","criterion":"C-45 selectTokenHeaderApp(apps, hostname): domain が hostname と完全一致する self-hosted アプリがちょうど 1 件のときだけそれを返す","symbol":"selectTokenHeaderApp","file":"src/cf-tunnel/access-token-header-service.ts","module":"src/cf-tunnel/contracts/c-45.contract.ts"},
     {"id":"C-46","criterion":"C-46 assertTokenHeaderName(header): RFC 7230 token の 1〜64 文字か null だけを通す","symbol":"assertTokenHeaderName","file":"src/cf-tunnel/access-token-header-service.ts","module":"src/cf-tunnel/contracts/c-46.contract.ts"},
-    {"id":"C-47","criterion":"C-47 changeTokenHeader(api, allowlist, input): apply が true でなければ書かず、応答に AUD を含めない","symbol":"changeTokenHeader","file":"src/cf-tunnel/access-token-header-service.ts","module":"src/cf-tunnel/contracts/c-47.contract.ts"}
+    {"id":"C-47","criterion":"C-47 changeTokenHeader(api, allowlist, input): apply が true でなければ書かず、応答に AUD を含めない","symbol":"changeTokenHeader","file":"src/cf-tunnel/access-token-header-service.ts","module":"src/cf-tunnel/contracts/c-47.contract.ts"},
+    {"id":"C-48","criterion":"C-48 isSecretEntry(entry): secret を持たない既存エントリと true は機密、false だけを非機密とする","symbol":"isSecretEntry","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-48.contract.ts"},
+    {"id":"C-49","criterion":"C-49 toEntryView(name, entry, usedBy, plainValue): 非機密エントリにだけ値を載せ、機密エントリの表示に値を含めない","symbol":"toEntryView","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-49.contract.ts"}
   ]
 }

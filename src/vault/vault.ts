@@ -3,18 +3,21 @@
  *
  * 平文を返すのは envFor / cachedEnv / valuesOf だけで、呼び出し元はサービス起動時の env 注入
  * (vault-inject.ts)、本社の拠点向け配布 (vault-federation.ts)、Excubitor 自身が使う資格情報
- * (cf-tunnel/credentials.ts) に限る。管理 API には名前と更新日時・紐付けしか返さない。
+ * (cf-tunnel/credentials.ts) に限る。管理 API には名前と更新日時・紐付けを返し、値は
+ * 非機密 (`secret: false`) で登録したエントリの分だけ statusWithPlainValues で返す。
  */
 
 import { createKeyStore, loadOrCreateDek, type KeyStore } from './keystore.js';
 import { openValue, sealValue } from './vault-crypto.js';
 import { ProjectVaults } from './project-vaults.js';
+import { isSecretEntry, toEntryView, type VaultEntryView } from './vault-entry-view.js';
 import { ENV_NAME_PATTERN, readVault, vaultDir, vaultFilePath, writeVault, type VaultDoc } from './vault-store.js';
 
 export interface VaultStatus {
   keystore: KeyStore['kind'];
   source_peer_id: string | null;
-  entries: Array<{ name: string; updated_at: number; used_by: string[] }>;
+  /** 値 (`value`) は statusWithPlainValues の非機密エントリにだけ入る。 */
+  entries: VaultEntryView[];
   bindings: Record<string, Array<{ name: string; present: boolean }>>;
   /** 拠点の上書き: サービス → 本社の値より優先する変数名 (値は entries)。 */
   overrides: Record<string, Array<{ name: string; present: boolean }>>;
@@ -98,7 +101,7 @@ export class Vault {
       keystore: this.keyStore.kind,
       source_peer_id: doc.source_peer_id,
       entries: Object.entries(doc.entries)
-        .map(([name, entry]) => ({ name, updated_at: entry.updated_at, used_by: usedBy(name) }))
+        .map(([name, entry]) => toEntryView(name, entry, usedBy(name)))
         .sort((a, b) => a.name.localeCompare(b.name)),
       bindings: withPresence(doc.bindings),
       overrides: withPresence(doc.overrides),
@@ -112,12 +115,40 @@ export class Vault {
     };
   }
 
-  async setEntry(name: string, value: string): Promise<void> {
+  /**
+   * status に非機密エントリの値を足したもの (管理 API 用)。機密エントリの値は復号しない。
+   * 非機密が 1 件も無ければ鍵を開かない。
+   */
+  async statusWithPlainValues(): Promise<VaultStatus> {
+    const status = this.status();
+    const entries = await this.withPlainValues(status.entries);
+    const projects = await Promise.all(status.projects.map(async (project) => ({
+      ...project,
+      entries: await this.forProject(project.id).withPlainValues(project.entries),
+    })));
+    return { ...status, entries, projects };
+  }
+
+  private async withPlainValues(views: VaultEntryView[]): Promise<VaultEntryView[]> {
+    if (views.every((view) => view.secret)) return views;
+    const doc = this.read();
+    const key = await this.key();
+    return views.map((view) => {
+      const entry = doc.entries[view.name];
+      if (!entry || isSecretEntry(entry)) return toEntryView(view.name, entry ?? { updated_at: view.updated_at }, view.used_by);
+      return toEntryView(view.name, entry, view.used_by, openValue(key, this.aad(view.name), entry.sealed));
+    });
+  }
+
+  /** 値を登録 / 差し替える。`secret` の既定は true (機密)。差し替えでも区分は指定どおりに置き換える。 */
+  async setEntry(name: string, value: string, options: { secret?: boolean } = {}): Promise<void> {
     assertName(name);
     if (typeof value !== 'string') throw new VaultError('invalid_value', 'value must be a string');
     if (Buffer.byteLength(value, 'utf8') > MAX_VALUE_BYTES) throw new VaultError('invalid_value', 'value is too large');
     const sealed = sealValue(await this.key(), this.aad(name), value);
-    this.update((doc) => { doc.entries[name] = { sealed, updated_at: this.now() }; });
+    const secret = options.secret ?? true;
+    // Secret entries keep the legacy shape (no flag) so old and new readers agree.
+    this.update((doc) => { doc.entries[name] = secret ? { sealed, updated_at: this.now() } : { sealed, updated_at: this.now(), secret: false }; });
   }
 
   /**

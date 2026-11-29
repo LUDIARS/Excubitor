@@ -43,8 +43,41 @@ describe('Vault', () => {
     vault.setBindings('actio', ['TOKEN', 'MISSING']);
     const status = vault.status();
     expect(JSON.stringify(status)).not.toContain('secret-value');
-    expect(status.entries).toEqual([{ name: 'TOKEN', updated_at: 1_000, used_by: ['actio'] }]);
+    expect(status.entries).toEqual([{ name: 'TOKEN', updated_at: 1_000, used_by: ['actio'], secret: true }]);
     expect(status.bindings.actio).toEqual([{ name: 'MISSING', present: false }, { name: 'TOKEN', present: true }]);
+  });
+
+  it('returns only non-secret values and keeps them encrypted on disk', async () => {
+    await vault.setEntry('CC_KNOWLEDGE_ARTICLE_DIR', 'D:/Article', { secret: false });
+    await vault.setEntry('TOKEN', 'secret-value');
+    const status = await vault.statusWithPlainValues();
+    expect(status.entries).toEqual([
+      { name: 'CC_KNOWLEDGE_ARTICLE_DIR', updated_at: 1_000, used_by: [], secret: false, value: 'D:/Article' },
+      { name: 'TOKEN', updated_at: 1_000, used_by: [], secret: true },
+    ]);
+    expect(JSON.stringify(status)).not.toContain('secret-value');
+    expect(readFileSync(join(dir, 'vault.json'), 'utf8')).not.toContain('D:/Article');
+  });
+
+  it('reads a legacy vault.json without the secret flag as secret entries', async () => {
+    await vault.setEntry('LEGACY', 'legacy-value');
+    const doc = JSON.parse(readFileSync(join(dir, 'vault.json'), 'utf8'));
+    expect('secret' in doc.entries.LEGACY).toBe(false);
+    const status = await vault.statusWithPlainValues();
+    expect(status.entries).toEqual([{ name: 'LEGACY', updated_at: 1_000, used_by: [], secret: true }]);
+  });
+
+  it('injects non-secret values into bound services like secret ones', async () => {
+    await vault.setEntry('ARTICLE_DIR', 'D:/Article', { secret: false });
+    await vault.setEntry('TOKEN', 't');
+    vault.setBindings('concordia', ['ARTICLE_DIR', 'TOKEN']);
+    expect(await vault.envFor('concordia')).toEqual({ env: { ARTICLE_DIR: 'D:/Article', TOKEN: 't' }, missing: [] });
+  });
+
+  it('turns an entry back into a secret when replaced without secret: false', async () => {
+    await vault.setEntry('DIR', 'D:/Article', { secret: false });
+    await vault.setEntry('DIR', 'now-secret');
+    expect((await vault.statusWithPlainValues()).entries).toEqual([{ name: 'DIR', updated_at: 1_000, used_by: [], secret: true }]);
   });
 
   it('refuses a ciphertext moved under another name', async () => {
@@ -221,7 +254,7 @@ describe('resolveVaultEnv site overrides', () => {
     const status = vault.status();
     expect(JSON.stringify(status)).not.toContain('postgres://site');
     expect(status.overrides).toEqual({ cernere: [{ name: 'DATABASE_URL', present: true }] });
-    expect(status.entries).toEqual([{ name: 'DATABASE_URL', updated_at: 1_000, used_by: ['cernere'] }]);
+    expect(status.entries).toEqual([{ name: 'DATABASE_URL', updated_at: 1_000, used_by: ['cernere'], secret: true }]);
     vault.setOverrides('cernere', []);
     expect(vault.status().overrides).toEqual({});
   });
@@ -275,6 +308,29 @@ describe('vault admin API', () => {
     expect(put.status).toBe(200);
     const status = await api.request('/api/v1/vault');
     expect(await status.text()).not.toContain('do-not-echo');
+  });
+
+  it('returns and edits non-secret values while hiding secret ones', async () => {
+    const api = app();
+    const put = (name: string, body: unknown, query = '') => api.request(`/api/v1/vault/entries/${name}${query}`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    expect((await put('ARTICLE_DIR', { value: 'D:/Article', secret: false })).status).toBe(200);
+    expect((await put('TOKEN', { value: 'do-not-echo', secret: true })).status).toBe(200);
+    let body = await (await api.request('/api/v1/vault')).json() as { entries: Array<{ name: string; secret: boolean; value?: string }> };
+    expect(body.entries.map(({ name, secret, value }) => ({ name, secret, value }))).toEqual([
+      { name: 'ARTICLE_DIR', secret: false, value: 'D:/Article' },
+      { name: 'TOKEN', secret: true, value: undefined },
+    ]);
+    expect((await put('ARTICLE_DIR', { value: 'E:/Article', secret: false })).status).toBe(200);
+    body = await (await api.request('/api/v1/vault')).json() as typeof body;
+    expect(body.entries[0]?.value).toBe('E:/Article');
+    expect(JSON.stringify(body)).not.toContain('do-not-echo');
+
+    vault.registerProject('p1', 'Project 1');
+    expect((await put('ARTICLE_DIR', { value: 'P:/Article', secret: false }, '?project=p1')).status).toBe(200);
+    const projects = (await (await api.request('/api/v1/vault')).json() as { projects: Array<{ entries: Array<{ value?: string }> }> }).projects;
+    expect(projects[0]?.entries[0]?.value).toBe('P:/Article');
   });
 
   it('rejects an unknown source peer and invalid names', async () => {

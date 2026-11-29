@@ -1,8 +1,9 @@
 /**
  * Vault ファイル (`vault.json`、config.enc と同じディレクトリ) の読み書き。
  *
- * 値は vault-crypto で 1 件ずつ暗号化した形でだけ持つ。変数名・紐付け・取得元ピアは平文
- * (秘密ではなく、画面に一覧を出すため)。拠点のキャッシュも同じ DEK で暗号化する。
+ * 値は vault-crypto で 1 件ずつ暗号化した形でだけ持つ (非機密エントリも暗号化して保存する)。
+ * 変数名・機密区分・紐付け・取得元ピアは平文 (秘密ではなく、画面に一覧を出すため)。
+ * 拠点のキャッシュも同じ DEK で暗号化する。
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -16,7 +17,11 @@ export const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 
 const VaultDocSchema = z.object({
   version: z.literal(1),
-  entries: z.record(z.object({ sealed: SealedSchema, updated_at: z.number() })).default({}),
+  /**
+   * 変数名 → 暗号化した値。`secret: false` は非機密 (管理 API と画面で値を返す)。
+   * `secret` が無い (区分を足す前の) エントリは機密として扱う。
+   */
+  entries: z.record(z.object({ sealed: SealedSchema, updated_at: z.number(), secret: z.boolean().optional() })).default({}),
   /** サービスコード → そのサービスが使う変数名 (「使用する環境変数」)。 */
   bindings: z.record(z.array(z.string())).default({}),
   /**

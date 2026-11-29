@@ -13,13 +13,15 @@ import {
 
 /**
  * Vault (Infisical の置き換え)。本社で値を持ち、サービスごとに「使用する環境変数」を紐付ける。
- * 拠点は取得元 (本社のピア) を選ぶだけで、起動時に本社から受け取る。値はこの画面にも出さない。
+ * 拠点は取得元 (本社のピア) を選ぶだけで、起動時に本社から受け取る。
+ * 機密の値はこの画面にも出さない。非機密で登録した値だけを表示・編集できる。
  */
 export function VaultCard() {
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [peers, setPeers] = useState<PeerView[]>([]);
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
+  const [secret, setSecret] = useState(true);
   const [bindCode, setBindCode] = useState('');
   const [bindNames, setBindNames] = useState('');
   const [overrideCode, setOverrideCode] = useState('');
@@ -61,7 +63,7 @@ export function VaultCard() {
       <h2>Vault (環境変数)</h2>
       <p className="muted">
         値は暗号化して保存し、サービス起動時にだけ env として渡す (鍵の保管: {status.keystore === 'dpapi' ? 'Windows DPAPI' : '0600 ファイル'})。
-        画面と API は値を返さない。確かめたいときは差し替える。
+        機密の値は画面と API に出さない (確かめたいときは差し替える)。非機密で登録した値 (保存先のパスなど) は表示・編集できる。
       </p>
 
       <h3>取得元</h3>
@@ -121,7 +123,7 @@ export function VaultCard() {
       <h3>Vault を選択</h3>
       <select value={project} disabled={busy} aria-label="Vault" onChange={(event) => {
         setProject(event.target.value);
-        setName(''); setValue(''); setBindCode(''); setBindNames(''); setMessage(null);
+        setName(''); setValue(''); setSecret(true); setBindCode(''); setBindNames(''); setMessage(null);
       }}>
         <option value="">共有Vault</option>
         {status.projects.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.id})</option>)}
@@ -140,14 +142,22 @@ export function VaultCard() {
 
       <h3>値 — {project ? selected && 'name' in selected ? selected.name : project : '共有Vault'}</h3>
       <table className="config-table">
-        <thead><tr><th>名前</th><th>使うサービス</th><th>更新</th><th /></tr></thead>
+        <thead><tr><th>名前</th><th>値</th><th>使うサービス</th><th>更新</th><th /></tr></thead>
         <tbody>
           {(selected?.entries ?? []).map((entry) => (
             <tr key={entry.name}>
               <td><code>{entry.name}</code></td>
+              <td>{entry.secret ? <span className="muted" title="機密: 値は表示しない">(機密)</span> : <code>{entry.value ?? ''}</code>}</td>
               <td>{entry.used_by.join(', ') || '—'}</td>
               <td>{new Date(entry.updated_at).toLocaleString()}</td>
               <td>
+                {!entry.secret && (
+                  <button
+                    disabled={busy}
+                    title="この値を下の入力欄に読み込んで編集する"
+                    onClick={() => { setName(entry.name); setValue(entry.value ?? ''); setSecret(false); setMessage(null); }}
+                  >編集</button>
+                )}
                 <button
                   disabled={busy}
                   title="この値を削除する (紐付けは残り、未登録として表示される)"
@@ -160,14 +170,24 @@ export function VaultCard() {
       </table>
       <div className="config-row">
         <input placeholder="DATABASE_URL" value={name} onChange={(event) => setName(event.target.value)} title="環境変数名 (英数字と _)" />
-        <input type="password" placeholder="値" value={value} onChange={(event) => setValue(event.target.value)} autoComplete="off" title="保存後は表示されない" />
+        <input
+          type={secret ? 'password' : 'text'}
+          placeholder="値"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          autoComplete="off"
+          title={secret ? '機密: 保存後は表示されない' : '非機密: 保存後も一覧に表示される'}
+        />
+        <label title="機密は保存後に値を表示しない。外すと非機密として保存し、一覧で値を表示・編集できる">
+          <input type="checkbox" checked={secret} onChange={(event) => setSecret(event.target.checked)} /> 機密
+        </label>
         <button
           className="primary"
           disabled={busy || !name.trim()}
-          title="値を登録する。同名があれば差し替える"
+          title="値を登録する。同名があれば差し替える (機密/非機密も指定どおりに置き換える)"
           onClick={() => void run(async () => {
-            await saveVaultEntry(name.trim(), value, project || undefined);
-            setValue('');
+            await saveVaultEntry(name.trim(), value, secret, project || undefined);
+            setValue(''); setSecret(true);
             return `${name.trim()} を保存しました`;
           })}
         >保存</button>
