@@ -56,6 +56,8 @@
     {"id":"C-53","criterion":"C-53 allowsVaultVisibilityOrigin(input): 明示された同一 Origin のブラウザ要求だけを区分変更に通す","symbol":"allowsVaultVisibilityOrigin","file":"src/vault/vault-visibility-origin.ts","module":"src/vault/contracts/c-53.contract.ts"},
     {"id":"C-54","criterion":"C-54 sharedEntryCandidates(entries, name): 明示された共有項目だけを復号の対象に選ぶ","symbol":"sharedEntryCandidates","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-54.contract.ts"},
     {"id":"C-55","criterion":"C-55 visibilityForEnv(names, visibility): 配布対象の名前だけに区分を付け、欠落は secret とする","symbol":"visibilityForEnv","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-55.contract.ts"},
-    {"id":"C-56","criterion":"C-56 normalizeVaultEntry(entry, name): 明示された visibility を優先し、旧 secret が false の場合だけ欠落区分を shared に読み替え、保存用の項目から旧キーを除く","symbol":"normalizeVaultEntry","file":"src/vault/vault-store.ts","module":"src/vault/contracts/c-56.contract.ts"}
+    {"id":"C-56","criterion":"C-56 normalizeVaultEntry(entry, name): 明示された visibility を優先し、旧 secret が false の場合だけ欠落区分を shared に読み替え、保存用の項目から旧キーを除く","symbol":"normalizeVaultEntry","file":"src/vault/vault-store.ts","module":"src/vault/contracts/c-56.contract.ts"},
+    {"id":"C-57","criterion":"C-57 redactValue(value): JSON オブジェクトの client_secret と password にある空でない文字列値を [redacted] に置き換える","symbol":"redactValue","file":"src/update/ergo-watch/redact.ts","module":"src/update/ergo-watch/contracts/redact-value.contract.ts"},
+    {"id":"C-58","criterion":"C-58 findSecretLeaks(text): JSON の伏せ字 [redacted] を漏れとして返さない","symbol":"findSecretLeaks","file":"src/update/ergo-watch/redact.ts","module":"src/update/ergo-watch/contracts/find-secret-leaks.contract.ts"}
   ]
 }

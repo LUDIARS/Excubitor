@@ -1,3 +1,6 @@
+import { contract } from '@ludiars/log-weaver'; /* augur-inject:import:1853896e */
+import augurContract_acfa7d4e from './contracts/redact-value.contract.js'; /* augur-inject:contract-predicate:cfbf64bd */
+import augurContract_8b5823cc from './contracts/find-secret-leaks.contract.js'; /* augur-inject:contract-predicate:1326bd65 */
 /**
  * 配送本文へ入れる前の秘匿の伏せ字。
  *
@@ -9,6 +12,8 @@
  */
 
 const RULES: Array<[RegExp, string]> = [
+  // Match a complete quoted value, including escapes, and keep the JSON pair valid.
+  [/("(?:[a-z0-9]+[_.-])*(?:token|secret|password|passwd|authorization|api[_-]?key)"\s*:\s*")(?!\[redacted\]")(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-f]{4}))+"/gi, '$1[redacted]"'],
   [/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>`]+/gi, '[url]'],
   [/\b(?:token|secret|password|passwd|authorization|api[_-]?key)\s*[:=]\s*\S+/gi, '[redacted]'],
   [/\bbearer\s+\S+/gi, '[redacted]'],
@@ -24,6 +29,8 @@ export function redactValue(value: string): string {
   for (const [pattern, replacement] of RULES) out = out.replace(pattern, replacement);
   return out;
 }
+// @ts-expect-error augur-inject
+redactValue = contract(redactValue, { ...augurContract_acfa7d4e, contractId: 'C-57', mode: 'observe', sample: 1, where: 'src/update/ergo-watch/redact.ts:24', rule: 'contract-wrap', id: 'acfa7d4e' }); /* augur-inject:contract-wrap:acfa7d4e */
 
 /** 伏せ字の後にも残っていてはいけない形が無いか (テストと配送前の最終確認に使う)。 */
 export function findSecretLeaks(text: string): string[] {
@@ -34,3 +41,5 @@ export function findSecretLeaks(text: string): string[] {
   }
   return leaks;
 }
+// @ts-expect-error augur-inject
+findSecretLeaks = contract(findSecretLeaks, { ...augurContract_8b5823cc, contractId: 'C-58', mode: 'observe', sample: 1, where: 'src/update/ergo-watch/redact.ts:31', rule: 'contract-wrap', id: '8b5823cc' }); /* augur-inject:contract-wrap:8b5823cc */

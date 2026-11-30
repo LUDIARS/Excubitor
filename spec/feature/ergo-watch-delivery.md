@@ -88,6 +88,8 @@ ergo_pkg watch --host <checkout>... --state <data>/ergo-watch --out <data>/ergo-
   次の操作、STRICT で通るか。run id・PR のタイトル・本文・ブランチ名は載せない。
 - 秘匿の伏せ字: Ergo の漏れ検査に加え、本文に入れる全ての値から URL・絶対パス (ドライブ文字・UNC・`/Users/` 等)・
   資格情報の代入・32 桁以上の 16 進を伏せる。SHA は 7 桁に縮めてから載せる。メンションは無効で送る。
+- JSON 形式の資格情報では、引用符付きキーと区切りを保ち、文字列値を `[redacted]` に置き換える。
+  漏れ検査では置換済みの値を除外する。関連タスクは `actio:862aa98a-5c50-4147-af56-a1799ffec79d`。契約台帳の競合解消は `actio:508f8ae3-9404-4554-85b8-026da6c5609c`。
 - 1 メッセージは 1,900 字以下 (Discord の 2,000 字に余白)。
 
 ## Concordia {#concordia}
