@@ -10,25 +10,20 @@
   パスキー解錠は Ex 再起動のたびに人手が要るため採らない。
 - 「AI が読めない」は保証しない。同じ OS ユーザの権限で復号できる。値の性質上リスクは小さいとして許容 (neco)。
   そのうえで、機密の値を返す管理 API・画面は作らない。平文を使うのはサービス起動時の env 注入と、本社から拠点への配布、
-  および下記の非機密エントリの表示だけ。
+  および下記の共有エントリの読み取りに限る。
 - 拠点へは本社から配る。拠点は取得元 (本社のピア) を設定し、起動時に本社へ署名付きで取りに行く。
   本社は、その拠点が担保しているサービス (巡回キャッシュの covered) の分しか返さない。
   拠点は受け取った値を自分の DEK で暗号化して控え、本社に届かないときだけ使う (本社停止で拠点の自動復旧を止めない)。
 
-## 機密区分 (2026-11-29 neco 指示)
+## 共有マーク {#SPEC-VAULT-SHARED}
 
-「Vault の値も機密性がないものは登録できるようにしておけ」。記事の保存先 (例 `CC_KNOWLEDGE_ARTICLE_DIR=D:/Article`)
-のような機密でない設定まで、登録後に値を確認できないのは扱いにくい。
+関連タスク `actio:31575f59-ee8c-4745-9062-d330bce28f3d`。
 
-- エントリは機密 (`secret: true`) と非機密 (`secret: false`) を持つ。既定は機密。
-- `secret` を持たない既存エントリは機密として扱う。既存の `vault.json` は移行なしで読める。
-  機密エントリは従来どおり `secret` を書かない形で保存する (旧版の Ex でも読める)。
-- 非機密も保存時は機密と同じく暗号化する (区分は表示の可否だけを決める)。
-- 非機密エントリの値は管理 API (`GET /api/v1/vault`、loopback) と WebUI「環境変数」で返す。機密の値はどこにも返さない。
-- 差し替え (`PUT /entries/:name`) は区分も指定どおりに置き換える。`secret` 省略は機密。機密→非機密は値の再入力を伴う
-  (登録済みの機密値を非機密として公開する操作は作らない)。
-- サービスへの env 注入・拠点への配布・控えは区分によらず同じ (区分は注入の挙動を変えない)。
-- 判定と表示は純関数 `vault-entry-view.ts` (`isSecretEntry` / `toEntryView`) に置く。
+- `visibility: shared` は、AI 作業者が読んだり差し替えたりできる値のマーク。共有してよい例は、資格情報を含まない拠点 URL、ポート、公開 ID、表示名、公開して差し支えない保存先。トークン、パスワード、秘密鍵、API キー、資格情報を含む接続 URL は `secret` とする。
+- 共有 Vault とプロジェクト Vault は、明示された `visibility` を優先する。区分が未記録なら旧形式の `secret: false` を `shared`、`secret: true` や旧キーのない項目を `secret` として読む。旧フラグを読み替えた項目は名前 (`entry_name`) と区分をログに記録し、次の保存で `visibility` だけを記録する。旧拠点キャッシュには変数ごとの区分がないため、欠落分は引き続き `secret` として扱う。ファイルの `version: 1` と暗号化は共通。（Actio `actio:31575f59-ee8c-4745-9062-d330bce28f3d`）
+- AI 作業者が使う経路は `/api/v1/vault/shared` と `/api/v1/vault/shared/:name`。通常の管理 API は名前・更新日時・区分・紐付けを返す。
+- 登録済みの値は WebUI の「AI に共有」「共有を解除」で区分を変える。区分変更 API は管理画面と同じ Origin を要求し、変更記録に変数名・変更前後の区分・操作経路を残す。Origin チェックの適用範囲はブラウザの要求で、同一 OS ユーザーのプロセスを識別する認証ではない。
+- サービスへの注入には両区分を使う。拠点配布では既存の Cr grant で許可された名前だけに区分を添え、控えにも区分を保存する。旧拠点応答・旧控えで区分が欠落した名前は `secret` とする。控えは共有 API の読み書き対象に含めない。
 
 ## データ
 
@@ -62,11 +57,11 @@ backendだけの更新では起動時に新しい値が反映されない。CLI�
 
 | キー | 内容 |
 |---|---|
-| `entries.<NAME>` | 暗号化した値 (AAD = 変数名。別の名前へ付け替えると復号できない) と更新時刻。非機密は `secret: false` (無ければ機密) |
+| `entries.<NAME>` | 暗号化した値 (AAD = 変数名。別の名前へ付け替えると復号できない)、更新時刻、`visibility` (欠落時 `secret`) |
 | `bindings.<service>` | サービスが使う変数名 (「使用する環境変数」) |
 | `overrides.<service>` | 拠点: 本社の値より優先する変数名 (拠点の上書き)。値は `entries` に置く。本社へは送らない |
 | `source_peer_id` | 拠点: 取得元の本社ピア。本社は null |
-| `cache.<service>` | 拠点: 本社から受け取った値の控え (AAD = `cache:<service>:<NAME>`) |
+| `cache.<service>` | 拠点: 本社から受け取った値の控え (AAD = `cache:<service>:<NAME>`) と変数名ごとの `visibility` |
 
 ## 注入
 
@@ -138,23 +133,27 @@ secret-agent も同じ resolveVaultEnv を使う。値返却は既存のトー�
 
 | メソッド | パス | 内容 |
 |---|---|---|
-| GET | `/api/v1/vault` | 共有の名前・機密区分 (`secret`)・紐付け、`projects` 内のプロジェクト名・名前・機密区分・紐付け、および取得元・控え。値 (`value`) は非機密エントリだけ返し、機密エントリの値は返さない |
+| GET | `/api/v1/vault` | 共有・プロジェクト Vault の名前、更新時刻、区分、紐付け。取得元、控えのメタデータ |
 | PUT | `/api/v1/vault/projects/:id` | `{ name }` プロジェクトVaultを登録・表示名変更 |
-| PUT | `/api/v1/vault/entries/:name` | `{ value, secret? }` 登録 / 差し替え。`secret` 既定 true (機密)、false で非機密 |
+| PUT | `/api/v1/vault/entries/:name` | `{ value }` 機密値を登録・差し替え。同名の共有値があれば 409 |
 | DELETE | `/api/v1/vault/entries/:name` | 削除 (紐付けは残り未登録として表示) |
+| PUT | `/api/v1/vault/entries/:name/visibility` | `{ visibility }` 区分を変更。Origin がないか一致しない場合は 403 `local_origin_required` |
+| GET | `/api/v1/vault/shared` | `{ entries: [{ name, value, updated_at }] }` 共有値一覧 |
+| GET | `/api/v1/vault/shared/:name` | `{ name, value, updated_at }` 共有値 1 件。機密・未登録は 404 |
+| PUT | `/api/v1/vault/shared/:name` | `{ value }` 共有値の新規登録・差し替え。同名の機密項目があれば 409 `secret_entry_exists` |
+| DELETE | `/api/v1/vault/shared/:name` | 共有値だけを削除。機密・未登録は 404 |
 | PUT | `/api/v1/vault/bindings/:code` | `{ names }` 使用する環境変数 (空で外す) |
 | PUT | `/api/v1/vault/overrides/:code` | `{ names }` 拠点の上書き (空で外す)。共有Vaultのみ。`GET /api/v1/vault` の `overrides` に名前と登録有無を返す |
 | PUT | `/api/v1/vault/source` | `{ peer_id }` 拠点の取得元 (null で本社) |
 
-公開面 (拠点間、相互登録の署名が必須): `POST /api/v1/federation/vault/env` `{ service }` → `{ env, missing }`。
+公開面 (拠点間、相互登録の署名が必須): `POST /api/v1/federation/vault/env` `{ service }` → `{ env, missing, visibility }`。
 渡した記録 (拠点・サービス・変数名) をログに残す。値は残さない。
 
 WebUI: 「環境変数」タブ。
 
-entries の PUT / DELETE と bindings の PUT は `?project=<id>` で登録済みプロジェクトを指定する。
+entries、shared、bindings の各経路は `?project=<id>` で登録済みプロジェクトを指定する。
 未指定は共有。未知のIDは拒否する。WebUIは共有・プロジェクトの選択、登録、値の保存、紐付けに対応する。
-登録時に機密/非機密を選べ (既定は機密)、非機密エントリは一覧に値を表示し「編集」で入力欄へ読み込んで差し替えられる。
-機密エントリは一覧に「(機密)」とだけ出す。
+画面から新規登録した値は機密。共有に切り替えた値は一覧に表示され、「編集」で入力欄へ読み込んで差し替えられる。
 
 ### 廃止済みの外部サービス連携
 

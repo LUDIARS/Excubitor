@@ -10,18 +10,31 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { configPath } from '../secrets/config-store.js';
+import { createNamedLogger } from '../shared/logger.js';
+import { contract } from '@ludiars/log-weaver'; /* augur-inject:import:2a9a892a */
+import augurContract_10ec982b from './contracts/c-56.contract.js'; /* augur-inject:contract-predicate:f0917b39 */
 
+const logger = createNamedLogger('excubitor.vault.store');
 const SealedSchema = z.object({ iv: z.string(), tag: z.string(), ct: z.string() });
 
 export const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+export const VaultVisibilitySchema = z.enum(['secret', 'shared']);
+export type VaultVisibility = z.infer<typeof VaultVisibilitySchema>;
+
+const StoredEntrySchema = z.object({
+  sealed: SealedSchema,
+  updated_at: z.number(),
+  visibility: VaultVisibilitySchema.optional(),
+  secret: z.unknown().optional(),
+});
+
+type StoredEntry = z.infer<typeof StoredEntrySchema>;
+type VaultEntry = Omit<StoredEntry, 'visibility' | 'secret'> & { visibility: VaultVisibility };
 
 const VaultDocSchema = z.object({
   version: z.literal(1),
-  /**
-   * 変数名 → 暗号化した値。`secret: false` は非機密 (管理 API と画面で値を返す)。
-   * `secret` が無い (区分を足す前の) エントリは機密として扱う。
-   */
-  entries: z.record(z.object({ sealed: SealedSchema, updated_at: z.number(), secret: z.boolean().optional() })).default({}),
+  /** 変数名 → 暗号化した値。保存済みの旧区分も読み込む。 */
+  entries: z.record(StoredEntrySchema).default({}),
   /** サービスコード → そのサービスが使う変数名 (「使用する環境変数」)。 */
   bindings: z.record(z.array(z.string())).default({}),
   /**
@@ -35,10 +48,20 @@ const VaultDocSchema = z.object({
   cache: z.record(z.object({
     env: z.record(SealedSchema),
     fetched_at: z.number(),
+    visibility: z.record(VaultVisibilitySchema).default({}),
   })).default({}),
 });
 
-export type VaultDoc = z.infer<typeof VaultDocSchema>;
+export type VaultDoc = Omit<z.infer<typeof VaultDocSchema>, 'entries'> & { entries: Record<string, VaultEntry> };
+
+export function normalizeVaultEntry(entry: StoredEntry, name: string): VaultEntry {
+  const { sealed, updated_at, secret } = entry;
+  const visibility = entry.visibility ?? (secret === false ? 'shared' : 'secret');
+  if (typeof secret === 'boolean') logger.info({ entry_name: name, secret, visibility }, 'legacy vault entry visibility normalized');
+  return { sealed, updated_at, visibility };
+}
+// @ts-expect-error augur-inject
+normalizeVaultEntry = contract(normalizeVaultEntry, { ...augurContract_10ec982b, contractId: 'C-56', mode: 'observe', sample: 1, where: 'src/vault/vault-store.ts:55', rule: 'contract-wrap', id: '10ec982b' }); /* augur-inject:contract-wrap:10ec982b */
 
 export function vaultDir(): string {
   return process.env.EXCUBITOR_VAULT_DIR?.trim() || dirname(configPath());
@@ -54,7 +77,9 @@ export function emptyVault(): VaultDoc {
 
 export function readVault(path = vaultFilePath()): VaultDoc {
   if (!existsSync(path)) return emptyVault();
-  return VaultDocSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+  const doc = VaultDocSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+  const entries = Object.fromEntries(Object.entries(doc.entries).map(([name, entry]) => [name, normalizeVaultEntry(entry, name)]));
+  return { ...doc, entries };
 }
 
 /** 途中で落ちても壊れたファイルを残さないよう、一時ファイルに書いてから置き換える。 */

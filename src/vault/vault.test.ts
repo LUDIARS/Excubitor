@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +28,9 @@ describe('Vault', () => {
 
     const onDisk = readFileSync(join(dir, 'vault.json'), 'utf8');
     expect(onDisk).not.toContain('hunter2');
-    expect(await vault.envFor('cernere')).toEqual({ env: { DATABASE_URL: 'postgres://user:hunter2@db/app' }, missing: ['API_KEY'] });
+    expect(await vault.envFor('cernere')).toEqual({
+      env: { DATABASE_URL: 'postgres://user:hunter2@db/app' }, missing: ['API_KEY'], visibility: { DATABASE_URL: 'secret' },
+    });
     expect(await vault.envFor('actio')).toBeNull();
   });
 
@@ -43,41 +45,68 @@ describe('Vault', () => {
     vault.setBindings('actio', ['TOKEN', 'MISSING']);
     const status = vault.status();
     expect(JSON.stringify(status)).not.toContain('secret-value');
-    expect(status.entries).toEqual([{ name: 'TOKEN', updated_at: 1_000, used_by: ['actio'], secret: true }]);
+    expect(status.entries).toEqual([{ name: 'TOKEN', updated_at: 1_000, used_by: ['actio'], visibility: 'secret' }]);
     expect(status.bindings.actio).toEqual([{ name: 'MISSING', present: false }, { name: 'TOKEN', present: true }]);
   });
 
-  it('returns only non-secret values and keeps them encrypted on disk', async () => {
-    await vault.setEntry('CC_KNOWLEDGE_ARTICLE_DIR', 'D:/Article', { secret: false });
+  it('returns only explicitly shared values and keeps them encrypted on disk', async () => {
+    await vault.setSharedEntry('CC_KNOWLEDGE_ARTICLE_DIR', 'D:/Article');
     await vault.setEntry('TOKEN', 'secret-value');
-    const status = await vault.statusWithPlainValues();
-    expect(status.entries).toEqual([
-      { name: 'CC_KNOWLEDGE_ARTICLE_DIR', updated_at: 1_000, used_by: [], secret: false, value: 'D:/Article' },
-      { name: 'TOKEN', updated_at: 1_000, used_by: [], secret: true },
+    expect(await vault.sharedEntries()).toEqual([
+      { name: 'CC_KNOWLEDGE_ARTICLE_DIR', updated_at: 1_000, value: 'D:/Article' },
     ]);
-    expect(JSON.stringify(status)).not.toContain('secret-value');
     expect(readFileSync(join(dir, 'vault.json'), 'utf8')).not.toContain('D:/Article');
   });
 
-  it('reads a legacy vault.json without the secret flag as secret entries', async () => {
-    await vault.setEntry('LEGACY', 'legacy-value');
-    const doc = JSON.parse(readFileSync(join(dir, 'vault.json'), 'utf8'));
-    expect('secret' in doc.entries.LEGACY).toBe(false);
-    const status = await vault.statusWithPlainValues();
-    expect(status.entries).toEqual([{ name: 'LEGACY', updated_at: 1_000, used_by: [], secret: true }]);
+  it('preserves legacy classifications, prioritizes visibility and removes old flags on save', async () => {
+    const cases = [
+      { name: 'UNMARKED', flag: undefined, explicit: undefined, expected: 'secret' },
+      { name: 'FORMER_PUBLIC', flag: false, explicit: undefined, expected: 'shared' },
+      { name: 'FORMER_PRIVATE', flag: true, explicit: undefined, expected: 'secret' },
+      { name: 'MARKED_PRIVATE', flag: false, explicit: 'secret', expected: 'secret' },
+      { name: 'MARKED_SHARED', flag: true, explicit: 'shared', expected: 'shared' },
+      { name: 'INVALID_FLAG', flag: 'false', explicit: undefined, expected: 'secret' },
+    ];
+    for (const { name } of cases) await vault.setEntry(name, `value-${name}`);
+    const path = join(dir, 'vault.json');
+    const doc = JSON.parse(readFileSync(path, 'utf8'));
+    for (const { name, flag, explicit } of cases) {
+      doc.entries[name].visibility = explicit;
+      doc.entries[name].secret = flag;
+    }
+    writeFileSync(path, JSON.stringify(doc), 'utf8');
+    expect(Object.fromEntries(vault.status().entries.map(({ name, visibility }) => [name, visibility])))
+      .toEqual(Object.fromEntries(cases.map(({ name, expected }) => [name, expected])));
+    expect(await vault.sharedEntries()).toEqual([
+      { name: 'FORMER_PUBLIC', value: 'value-FORMER_PUBLIC', updated_at: 1_000 },
+      { name: 'MARKED_SHARED', value: 'value-MARKED_SHARED', updated_at: 1_000 },
+    ]);
+    expect(JSON.parse(readFileSync(path, 'utf8')).entries.FORMER_PUBLIC).toHaveProperty('secret', false);
+
+    vault.setBindings('svc', cases.map(({ name }) => name));
+    const saved = JSON.parse(readFileSync(path, 'utf8'));
+    expect(saved.version).toBe(1);
+    for (const { name, expected } of cases) {
+      expect(saved.entries[name]).toEqual({ sealed: doc.entries[name].sealed, updated_at: 1_000, visibility: expected });
+    }
+    expect((await vault.envFor('svc'))?.env).toEqual(Object.fromEntries(cases.map(({ name }) => [name, `value-${name}`])));
   });
 
   it('injects non-secret values into bound services like secret ones', async () => {
-    await vault.setEntry('ARTICLE_DIR', 'D:/Article', { secret: false });
+    await vault.setSharedEntry('ARTICLE_DIR', 'D:/Article');
     await vault.setEntry('TOKEN', 't');
     vault.setBindings('concordia', ['ARTICLE_DIR', 'TOKEN']);
-    expect(await vault.envFor('concordia')).toEqual({ env: { ARTICLE_DIR: 'D:/Article', TOKEN: 't' }, missing: [] });
+    expect(await resolveVaultEnv('concordia', { vault })).toEqual({ ARTICLE_DIR: 'D:/Article', TOKEN: 't' });
   });
 
-  it('turns an entry back into a secret when replaced without secret: false', async () => {
-    await vault.setEntry('DIR', 'D:/Article', { secret: false });
-    await vault.setEntry('DIR', 'now-secret');
-    expect((await vault.statusWithPlainValues()).entries).toEqual([{ name: 'DIR', updated_at: 1_000, used_by: [], secret: true }]);
+  it('rechecks visibility after asynchronous reads and writes resume', async () => {
+    await vault.setSharedEntry('DIR', 'D:/Article');
+    const reading = vault.sharedEntries('DIR');
+    const writing = vault.setSharedEntry('DIR', 'E:/Article');
+    vault.setVisibility('DIR', 'secret');
+    expect(await reading).toEqual([]);
+    await expect(writing).rejects.toMatchObject({ code: 'secret_entry_exists' });
+    expect(await vault.valuesOf(['DIR'])).toEqual({ DIR: 'D:/Article' });
   });
 
   it('refuses a ciphertext moved under another name', async () => {
@@ -254,7 +283,7 @@ describe('resolveVaultEnv site overrides', () => {
     const status = vault.status();
     expect(JSON.stringify(status)).not.toContain('postgres://site');
     expect(status.overrides).toEqual({ cernere: [{ name: 'DATABASE_URL', present: true }] });
-    expect(status.entries).toEqual([{ name: 'DATABASE_URL', updated_at: 1_000, used_by: ['cernere'], secret: true }]);
+    expect(status.entries).toEqual([{ name: 'DATABASE_URL', updated_at: 1_000, used_by: ['cernere'], visibility: 'secret' }]);
     vault.setOverrides('cernere', []);
     expect(vault.status().overrides).toEqual({});
   });
@@ -265,13 +294,19 @@ describe('vault federation route', () => {
     const pass = async (c: { set: (k: 'federationCaller', v: unknown) => void }, next: () => Promise<void>) => {
       c.set('federationCaller', { peerId: 'branch', peerName: 'kaoimac', claimedNode: null,
         authMode: 'cr-v1', expiresAt: Date.now() + 60_000,
-        grants: granted ? [{ action: 'vault', resource: `service:${service}`, keys: ['TOKEN'] }] : [],
+        grants: granted ? [{ action: 'vault', resource: `service:${service}`, keys: ['TOKEN', 'WEB_URL'] }] : [],
       });
       await next();
     };
-    await vault.setEntry('TOKEN', 'shared');
+    await vault.setEntry('TOKEN', 'bound-secret');
+    await vault.setEntry('WEB_URL', 'https://example.invalid');
     await vault.setEntry('ADMIN_SECRET', 'never-delivered');
-    vault.setBindings('svc', ['TOKEN', 'ADMIN_SECRET', 'MISSING_SECRET']);
+    vault.setBindings('svc', ['TOKEN', 'WEB_URL', 'ADMIN_SECRET', 'MISSING_SECRET']);
+    const path = join(dir, 'vault.json');
+    const doc = JSON.parse(readFileSync(path, 'utf8'));
+    delete doc.entries.WEB_URL.visibility;
+    doc.entries.WEB_URL.secret = false;
+    writeFileSync(path, JSON.stringify(doc), 'utf8');
     const app = buildVaultPublicRoutes({ auth: pass as never, vault: () => vault });
     return app.request('/api/v1/federation/vault/env', {
       method: 'POST',
@@ -283,7 +318,27 @@ describe('vault federation route', () => {
   it('delivers only explicitly granted keys and hides other missing keys', async () => {
     const response = await request(true);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ env: { TOKEN: 'shared' }, missing: [] });
+    expect(await response.json()).toEqual({
+      env: { TOKEN: 'bound-secret', WEB_URL: 'https://example.invalid' }, missing: [], visibility: { TOKEN: 'secret', WEB_URL: 'shared' },
+    });
+  });
+
+  it('keeps migrated visibility when a branch caches the response', async () => {
+    const data: unknown = await (await request(true)).json();
+    const branchDir = join(dir, 'branch');
+    const branchVault = new Vault({ dir: branchDir, keyStore: createKeyStore(branchDir, 'linux') });
+    branchVault.setSourcePeer('hq');
+    expect(await resolveVaultEnv('svc', {
+      vault: branchVault, getPeer: () => ({ id: 'hq', name: 'hq', enabled: true }) as RemotePeer,
+      fetch: async () => ({ ok: true, status: 200, data, error: null }),
+    })).toEqual({ TOKEN: 'bound-secret', WEB_URL: 'https://example.invalid' });
+    expect(await branchVault.cachedEnv('svc')).toMatchObject({ visibility: { TOKEN: 'secret', WEB_URL: 'shared' } });
+    expect(await branchVault.sharedEntries()).toEqual([]);
+    const path = join(branchDir, 'vault.json');
+    const legacy = JSON.parse(readFileSync(path, 'utf8'));
+    delete legacy.cache.svc.visibility;
+    writeFileSync(path, JSON.stringify(legacy), 'utf8');
+    expect(await branchVault.cachedEnv('svc')).toMatchObject({ visibility: { TOKEN: 'secret', WEB_URL: 'secret' } });
   });
 
   it('refuses a service without a Cr grant', async () => {
@@ -310,27 +365,50 @@ describe('vault admin API', () => {
     expect(await status.text()).not.toContain('do-not-echo');
   });
 
-  it('returns and edits non-secret values while hiding secret ones', async () => {
+  it('creates, reads, replaces and deletes shared values while hiding and protecting secrets', async () => {
     const api = app();
-    const put = (name: string, body: unknown, query = '') => api.request(`/api/v1/vault/entries/${name}${query}`, {
-      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    const put = (path: string, body: unknown, origin?: string) => api.request(`/api/v1/vault/${path}`, {
+      method: 'PUT', headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) }, body: JSON.stringify(body),
     });
-    expect((await put('ARTICLE_DIR', { value: 'D:/Article', secret: false })).status).toBe(200);
-    expect((await put('TOKEN', { value: 'do-not-echo', secret: true })).status).toBe(200);
-    let body = await (await api.request('/api/v1/vault')).json() as { entries: Array<{ name: string; secret: boolean; value?: string }> };
-    expect(body.entries.map(({ name, secret, value }) => ({ name, secret, value }))).toEqual([
-      { name: 'ARTICLE_DIR', secret: false, value: 'D:/Article' },
-      { name: 'TOKEN', secret: true, value: undefined },
-    ]);
-    expect((await put('ARTICLE_DIR', { value: 'E:/Article', secret: false })).status).toBe(200);
-    body = await (await api.request('/api/v1/vault')).json() as typeof body;
-    expect(body.entries[0]?.value).toBe('E:/Article');
-    expect(JSON.stringify(body)).not.toContain('do-not-echo');
+    expect((await put('entries/TOKEN', { value: 'do-not-echo' })).status).toBe(200);
+    expect((await put('shared/TOKEN', { value: 'replace' })).status).toBe(409);
+    expect((await api.request('/api/v1/vault/shared/TOKEN')).status).toBe(404);
+    expect((await api.request('/api/v1/vault/shared/TOKEN', { method: 'DELETE' })).status).toBe(404);
+    expect(await vault.valuesOf(['TOKEN'])).toEqual({ TOKEN: 'do-not-echo' });
+    expect((await put('shared/ARTICLE_DIR', { value: '' })).status).toBe(200);
+    expect(await (await api.request('/api/v1/vault/shared/ARTICLE_DIR')).json()).toEqual({ name: 'ARTICLE_DIR', value: '', updated_at: 1_000 });
+    expect((await put('shared/ARTICLE_DIR', { value: 'E:/Article' })).status).toBe(200);
+    const listed = await api.request('/api/v1/vault/shared');
+    expect(listed.headers.get('cache-control')).toBe('no-store');
+    expect(await listed.json()).toEqual({ entries: [{ name: 'ARTICLE_DIR', value: 'E:/Article', updated_at: 1_000 }] });
+    const metadata = await (await api.request('/api/v1/vault')).text();
+    expect(metadata).not.toContain('do-not-echo');
+    expect(metadata).not.toContain('E:/Article');
+    expect((await api.request('/api/v1/vault/shared/ARTICLE_DIR', { method: 'DELETE' })).status).toBe(200);
+    expect((await api.request('/api/v1/vault/shared/ARTICLE_DIR')).status).toBe(404);
+  });
 
-    vault.registerProject('p1', 'Project 1');
-    expect((await put('ARTICLE_DIR', { value: 'P:/Article', secret: false }, '?project=p1')).status).toBe(200);
-    const projects = (await (await api.request('/api/v1/vault')).json() as { projects: Array<{ entries: Array<{ value?: string }> }> }).projects;
-    expect(projects[0]?.entries[0]?.value).toBe('P:/Article');
+  it('changes visibility only with a same-origin request and never through the regular value PUT', async () => {
+    const api = app();
+    const set = (path: string, body: unknown, headers: Record<string, string> = {}) => api.request(`http://localhost/api/v1/vault/${path}`, {
+      method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+    });
+    const path = 'entries/WEB_URL/visibility';
+    const browser = { origin: 'http://localhost', 'sec-fetch-site': 'same-origin' };
+    await vault.setEntry('WEB_URL', 'https://example.invalid');
+    for (const headers of [{}, { origin: 'http://localhost:1234' }, { origin: 'https://localhost' }, { ...browser, 'sec-fetch-site': 'cross-site' }]) {
+      const response = await set(path, { visibility: 'shared' }, headers as Record<string, string>);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: 'local_origin_required' });
+    }
+    expect((await set('entries/WEB_URL', { value: 'x', secret: false })).status).toBe(400);
+    expect((await set(path, { secret: false }, browser)).status).toBe(400);
+    expect(await vault.sharedEntries()).toEqual([]);
+    expect((await set(path, { visibility: 'shared' }, browser)).status).toBe(200);
+    expect((await set('entries/WEB_URL', { value: 'x' })).status).toBe(409);
+    expect(await vault.sharedEntries()).toEqual([{ name: 'WEB_URL', value: 'https://example.invalid', updated_at: 1_000 }]);
+    expect((await set(path, { visibility: 'secret' }, browser)).status).toBe(200);
+    expect(await vault.sharedEntries()).toEqual([]);
   });
 
   it('rejects an unknown source peer and invalid names', async () => {

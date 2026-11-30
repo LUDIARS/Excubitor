@@ -1,22 +1,18 @@
 /**
  * Vault の操作 (本社: 値と「使用する環境変数」の管理、拠点: 本社から受け取った値の控え)。
  *
- * 平文を返すのは envFor / cachedEnv / valuesOf だけで、呼び出し元はサービス起動時の env 注入
- * (vault-inject.ts)、本社の拠点向け配布 (vault-federation.ts)、Excubitor 自身が使う資格情報
- * (cf-tunnel/credentials.ts) に限る。管理 API には名前と更新日時・紐付けを返し、値は
- * 非機密 (`secret: false`) で登録したエントリの分だけ statusWithPlainValues で返す。
+ * 管理 API の平文は sharedEntries が選んだ共有項目だけ。サービス用の値は従来の注入・拠点配布経路を使う。
  */
 
 import { createKeyStore, loadOrCreateDek, type KeyStore } from './keystore.js';
 import { openValue, sealValue } from './vault-crypto.js';
 import { ProjectVaults } from './project-vaults.js';
-import { isSecretEntry, toEntryView, type VaultEntryView } from './vault-entry-view.js';
-import { ENV_NAME_PATTERN, readVault, vaultDir, vaultFilePath, writeVault, type VaultDoc } from './vault-store.js';
+import { canWriteEntry, entryVisibility, sharedEntryCandidates, visibilityForEnv, type SharedVaultEntry, type VaultEntryView } from './vault-entry-view.js';
+import { ENV_NAME_PATTERN, readVault, vaultDir, vaultFilePath, writeVault, type VaultDoc, type VaultVisibility } from './vault-store.js';
 
 export interface VaultStatus {
   keystore: KeyStore['kind'];
   source_peer_id: string | null;
-  /** 値 (`value`) は statusWithPlainValues の非機密エントリにだけ入る。 */
   entries: VaultEntryView[];
   bindings: Record<string, Array<{ name: string; present: boolean }>>;
   /** 拠点の上書き: サービス → 本社の値より優先する変数名 (値は entries)。 */
@@ -27,12 +23,13 @@ export interface VaultStatus {
 
 export interface ServiceVaultEnv {
   env: Record<string, string>;
+  visibility: Record<string, VaultVisibility>;
   /** 紐付けてあるのに値が未登録の変数名。 */
   missing: string[];
 }
 
 export class VaultError extends Error {
-  constructor(readonly code: 'invalid_name' | 'invalid_value' | 'invalid_service' | 'invalid_project', message: string) {
+  constructor(readonly code: 'invalid_name' | 'invalid_value' | 'invalid_service' | 'invalid_project' | 'secret_entry_exists' | 'shared_entry_exists', message: string) {
     super(message);
     this.name = 'VaultError';
   }
@@ -95,13 +92,13 @@ export class Vault {
       .filter(([, names]) => names.includes(name)).map(([code]) => code))].sort();
     const withPresence = (map: Record<string, string[]>) => Object.fromEntries(Object.entries(map).map(([code, names]) => [
       code,
-      names.map((name) => ({ name, present: name in doc.entries })),
+      names.map((name) => ({ name, present: Object.hasOwn(doc.entries, name) })),
     ]));
     return {
       keystore: this.keyStore.kind,
       source_peer_id: doc.source_peer_id,
       entries: Object.entries(doc.entries)
-        .map(([name, entry]) => toEntryView(name, entry, usedBy(name)))
+        .map(([name, entry]) => ({ name, updated_at: entry.updated_at, used_by: usedBy(name), visibility: entryVisibility(entry) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
       bindings: withPresence(doc.bindings),
       overrides: withPresence(doc.overrides),
@@ -115,40 +112,47 @@ export class Vault {
     };
   }
 
-  /**
-   * status に非機密エントリの値を足したもの (管理 API 用)。機密エントリの値は復号しない。
-   * 非機密が 1 件も無ければ鍵を開かない。
-   */
-  async statusWithPlainValues(): Promise<VaultStatus> {
-    const status = this.status();
-    const entries = await this.withPlainValues(status.entries);
-    const projects = await Promise.all(status.projects.map(async (project) => ({
-      ...project,
-      entries: await this.forProject(project.id).withPlainValues(project.entries),
-    })));
-    return { ...status, entries, projects };
-  }
-
-  private async withPlainValues(views: VaultEntryView[]): Promise<VaultEntryView[]> {
-    if (views.every((view) => view.secret)) return views;
-    const doc = this.read();
+  async sharedEntries(name?: string): Promise<SharedVaultEntry[]> {
+    if (name !== undefined) assertName(name);
+    if (sharedEntryCandidates(this.read().entries, name).length === 0) return [];
     const key = await this.key();
-    return views.map((view) => {
-      const entry = doc.entries[view.name];
-      if (!entry || isSecretEntry(entry)) return toEntryView(view.name, entry ?? { updated_at: view.updated_at }, view.used_by);
-      return toEntryView(view.name, entry, view.used_by, openValue(key, this.aad(view.name), entry.sealed));
-    });
+    // Re-read after the last await so a concurrently unmarked value stays private.
+    return sharedEntryCandidates(this.read().entries, name)
+      .map(([entryName, entry]) => ({ name: entryName, value: openValue(key, this.aad(entryName), entry.sealed), updated_at: entry.updated_at }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  /** 値を登録 / 差し替える。`secret` の既定は true (機密)。差し替えでも区分は指定どおりに置き換える。 */
-  async setEntry(name: string, value: string, options: { secret?: boolean } = {}): Promise<void> {
+  async setEntry(name: string, value: string): Promise<void> {
+    await this.writeEntry(name, value, 'secret');
+  }
+
+  async setSharedEntry(name: string, value: string): Promise<void> {
+    await this.writeEntry(name, value, 'shared');
+  }
+
+  private async writeEntry(name: string, value: string, visibility: VaultVisibility): Promise<void> {
     assertName(name);
     if (typeof value !== 'string') throw new VaultError('invalid_value', 'value must be a string');
     if (Buffer.byteLength(value, 'utf8') > MAX_VALUE_BYTES) throw new VaultError('invalid_value', 'value is too large');
+    assertWritableEntry(this.read(), name, visibility);
     const sealed = sealValue(await this.key(), this.aad(name), value);
-    const secret = options.secret ?? true;
-    // Secret entries keep the legacy shape (no flag) so old and new readers agree.
-    this.update((doc) => { doc.entries[name] = secret ? { sealed, updated_at: this.now() } : { sealed, updated_at: this.now(), secret: false }; });
+    this.update((doc) => {
+      assertWritableEntry(doc, name, visibility);
+      doc.entries[name] = { sealed, updated_at: this.now(), visibility };
+    });
+  }
+
+  setVisibility(name: string, visibility: VaultVisibility): VaultVisibility | undefined {
+    assertName(name);
+    const doc = this.read();
+    const entry = getEntry(doc, name);
+    if (!entry) return undefined;
+    const previous = entryVisibility(entry);
+    if (previous !== visibility) {
+      doc.entries[name] = { ...entry, visibility, updated_at: this.now() };
+      this.save(doc);
+    }
+    return previous;
   }
 
   /**
@@ -161,36 +165,45 @@ export class Vault {
   ): Promise<{ imported: string[]; unchanged: string[]; conflicts: string[] }> {
     const names = Object.keys(values).sort();
     for (const name of names) assertName(name);
-    const doc = this.read();
     // A dry run against a new project must not even create the root DEK.
-    if (options.dryRun && names.every((name) => !doc.entries[name])) {
-      return { imported: names, unchanged: [], conflicts: [] };
+    if (options.dryRun) {
+      const doc = this.read();
+      if (names.every((name) => !getEntry(doc, name))) return { imported: names, unchanged: [], conflicts: [] };
     }
     const key = await this.key();
+    const doc = this.read();
     const imported: string[] = [];
     const unchanged: string[] = [];
     const conflicts: string[] = [];
     for (const name of names) {
-      const existing = doc.entries[name];
+      const existing = getEntry(doc, name);
       if (!existing) imported.push(name);
       else if (openValue(key, this.aad(name), existing.sealed) === values[name]) unchanged.push(name);
       else conflicts.push(name);
     }
     // dryRun は分類だけ返して書かない (一括移行の事前確認用)。
     if (options.dryRun || imported.length === 0) return { imported, unchanged, conflicts };
-    this.update((current) => {
-      for (const name of imported) current.entries[name] = { sealed: sealValue(key, this.aad(name), values[name]!), updated_at: this.now() };
-    });
+    for (const name of imported) doc.entries[name] = { sealed: sealValue(key, this.aad(name), values[name]!), updated_at: this.now(), visibility: 'secret' };
+    this.save(doc);
     return { imported, unchanged, conflicts };
   }
 
   deleteEntry(name: string): boolean {
-    let existed = false;
-    this.update((doc) => {
-      existed = name in doc.entries;
-      delete doc.entries[name];
-    });
-    return existed;
+    return this.removeEntry(name);
+  }
+
+  deleteSharedEntry(name: string): boolean {
+    assertName(name);
+    return this.removeEntry(name, 'shared');
+  }
+
+  private removeEntry(name: string, visibility?: VaultVisibility): boolean {
+    const doc = this.read();
+    const entry = getEntry(doc, name);
+    if (!entry || (visibility !== undefined && entryVisibility(entry) !== visibility)) return false;
+    delete doc.entries[name];
+    this.save(doc);
+    return true;
   }
 
   setBindings(code: string, names: readonly string[]): void {
@@ -245,8 +258,9 @@ export class Vault {
     // A missing project value must not silently fall back to a shared credential.
     const env = { ...shared?.env, ...project.env };
     for (const name of project.missing) delete env[name];
-    const missing = [...new Set([...(shared?.missing ?? []).filter((name) => !(name in project.env)), ...project.missing])];
-    return { env, missing };
+    const missing = [...new Set([...(shared?.missing ?? []).filter((name) => !Object.hasOwn(project.env, name)), ...project.missing])];
+    const visibility = visibilityForEnv(Object.keys(env), { ...shared?.visibility, ...project.visibility });
+    return { env, missing, visibility };
   }
 
   private async ownEnvFor(code: string): Promise<ServiceVaultEnv | null> {
@@ -258,40 +272,46 @@ export class Vault {
 
   private async open(doc: VaultDoc, names: readonly string[]): Promise<ServiceVaultEnv> {
     const key = await this.key();
-    const env: Record<string, string> = {};
+    const values: Array<[string, string]> = [];
+    const classifications: Array<[string, VaultVisibility]> = [];
     const missing: string[] = [];
     for (const name of names) {
-      const entry = doc.entries[name];
-      if (entry) env[name] = openValue(key, this.aad(name), entry.sealed);
-      else missing.push(name);
+      const entry = getEntry(doc, name);
+      if (!entry) {
+        missing.push(name);
+        continue;
+      }
+      values.push([name, openValue(key, this.aad(name), entry.sealed)]);
+      classifications.push([name, entryVisibility(entry)]);
     }
-    return { env, missing };
+    return { env: Object.fromEntries(values), missing, visibility: Object.fromEntries(classifications) };
   }
 
   /** Excubitor 自身が使う値 (サービスの紐付けを介さない)。未登録の名前は結果に含めない。 */
   async valuesOf(names: readonly string[]): Promise<Record<string, string>> {
     for (const name of names) assertName(name);
     const doc = this.read();
-    const present = names.filter((name) => name in doc.entries);
+    const present = names.filter((name) => Object.hasOwn(doc.entries, name));
     if (present.length === 0) return {};
     const key = await this.key();
     return Object.fromEntries(present.map((name) => [name, openValue(key, this.aad(name), doc.entries[name]!.sealed)]));
   }
 
   /** 拠点: 本社から受け取った値を控える。 */
-  async cacheEnv(code: string, env: Record<string, string>): Promise<void> {
+  async cacheEnv(code: string, env: Record<string, string>, visibility: Record<string, VaultVisibility> = {}): Promise<void> {
     const key = await this.key();
     const sealed = Object.fromEntries(Object.entries(env).map(([name, value]) => [name, sealValue(key, cacheAad(code, name), value)]));
-    this.update((doc) => { doc.cache[code] = { env: sealed, fetched_at: this.now() }; });
+    this.update((doc) => { doc.cache[code] = { env: sealed, fetched_at: this.now(), visibility: visibilityForEnv(Object.keys(env), visibility) }; });
   }
 
-  async cachedEnv(code: string): Promise<{ env: Record<string, string>; fetched_at: number } | null> {
+  async cachedEnv(code: string): Promise<{ env: Record<string, string>; fetched_at: number; visibility: Record<string, VaultVisibility> } | null> {
     const cached = this.read().cache[code];
     if (!cached) return null;
     const key = await this.key();
     return {
       env: Object.fromEntries(Object.entries(cached.env).map(([name, sealed]) => [name, openValue(key, cacheAad(code, name), sealed)])),
       fetched_at: cached.fetched_at,
+      visibility: visibilityForEnv(Object.keys(cached.env), cached.visibility),
     };
   }
 
@@ -320,12 +340,27 @@ export class Vault {
   private update(mutate: (doc: VaultDoc) => void): void {
     const doc = this.read();
     mutate(doc);
+    this.save(doc);
+  }
+
+  private save(doc: VaultDoc): void {
     writeVault(doc, vaultFilePath(this.dir));
   }
 }
 
 function assertName(name: string): void {
-  if (!ENV_NAME_PATTERN.test(name)) throw new VaultError('invalid_name', `invalid environment variable name: ${name}`);
+  if (name === '__proto__' || !ENV_NAME_PATTERN.test(name)) throw new VaultError('invalid_name', `invalid environment variable name: ${name}`);
+}
+
+function getEntry(doc: VaultDoc, name: string): VaultDoc['entries'][string] | undefined {
+  return Object.hasOwn(doc.entries, name) ? doc.entries[name] : undefined;
+}
+
+function assertWritableEntry(doc: VaultDoc, name: string, visibility: VaultVisibility): void {
+  const existing = getEntry(doc, name);
+  if (canWriteEntry(existing && entryVisibility(existing), visibility)) return;
+  if (visibility === 'shared') throw new VaultError('secret_entry_exists', 'a secret entry already uses this name');
+  throw new VaultError('shared_entry_exists', 'a shared entry already uses this name');
 }
 
 /** 控えは本社の値と取り違えないよう AAD にサービスコードを含める。 */

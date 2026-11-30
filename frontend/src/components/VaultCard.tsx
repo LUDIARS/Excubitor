@@ -2,26 +2,32 @@ import { useEffect, useState } from 'react';
 import { fetchPeers, type PeerView } from '../lib/api';
 import {
   deleteVaultEntry,
+  fetchVaultShared,
   fetchVaultStatus,
+  saveSharedVaultEntry,
   saveVaultBindings,
   saveVaultEntry,
   saveVaultOverrides,
   saveVaultSource,
   saveVaultProject,
+  saveVaultVisibility,
+  type SharedVaultEntry,
   type VaultStatus,
 } from '../lib/vault';
 
 /**
  * Vault (Infisical の置き換え)。本社で値を持ち、サービスごとに「使用する環境変数」を紐付ける。
  * 拠点は取得元 (本社のピア) を選ぶだけで、起動時に本社から受け取る。
- * 機密の値はこの画面にも出さない。非機密で登録した値だけを表示・編集できる。
+ * 共有マークが付いた値を表示・編集できる。
  */
 export function VaultCard() {
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [peers, setPeers] = useState<PeerView[]>([]);
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
-  const [secret, setSecret] = useState(true);
+  const [editingShared, setEditingShared] = useState<string | null>(null);
+  const [shared, setShared] = useState<{ project: string; entries: SharedVaultEntry[] } | null>(null);
+  const [sharedRevision, setSharedRevision] = useState(0);
   const [bindCode, setBindCode] = useState('');
   const [bindNames, setBindNames] = useState('');
   const [overrideCode, setOverrideCode] = useState('');
@@ -39,12 +45,22 @@ export function VaultCard() {
   };
 
   useEffect(() => { void load().catch((err: Error) => setMessage({ ok: false, text: err.message })); }, []);
+  useEffect(() => {
+    let active = true;
+    void fetchVaultShared(project || undefined).then(({ entries }) => {
+      if (active) setShared({ project, entries });
+    }).catch((err: Error) => {
+      if (active) setMessage({ ok: false, text: err.message });
+    });
+    return () => { active = false; };
+  }, [project, sharedRevision]);
 
   const run = async (action: () => Promise<string>) => {
     setBusy(true);
     setMessage(null);
     try {
       setMessage({ ok: true, text: await action() });
+      setSharedRevision((revision) => revision + 1);
       await load();
     } catch (err) {
       setMessage({ ok: false, text: (err as Error).message });
@@ -57,13 +73,15 @@ export function VaultCard() {
 
   const splitNames = (text: string) => text.split(/[\s,]+/).map((part) => part.trim()).filter(Boolean);
   const selected = project ? status.projects.find((p) => p.id === project) : status;
+  const sharedValues = new Map((shared?.project === project ? shared.entries : []).map((entry) => [entry.name, entry.value]));
+  const sharedEdit = editingShared === name && selected?.entries.some((entry) => entry.name === name && entry.visibility === 'shared');
 
   return (
     <section className="config-card">
       <h2>Vault (環境変数)</h2>
       <p className="muted">
         値は暗号化して保存し、サービス起動時にだけ env として渡す (鍵の保管: {status.keystore === 'dpapi' ? 'Windows DPAPI' : '0600 ファイル'})。
-        機密の値は画面と API に出さない (確かめたいときは差し替える)。非機密で登録した値 (保存先のパスなど) は表示・編集できる。
+        「共有」マークを付けると AI がその値を読み書きできます。公開 ID や資格情報を含まない URL などに使い、鍵やパスワードは機密のまま扱います。
       </p>
 
       <h3>取得元</h3>
@@ -123,7 +141,7 @@ export function VaultCard() {
       <h3>Vault を選択</h3>
       <select value={project} disabled={busy} aria-label="Vault" onChange={(event) => {
         setProject(event.target.value);
-        setName(''); setValue(''); setSecret(true); setBindCode(''); setBindNames(''); setMessage(null);
+        setName(''); setValue(''); setEditingShared(null); setBindCode(''); setBindNames(''); setMessage(null);
       }}>
         <option value="">共有Vault</option>
         {status.projects.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.id})</option>)}
@@ -135,29 +153,36 @@ export function VaultCard() {
         <button disabled={busy || !projectId.trim() || !projectName.trim()} onClick={() => void run(async () => {
           const id = projectId.trim();
           await saveVaultProject(id, projectName.trim());
-          setProject(id); setProjectId(''); setProjectName(''); setValue(''); setBindNames('');
+          setProject(id); setProjectId(''); setProjectName(''); setName(''); setValue(''); setEditingShared(null); setBindNames('');
           return 'プロジェクトVaultを保存しました';
         })}>プロジェクトを保存</button>
       </div>
 
       <h3>値 — {project ? selected && 'name' in selected ? selected.name : project : '共有Vault'}</h3>
       <table className="config-table">
-        <thead><tr><th>名前</th><th>値</th><th>使うサービス</th><th>更新</th><th /></tr></thead>
+        <thead><tr><th>名前</th><th>公開範囲</th><th>値</th><th>使うサービス</th><th>更新</th><th /></tr></thead>
         <tbody>
           {(selected?.entries ?? []).map((entry) => (
             <tr key={entry.name}>
               <td><code>{entry.name}</code></td>
-              <td>{entry.secret ? <span className="muted" title="機密: 値は表示しない">(機密)</span> : <code>{entry.value ?? ''}</code>}</td>
+              <td>{entry.visibility === 'shared' ? '共有' : '機密'}</td>
+              <td>{entry.visibility === 'shared' ? <code>{sharedValues.get(entry.name)}</code> : '—'}</td>
               <td>{entry.used_by.join(', ') || '—'}</td>
               <td>{new Date(entry.updated_at).toLocaleString()}</td>
               <td>
-                {!entry.secret && (
+                {entry.visibility === 'shared' && sharedValues.has(entry.name) && (
                   <button
                     disabled={busy}
                     title="この値を下の入力欄に読み込んで編集する"
-                    onClick={() => { setName(entry.name); setValue(entry.value ?? ''); setSecret(false); setMessage(null); }}
+                    onClick={() => { setName(entry.name); setValue(sharedValues.get(entry.name) ?? ''); setEditingShared(entry.name); setMessage(null); }}
                   >編集</button>
                 )}
+                <button disabled={busy} onClick={() => void run(async () => {
+                  const visibility = entry.visibility === 'shared' ? 'secret' : 'shared';
+                  await saveVaultVisibility(entry.name, visibility, project || undefined);
+                  if (editingShared === entry.name) { setValue(''); setEditingShared(null); }
+                  return visibility === 'shared' ? `${entry.name} を共有しました` : `${entry.name} を機密に戻しました`;
+                })}>{entry.visibility === 'shared' ? '共有を解除' : 'AI に共有'}</button>
                 <button
                   disabled={busy}
                   title="この値を削除する (紐付けは残り、未登録として表示される)"
@@ -169,25 +194,24 @@ export function VaultCard() {
         </tbody>
       </table>
       <div className="config-row">
-        <input placeholder="DATABASE_URL" value={name} onChange={(event) => setName(event.target.value)} title="環境変数名 (英数字と _)" />
+        <input placeholder="DATABASE_URL" value={name} onChange={(event) => {
+          setName(event.target.value);
+          if (editingShared !== null) { setValue(''); setEditingShared(null); }
+        }} title="環境変数名 (英数字と _)" />
         <input
-          type={secret ? 'password' : 'text'}
-          placeholder="値"
+          type={sharedEdit ? 'text' : 'password'}
+          placeholder={sharedEdit ? '共有値' : '機密値'}
           value={value}
           onChange={(event) => setValue(event.target.value)}
           autoComplete="off"
-          title={secret ? '機密: 保存後は表示されない' : '非機密: 保存後も一覧に表示される'}
         />
-        <label title="機密は保存後に値を表示しない。外すと非機密として保存し、一覧で値を表示・編集できる">
-          <input type="checkbox" checked={secret} onChange={(event) => setSecret(event.target.checked)} /> 機密
-        </label>
         <button
           className="primary"
           disabled={busy || !name.trim()}
-          title="値を登録する。同名があれば差し替える (機密/非機密も指定どおりに置き換える)"
           onClick={() => void run(async () => {
-            await saveVaultEntry(name.trim(), value, secret, project || undefined);
-            setValue(''); setSecret(true);
+            const save = sharedEdit ? saveSharedVaultEntry : saveVaultEntry;
+            await save(name.trim(), value, project || undefined);
+            setValue(''); setEditingShared(null);
             return `${name.trim()} を保存しました`;
           })}
         >保存</button>

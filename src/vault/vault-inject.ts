@@ -17,6 +17,7 @@ import { fetchVaultEnv } from '../federation/client.js';
 import { getPeer, type RemotePeer } from '../federation/store.js';
 import type { PeerCallResult } from '../federation/client.js';
 import { sharedVault, type Vault } from './vault.js';
+import { VaultVisibilitySchema } from './vault-store.js';
 import { getServiceByCode } from '../process/service-registry.js';
 import { classifyVaultFetchFailure, decideVaultFallback } from './vault-fallback.js';
 import { notifyVaultFallback, type VaultFallbackEvent } from './vault-fallback-notify.js';
@@ -24,6 +25,7 @@ import { notifyVaultFallback, type VaultFallbackEvent } from './vault-fallback-n
 const VaultEnvResponseSchema = z.object({
   env: z.record(z.string()),
   missing: z.array(z.string()).default([]),
+  visibility: z.record(VaultVisibilitySchema).default({}),
 });
 
 const logger = createNamedLogger('excubitor.vault.inject');
@@ -66,7 +68,7 @@ export async function resolveVaultEnv(code: string, deps: VaultInjectDeps = {}):
   if (body?.success) {
     assertComplete(code, body.data.missing.filter((name) => !(site && Object.hasOwn(site.env, name))));
     // 秘匿性の高いサービスは控えを持たない (古い控えも残さない)。
-    if (fallbackAllowed) await vault.cacheEnv(code, body.data.env);
+    if (fallbackAllowed) await vault.cacheEnv(code, body.data.env, body.data.visibility);
     else vault.dropCachedEnv(code);
     return overlay(body.data.env);
   }

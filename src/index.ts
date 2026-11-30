@@ -53,6 +53,7 @@ import { buildLaunchRouter, readProjectView } from './launch/router.js';
 import { buildConfigRouter } from './secrets/router.js';
 import { buildSecretAgentRouter } from './secrets/agent-router.js';
 import { buildVaultRouter } from './vault/vault-router.js';
+import { VAULT_VISIBILITY_PATH, vaultVisibilityOriginGuard } from './vault/vault-visibility-origin.js';
 import { buildSecurityReportsRouter } from './security-reports/router.js';
 import { localBrowserGuard } from './security/local-browser-guard.js';
 import { readBrowserAllowlist } from './security/browser-allowlist-env.js';
@@ -723,6 +724,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   const adminAccessConfig = readAdminAccessConfig();
   const browserAllowlist = readBrowserAllowlist(process.env, adminAccessConfig);
   const adminAccess = adminAccessConfig && browserAllowlist.accessHosts.size > 0 ? createAdminAccessVerifier(adminAccessConfig) : null;
+  app.use(VAULT_VISIBILITY_PATH, vaultVisibilityOriginGuard(browserAllowlist));
   app.use('/api/*', localBrowserGuard({ allowlist: browserAllowlist, access: adminAccess }));
   app.use('/mcp', localBrowserGuard({ allowlist: browserAllowlist, access: adminAccess }));
   installRequestLogging(app);
@@ -868,9 +870,10 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   // secret-agent (/api/v1/secrets/resolve — service code → resolved secret、 token 認証)
   app.route('/', buildSecretAgentRouter((code) => findService(code)?.infisical));
 
-  // Vault (/api/v1/vault/* — 暗号化した環境変数と「使用する環境変数」。値は返さない)
+  // Vault (/api/v1/vault/* — 暗号化した環境変数と「使用する環境変数」)
   app.route('/', buildVaultRouter({
     vault: sharedVault,
+    browserAllowlist,
   }));
 
   // アップデート確認・配信 (/api/v1/updates, /api/v1/services/:code/update)

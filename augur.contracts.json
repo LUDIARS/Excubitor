@@ -51,7 +51,11 @@
     {"id":"C-45","criterion":"C-45 selectTokenHeaderApp(apps, hostname): domain が hostname と完全一致する self-hosted アプリがちょうど 1 件のときだけそれを返す","symbol":"selectTokenHeaderApp","file":"src/cf-tunnel/access-token-header-service.ts","module":"src/cf-tunnel/contracts/c-45.contract.ts"},
     {"id":"C-46","criterion":"C-46 assertTokenHeaderName(header): RFC 7230 token の 1〜64 文字か null だけを通す","symbol":"assertTokenHeaderName","file":"src/cf-tunnel/access-token-header-service.ts","module":"src/cf-tunnel/contracts/c-46.contract.ts"},
     {"id":"C-47","criterion":"C-47 changeTokenHeader(api, allowlist, input): apply が true でなければ書かず、応答に AUD を含めない","symbol":"changeTokenHeader","file":"src/cf-tunnel/access-token-header-service.ts","module":"src/cf-tunnel/contracts/c-47.contract.ts"},
-    {"id":"C-48","criterion":"C-48 isSecretEntry(entry): secret を持たない既存エントリと true は機密、false だけを非機密とする","symbol":"isSecretEntry","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-48.contract.ts"},
-    {"id":"C-49","criterion":"C-49 toEntryView(name, entry, usedBy, plainValue): 非機密エントリにだけ値を載せ、機密エントリの表示に値を含めない","symbol":"toEntryView","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-49.contract.ts"}
+    {"id":"C-51","criterion":"C-51 entryVisibility(entry): 明示的に shared と記録された項目だけを共有として扱う","symbol":"entryVisibility","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-51.contract.ts"},
+    {"id":"C-52","criterion":"C-52 canWriteEntry(existing, visibility): 新規または同じ区分の値の差し替えだけを許可する","symbol":"canWriteEntry","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-52.contract.ts"},
+    {"id":"C-53","criterion":"C-53 allowsVaultVisibilityOrigin(input): 明示された同一 Origin のブラウザ要求だけを区分変更に通す","symbol":"allowsVaultVisibilityOrigin","file":"src/vault/vault-visibility-origin.ts","module":"src/vault/contracts/c-53.contract.ts"},
+    {"id":"C-54","criterion":"C-54 sharedEntryCandidates(entries, name): 明示された共有項目だけを復号の対象に選ぶ","symbol":"sharedEntryCandidates","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-54.contract.ts"},
+    {"id":"C-55","criterion":"C-55 visibilityForEnv(names, visibility): 配布対象の名前だけに区分を付け、欠落は secret とする","symbol":"visibilityForEnv","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-55.contract.ts"},
+    {"id":"C-56","criterion":"C-56 normalizeVaultEntry(entry, name): 明示された visibility を優先し、旧 secret が false の場合だけ欠落区分を shared に読み替え、保存用の項目から旧キーを除く","symbol":"normalizeVaultEntry","file":"src/vault/vault-store.ts","module":"src/vault/contracts/c-56.contract.ts"}
   ]
 }
