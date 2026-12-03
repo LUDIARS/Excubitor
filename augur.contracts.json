@@ -58,6 +58,7 @@
     {"id":"C-55","criterion":"C-55 visibilityForEnv(names, visibility): 配布対象の名前だけに区分を付け、欠落は secret とする","symbol":"visibilityForEnv","file":"src/vault/vault-entry-view.ts","module":"src/vault/contracts/c-55.contract.ts"},
     {"id":"C-56","criterion":"C-56 normalizeVaultEntry(entry, name): 明示された visibility を優先し、旧 secret が false の場合だけ欠落区分を shared に読み替え、保存用の項目から旧キーを除く","symbol":"normalizeVaultEntry","file":"src/vault/vault-store.ts","module":"src/vault/contracts/c-56.contract.ts"},
     {"id":"C-57","criterion":"C-57 redactValue(value): JSON オブジェクトの client_secret と password にある空でない文字列値を [redacted] に置き換える","symbol":"redactValue","file":"src/update/ergo-watch/redact.ts","module":"src/update/ergo-watch/contracts/redact-value.contract.ts"},
-    {"id":"C-58","criterion":"C-58 findSecretLeaks(text): JSON の伏せ字 [redacted] を漏れとして返さない","symbol":"findSecretLeaks","file":"src/update/ergo-watch/redact.ts","module":"src/update/ergo-watch/contracts/find-secret-leaks.contract.ts"}
+    {"id":"C-58","criterion":"C-58 findSecretLeaks(text): JSON の伏せ字 [redacted] を漏れとして返さない","symbol":"findSecretLeaks","file":"src/update/ergo-watch/redact.ts","module":"src/update/ergo-watch/contracts/find-secret-leaks.contract.ts"},
+    {"id":"C-59","criterion":"C-59 verifyViteLock(before, after, releases): Vite 8.3.7 と必要な推移依存だけを公開 npm 配布情報に一致させる","symbol":"verifyViteLock","file":"spec/verification/vite-security/verify.mjs","module":"spec/verification/vite-security/verify.contract.mjs","mode":"enforce"}
   ]
 }

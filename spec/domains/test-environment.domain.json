@@ -27,11 +27,15 @@
     },
     {
       "pathPattern": "(^|/)review/[^/]+/[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)spec/verification/vite-security/"
     }
   ],
   "cardTemplate": "Summarise the test-environment domain: automated coverage, fixture boundaries, local specs, and review artifacts.",
   "specRefs": [
-    "spec/verification/qs-security/README.md — SPEC-EX-QS-SECURITY-LOCK"
+    "spec/verification/qs-security/README.md — SPEC-EX-QS-SECURITY-LOCK",
+    "spec/verification/vite-security/README.md — SPEC-EX-VITE-SECURITY-LOCK"
   ],
   "rationale": "The qs security verification checks the lockfile patch boundary and release integrity without changing application behavior."
 }

@@ -44,7 +44,8 @@
     { "glob": "src/docker/**", "layer": "infrastructure" },
     { "glob": "src/launch/**", "layer": "infrastructure" },
     { "glob": "src/shared/**", "layer": "infrastructure" },
-    { "glob": "workers/**", "layer": "infrastructure" }
+    { "glob": "workers/**", "layer": "infrastructure" },
+    { "glob": "spec/verification/vite-security/**", "layer": "infrastructure" }
   ],
 
   "mergeCouplingThreshold": 1,
