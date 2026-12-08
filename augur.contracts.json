@@ -59,6 +59,9 @@
     {"id":"C-56","criterion":"C-56 normalizeVaultEntry(entry, name): 明示された visibility を優先し、旧 secret が false の場合だけ欠落区分を shared に読み替え、保存用の項目から旧キーを除く","symbol":"normalizeVaultEntry","file":"src/vault/vault-store.ts","module":"src/vault/contracts/c-56.contract.ts"},
     {"id":"C-57","criterion":"C-57 redactValue(value): JSON オブジェクトの client_secret と password にある空でない文字列値を [redacted] に置き換える","symbol":"redactValue","file":"src/update/ergo-watch/redact.ts","module":"src/update/ergo-watch/contracts/redact-value.contract.ts"},
     {"id":"C-58","criterion":"C-58 findSecretLeaks(text): JSON の伏せ字 [redacted] を漏れとして返さない","symbol":"findSecretLeaks","file":"src/update/ergo-watch/redact.ts","module":"src/update/ergo-watch/contracts/find-secret-leaks.contract.ts"},
-    {"id":"C-59","criterion":"C-59 verifyViteLock(before, after, releases): Vite 8.3.7 と必要な推移依存だけを公開 npm 配布情報に一致させる","symbol":"verifyViteLock","file":"spec/verification/vite-security/verify.mjs","module":"spec/verification/vite-security/verify.contract.mjs","mode":"enforce"}
+    {"id":"C-59","criterion":"C-59 verifyViteLock(before, after, releases): Vite 8.3.7 と必要な推移依存だけを公開 npm 配布情報に一致させる","symbol":"verifyViteLock","file":"spec/verification/vite-security/verify.mjs","module":"spec/verification/vite-security/verify.contract.mjs","mode":"enforce"},
+    {"id":"C-60","criterion":"C-60 ensurePostgresInstalled(options): 固定した版の SHA-256 が合ったときだけ展開し、結果は installed か skipped で、bin は導入先の pgsql/bin を指す","symbol":"ensurePostgresInstalled","file":"src/local-postgres/install.ts","module":"src/local-postgres/contracts/c-60.contract.ts"},
+    {"id":"C-61","criterion":"C-61 buildClusterConfig(port): catalog のポートで loopback・SCRAM・WAL 再利用なしと、SQL 文・パラメータ・値をサーバのログに出さない設定を返し、pg_hba は loopback の scram-sha-256 の 2 行だけ","symbol":"buildClusterConfig","file":"src/local-postgres/cluster-config.ts","module":"src/local-postgres/contracts/c-61.contract.ts"},
+    {"id":"C-62","criterion":"C-62 passwordScript(passwords): 各ロールのパスワードを手元で作った SCRAM-SHA-256 の verifier で設定し、平文のパスワードを含まない","symbol":"passwordScript","file":"src/local-postgres/role-sql.ts","module":"src/local-postgres/contracts/c-62.contract.ts"}
   ]
 }

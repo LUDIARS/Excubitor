@@ -57,3 +57,25 @@ services:
       type: http
       url: http://127.0.0.1:17332/health
       interval_sec: 30
+
+  # 管制の PC の Postgres 18 (Concordia / Revisor の DB)。spec/feature/local-postgres.md。
+  # DB の実体は Windows サービス ludiars-pg-local (仮想アカウントで動く) で、ここで起動するのは
+  # サービスを起こして見張るだけの run-service。止めても DB は止まらない (正常停止は
+  # `npm run local-postgres -- service stop`)。ポートの正本はこの `port`。導入が済むまで autostart は false。
+  - code: pg-local
+    name: 管制の Postgres
+    description: Concordia と Revisor の DB。管制の PC の上で専用の非管理者アカウントのサービスとして動く。
+    project_code: Ex
+    component: database
+    tier: infra
+    runtime: node
+    repo: LUDIARS/Excubitor
+    cwd: ${ARS_ROOT}/Excubitor
+    command: node dist/local-postgres/run-service.js
+    port: 5433
+    autostart: false
+    restart_policy: always
+    health:
+      type: tcp
+      interval_sec: 30
+      grace_period_sec: 120

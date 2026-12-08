@@ -1,0 +1,16 @@
+{
+  "name": "local-postgres",
+  "description": "Sets up the control PC's own PostgreSQL 18 for Concordia and Revisor: pinned EDB zip verified by SHA-256, initdb with builtin C.UTF-8 / SCRAM / loopback-only and log settings that keep statements and values out of the server log, a Windows service under its own virtual account, roles and databases, every password generated into Vault, and the connection URLs bound to the services.",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    {
+      "pathPattern": "(^|/)src/local-postgres/"
+    }
+  ],
+  "cardTemplate": "Summarise the local-postgres domain: pinned and verified install, cluster settings and log policy, service account and ACL provisioning, generated passwords in Vault with pending-then-promote rotation, URL bindings, and the pg-local catalog entry.",
+  "specRefs": [
+    "spec/feature/local-postgres.md"
+  ],
+  "rationale": "The control DB setup touches Vault (owned by the Excubitor server process), the catalog port and Windows service rights, so it lives in Excubitor next to Vault and the secret launcher instead of in a separate repository that would have to edit vault.json from outside."
+}

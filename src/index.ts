@@ -53,6 +53,9 @@ import { buildLaunchRouter, readProjectView } from './launch/router.js';
 import { buildConfigRouter } from './secrets/router.js';
 import { buildSecretAgentRouter } from './secrets/agent-router.js';
 import { buildVaultRouter } from './vault/vault-router.js';
+import { buildLocalPostgresRouter } from './local-postgres/router.js';
+import { LocalPostgresSetup } from './local-postgres/setup.js';
+import { PG_LOCAL_CODE } from './local-postgres/paths.js';
 import { VAULT_VISIBILITY_PATH, vaultVisibilityOriginGuard } from './vault/vault-visibility-origin.js';
 import { buildSecurityReportsRouter } from './security-reports/router.js';
 import { localBrowserGuard } from './security/local-browser-guard.js';
@@ -875,6 +878,10 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     vault: sharedVault,
     browserAllowlist,
   }));
+
+  // 管制の PC の Postgres (/api/v1/local-postgres/* — initdb・ロール・パスワードの生成と Vault への保存)
+  const localPostgres = new LocalPostgresSetup({ vault: sharedVault, port: () => findService(PG_LOCAL_CODE)?.port });
+  app.route('/', buildLocalPostgresRouter(() => localPostgres));
 
   // アップデート確認・配信 (/api/v1/updates, /api/v1/services/:code/update)
   app.route('/', buildUpdateRouter(() => currentCatalog!));
