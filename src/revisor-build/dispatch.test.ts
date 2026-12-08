@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,7 +75,8 @@ function stubs() {
 }
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'revisor-build-unit-'));
+  // A short (8.3) TEMP such as C:\Users\ABCDEF~1 becomes %7E in the module URL and the import fails; use the long path.
+  root = await realpath(await mkdtemp(join(tmpdir(), 'revisor-build-unit-')));
 });
 
 afterEach(async () => {
