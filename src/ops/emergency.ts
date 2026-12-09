@@ -3,6 +3,7 @@ import { spawnOneShot as spawn } from '@ludiars/one-shot';
 import { dirname } from 'node:path';
 import type { Catalog, Service } from '../catalog/loader.js';
 import { listListeners } from '../scanner/ports.js';
+import { listenersForService } from '../scanner/tailscale-serve.js';
 import { execCapture } from '../shared/exec.js';
 import { autoFixConfig } from '../auto_fix/config.js';
 import { managedPortsForService } from '../catalog/ports.js';
@@ -49,7 +50,8 @@ async function killServicePort(svc: Service, portOverride?: number): Promise<Eme
       stderr: `port ${targetPort} is not declared for service ${svc.code}`,
     };
   }
-  const listener = (await listListeners()).find((l) => l.port === targetPort);
+  // tailscale serve の特例サービスでは tailscaled の転送用待ち受けを止める対象にしない。
+  const listener = listenersForService(svc, await listListeners()).find((l) => l.port === targetPort);
   const pids = listener?.pids ?? [];
   if (pids.length === 0) {
     return { ok: true, action: 'kill-port', code: svc.code, port: targetPort, pids: [], stdout: 'no listener found', stderr: '' };

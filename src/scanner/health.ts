@@ -2,7 +2,8 @@ import { Socket } from 'node:net';
 import { execCapture } from '../shared/exec.js';
 import { managedPortsForService } from '../catalog/ports.js';
 import type { Catalog, Service } from '../catalog/loader.js';
-import { listListeningPorts } from './ports.js';
+import { listListeningPortSets } from './ports.js';
+import { usesTailscaleServe } from './tailscale-serve.js';
 import { listHostProcessImages, matchProcesses } from './host-process.js';
 import { extractReportedVersion } from './health-body.js';
 import { mapWithLimit } from '../shared/map-limit.js';
@@ -31,17 +32,35 @@ export interface ServiceHealthResult {
  */
 export interface HealthSnapshot {
   listeningPorts: ReadonlySet<number> | null;
+  /** Tailscale のアドレス以外で LISTEN している port (tailscale serve の特例サービス用)。 */
+  listeningPortsOutsideTailscale?: ReadonlySet<number> | null;
   hostImages: Set<string> | null;
 }
 
 export async function readHealthSnapshot(services: readonly Service[]): Promise<HealthSnapshot> {
   const needPorts = services.some(usesPortHealth);
   const needImages = services.some((svc) => svc.health?.type === 'process' && !!svc.process_match);
-  const [listeningPorts, hostImages] = await Promise.all([
-    needPorts ? listListeningPorts() : Promise.resolve(null),
+  const [portSets, hostImages] = await Promise.all([
+    needPorts ? listListeningPortSets() : Promise.resolve(null),
     needImages ? listHostProcessImages() : Promise.resolve(null),
   ]);
-  return { listeningPorts, hostImages };
+  return {
+    listeningPorts: portSets?.all ?? null,
+    listeningPortsOutsideTailscale: portSets?.outsideTailscale ?? null,
+    hostImages,
+  };
+}
+
+/**
+ * port 死活に使う LISTEN 集合。 tailscale serve の特例サービスでは tailnet 側の
+ * 転送用待ち受けを生存とみなさない (サービスが落ちていても tailscaled は待ち受け続ける)。
+ */
+async function listeningPortsFor(svc: Service, snapshot?: HealthSnapshot): Promise<ReadonlySet<number>> {
+  const special = usesTailscaleServe(svc);
+  const cached = special ? snapshot?.listeningPortsOutsideTailscale : snapshot?.listeningPorts;
+  if (cached) return cached;
+  const sets = await listListeningPortSets();
+  return special ? sets.outsideTailscale : sets.all;
 }
 
 /** http / tcp / cmd / process のどれでもないサービスは宣言 port の LISTEN で判定する。 */
@@ -95,7 +114,7 @@ export async function probeServiceHealth(
     return { ok: alive, reason: alive ? 'process' : 'failed', detail: svc.process_match };
   }
 
-  const listening = snapshot?.listeningPorts ?? await listListeningPorts();
+  const listening = await listeningPortsFor(svc, snapshot);
   const ports = managedPortsForService(svc);
   const alivePort = ports.find((p) => listening.has(p.port));
   if (alivePort) {

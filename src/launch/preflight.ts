@@ -11,6 +11,7 @@
 import { existsSync } from 'node:fs';
 import type { Service } from '../catalog/loader.js';
 import { listListeners, type PortListener } from '../scanner/ports.js';
+import { listenersForService } from '../scanner/tailscale-serve.js';
 import { managedPortsForService } from '../catalog/ports.js';
 import { resolveInjectEnv } from '../process/inject.js';
 import { validateStartupEnv } from '../process/startup-env.js';
@@ -132,7 +133,7 @@ export async function runPreflight(services: Service[], codes: string[]): Promis
     if (svc.disabled) checks.push({ kind: 'disabled', status: 'fail', detail: 'disabled in catalog' });
     const resolved = await checkVaultEnv(svc);
     checks.push(...resolved.checks);
-    checks.push(...checkPorts(svc, listeners));
+    checks.push(...checkPorts(svc, listenersForService(svc, listeners)));
     result.push({
       code: svc.code,
       name: svc.name,

@@ -742,6 +742,18 @@ Excubitor が知っている**状態を保つ。
 同じく Excubitor が把握すべきものだからで、いずれにせよ「知らない」まま放置してよい pid では
 ない。adopt 後の停止が `taskkill /T /F` である点は §17.5 の留意事項と同じ。
 
+**特例: tailscale serve の転送 (2026-12-09)**。`tailscale serve --tcp <port> tcp://127.0.0.1:<port>`
+は、tailscaled が tailnet 側のアドレス (100.64.0.0/10・fd7a:115c:a1e0::/48) で同じ番号を待ち受けて
+loopback へ転送する。サービス自身の `127.0.0.1:<port>` とは衝突しないが、ポート番号だけで占有を
+見ると tailscaled が「取りこぼした旧インスタンス」になり、起動前ガードが tailscaled を止めにいく
+(止められなければ起動失敗)。reconcile も tailscaled を実体として採り得る (figmentum-audio-web で発生)。
+転送は特例なので、catalog で `tailscale_serve: true` を付けたサービスに限り、**tailscaled が
+Tailscale のアドレスで持つ待ち受け**を占有から外す (`scanner/tailscale-serve.ts` の
+`listenersForService`)。対象は起動前ガード・`adoptDeclaredPortOwners`・preflight・kill-port・
+ポートレポート・所有判定・port 死活のすべて。tailscaled が loopback / 全アドレスで持つ待ち受けと、
+プロセス名を引けない待ち受けは従来どおり占有として扱う (fail-closed)。リスナー列挙
+(`listListeners`) はこのために待ち受けアドレスの内訳 (`bindings`) を返す。
+
 ### 17.4.4 照合失敗の 2 種を分けて出す (2026-09-04)
 
 §17.3 の identity 照合が失敗したとき、原因は性質の違う 2 つに分かれる。**対処が正反対**なので、

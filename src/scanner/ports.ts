@@ -13,11 +13,41 @@ import type { Catalog, Service } from '../catalog/loader.js';
 import { managedPortsForService } from '../catalog/ports.js';
 import { getFreshProcessSnapshot } from '../process-snapshot/store.js';
 import type { ProcEntry } from '../memory/process-sampler.js';
+import { isTailscaleAddress, listenersForService } from './tailscale-serve.js';
+
+/** 1 つの待ち受け (アドレス + pid)。 同じ port を別アドレスで複数プロセスが持てる。 */
+export interface PortBinding {
+  /** ローカルアドレス (角括弧なし)。 全アドレスは 0.0.0.0 / :: / *。 */
+  address: string;
+  pid: number;
+  processName?: string;
+}
 
 export interface PortListener {
   port: number;
   pids: number[];
   processNames: string[];
+  /**
+   * 待ち受けの内訳。 アドレスごとの占有を見る特例 (scanner/tailscale-serve.ts) が使う。
+   * 無いリスナーは内訳不明として扱う。
+   */
+  bindings?: PortBinding[];
+}
+
+/** OS の列挙結果 1 行分。 */
+export interface RawListener {
+  port: number;
+  pid: number;
+  address: string;
+}
+
+/** "addr:port" を {address, port} に分ける。 IPv6 の角括弧は外す。 */
+function splitLocal(local: string): { address: string; port: number } | null {
+  const m = local.match(/^(.*):(\d+)$/);
+  if (!m) return null;
+  const port = Number(m[2]);
+  if (!Number.isFinite(port)) return null;
+  return { address: m[1]!.replace(/^\[|\]$/g, ''), port };
 }
 
 /** catalog 内で同じ port を宣言している複数サービス (静的衝突)。 */
@@ -59,8 +89,8 @@ export interface PortReport {
  * `netstat -ano` (Windows) の出力を {port, pid}[] に解析する。
  * LISTENING 行のみ拾い、 ローカルアドレス末尾の :port と pid を取る。
  */
-export function parseNetstat(stdout: string): Array<{ port: number; pid: number }> {
-  const out: Array<{ port: number; pid: number }> = [];
+export function parseNetstat(stdout: string): RawListener[] {
+  const out: RawListener[] = [];
   for (const raw of stdout.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line.startsWith('TCP')) continue;
@@ -70,11 +100,10 @@ export function parseNetstat(stdout: string): Array<{ port: number; pid: number 
     const local = cols[1];
     const pidStr = cols[cols.length - 1];
     if (!local || !pidStr) continue;
-    const portMatch = local.match(/:(\d+)$/);
+    const parsed = splitLocal(local);
     const pid = Number(pidStr);
-    if (!portMatch || !Number.isFinite(pid)) continue;
-    const port = Number(portMatch[1]);
-    if (Number.isFinite(port)) out.push({ port, pid });
+    if (!parsed || !Number.isFinite(pid)) continue;
+    out.push({ port: parsed.port, pid, address: parsed.address });
   }
   return out;
 }
@@ -83,8 +112,8 @@ export function parseNetstat(stdout: string): Array<{ port: number; pid: number 
  * `ss -ltnH` (Linux) の出力を {port, pid}[] に解析する。
  * 末尾の users:(("name",pid=NNN,...)) から pid を取る。
  */
-export function parseSs(stdout: string): Array<{ port: number; pid: number }> {
-  const out: Array<{ port: number; pid: number }> = [];
+export function parseSs(stdout: string): RawListener[] {
+  const out: RawListener[] = [];
   for (const raw of stdout.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
@@ -92,12 +121,11 @@ export function parseSs(stdout: string): Array<{ port: number; pid: number }> {
     const localIdx = 3; // State Recv-Q Send-Q Local:Port ...
     const local = cols[localIdx];
     if (!local) continue;
-    const portMatch = local.match(/:(\d+)$/);
-    if (!portMatch) continue;
-    const port = Number(portMatch[1]);
+    const parsed = splitLocal(local);
+    if (!parsed) continue;
     const pidMatch = line.match(/pid=(\d+)/);
     const pid = pidMatch ? Number(pidMatch[1]) : -1;
-    if (Number.isFinite(port)) out.push({ port, pid });
+    out.push({ port: parsed.port, pid, address: parsed.address });
   }
   return out;
 }
@@ -107,8 +135,8 @@ export function parseSs(stdout: string): Array<{ port: number; pid: number }> {
  * -F のフィールド出力 (p=pid / n=name が各 1 行) を使う。 列分割だと COMMAND に
  * 空白を含むプロセス (例 "Google Chrome") で崩れるため、 通常出力は解析しない。
  */
-export function parseLsofListen(stdout: string): Array<{ port: number; pid: number }> {
-  const out: Array<{ port: number; pid: number }> = [];
+export function parseLsofListen(stdout: string): RawListener[] {
+  const out: RawListener[] = [];
   let pid = -1;
   for (const raw of stdout.split(/\r?\n/)) {
     if (raw.startsWith('p')) {
@@ -117,10 +145,9 @@ export function parseLsofListen(stdout: string): Array<{ port: number; pid: numb
       continue;
     }
     if (!raw.startsWith('n')) continue; // f (fd) 等は無視
-    const portMatch = raw.match(/:(\d+)$/);
-    if (!portMatch) continue;
-    const port = Number(portMatch[1]);
-    if (Number.isFinite(port)) out.push({ port, pid });
+    const parsed = splitLocal(raw.slice(1));
+    if (!parsed) continue;
+    out.push({ port: parsed.port, pid, address: parsed.address });
   }
   return out;
 }
@@ -159,7 +186,7 @@ export function parseTasklist(stdout: string): Map<number, string> {
 }
 
 /** 現在 LISTEN している port → pid を OS から取得する (win32=netstat / darwin=lsof / 他=ss)。 */
-async function rawListeners(): Promise<Array<{ port: number; pid: number }>> {
+async function rawListeners(): Promise<RawListener[]> {
   if (process.platform === 'win32') {
     const r = await execCapture('netstat', ['-ano', '-p', 'TCP'], process.cwd(), 10000);
     return r.ok ? parseNetstat(r.stdout) : [];
@@ -179,8 +206,20 @@ async function rawListeners(): Promise<Array<{ port: number; pid: number }>> {
  * (tasklist / ps を起動しない)。
  */
 export async function listListeningPorts(): Promise<Set<number>> {
+  return (await listListeningPortSets()).all;
+}
+
+/**
+ * LISTEN している port 番号を 2 通りで返す。 outsideTailscale は Tailscale のアドレス以外で
+ * 待ち受けている port だけ (tailscale serve の特例サービスの死活判定用)。 プロセス名は
+ * 引かないので、 Tailscale のアドレスの待ち受けは誰のものでも除く。
+ */
+export async function listListeningPortSets(): Promise<{ all: Set<number>; outsideTailscale: Set<number> }> {
   const raw = await rawListeners();
-  return new Set(raw.map((r) => r.port));
+  return {
+    all: new Set(raw.map((r) => r.port)),
+    outsideTailscale: new Set(raw.filter((r) => !isTailscaleAddress(r.address)).map((r) => r.port)),
+  };
 }
 
 /**
@@ -220,18 +259,27 @@ async function processNamesFromOs(): Promise<Map<number, string> | null> {
 /** LISTEN 中の port → {pids, names} を集約する。 */
 export async function listListeners(): Promise<PortListener[]> {
   const raw = await rawListeners();
-  const byPort = new Map<number, Set<number>>();
-  for (const { port, pid } of raw) {
-    if (!byPort.has(port)) byPort.set(port, new Set());
-    if (pid > 0) byPort.get(port)!.add(pid);
-  }
   const allPids = [...new Set(raw.map((r) => r.pid).filter((p) => p > 0))];
   const names = await processNamesFor(allPids);
+  return groupListeners(raw, names);
+}
+
+/** 列挙結果を port ごとに集約し、 待ち受けの内訳 (bindings) を残す (pure)。 */
+export function groupListeners(raw: readonly RawListener[], names: ReadonlyMap<number, string>): PortListener[] {
+  const byPort = new Map<number, { pids: Set<number>; bindings: PortBinding[] }>();
+  for (const { port, pid, address } of raw) {
+    const entry = byPort.get(port) ?? { pids: new Set<number>(), bindings: [] };
+    byPort.set(port, entry);
+    if (pid > 0) entry.pids.add(pid);
+    const processName = names.get(pid);
+    entry.bindings.push(processName ? { address, pid, processName } : { address, pid });
+  }
   return [...byPort.entries()]
-    .map(([port, pids]) => ({
+    .map(([port, { pids, bindings }]) => ({
       port,
       pids: [...pids],
       processNames: [...pids].map((p) => names.get(p)).filter((n): n is string => !!n),
+      bindings,
     }))
     .sort((a, b) => a.port - b.port);
 }
@@ -317,7 +365,9 @@ export async function buildPortReport(
   );
 
   const services: ServicePortStatus[] = portfulServices(catalog).flatMap((s) => managedPortsForService(s).map((p) => {
-    const l = byPort.get(p.port);
+    // tailscale serve の特例サービスでは tailscaled の転送用待ち受けを占有に数えない。
+    const raw = byPort.get(p.port);
+    const l = raw ? listenersForService(s, [raw])[0] : undefined;
     const state = stateByCode.get(s.code) ?? 'unknown';
     const listening = !!l;
     // 起動中サービスが port を掴んでいる = 正常。 停止中なのに掴まれている = foreign 占有。

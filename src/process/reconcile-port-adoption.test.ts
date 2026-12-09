@@ -8,6 +8,7 @@ function catalogWith(services: Array<{
   frontend_port?: number;
   backend_port?: number;
   ports?: Array<{ role: string; port: number }>;
+  tailscale_serve?: boolean;
 }>): Catalog {
   return { services } as unknown as Catalog;
 }
@@ -64,6 +65,31 @@ describe('adoptDeclaredPortOwners', () => {
       new Set(['cernere']),
       result,
       deps({ adopt, persist, describe: async () => ({ name: 'OrbStack', commandLine: '/Applications/OrbStack.app/Contents/MacOS/OrbStack' }) }),
+    );
+
+    expect(result.adoptedByPort).toEqual([]);
+    expect(adopt).not.toHaveBeenCalled();
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  // 2026-12-09 figmentum-audio-web: tailscale serve の転送 (tailscaled が tailnet 側で同じ
+  // 番号を待ち受ける) を実体として採ると、 stop / restart が tailscaled を止める。
+  it('does not adopt tailscaled forwarding a tailscale_serve service', async () => {
+    const adopt = vi.fn();
+    const persist = vi.fn();
+    const result = emptyResult();
+    const listeners = async () => [{
+      port: 17861,
+      pids: [7532],
+      processNames: ['tailscaled.exe'],
+      bindings: [{ address: '100.64.0.10', pid: 7532, processName: 'tailscaled.exe' }],
+    }];
+
+    await adoptDeclaredPortOwners(
+      catalogWith([{ code: 'figmentum-audio-web', port: 17861, tailscale_serve: true }]),
+      new Set(['figmentum-audio-web']),
+      result,
+      deps({ adopt, persist, listeners }),
     );
 
     expect(result.adoptedByPort).toEqual([]);

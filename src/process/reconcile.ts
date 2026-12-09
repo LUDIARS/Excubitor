@@ -22,6 +22,7 @@ import { isLocalProcessRuntime } from '../catalog/runtime-kind.js';
 import { getFreshProcessSnapshot } from '../process-snapshot/store.js';
 import { listProcesses } from '../memory/process-sampler.js';
 import { isContainerPortForwarder, type ProcessDescription } from './container-forwarder.js';
+import { listenersForService, usesTailscaleServe } from '../scanner/tailscale-serve.js';
 
 const logger = createNamedLogger('excubitor.process.reconcile');
 
@@ -176,7 +177,9 @@ export async function adoptDeclaredPortOwners(
   const adoptedPids = new Set<number>();
   for (const service of candidates) {
     if (adoptedCodes.has(service.code) || deps.managed(service.code)) continue;
-    const listener = listeners.find((entry) => entry.port === service.port);
+    // tailscale serve の特例サービスでは tailscaled の転送用待ち受けを実体候補にしない。
+    // 採ると stop / restart が tailscaled を止め、 tailnet ごと切れる。
+    const listener = listenersForService(service, listeners).find((entry) => entry.port === service.port);
     const pid = soleLivePid(listener?.pids ?? [], deps.isAlive);
     // Multiple live owners are ambiguous (for example SO_REUSEPORT). Choosing the first
     // would grant stop/restart authority over an arbitrary process.
@@ -213,7 +216,7 @@ export async function adoptDeclaredPortOwners(
     }
     let stillOwnsPort = false;
     try {
-      const refreshedListeners = await deps.listeners();
+      const refreshedListeners = listenersForService(service, await deps.listeners());
       stillOwnsPort = refreshedListeners.some(
         (entry) => entry.port === service.port && entry.pids.includes(pid),
       );
@@ -252,7 +255,7 @@ function portAdoptionCandidates(
   catalog: Catalog,
   processRuntimes: Set<string>,
   isManagedService: (code: string) => boolean,
-): Array<{ code: string; port: number }> {
+): Array<{ code: string; port: number; tailscale_serve: boolean }> {
   const declarationsByPort = new Map<number, Set<string>>();
   for (const service of catalog.services) {
     if (!processRuntimes.has(service.code)) continue;
@@ -269,7 +272,11 @@ function portAdoptionCandidates(
       // catalog entry. Adopting it under an arbitrary code would grant stop/restart
       // authority over the wrong service.
       .filter((declaration) => declarationsByPort.get(declaration.port)?.size === 1)
-      .map((declaration) => ({ code: service.code, port: declaration.port }));
+      .map((declaration) => ({
+        code: service.code,
+        port: declaration.port,
+        tailscale_serve: usesTailscaleServe(service),
+      }));
   });
 }
 

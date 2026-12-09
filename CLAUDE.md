@@ -146,6 +146,10 @@ catalog の各サービスは `tier` でデプロイ/挙動クラスを分ける
   `{ autostart: true | false | null }`、null で catalog に戻す)。例: Cernere は GROMAC でだけ常駐させる。
 - 宣言ポートの採用 (reconcile) は docker の転送プロセス (OrbStack / Docker Desktop / vpnkit / docker-proxy 等) を
   サービスの実体として採らない。採ると stop / restart が全コンテナを止める。
+- 宣言ポートを `tailscale serve --tcp` で tailnet へ転送するサービスは、catalog に特例フラグ `tailscale_serve: true` を付ける。
+  付けたサービスだけ、tailscaled が Tailscale のアドレス (100.64.0.0/10・fd7a:115c:a1e0::/48) で持つ同じ番号の待ち受けを
+  占有に数えない (起動前ガード・reconcile・preflight・kill-port・表示・port 死活。`src/scanner/tailscale-serve.ts`)。
+  フラグが無いと起動前ガードが tailscaled を止めにいく。design.md §17.4.3。
 - update / deploy の git 取り込みは cwd を含む checkout の root で行い (cwd が `Cernere/server` のようなサブディレクトリでも可、
   2 段まで・ワークスペース root は採らない)、依存の install は cwd で行う。
 - **他拠点連携 (federation)**: ピアの認証は各ノードの mesh token (secret-agent の token とは別、

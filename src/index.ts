@@ -85,6 +85,7 @@ import { startParquetCompactionLoop } from './log/parquet-compactor.js';
 import { buildPortsRouter } from './scanner/ports-router.js';
 import { createPortReportProvider, type PortReportProvider } from './scanner/port-report-cache.js';
 import { classifyPortOwnership, type PortOwnership } from './process/port-ownership.js';
+import { listenersForService } from './scanner/tailscale-serve.js';
 import { servicePortView } from './scanner/service-port-view.js';
 import { syncHealthyServiceStates } from './scanner/health-state.js';
 import { reconcileStatus } from './scanner/version-reconcile.js';
@@ -327,7 +328,8 @@ async function portOwnershipByCode(
       // Lifecycle は別プロセスの local-control supervisor が所有する。backend 内の
       // process manager ではなく、supervisor が service_instances に永続化した PID を使う。
       managedPid: persistedPid,
-      listeners,
+      // tailscale serve の特例サービスでは tailscaled の転送用待ち受けを「管理外の占有」と出さない。
+      listeners: listenersForService(r.catalog_snapshot, listeners),
       healthOk: r.health_ok === null || r.health_ok === undefined ? null : Boolean(r.health_ok),
       // ローカルのリスナー一覧は remote host / docker のサービスについて何も言えない。
       // 起動直後の fallback も空の実測ではないため、free と断定しない。

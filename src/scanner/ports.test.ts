@@ -7,6 +7,7 @@ import {
   parseTasklist,
   detectConcurrentDevelopConflicts,
   detectDeclaredConflicts,
+  groupListeners,
 } from './ports.js';
 import type { Catalog } from '../catalog/loader.js';
 
@@ -21,26 +22,61 @@ describe('parseNetstat', () => {
     ].join('\r\n');
     const r = parseNetstat(out);
     expect(r).toEqual([
-      { port: 17332, pid: 1234 },
-      { port: 5180, pid: 5678 },
+      { port: 17332, pid: 1234, address: '0.0.0.0' },
+      { port: 5180, pid: 5678, address: '127.0.0.1' },
     ]);
   });
 
-  it('IPv6 アドレス末尾の :port も取れる', () => {
+  it('IPv6 アドレス末尾の :port も取れる (角括弧は外す)', () => {
     const out = '  TCP    [::]:8080              [::]:0                 LISTENING       42';
-    expect(parseNetstat(out)).toEqual([{ port: 8080, pid: 42 }]);
+    expect(parseNetstat(out)).toEqual([{ port: 8080, pid: 42, address: '::' }]);
+  });
+
+  it('同じ port を別アドレスで持つ待ち受けを別々に残す (tailscale serve)', () => {
+    const out = [
+      '  TCP    100.64.0.10:17861   0.0.0.0:0              LISTENING       7532',
+      '  TCP    [fd7a:115c:a1e0::10]:17861  [::]:0                 LISTENING       7532',
+      '  TCP    127.0.0.1:17861        0.0.0.0:0              LISTENING       900',
+    ].join('\r\n');
+    expect(parseNetstat(out)).toEqual([
+      { port: 17861, pid: 7532, address: '100.64.0.10' },
+      { port: 17861, pid: 7532, address: 'fd7a:115c:a1e0::10' },
+      { port: 17861, pid: 900, address: '127.0.0.1' },
+    ]);
+  });
+});
+
+describe('groupListeners', () => {
+  it('port ごとに pid と名前をまとめ、 待ち受けの内訳を残す', () => {
+    const names = new Map([[7532, 'tailscaled.exe'], [900, 'node.exe']]);
+    expect(groupListeners([
+      { port: 17861, pid: 7532, address: '100.64.0.10' },
+      { port: 17861, pid: 900, address: '127.0.0.1' },
+      { port: 3000, pid: -1, address: '*' },
+    ], names)).toEqual([
+      { port: 3000, pids: [], processNames: [], bindings: [{ address: '*', pid: -1 }] },
+      {
+        port: 17861,
+        pids: [7532, 900],
+        processNames: ['tailscaled.exe', 'node.exe'],
+        bindings: [
+          { address: '100.64.0.10', pid: 7532, processName: 'tailscaled.exe' },
+          { address: '127.0.0.1', pid: 900, processName: 'node.exe' },
+        ],
+      },
+    ]);
   });
 });
 
 describe('parseSs', () => {
   it('users:(("name",pid=N)) から pid を取る', () => {
     const out = 'LISTEN 0 511 0.0.0.0:17332 0.0.0.0:* users:(("node",pid=4321,fd=20))';
-    expect(parseSs(out)).toEqual([{ port: 17332, pid: 4321 }]);
+    expect(parseSs(out)).toEqual([{ port: 17332, pid: 4321, address: '0.0.0.0' }]);
   });
 
   it('pid 不明でも port は取れる (-1)', () => {
     const out = 'LISTEN 0 511 *:3000 *:*';
-    expect(parseSs(out)).toEqual([{ port: 3000, pid: -1 }]);
+    expect(parseSs(out)).toEqual([{ port: 3000, pid: -1, address: '*' }]);
   });
 });
 
@@ -56,14 +92,14 @@ describe('parseLsofListen', () => {
       'n[::1]:8084',
     ].join('\n');
     expect(parseLsofListen(out)).toEqual([
-      { port: 17332, pid: 22757 },
-      { port: 8084, pid: 87026 },
-      { port: 8084, pid: 87026 },
+      { port: 17332, pid: 22757, address: '127.0.0.1' },
+      { port: 8084, pid: 87026, address: '127.0.0.1' },
+      { port: 8084, pid: 87026, address: '::1' },
     ]);
   });
 
   it('ワイルドカード listen (*:port) も取れる', () => {
-    expect(parseLsofListen('p42\nn*:3000')).toEqual([{ port: 3000, pid: 42 }]);
+    expect(parseLsofListen('p42\nn*:3000')).toEqual([{ port: 3000, pid: 42, address: '*' }]);
   });
 
   it('port の無い n 行 (UNIX ソケット等) は無視する', () => {

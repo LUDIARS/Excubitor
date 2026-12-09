@@ -133,6 +133,13 @@ const ServiceSchema = z.object({
   frontend_port: z.number().int().optional(),
   backend_port: z.number().int().optional(),
   ports: z.array(ManagedPortSchema).optional(),
+  /**
+   * 特例: 宣言ポートを `tailscale serve --tcp` で tailnet へ転送しているサービス。
+   * true のときだけ、 tailscaled が Tailscale のアドレスで持つ同じ番号の待ち受けを
+   * 占有に数えない (起動前ガード・reconcile・preflight・kill-port・表示・port 死活)。
+   * tailscaled の loopback / 全アドレスの待ち受けは従来どおり占有。 scanner/tailscale-serve.ts。
+   */
+  tailscale_serve: z.boolean().optional(),
   frontend_url: z.string().optional(),
   /** Viewer routing is explicit opt-in because embedded apps share Ex's browser origin. */
   viewer: z.object({

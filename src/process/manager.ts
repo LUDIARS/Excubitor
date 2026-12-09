@@ -38,6 +38,8 @@ import {
 import { spawnOutsideJob, type BreakawaySpawnOptions } from './breakaway-spawn.js';
 import { spawnsOutsideJob } from './spawn-strategy.js';
 import { clearDeclaredPort } from './port-guard.js';
+import { listListeners } from '../scanner/ports.js';
+import { listenersForService } from '../scanner/tailscale-serve.js';
 import { dispatchServiceDeployment } from '../deploy/deployed-dispatch.js';
 import { isCommandRuntime, isLocalProcessRuntime } from '../catalog/runtime-kind.js';
 
@@ -301,11 +303,13 @@ async function spawnReservedService(svc: Service, opts: SpawnOptions): Promise<S
   // 宣言ポートを取りこぼした旧インスタンスが握っていると、新プロセスは EADDRINUSE で
   // 即死し「再起動したのに古いコードが動き続ける」状態になる (port-guard.ts の背景参照)。
   // spawn 前に必ず確認し、管理外の占有は止めてから進む。
+  // tailscale serve の特例サービスでは tailscaled の転送用待ち受けを占有に数えない
+  // (数えると tailscaled を止めにいく。scanner/tailscale-serve.ts)。
   await (opts.clearPort ?? clearDeclaredPort)(
     svc.code,
     svc.port,
     getManagedPid(svc.code),
-    { kill: treeKill },
+    { kill: treeKill, listeners: async () => listenersForService(svc, await listListeners()) },
   );
 
   let cmd: string;
