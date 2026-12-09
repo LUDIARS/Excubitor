@@ -17,6 +17,7 @@
     "mesh:legacy-monitor": "node dist/federation/security/legacy-monitor-cli.js",
     "agent-token": "node dist/secrets/agent-token-cli.js",
     "local-postgres": "node dist/local-postgres/cli.js",
+    "garnet-app": "node dist/garnet-app/cli.js",
     "start:service": "node dist/server.js --service",
     "start:safe": "node dist/server.js --safe",
     "typecheck": "tsc --noEmit",
@@ -48,6 +49,7 @@
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.10.2",
     "@types/ssh2": "1.15.5",
+    "ioredis": "^5.10.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"

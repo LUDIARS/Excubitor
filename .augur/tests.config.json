@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "repository": "Excubitor",
+  "defaultBus": "local",
+  "buses": { "local": { "type": "local", "env": [] } },
+  "runners": { "vitest": { "command": ["node", "node_modules/vitest/vitest.mjs", "run", "--pool=forks"] } },
+  "timeoutMs": 600000
+}

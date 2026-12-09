@@ -1,0 +1,16 @@
+{
+  "name": "garnet-app",
+  "description": "Sets up the control PC's app KVS for Concordia and Revisor: a Garnet instance separate from the shared cache, pinned Garnet and .NET runtime zips verified by SHA-256, memory only with nothing written to disk, a memory cap, loopback only, per-service ACL users whose passwords are generated into Vault, only password hashes handed to Garnet through the secret launcher, and the connection URLs bound to the services.",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    {
+      "pathPattern": "(^|/)src/garnet-app/"
+    }
+  ],
+  "cardTemplate": "Summarise the garnet-app domain: pinned and verified install of Garnet and the .NET runtime, server arguments that keep it in memory, the empty working folder check, ACL users and hash-only ACL file, generated passwords in Vault with rotation, URL bindings, and the garnet-app catalog entry.",
+  "specRefs": [
+    "spec/feature/garnet-app.md"
+  ],
+  "rationale": "The app KVS setup writes Vault (owned by the Excubitor server process), reads the catalog port and starts a native exe with secrets, so it lives in Excubitor next to Vault, the secret launcher and the local Postgres setup."
+}

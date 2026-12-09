@@ -79,3 +79,25 @@ services:
       type: tcp
       interval_sec: 30
       grace_period_sec: 120
+
+  # 管制の PC のアプリ用 KVS (Concordia / Revisor)。spec/feature/garnet-app.md。
+  # 共有キャッシュの garnet とは別のインスタンス。メモリだけで動き、ディスクに何も書かない。
+  # run が起動ラッパー経由で GarnetServer を起動し (ACL はパスワードのハッシュだけ)、止まったら非 0 で終わる。
+  # ポートの正本はこの `port`。導入 (`npm run garnet-app -- install` と `users`) が済むまで autostart は false。
+  - code: garnet-app
+    name: 管制の KVS
+    description: Concordia と Revisor の KVS (イベントの配信・presence・進捗・レート制限・キャッシュ)。メモリだけで永続化しない。
+    project_code: Ex
+    component: cache
+    tier: infra
+    runtime: node
+    repo: LUDIARS/Excubitor
+    cwd: ${ARS_ROOT}/Excubitor
+    command: node dist/garnet-app/run.js
+    port: 6381
+    autostart: false
+    restart_policy: always
+    health:
+      type: tcp
+      interval_sec: 30
+      grace_period_sec: 60
