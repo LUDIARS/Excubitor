@@ -49,6 +49,10 @@ await launchWithSecretFiles({
 });
 ```
 
+- `once` では `stdin` (標準入力へ流す Readable) と `rawStdout` (標準出力をバイトのまま受ける Writable) も渡せる。
+  `rawStdout` はデータを書くプログラム (pg_dump) 用で、伏せ字にしない。標準エラーは今までどおり伏せる。
+  流し元・受け手が失敗したらプログラムを止める ([pg-backup](pg-backup.md))。
+
 ## テスト
 
 `src/secret-launcher/launch.test.ts`。

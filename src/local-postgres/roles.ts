@@ -57,6 +57,7 @@ export const ROLES: readonly RoleDef[] = Object.freeze([
     passwordEntry: 'PG_LOCAL_BACKUP_READER_PASSWORD',
     memberOf: ['pg_read_all_data'],
     url: { entry: 'PG_LOCAL_BACKUP_READER_URL', database: 'postgres' },
+    boundTo: ['pg-backup'],
   },
   {
     name: 'db_maintainer',

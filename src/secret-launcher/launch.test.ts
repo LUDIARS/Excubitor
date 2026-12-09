@@ -4,7 +4,8 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Writable } from 'node:stream';
+import { PassThrough, Readable, Writable } from 'node:stream';
+import { buffer as collectBytes } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { childEnv, readSecrets } from './env-secrets.js';
@@ -226,6 +227,38 @@ describe('launchWithSecretFiles', () => {
     await expect(attempt).rejects.toThrowError(REDACTED);
     await expect(attempt).rejects.not.toThrowError(password);
     expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('once: feeds stdin and hands raw stdout bytes over unredacted, then deletes the file', async () => {
+    const script = 'process.stdin.on("data",(c)=>process.stdout.write(Buffer.from(c).reverse()));process.stdin.on("end",()=>process.stdout.write(Buffer.from([0,255])))';
+    const raw = new PassThrough();
+    const bytes = collectBytes(raw);
+    const result = await launchWithSecretFiles({
+      ...base({ args: () => ['-e', script] }),
+      mode: 'once',
+      stdin: Readable.from([Buffer.from([1, 2, 3])]),
+      rawStdout: raw,
+    });
+    expect(result.code).toBe(0);
+    expect([...await bytes]).toEqual([3, 2, 1, 0, 255]);
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('once: stops the program when the stdin source fails', async () => {
+    const source = new PassThrough();
+    const run = launchWithSecretFiles({
+      ...base({ args: () => ['-e', 'process.stdin.resume();setTimeout(()=>{},60000)'] }),
+      mode: 'once',
+      stdin: source,
+    });
+    setTimeout(() => source.destroy(new Error('source failed')), 200);
+    const result = await run;
+    expect(result.code === 0 && result.signal === null).toBe(false);
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('refuses stdin / rawStdout in service mode', async () => {
+    await expect(launchWithSecretFiles(base({ ready: tcpReady({ port: 1 }), rawStdout: new PassThrough() }))).rejects.toThrow(/once mode/);
   });
 
   it('removes a file left by a launch that was killed, before writing a new one', async () => {

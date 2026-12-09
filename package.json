@@ -19,6 +19,7 @@
     "local-postgres": "node dist/local-postgres/cli.js",
     "garnet-app": "node dist/garnet-app/cli.js",
     "test-clusters": "node dist/test-clusters/cli.js",
+    "pg-backup": "node dist/pg-backup/cli.js",
     "start:service": "node dist/server.js --service",
     "start:safe": "node dist/server.js --safe",
     "typecheck": "tsc --noEmit",
@@ -42,6 +43,7 @@
     "hono": "^4.6.14",
     "js-yaml": "^4.1.0",
     "pino": "^9.5.0",
+    "postgres": "3.4.9",
     "ssh2": "1.17.0",
     "zod": "^3.23.8"
   },
@@ -51,7 +53,6 @@
     "@types/node": "^22.10.2",
     "@types/ssh2": "1.15.5",
     "ioredis": "^5.10.0",
-    "postgres": "3.4.9",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"

@@ -144,3 +144,31 @@ services:
       type: tcp
       interval_sec: 30
       grace_period_sec: 60
+
+  # pg-local の夜のバックアップ (spec/feature/pg-backup.md)。catalog には時刻での起動が無いので、
+  # 常駐して数分ごとに確かめ、予定の時刻 (T8 の掃除の後) を過ぎたら 1 晩に 1 回 pg_dump -Fc を取り、暗号化して置く。
+  # 世代は経過時間で消す。PG_BACKUP_RETENTION_DAYS がバックアップに中身が入る表のいちばん短い保存期間を
+  # 超えると起動しない。鍵と backup_reader の URL は Vault から (`npm run pg-backup -- key`)。
+  # サービス側で保存期間を env で短くしたら、同じ env をここの env にも書く (起動時の検査がその値を使う)。
+  # 導入が済むまで autostart は false。
+  - code: pg-backup
+    name: 管制の Postgres のバックアップ
+    description: pg-local の concordia と revisor を毎晩 pg_dump し、暗号化して置く。世代は経過時間で消す。
+    project_code: Ex
+    component: database
+    tier: infra
+    runtime: node
+    repo: LUDIARS/Excubitor
+    cwd: ${ARS_ROOT}/Excubitor
+    command: node dist/pg-backup/run.js
+    depends_on: [pg-local]
+    env:
+      PG_BACKUP_RETENTION_DAYS: "3"
+      PG_BACKUP_AT: "03:30"
+    autostart: false
+    restart_policy: always
+    max_restart: 3
+    health:
+      type: process
+      interval_sec: 60
+      grace_period_sec: 30

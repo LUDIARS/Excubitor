@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
-import type { Writable } from 'node:stream';
+import type { Readable, Writable } from 'node:stream';
 import { childEnv, readSecrets } from './env-secrets.js';
 import { assertLaunchName, defaultSecretDir, ensurePrivateDir } from './private-dir.js';
 import type { ReadyCheck } from './readiness.js';
@@ -32,6 +32,14 @@ export interface LaunchOptions {
   secretDir?: string;
   stdout?: Writable;
   stderr?: Writable;
+  /** Data fed to the program's stdin (`once` only). The program is killed if the source fails. */
+  stdin?: Readable;
+  /**
+   * Receives the program's stdout as raw bytes instead of `stdout` (`once` only), for a
+   * program that writes data, not messages (pg_dump). Not redacted; the program is killed
+   * if the destination fails. stderr is still redacted.
+   */
+  rawStdout?: Writable;
   spawnProcess?: (command: string, args: string[], options: SpawnOptions) => ChildProcess;
 }
 
@@ -114,6 +122,7 @@ export async function launchWithSecretFiles(options: LaunchOptions): Promise<Onc
   assertLaunchName(name);
   if (mode !== 'service' && mode !== 'once') throw new Error("mode must be 'service' or 'once'");
   if (mode === 'service' && typeof ready !== 'function') throw new Error('service mode needs a ready check');
+  if (mode !== 'once' && (options.stdin || options.rawStdout)) throw new Error('stdin / rawStdout need once mode');
   if (files.length === 0 || new Set(files.map((file) => file.key)).size !== files.length || files.some((file) => !FILE_KEY.test(file.key))) {
     throw new Error('files need unique lowercase keys');
   }
@@ -149,10 +158,22 @@ export async function launchWithSecretFiles(options: LaunchOptions): Promise<Onc
     }
     child = spawnProcess(command, args(paths), {
       env: { ...childEnv(env, secretEnv), ...extraEnv?.(paths) },
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [options.stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
-    child.stdout?.pipe(redactor.stream()).pipe(stdout, { end: false });
+    const started = child;
+    if (options.rawStdout) {
+      options.rawStdout.once('error', () => killQuietly(started));
+      child.stdout?.pipe(options.rawStdout);
+    } else {
+      child.stdout?.pipe(redactor.stream()).pipe(stdout, { end: false });
+    }
+    if (options.stdin) {
+      // The program may exit before reading everything (an error); that is reported by its exit code.
+      child.stdin?.on('error', () => {});
+      options.stdin.once('error', () => killQuietly(started));
+      if (child.stdin) options.stdin.pipe(child.stdin);
+    }
     child.stderr?.pipe(redactor.stream()).pipe(stderr, { end: false });
     if (mode === 'once') {
       outcome = await waitForClose(child);

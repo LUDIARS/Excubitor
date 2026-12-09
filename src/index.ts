@@ -61,6 +61,10 @@ import { GarnetAppSetup } from './garnet-app/setup.js';
 import { GARNET_APP_CODE } from './garnet-app/paths.js';
 import { buildTestClustersRouter } from './test-clusters/router.js';
 import { TestClustersSetup } from './test-clusters/setup.js';
+import { PgBackupAdmin } from './pg-backup/admin.js';
+import { PG_BACKUP_CODE } from './pg-backup/paths.js';
+import { buildPgBackupRouter } from './pg-backup/router.js';
+import { startPeriodicTask } from './shared/periodic.js';
 import { VAULT_VISIBILITY_PATH, vaultVisibilityOriginGuard } from './vault/vault-visibility-origin.js';
 import { buildSecurityReportsRouter } from './security-reports/router.js';
 import { localBrowserGuard } from './security/local-browser-guard.js';
@@ -897,6 +901,21 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   // テスト用の Postgres と KVS (/api/v1/test-clusters/* — pg-test・garnet-test の資格情報の生成と Vault への保存)
   const testClusters = new TestClustersSetup({ vault: sharedVault, port: (code) => findService(code)?.port });
   app.route('/', buildTestClustersRouter(() => testClusters));
+
+  // pg-local のバックアップ (/api/v1/pg-backup/* — 暗号化の鍵の生成と Vault への保存、戻す練習、戻す手順)。
+  // 世代と戻した DB の写しは経過時間で消す。pg-backup の job が止まっていても消えるよう、本体でも 1 時間ごとに刈る。
+  const pgBackup = new PgBackupAdmin({
+    vault: sharedVault,
+    port: () => findService(PG_LOCAL_CODE)?.port,
+    jobEnv: () => findService(PG_BACKUP_CODE)?.env ?? {},
+  });
+  app.route('/', buildPgBackupRouter(() => pgBackup));
+  startPeriodicTask({
+    run: async () => { await pgBackup.prune(); },
+    intervalMs: () => 60 * 60 * 1000,
+    initialDelayMs: 2 * 60 * 1000,
+    onError: (err) => logger.warn({ err: err instanceof Error ? err.message : String(err) }, 'pg-backup prune failed'),
+  });
 
   // アップデート確認・配信 (/api/v1/updates, /api/v1/services/:code/update)
   app.route('/', buildUpdateRouter(() => currentCatalog!));

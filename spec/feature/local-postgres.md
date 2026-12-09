@@ -11,6 +11,7 @@
 - 共有の Postgres (各サービスの共有 DB) とは別のクラスタ。データ・ポート・資格情報を分ける。
 - 版は 18 (公開から 1 年を超えたメジャー版)。
 - テスト用の `pg-test` は同じ固定版のバイナリを使う別のクラスタ ([テスト用の Postgres と KVS](test-clusters.md))。
+- 夜のバックアップ・戻す練習・戻す手順は [`pg-backup`](pg-backup.md)。
 
 ## なぜ Excubitor に置くか
 
@@ -97,7 +98,7 @@ Vault の secret に入れる。画面・ログ・API の応答にパスワー�
 | `postgres` (superuser) | setup だけが使う | すべて | `PG_LOCAL_POSTGRES_PASSWORD` | — | — |
 | `concordia_app` | DB `concordia` の持ち主 | `concordia` | `PG_LOCAL_CONCORDIA_APP_PASSWORD` | `CONCORDIA_DATABASE_URL` | `concordia` |
 | `revisor_app` | DB `revisor` の持ち主 | `revisor` | `PG_LOCAL_REVISOR_APP_PASSWORD` | `REVISOR_DATABASE_URL` | `revisor` |
-| `backup_reader` | `pg_read_all_data` (夜の `pg_dump`) | `concordia`、`revisor`、`postgres` | `PG_LOCAL_BACKUP_READER_PASSWORD` | `PG_LOCAL_BACKUP_READER_URL` | — |
+| `backup_reader` | `pg_read_all_data` (夜の `pg_dump`) | `concordia`、`revisor`、`postgres` | `PG_LOCAL_BACKUP_READER_PASSWORD` | `PG_LOCAL_BACKUP_READER_URL` | `pg-backup` |
 | `db_maintainer` | `pg_checkpoint` (夜の `CHECKPOINT`。`VACUUM FULL` は表の持ち主のロールで行う) | `postgres` | `PG_LOCAL_DB_MAINTAINER_PASSWORD` | `PG_LOCAL_DB_MAINTAINER_URL` | — |
 
 - superuser 以外のロールはすべて `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`。

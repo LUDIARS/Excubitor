@@ -288,7 +288,7 @@ describe('LocalPostgresSetup', () => {
     vault.setBindings('concordia', ['DISCORD_TOKEN']);
     const result = await setup.applyRoles();
     expect(result.passwords_set.sort()).toEqual(['backup_reader', 'concordia_app', 'db_maintainer', 'revisor_app']);
-    expect(result.restart).toEqual(['concordia', 'revisor']);
+    expect(result.restart).toEqual(['concordia', 'pg-backup', 'revisor']);
     expect(scripts[0]!.singleTransaction).toBe(false);
     expect(scripts[1]!.singleTransaction).toBe(true);
 
@@ -297,6 +297,7 @@ describe('LocalPostgresSetup', () => {
     expect(values.REVISOR_DATABASE_URL).toBe(`postgres://revisor_app:${values.PG_LOCAL_REVISOR_APP_PASSWORD}@127.0.0.1:${PORT}/revisor`);
     expect(vault.bindingsFor('concordia')).toEqual(['CONCORDIA_DATABASE_URL', 'DISCORD_TOKEN']);
     expect(vault.bindingsFor('revisor')).toEqual(['REVISOR_DATABASE_URL']);
+    expect(vault.bindingsFor('pg-backup')).toEqual(['PG_LOCAL_BACKUP_READER_URL']);
     expect(matches('concordia_app', values.PG_LOCAL_CONCORDIA_APP_PASSWORD!)).toBe(true);
     for (const { script } of scripts) {
       for (const value of Object.values(values)) expect(script).not.toContain(value);

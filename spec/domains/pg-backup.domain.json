@@ -1,0 +1,14 @@
+{
+  "name": "pg-backup",
+  "description": "Nightly backups of the control PC Postgres (pg-local): a read-only exported snapshot with row counts, pg_dump -Fc from that snapshot as backup_reader without the rows of short-retention tables, chunked AES-256-GCM encryption with a key generated into Vault, removal of generations (and restored copies) by age whatever the outcome, a start-up check that generations never outlive the shortest retention of the data they hold, the restore drill that compares row counts, and the restore procedure that requires the retention sweep and re-erasure before the restored database is published.",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    { "pathPattern": "(^|/)src/pg-backup/" }
+  ],
+  "cardTemplate": "Summarise the pg-backup domain: the job schedule and start-up checks, the snapshot / count / dump / encrypt flow, the policy of excluded tables and retention periods, the file format, pruning by age, key creation and rotation in Vault, the drill, and the restore → steps → publish → discard procedure.",
+  "specRefs": [
+    "spec/feature/pg-backup.md"
+  ],
+  "rationale": "The backup reuses the pinned binaries, the backup_reader role, the secret launcher and the Vault ownership of pg-local, so it lives next to it in Excubitor; restores need the superuser password, which only the Excubitor server reads."
+}
