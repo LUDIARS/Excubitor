@@ -59,6 +59,8 @@ import { PG_LOCAL_CODE } from './local-postgres/paths.js';
 import { buildGarnetAppRouter } from './garnet-app/router.js';
 import { GarnetAppSetup } from './garnet-app/setup.js';
 import { GARNET_APP_CODE } from './garnet-app/paths.js';
+import { buildTestClustersRouter } from './test-clusters/router.js';
+import { TestClustersSetup } from './test-clusters/setup.js';
 import { VAULT_VISIBILITY_PATH, vaultVisibilityOriginGuard } from './vault/vault-visibility-origin.js';
 import { buildSecurityReportsRouter } from './security-reports/router.js';
 import { localBrowserGuard } from './security/local-browser-guard.js';
@@ -891,6 +893,10 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   // 管制の PC のアプリ用 KVS (/api/v1/garnet-app/* — パスワードの生成と Vault への保存、garnet-app へはハッシュだけ)
   const garnetApp = new GarnetAppSetup({ vault: sharedVault, port: () => findService(GARNET_APP_CODE)?.port });
   app.route('/', buildGarnetAppRouter(() => garnetApp));
+
+  // テスト用の Postgres と KVS (/api/v1/test-clusters/* — pg-test・garnet-test の資格情報の生成と Vault への保存)
+  const testClusters = new TestClustersSetup({ vault: sharedVault, port: (code) => findService(code)?.port });
+  app.route('/', buildTestClustersRouter(() => testClusters));
 
   // アップデート確認・配信 (/api/v1/updates, /api/v1/services/:code/update)
   app.route('/', buildUpdateRouter(() => currentCatalog!));

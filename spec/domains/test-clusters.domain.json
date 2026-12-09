@@ -1,0 +1,17 @@
+{
+  "name": "test-clusters",
+  "description": "Test Postgres (pg-test) and test KVS (garnet-test) on the control PC, separate from pg-local and garnet-app: the test cluster is rebuilt from nothing on every start with a throwaway superuser and a CREATEDB-only role from a SCRAM verifier, the test Garnet runs memory only with a hash-only ACL, credentials are generated into Vault and the test URLs are bound only to the services that run DB tests. Also the shared @ludiars/test-db tool that creates and removes throwaway databases and KVS key prefixes for vitest and node:test, and the GitHub Actions template.",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    { "pathPattern": "(^|/)src/pg-test/" },
+    { "pathPattern": "(^|/)src/garnet-test/" },
+    { "pathPattern": "(^|/)src/test-clusters/" },
+    { "pathPattern": "(^|/)packages/test-db/" }
+  ],
+  "cardTemplate": "Summarise the test-clusters domain: the pg-test start sequence (leftover stop, wipe, initdb with a throwaway superuser, settings, CREATEDB-only role), the garnet-test instance on the shared Garnet start path, Vault entries and bindings with rotation, the @ludiars/test-db guards and APIs (databases, templates, sweep, key prefixes, runner hooks), vendoring, and the CI template.",
+  "specRefs": [
+    "spec/feature/test-clusters.md"
+  ],
+  "rationale": "The test clusters reuse the pinned binaries, the secret launcher and the Vault ownership of pg-local and garnet-app, so they live in Excubitor; the test tool sits next to them because it encodes the same account and URL contract (TEST_DATABASE_URL / TEST_KVS_URL, ludiars_test, loopback)."
+}

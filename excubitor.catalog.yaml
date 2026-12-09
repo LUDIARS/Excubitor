@@ -101,3 +101,46 @@ services:
       type: tcp
       interval_sec: 30
       grace_period_sec: 60
+
+  # テスト用の Postgres (spec/feature/test-clusters.md)。pg-local とは別のクラスタ (データ・ポート・パスワードが別)。
+  # 起動のたびにデータを捨てて initdb から作り直し、CREATEDB だけのロール ludiars_test を作る。superuser の
+  # パスワードはその起動の中だけで使って捨てる。本番のデータを入れない。バイナリは pg-local と同じ固定版。
+  # ポートの正本はこの `port`。導入 (`npm run local-postgres -- install` と `npm run test-clusters -- credentials`)
+  # が済むまで autostart は false。
+  - code: pg-test
+    name: テスト用の Postgres
+    description: Concordia と Revisor の DB のテスト用。使い捨ての DB だけを作る。起動のたびに空から作り直す。
+    project_code: Ex
+    component: database
+    tier: infra
+    runtime: node
+    repo: LUDIARS/Excubitor
+    cwd: ${ARS_ROOT}/Excubitor
+    command: node dist/pg-test/run.js
+    port: 5434
+    autostart: false
+    restart_policy: always
+    health:
+      type: tcp
+      interval_sec: 30
+      grace_period_sec: 120
+
+  # テスト用の KVS (spec/feature/test-clusters.md)。garnet-app と同じ起動の作り (メモリだけ、ACL はハッシュだけ) で、
+  # 作業フォルダ・ポート・ユーザーが別。バイナリは garnet-app と同じ固定版。導入が済むまで autostart は false。
+  - code: garnet-test
+    name: テスト用の KVS
+    description: Concordia と Revisor の KVS のテスト用。キーの接頭辞をテストごとに分ける。メモリだけで永続化しない。
+    project_code: Ex
+    component: cache
+    tier: infra
+    runtime: node
+    repo: LUDIARS/Excubitor
+    cwd: ${ARS_ROOT}/Excubitor
+    command: node dist/garnet-test/run.js
+    port: 6382
+    autostart: false
+    restart_policy: always
+    health:
+      type: tcp
+      interval_sec: 30
+      grace_period_sec: 60

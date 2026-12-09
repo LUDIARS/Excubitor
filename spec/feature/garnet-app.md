@@ -40,6 +40,7 @@
 - Excubitor はサービスをプロセスの木ごと止めるので、`run` を止めれば Garnet も止まる。止めて失うのは一時的なデータだけ。
 - Excubitor が起動するユーザーで動く。データをディスクに持たないので、専用の OS の主体は使わない。
 - 導入が終わるまで catalog の `autostart` は `false` にしておく。
+- テスト用の `garnet-test` も同じ起動の作り (`startGarnet`) で、作業フォルダ・ポート・ユーザーだけが違う ([テスト用の Postgres と KVS](test-clusters.md))。
 
 ### Garnet の引数
 

@@ -18,6 +18,7 @@
     "agent-token": "node dist/secrets/agent-token-cli.js",
     "local-postgres": "node dist/local-postgres/cli.js",
     "garnet-app": "node dist/garnet-app/cli.js",
+    "test-clusters": "node dist/test-clusters/cli.js",
     "start:service": "node dist/server.js --service",
     "start:safe": "node dist/server.js --safe",
     "typecheck": "tsc --noEmit",
@@ -31,9 +32,9 @@
     "smoke:runtime": "node scripts/runtime-smoke.mjs"
   },
   "dependencies": {
-    "@ludiars/log-weaver": "file:lib/lapilli/packages/log-weaver",
     "@duckdb/node-api": "^1.5.4-r.1",
     "@hono/node-server": "^1.13.7",
+    "@ludiars/log-weaver": "file:lib/lapilli/packages/log-weaver",
     "@ludiars/one-shot": "file:lib/lapilli/packages/one-shot",
     "@modelcontextprotocol/sdk": "^1.12.0",
     "better-sqlite3": "13.0.3",
@@ -50,6 +51,7 @@
     "@types/node": "^22.10.2",
     "@types/ssh2": "1.15.5",
     "ioredis": "^5.10.0",
+    "postgres": "3.4.9",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"

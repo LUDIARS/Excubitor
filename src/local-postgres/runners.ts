@@ -15,6 +15,11 @@ export interface RunnerContext {
   env?: NodeJS.ProcessEnv;
   /** Secret launcher folder override (tests). */
   secretDir?: string;
+  /**
+   * Launcher name (its folder of temporary files). Another cluster (pg-test) uses its
+   * own name, so sweeping leftovers never touches a file of a launch in progress here.
+   */
+  launcherName?: string;
 }
 
 /** Collects output in memory; the launcher has already replaced secret values with [REDACTED]. */
@@ -42,7 +47,7 @@ class Collector extends Writable {
 export async function runInitdb(context: RunnerContext & { dataDir: string; password: string }): Promise<void> {
   const output = new Collector();
   const { code } = await launchWithSecretFiles({
-    name: 'pg-local-initdb',
+    name: context.launcherName ? `${context.launcherName}-initdb` : 'pg-local-initdb',
     mode: 'once',
     secretEnv: [PASSWORD_ENV],
     files: [{ key: 'pwfile', render: (secrets) => `${secrets[PASSWORD_ENV]}\n` }],
@@ -71,7 +76,7 @@ export async function runPsqlScript(context: RunnerContext & {
 }): Promise<void> {
   const output = new Collector();
   const { code } = await launchWithSecretFiles({
-    name: 'pg-local-psql',
+    name: context.launcherName ? `${context.launcherName}-psql` : 'pg-local-psql',
     mode: 'once',
     secretEnv: [PASSWORD_ENV, SCRIPT_ENV],
     files: [

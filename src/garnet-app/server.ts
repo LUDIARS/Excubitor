@@ -11,7 +11,7 @@ import { reapOrphans, type ProcessInfo } from './orphans.js';
 import type { GarnetAppPaths } from './paths.js';
 import { DOTNET_RUNTIME_RELEASE, GARNET_RELEASE } from './release.js';
 import { garnetArgs } from './server-args.js';
-import { HASHES_ENTRY } from './users.js';
+import { HASHES_ENTRY, KVS_USERS, type KvsUserDef } from './users.js';
 
 export interface StartOptions {
   paths: GarnetAppPaths;
@@ -27,6 +27,18 @@ export interface StartOptions {
   /** Orphan lookup override (tests). */
   listProcesses?: () => Promise<ProcessInfo[]>;
 }
+
+/** Which Garnet instance: its launcher name, the Vault entry with the hashes, and its users. */
+export interface GarnetInstance {
+  /** Secret launcher name (its own folder of temporary files). */
+  name: string;
+  /** Env (Vault entry bound to the instance) holding the users' password hashes. */
+  hashesEntry: string;
+  users: readonly KvsUserDef[];
+}
+
+/** The app KVS (garnet-app). */
+export const APP_INSTANCE: GarnetInstance = Object.freeze({ name: 'garnet-app', hashesEntry: HASHES_ENTRY, users: KVS_USERS });
 
 /**
  * The working folder must be empty before Garnet starts: Garnet runs from memory
@@ -48,7 +60,17 @@ export async function assertWorkDirEmpty(workDir: string): Promise<void> {
  *
  * @implements SPEC-EX-GARNET-APP
  */
-export async function startGarnetApp(options: StartOptions): Promise<ServiceResult> {
+export function startGarnetApp(options: StartOptions): Promise<ServiceResult> {
+  return startGarnet(options, APP_INSTANCE);
+}
+
+/**
+ * Starts one memory-only Garnet instance (garnet-app or garnet-test) the same way;
+ * only the launcher name, the hashes entry and the users differ.
+ *
+ * @implements SPEC-EX-GARNET-APP
+ */
+export async function startGarnet(options: StartOptions, instance: GarnetInstance): Promise<ServiceResult> {
   const { paths, port, env = process.env, readyTimeoutMs = 60_000 } = options;
   if (!await isArchiveInstalled(paths.runtimeDir, DOTNET_RUNTIME_RELEASE) || !await isArchiveInstalled(paths.garnetDir, GARNET_RELEASE)) {
     throw new Error('Garnet is not installed; run `npm run garnet-app -- install` first');
@@ -57,12 +79,13 @@ export async function startGarnetApp(options: StartOptions): Promise<ServiceResu
   await assertWorkDirEmpty(paths.workDir);
   await reapOrphans(paths.executable, port, { list: options.listProcesses });
 
-  const hashes = env[HASHES_ENTRY];
+  const { hashesEntry, users } = instance;
+  const hashes = env[hashesEntry];
   return launchWithSecretFiles({
-    name: 'garnet-app',
-    secretEnv: [HASHES_ENTRY],
-    env: { ...programEnv(env), ...(hashes === undefined ? {} : { [HASHES_ENTRY]: hashes }) },
-    files: [{ key: 'acl', extension: '.acl', render: (secrets) => renderAcl(parseHashes(secrets[HASHES_ENTRY]!)) }],
+    name: instance.name,
+    secretEnv: [hashesEntry],
+    env: { ...programEnv(env), ...(hashes === undefined ? {} : { [hashesEntry]: hashes }) },
+    files: [{ key: 'acl', extension: '.acl', render: (secrets) => renderAcl(parseHashes(secrets[hashesEntry]!, users), users) }],
     command: paths.executable,
     args: (files) => garnetArgs({ port, aclFile: files.acl!, workDir: paths.workDir }),
     // Framework-dependent GarnetServer.exe uses the pinned runtime, never a machine-wide one.
