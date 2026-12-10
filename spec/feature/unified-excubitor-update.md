@@ -24,6 +24,16 @@ Before the OS mutation, service_recovery metadata records old generation and sup
 
 This recovery also handles first upgrades from an older backend that wrote only expected_hash: the new backend completes supervisor/ExView replacement after boot. The new code must already be present in the checkout and compiled as part of deploy.
 
+### Git の lock 競合
+
+関連タスクは Actio の `actio:cc1fb029-5245-45cb-9761-3239603aa76b`。
+
+共有のコマンド実行経路で、Windows の Git 書き込みが既存の index・HEAD・packed-refs・ref の lock で失敗した場合、Git の管理ディレクトリを照会し、報告された lock ファイルが対象 checkout に属することを確認する。確認できた場合は、ドライブを明示した `%LOCALAPPDATA%/Structor/bin/structor.exe lock clear <checkout> --json` に復旧を依頼する。lock の検査、削除、監査記録は Structor が担当する。同一プロセス内で別の復旧が実行中の場合は、その理由を呼び出し元に返す。
+
+終了コード 3 は理由コードとメッセージを呼び出し元に返す。Structor 内部の Git が失敗した場合はその概要を返す。実行ファイルが使えない場合も失敗理由を返す。
+
+復旧が成功しても、部分的に進行した可能性のある Git 操作は再実行せず、その操作の失敗を返す。読み取り時の optional lock は引き続き `GIT_OPTIONAL_LOCKS=0` で抑制する。
+
 ### Validation
 
 User approved supervisor restart scope on 2026-09-28. Source evidence: observation-only catalog entry and managed-only NodeDetailPanel buttons. Problem log remains in main at spec/plan/problem_logs/2026-09-28-excubitor-self-update-target-split.md.

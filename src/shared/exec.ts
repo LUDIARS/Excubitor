@@ -4,8 +4,10 @@
  */
 
 import { spawn } from 'node:child_process';
+import { resolve } from 'node:path';
 
 import { killProcessTree } from './kill-tree.js';
+import { isGitCommand, recoverGitLock, structorExecutable } from './git-lock-recovery.js';
 
 export interface ExecResult {
   ok: boolean;
@@ -25,16 +27,62 @@ export function safeExec(
 }
 
 /** exit code / stderr も欲しい版。 */
-export function execCapture(
+export async function execCapture(
   cmd: string,
   args: string[],
   cwd: string,
   timeoutMs = 15000,
   shell = false,
 ): Promise<ExecResult> {
+  const needsShell = shell || (process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(cmd));
+  const canRecover = process.platform === 'win32' && !needsShell && isGitCommand(cmd);
+  const directory = canRecover ? resolve(cwd) : cwd;
+  const env = spawnEnvFor(cmd);
+  const result = await captureProcess(cmd, args, directory, timeoutMs, needsShell, env);
+  if (result.ok || !canRecover) return result;
+  // Structor discovers the checkout with its own Git environment.
+  if (Object.keys(env).some((key) => GIT_REPOSITORY_OVERRIDES.has(key.toUpperCase()))) return result;
+  const executable = structorExecutable(process.platform, process.env.LOCALAPPDATA);
+  return recoverGitLock(cmd, args, directory, result,
+    (command, commandArgs, commandCwd, timeout) => command === cmd
+      ? captureProcess(command, commandArgs, commandCwd, timeout, false, env)
+      : captureStructor(command, commandArgs, commandCwd, timeout),
+    executable);
+}
+
+const GIT_REPOSITORY_OVERRIDES = new Set([
+  'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_NAMESPACE',
+  'GIT_CEILING_DIRECTORIES', 'GIT_DISCOVERY_ACROSS_FILESYSTEM', 'GIT_CONFIG',
+  'GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM',
+]);
+const STRUCTOR_ENV_KEYS = new Set(['localappdata', 'path', 'systemroot', 'windir', 'temp', 'tmp', 'userprofile']);
+let structorRunning = false;
+
+async function captureStructor(cmd: string, args: string[], cwd: string, timeoutMs: number): Promise<ExecResult> {
+  // Structor uses shared scratch paths. Reject overlapping calls and keep the slot until the child closes.
+  if (structorRunning) return { ok: false, code: null, stdout: '', stderr: 'another recovery is in progress' };
+  const env = Object.fromEntries(Object.entries(normalizedEnv())
+    .filter(([key]) => STRUCTOR_ENV_KEYS.has(key.toLowerCase())));
+  structorRunning = true;
+  try {
+    const result = await captureProcess(cmd, args, cwd, timeoutMs, false, env, () => { structorRunning = false; });
+    if (result.code !== null) return result;
+    const spawnCode = /\b(ENOENT|EACCES|EPERM)\b/.exec(result.stderr)?.[1];
+    const detail = result.stderr.endsWith('\n[timeout]') ? 'Structor timed out' :
+      spawnCode ? 'could not start Structor (' + spawnCode + ')' : 'Structor terminated without an exit code';
+    return { ...result, stderr: detail };
+  } catch {
+    structorRunning = false;
+    return { ok: false, code: null, stdout: '', stderr: 'could not start Structor' };
+  }
+}
+
+function captureProcess(
+  cmd: string, args: string[], cwd: string, timeoutMs: number, shell: boolean, env: NodeJS.ProcessEnv,
+  onClose?: () => void,
+): Promise<ExecResult> {
   return new Promise((resolveP) => {
-    const needsShell = shell || (process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(cmd));
-    const proc = spawn(cmd, args, { cwd, shell: needsShell, env: spawnEnvFor(cmd), windowsHide: true });
+    const proc = spawn(cmd, args, { cwd, shell, env, windowsHide: true });
     let stdout = '';
     let stderr = '';
     let settled = false;
@@ -48,10 +96,13 @@ export function execCapture(
       killProcessTree(proc);
       finish({ ok: false, code: null, stdout, stderr: stderr + '\n[timeout]' });
     }, timeoutMs);
-    proc.stdout.on('data', (c: Buffer) => (stdout += c.toString('utf8')));
-    proc.stderr.on('data', (c: Buffer) => (stderr += c.toString('utf8')));
+    proc.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
+    proc.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
     proc.on('error', (err) => finish({ ok: false, code: null, stdout, stderr: err.message }));
-    proc.on('close', (code) => finish({ ok: code === 0, code, stdout, stderr }));
+    proc.on('close', (code) => {
+      onClose?.();
+      finish({ ok: code === 0, code, stdout, stderr });
+    });
   });
 }
 
@@ -69,11 +120,6 @@ export function spawnEnvFor(cmd: string): NodeJS.ProcessEnv {
   const env = normalizedEnv();
   if (!isGitCommand(cmd)) return env;
   return { ...env, GIT_OPTIONAL_LOCKS: '0' };
-}
-
-function isGitCommand(cmd: string): boolean {
-  const base = cmd.replace(/\\/g, '/').split('/').pop() ?? cmd;
-  return /^git(?:\.exe)?$/i.test(base);
 }
 
 function normalizedEnv(): NodeJS.ProcessEnv {

@@ -531,6 +531,10 @@ const logSafeModeAsyncNoop = async (): Promise<void> => { /* log safe mode: noth
 
 /** @implements SPEC-SERVICE-RUNTIME-VERSION */
 export async function bootObservability(options: BootObservabilityOptions = {}): Promise<ObservabilityHandle> {
+  // Determine log safe mode before startup begins so logging subsystems can
+  // observe it during their own initialization.
+  const logSafeMode = detectLogSafeMode();
+  setLogSafeMode(logSafeMode);
   // secret-agent: 旧共有トークンを用意 (無ければ生成)。 Ex が起動するサービスにはサービスごとの token を
   // env で渡す (process/inject.ts)。 旧共有 token は移行期間だけ受ける (secret-agent-auth.ts)。
   getOrCreateAgentToken();
@@ -593,8 +597,6 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   await seedDefaultRules();
   // LogSafeMode: ログ購読/集積系を丸ごと起動しない (詳細は safe-mode.ts)。
   // handle は no-op スタブにして shutdown / reloadCatalog の経路は変えない。
-  const logSafeMode = detectLogSafeMode();
-  setLogSafeMode(logSafeMode);
   if (logSafeMode) {
     logger.warn('LOG SAFE MODE: file-tail / process-log-tail / error-detector / parquet compaction disabled');
   }
