@@ -31,7 +31,8 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 | 3a | IPC サーバー (名前付きパイプ・Unix ソケット)、要求の検査 (zod と同じ文言)、操作の振り分け (operation_id の再送・同じ対象の直列化・stop / restart の prepare と commit)、`data/local-control-state.json`。サービスと本体の操作は差し込み口だけ |
 | 3b | プロセスの見分け (pid と起動時刻)、待ち受けの一覧とプロセスの説明、生きているサービスの引き取り (reconcile: 記録の突合と宣言ポートでの引き取り、コンテナの転送・tailscale serve を除く)、引き取ったプロセスの台帳、service_instances の書き込み。`native/tests/parity/process-parity.mjs` で PC の実データと一致。引き取ったプロセスの回収 (reaper) は起動が要るので 3c へ |
 | 3c-1 | 停止側: サービスの状態 (status)、停止 (引き取ったプロセスは作成時刻を確かめ直してからツリーごと止める)、kill-port、監査ログ。まだ移していない操作 (起動・再起動・claude-port-fix・docker-compose・Android) は「native ではまだ」と失敗を返す |
-| 3c-2 | 起動側: 起動・再起動 (窓の無いコンソール・Job からの脱出・ポートの見張り・ビルド・起動時の環境変数)、再起動方針、引き取ったプロセスの回収 (reaper) |
+| 3c-2a | 起動の部品: 実行ファイルの解決 (PATHEXT・npm の shim を node.exe へ)、起動方法の決定とホットリロード禁止、宣言ポートの見張り、起動時の環境変数の確認、プロセスログ (ローテーション・起動記録)、shell 経由のビルド (`build_command`)。まだ起動はしない |
+| 3c-2b | 起動側: 実際の起動・再起動 (窓の無いコンソール・Job からの脱出)、再起動方針、引き取ったプロセスの回収 (reaper)、ServiceExecutor への接続 |
 | 3c-3 | docker-compose・Android の制御と claude-port-fix |
 | 3d | Excubitor 本体 (backend) の管理、再起動方針、健康監視、SQLite の表、catalog の監視。`excubitor-supervisor.exe` として組み上げ、PC で 24 時間常用 |
 

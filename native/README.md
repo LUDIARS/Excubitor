@@ -8,7 +8,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 | `excubitorctl` | 段1 | local-control CLI。引数・出力 (`--json` を含む)・終了コード 0/1/2・監督役不在時の OS への起動要求が Node 版と同じ |
 | `ex-native` | 段0・段2 | `version` (OpenSSL・SQLite・yaml-cpp の動作確認)、`dump catalog` (catalog の正規化 JSON)、`dump env [code...]` (子の環境変数、値は sha256)、`debug yaml <file>` (js-yaml と同じ解釈の JSON)。出力は `scripts/native/dump.ts` と同じ形 |
 | `excubitor_native_supervisor` | 段3a | 監督役の IPC サーバー (`server` / `listener_*`)、要求の検査 (`request`、zod と同じ文言)、振り分け (`dispatcher`)、`data/local-control-state.json` (`state_store`)。サービスと本体の操作は `Host` で差し込む。段3c-1 でサービスの状態・停止・kill-port (`service_executor`・`emergency`) |
-| `excubitor_native_process` | 段3b | プロセスの見分け (`identity`: 作成時刻を OS から直接)、待ち受け (`listeners`)、プロセスの説明 (`describe`)、引き取りの規則 (`port_rules`: コンテナの転送・tailscale serve・宣言ポート)、台帳 (`registry`)、`service_instances` の書き込み (`instances`)、`reconcile`、SQLite の薄い包み (`db/sqlite`)。段3c-1 でツリーの終了 (`terminate`) と停止 (`stop`) |
+| `excubitor_native_process` | 段3b | プロセスの見分け (`identity`: 作成時刻を OS から直接)、待ち受け (`listeners`)、プロセスの説明 (`describe`)、引き取りの規則 (`port_rules`: コンテナの転送・tailscale serve・宣言ポート)、台帳 (`registry`)、`service_instances` の書き込み (`instances`)、`reconcile`、SQLite の薄い包み (`db/sqlite`)。段3c-1 でツリーの終了 (`terminate`) と停止 (`stop`)。段3c-2a で起動の部品: 実行ファイルの解決 (`executable_resolver`)、起動方法 (`launch_plan`)、宣言ポートの見張り (`port_guard`)、起動時の環境変数 (`startup_env`)、プロセスログと起動記録 (`process_log`)、shell 実行 (`shell_run`: cmd.exe `/d /s /c`、Job Object で期限に木ごと止める) とビルド (`build`) |
 | `excubitor_native_core` | 段2 | catalog (js-yaml 4.3.2・zod 3.25 の再現)、config.enc・master 鍵・DPAPI、Vault、topology・版・子の環境変数の組み立て。読むだけで書かない |
 
 ## 依存
@@ -71,6 +71,7 @@ npm run native:crypto-fixtures
 - Windows の待ち受け・プロセス名・作成時刻・コマンドラインは `netstat` / `tasklist` / PowerShell を起動せず API (GetExtendedTcpTable・Toolhelp・GetProcessTimes・NtQueryInformationProcess) で読む。値は同じ (`process-parity.mjs`)。`netstat -p TCP` と同じく IPv4 だけ。
 - POSIX の作成時刻は C++ のほうが細かい (Node は `ps -o lstart=` の秒、C++ は /proc・sysctl)。照合の許容は ±5 秒で同じ。
 - Linux のプロセスの説明は /proc から読む。カーネルスレッドのコマンドラインは `ps args` の `[name]` ではなく名前だけ (待ち受けを持たないので引き取りには関わらない)。
-- 段3c-1 の時点では、起動・再起動・claude-port-fix・docker-compose と Android の制御に「not implemented in the native supervisor yet」の失敗を返す (3c-2・3c-3 で埋める)。
+- 段3c-1 の時点では、起動・再起動・claude-port-fix・docker-compose と Android の制御に「not implemented in the native supervisor yet」の失敗を返す (3c-2・3c-3 で埋める)。3c-2a の部品はまだ ServiceExecutor から呼ばれない。
+- `shell_run` は期限切れのとき、Windows では Job Object ごと止める (Node は `taskkill /T /F`)。POSIX では Node と同じく子に SIGTERM だけを送る。
 - taskkill / kill の出力 (kill-port・停止の失敗の文) は UTF-8 として読み、壊れたバイトは置き換える。Node も UTF-8 として読むので、日本語の Windows の taskkill の文はどちらでも化ける。
 - Windows で接続に失敗したときのエラー名は主な Win32 エラーだけを libuv と同じ名前にし、残りは `UNKNOWN`。

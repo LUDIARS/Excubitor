@@ -88,7 +88,8 @@ if(WIN32)
 endif()
 excubitor_configure_target(excubitor_native_core)
 
-# Stage 3b: process identity, listeners and adoption primitives (src/process/ in Node).
+# Stage 3b: process identity, listeners and adoption primitives (src/process/ in Node);
+# 3c-2a: the start-side building blocks (launch plan, port guard, env check, logs, build).
 add_library(excubitor_native_process STATIC
   src/process/identity.cpp
   src/process/listeners.cpp
@@ -99,6 +100,13 @@ add_library(excubitor_native_process STATIC
   src/process/reconcile.cpp
   src/process/terminate.cpp
   src/process/stop.cpp
+  src/process/executable_resolver.cpp
+  src/process/launch_plan.cpp
+  src/process/port_guard.cpp
+  src/process/startup_env.cpp
+  src/process/process_log.cpp
+  src/process/shell_run.cpp
+  src/process/build.cpp
   src/db/sqlite.cpp)
 target_include_directories(excubitor_native_process PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(excubitor_native_process PUBLIC excubitor_native_common excubitor_sqlite)
@@ -163,6 +171,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(process)
   excubitor_add_core_test(reconcile)
   excubitor_add_core_test(service_control)
+  excubitor_add_core_test(service_start)
   # supervisor-ipc-parity.mjs drives this against the Node LocalControlServer.
   add_executable(excubitor-ipc-echo tests/parity/ipc_echo_server.cpp)
   target_link_libraries(excubitor-ipc-echo PRIVATE excubitor_native_supervisor)

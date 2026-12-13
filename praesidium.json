@@ -532,7 +532,45 @@
       ]
     },
     {
+      "file": "native/src/process/build.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/process/describe.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/process/executable_resolver.cpp",
       "standard": "c++20",
       "includes": [
         "native/src"
@@ -633,6 +671,25 @@
       ]
     },
     {
+      "file": "native/src/process/launch_plan.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/process/listeners.cpp",
       "standard": "c++20",
       "includes": [
@@ -652,7 +709,45 @@
       ]
     },
     {
+      "file": "native/src/process/port_guard.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/process/port_rules.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/process/process_log.cpp",
       "standard": "c++20",
       "includes": [
         "native/src"
@@ -728,6 +823,44 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/process/shell_run.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/process/startup_env.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3"
       ]
     },
     {
@@ -1499,6 +1632,29 @@
     },
     {
       "file": "native/tests/service_control_test.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/tests/service_start_test.cpp",
       "standard": "c++20",
       "includes": [
         "native/src",
