@@ -1,0 +1,49 @@
+// A small RAII wrapper over the SQLite C API: one connection, prepared statements with
+// positional parameters (?1, ?2 ...), rows as variants. The Node version reaches the same file
+// (data/excubitor.sqlite) through better-sqlite3, whose default busy timeout (5 s) is kept.
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <variant>
+#include <vector>
+
+struct sqlite3;
+
+namespace excubitor::db {
+
+class SqliteError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+/** A bound value or a column: NULL, integer, real or text. */
+using Value = std::variant<std::monostate, std::int64_t, double, std::string>;
+using Row = std::vector<Value>;
+
+/** nullopt for NULL; the integer otherwise (reals are truncated, as SQLite's own conversion). */
+std::optional<std::int64_t> as_integer(const Value& value);
+std::optional<std::string> as_text(const Value& value);
+
+class Database {
+public:
+    /** Opens (and creates when allowed) the file. Throws SqliteError. */
+    explicit Database(const std::string& path, bool create = false);
+    ~Database();
+    Database(const Database&) = delete;
+    Database& operator=(const Database&) = delete;
+
+    /** Runs one or more statements without parameters (schema, pragmas). */
+    void exec(const std::string& sql);
+    /** Runs one statement; returns the number of changed rows. */
+    int run(const std::string& sql, const std::vector<Value>& params = {});
+    /** Runs one statement and returns every row. */
+    std::vector<Row> all(const std::string& sql, const std::vector<Value>& params = {});
+
+private:
+    sqlite3* handle_ = nullptr;
+};
+
+} // namespace excubitor::db

@@ -8,6 +8,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 | `excubitorctl` | 段1 | local-control CLI。引数・出力 (`--json` を含む)・終了コード 0/1/2・監督役不在時の OS への起動要求が Node 版と同じ |
 | `ex-native` | 段0・段2 | `version` (OpenSSL・SQLite・yaml-cpp の動作確認)、`dump catalog` (catalog の正規化 JSON)、`dump env [code...]` (子の環境変数、値は sha256)、`debug yaml <file>` (js-yaml と同じ解釈の JSON)。出力は `scripts/native/dump.ts` と同じ形 |
 | `excubitor_native_supervisor` | 段3a | 監督役の IPC サーバー (`server` / `listener_*`)、要求の検査 (`request`、zod と同じ文言)、振り分け (`dispatcher`)、`data/local-control-state.json` (`state_store`)。サービスと本体の操作は `Host` で差し込む (3b 以降) |
+| `excubitor_native_process` | 段3b | プロセスの見分け (`identity`: 作成時刻を OS から直接)、待ち受け (`listeners`)、プロセスの説明 (`describe`)、引き取りの規則 (`port_rules`: コンテナの転送・tailscale serve・宣言ポート)、台帳 (`registry`)、`service_instances` の書き込み (`instances`)、`reconcile`、SQLite の薄い包み (`db/sqlite`) |
 | `excubitor_native_core` | 段2 | catalog (js-yaml 4.3.2・zod 3.25 の再現)、config.enc・master 鍵・DPAPI、Vault、topology・版・子の環境変数の組み立て。読むだけで書かない |
 
 ## 依存
@@ -45,6 +46,9 @@ node <このリポ>/native/tests/parity/common-parity.mjs --native <このリポ
 # 段3a: C++ の IPC サーバーと Node の LocalControlServer に同じ生の入力を送り、応答を比べる
 npm run native:supervisor-ipc-parity -- --native build-native/Release/excubitor-ipc-echo.exe
 
+# 段3b: 待ち受け・作成時刻・名前とコマンドラインを Node 版と比べる (この PC の実プロセスを読むだけ)
+npm run native:process-parity -- --native build-native/Release/ex-native.exe
+
 # 復号テスト用の暗号化ファイル (固定のテスト鍵) を作り直す
 npm run native:crypto-fixtures
 ```
@@ -64,4 +68,7 @@ npm run native:crypto-fixtures
 - 監督役の名前付きパイプはリモートからの接続を拒む (`PIPE_REJECT_REMOTE_CLIENTS`。Node は付けない)。
 - 大きすぎる行 (FRAME_TOO_LARGE) の後、C++ は接続を閉じる。Windows の Node は `socket.end()` がパイプでは EOF にならず開いたまま (応答の行は同じ)。
 - 状態ファイルが壊れているときのエラー文 (Node は zod の文、C++ は自前の文)。どちらも監督役は起動しない。
+- Windows の待ち受け・プロセス名・作成時刻・コマンドラインは `netstat` / `tasklist` / PowerShell を起動せず API (GetExtendedTcpTable・Toolhelp・GetProcessTimes・NtQueryInformationProcess) で読む。値は同じ (`process-parity.mjs`)。`netstat -p TCP` と同じく IPv4 だけ。
+- POSIX の作成時刻は C++ のほうが細かい (Node は `ps -o lstart=` の秒、C++ は /proc・sysctl)。照合の許容は ±5 秒で同じ。
+- Linux のプロセスの説明は /proc から読む。カーネルスレッドのコマンドラインは `ps args` の `[name]` ではなく名前だけ (待ち受けを持たないので引き取りには関わらない)。
 - Windows で接続に失敗したときのエラー名は主な Win32 エラーだけを libuv と同じ名前にし、残りは `UNKNOWN`。

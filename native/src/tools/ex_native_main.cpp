@@ -3,11 +3,17 @@
 //   ex-native dump catalog         {fragment_files, catalog} as scripts/native/dump.ts writes it
 //   ex-native dump env [code...]   each service's child env: names and value sha256, never values
 //   ex-native debug yaml <file>    the file as js-yaml's load() returns it (JSON)
+//   ex-native debug listeners      TCP listeners as listListeners() returns them (JSON)
+//   ex-native debug identity <pid...>  each pid's creation time as readProcessIdentity() reads it
+//   ex-native debug describe <pid...>  each pid's name and command line (reconcile.ts describeProcess)
 // Run from the Excubitor checkout whose data you want, as for the service. Output is JSON on
 // stdout ("\n" line ends); warnings go to stderr.
 #include "catalog/yaml_js.hpp"
 #include "common/env.hpp"
 #include "dump/dump.hpp"
+#include "process/describe.hpp"
+#include "process/identity.hpp"
+#include "process/listeners.hpp"
 
 #include <lapilli/fs.hpp>
 #include <lapilli/json.hpp>
@@ -65,7 +71,10 @@ int usage() {
     std::fputs("Usage: ex-native version\n"
                 "       ex-native dump catalog\n"
                 "       ex-native dump env [code...]\n"
-                "       ex-native debug yaml <file>\n",
+                "       ex-native debug yaml <file>\n"
+                "       ex-native debug listeners\n"
+                "       ex-native debug identity <pid...>\n"
+                "       ex-native debug describe <pid...>\n",
                 stderr);
     return 2;
 }
@@ -103,6 +112,56 @@ int debug_yaml(const std::string& file) {
     return 0;
 }
 
+int debug_listeners() {
+    lapilli::Json out = lapilli::Json::array();
+    for (const auto& listener : excubitor::process::list_listeners()) {
+        lapilli::Json item = lapilli::Json::object();
+        item["port"] = listener.port;
+        item["pids"] = lapilli::Json::array();
+        for (long long pid : listener.pids) item["pids"].push_back(pid);
+        item["processNames"] = lapilli::Json::array();
+        for (const auto& name : listener.process_names) item["processNames"].push_back(name);
+        item["bindings"] = lapilli::Json::array();
+        for (const auto& binding : listener.bindings) {
+            lapilli::Json entry = lapilli::Json::object();
+            entry["address"] = binding.address;
+            entry["pid"] = binding.pid;
+            if (binding.process_name) entry["processName"] = *binding.process_name;
+            item["bindings"].push_back(entry);
+        }
+        out.push_back(item);
+    }
+    write_out(lapilli::json::stringify(out, 2) + "\n");
+    return 0;
+}
+
+int debug_identity(const std::vector<std::string>& pids) {
+    lapilli::Json out = lapilli::Json::object();
+    for (const std::string& text : pids) {
+        const auto identity = excubitor::process::read_identity(std::stoll(text));
+        out[text] = identity ? lapilli::Json(identity->started_at) : lapilli::Json(nullptr);
+    }
+    write_out(lapilli::json::stringify(out, 2) + "\n");
+    return 0;
+}
+
+int debug_describe(const std::vector<std::string>& pids) {
+    lapilli::Json out = lapilli::Json::object();
+    for (const std::string& text : pids) {
+        const auto description = excubitor::process::describe_process(std::stoll(text));
+        if (!description) {
+            out[text] = nullptr;
+            continue;
+        }
+        lapilli::Json entry = lapilli::Json::object();
+        entry["name"] = description->name.value_or("");
+        entry["commandLine"] = description->command_line.value_or("");
+        out[text] = entry;
+    }
+    write_out(lapilli::json::stringify(out, 2) + "\n");
+    return 0;
+}
+
 int run(const std::vector<std::string>& args) {
 #ifdef _WIN32
     _setmode(_fileno(stdout), _O_BINARY);
@@ -111,6 +170,13 @@ int run(const std::vector<std::string>& args) {
     if (args.size() == 1 && args[0] == "version") return version();
     if (args.size() >= 2 && args[0] == "dump") return dump(std::vector<std::string>(args.begin() + 1, args.end()));
     if (args.size() == 3 && args[0] == "debug" && args[1] == "yaml") return debug_yaml(args[2]);
+    if (args.size() == 2 && args[0] == "debug" && args[1] == "listeners") return debug_listeners();
+    if (args.size() >= 3 && args[0] == "debug" && args[1] == "identity") {
+        return debug_identity(std::vector<std::string>(args.begin() + 2, args.end()));
+    }
+    if (args.size() >= 3 && args[0] == "debug" && args[1] == "describe") {
+        return debug_describe(std::vector<std::string>(args.begin() + 2, args.end()));
+    }
     return usage();
 }
 

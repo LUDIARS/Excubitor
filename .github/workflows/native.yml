@@ -50,3 +50,7 @@ jobs:
         run: npm ci --include=dev
       - name: excubitorctl parity with the Node CLI
         run: node native/tests/parity/ctl-parity.mjs --native build-native/excubitorctl --skip-activation
+      - name: local-control server parity with the Node server (Unix socket)
+        run: node native/tests/parity/supervisor-ipc-parity.mjs --native build-native/excubitor-ipc-echo
+      - name: listener, identity and process description parity with Node
+        run: node native/tests/parity/process-parity.mjs --native build-native/ex-native

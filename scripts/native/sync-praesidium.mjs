@@ -44,12 +44,14 @@ const native = tracked.map((file) => {
   const exNative = file === 'native/src/tools/ex_native_main.cpp';
   const coreTest = coreTests.has(file);
   const core = exNative || coreTest || coreSources.has(file);
+  // Units that include SQLite's header (ex-native and the db/ wrapper) also need the SQLite package.
+  const sqlite = exNative || /#include\s*<sqlite3\.h>/.test(readFileSync(join(ROOT, file), 'utf8'));
   return {
     file,
     standard: 'c++20',
     includes: coreTest ? ['native/src', 'native/tests'] : ['native/src'],
     defines: core ? [...DEFINES, 'OPENSSL_SUPPRESS_DEPRECATED'] : DEFINES,
-    packages: exNative ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : CORE_PACKAGES,
+    packages: sqlite ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : CORE_PACKAGES,
   };
 });
 const text = `${JSON.stringify({ version: 1, native }, null, 2)}\n`;

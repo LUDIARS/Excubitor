@@ -88,6 +88,23 @@ if(WIN32)
 endif()
 excubitor_configure_target(excubitor_native_core)
 
+# Stage 3b: process identity, listeners and adoption primitives (src/process/ in Node).
+add_library(excubitor_native_process STATIC
+  src/process/identity.cpp
+  src/process/listeners.cpp
+  src/process/describe.cpp
+  src/process/port_rules.cpp
+  src/process/instances.cpp
+  src/process/registry.cpp
+  src/process/reconcile.cpp
+  src/db/sqlite.cpp)
+target_include_directories(excubitor_native_process PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_process PUBLIC excubitor_native_common excubitor_sqlite)
+if(WIN32)
+  target_link_libraries(excubitor_native_process PUBLIC iphlpapi ws2_32)
+endif()
+excubitor_configure_target(excubitor_native_process)
+
 # Stage 3: the supervisor. 3a = IPC server, request validation, operation dispatch, state file.
 add_library(excubitor_native_supervisor STATIC
   src/supervisor/request.cpp
@@ -107,7 +124,7 @@ target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
 excubitor_configure_target(excubitorctl)
 
 add_executable(ex-native src/tools/ex_native_main.cpp)
-target_link_libraries(ex-native PRIVATE excubitor_native_core excubitor_sqlite)
+target_link_libraries(ex-native PRIVATE excubitor_native_core excubitor_native_process excubitor_sqlite)
 excubitor_configure_target(ex-native)
 
 if(EXCUBITOR_NATIVE_TESTS)
@@ -121,7 +138,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   endfunction()
   # Stage-2 and stage-3 tests: they read native/tests/fixtures (written by scripts/native/make-crypto-fixtures.ts).
   function(excubitor_add_core_test name)
-    excubitor_add_test(${name} excubitor_native_core excubitor_native_supervisor)
+    excubitor_add_test(${name} excubitor_native_core excubitor_native_supervisor excubitor_native_process)
     target_include_directories(excubitor_native_test_${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_compile_definitions(excubitor_native_test_${name} PRIVATE
       EXCUBITOR_NATIVE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
@@ -138,6 +155,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(inject)
   excubitor_add_core_test(supervisor)
   excubitor_add_core_test(supervisor_ipc)
+  excubitor_add_core_test(process)
+  excubitor_add_core_test(reconcile)
   # supervisor-ipc-parity.mjs drives this against the Node LocalControlServer.
   add_executable(excubitor-ipc-echo tests/parity/ipc_echo_server.cpp)
   target_link_libraries(excubitor-ipc-echo PRIVATE excubitor_native_supervisor)

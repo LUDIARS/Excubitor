@@ -43,7 +43,7 @@ LUDIARS 全サービスの **死活監視 / ログ集約 / 設定編集 / エラ
 | `src/service-runner.ts` | local-control supervisor entrypoint |
 | `src/server.ts` | monitor/config/log backend entrypoint。`bootObservability()` + Hono serve |
 | `frontend/` | Monitor / Catalog / Errors の Web UI (Vite + React) |
-| `native/` | **C++ 移行** (計画 [`spec/plan/native-migration.md`](spec/plan/native-migration.md))。 CMake・C++20、 Lapilli native は `lib/lapilli` サブモジュールを使う。 段1の `excubitorctl` (Node 版と出力一致、 `native/tests/parity/ctl-parity.mjs`) 、段0・段2の `ex-native` (catalog・config.enc・Vault・子の環境変数を読む `dump catalog` / `dump env`、PC の実データで `native/tests/parity/common-parity.mjs` が一致)、段3a の監督役の IPC サーバー (`native/src/supervisor/`、`supervisor-ipc-parity.mjs` で Node のサーバーと一致)。 Node 版の正解は `scripts/native/dump.ts` (読むだけ)。 Node 側の移植済み部分を変えたら C++ 側か正解も同じ PR で直す。 [README](native/README.md) |
+| `native/` | **C++ 移行** (計画 [`spec/plan/native-migration.md`](spec/plan/native-migration.md))。 CMake・C++20、 Lapilli native は `lib/lapilli` サブモジュールを使う。 段1の `excubitorctl` (Node 版と出力一致、 `native/tests/parity/ctl-parity.mjs`) 、段0・段2の `ex-native` (catalog・config.enc・Vault・子の環境変数を読む `dump catalog` / `dump env`、PC の実データで `native/tests/parity/common-parity.mjs` が一致)、段3a の監督役の IPC サーバー (`native/src/supervisor/`、`supervisor-ipc-parity.mjs` で Node のサーバーと一致)、段3b のプロセスの見分けと引き取り (`native/src/process/`、`process-parity.mjs` で PC の実プロセスと一致)。 Node 版の正解は `scripts/native/dump.ts` (読むだけ)。 Node 側の移植済み部分を変えたら C++ 側か正解も同じ PR で直す。 [README](native/README.md) |
 
 ## 技術スタック
 

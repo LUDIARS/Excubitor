@@ -29,8 +29,8 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 | 小段 | 中身 |
 |---|---|
 | 3a | IPC サーバー (名前付きパイプ・Unix ソケット)、要求の検査 (zod と同じ文言)、操作の振り分け (operation_id の再送・同じ対象の直列化・stop / restart の prepare と commit)、`data/local-control-state.json`。サービスと本体の操作は差し込み口だけ |
-| 3b | プロセスの見分け (pid と起動時刻)、生きているサービスの引き取り (reconcile)、引き取ったプロセスの回収 |
-| 3c | サービスの起動・停止・再起動 (窓の無いコンソール・Job からの脱出・ポートの見張り・ビルド) と緊急操作 (kill-port・claude-port-fix) |
+| 3b | プロセスの見分け (pid と起動時刻)、待ち受けの一覧とプロセスの説明、生きているサービスの引き取り (reconcile: 記録の突合と宣言ポートでの引き取り、コンテナの転送・tailscale serve を除く)、引き取ったプロセスの台帳、service_instances の書き込み。`native/tests/parity/process-parity.mjs` で PC の実データと一致。引き取ったプロセスの回収 (reaper) は起動が要るので 3c へ |
+| 3c | 引き取ったプロセスの回収 (reaper)、サービスの起動・停止・再起動 (窓の無いコンソール・Job からの脱出・ポートの見張り・ビルド) と緊急操作 (kill-port・claude-port-fix) |
 | 3d | Excubitor 本体 (backend) の管理、再起動方針、健康監視、SQLite の表、catalog の監視。`excubitor-supervisor.exe` として組み上げ、PC で 24 時間常用 |
 
 ## 段2で後に回したもの
