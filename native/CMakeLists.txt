@@ -97,6 +97,8 @@ add_library(excubitor_native_process STATIC
   src/process/instances.cpp
   src/process/registry.cpp
   src/process/reconcile.cpp
+  src/process/terminate.cpp
+  src/process/stop.cpp
   src/db/sqlite.cpp)
 target_include_directories(excubitor_native_process PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(excubitor_native_process PUBLIC excubitor_native_common excubitor_sqlite)
@@ -105,18 +107,21 @@ if(WIN32)
 endif()
 excubitor_configure_target(excubitor_native_process)
 
-# Stage 3: the supervisor. 3a = IPC server, request validation, operation dispatch, state file.
+# Stage 3: the supervisor. 3a = IPC server, request validation, operation dispatch, state file;
+# 3c-1 = service status, stop and kill-port (service_executor, emergency).
 add_library(excubitor_native_supervisor STATIC
   src/supervisor/request.cpp
   src/supervisor/response.cpp
   src/supervisor/target_queue.cpp
   src/supervisor/state_store.cpp
   src/supervisor/dispatcher.cpp
+  src/supervisor/emergency.cpp
+  src/supervisor/service_executor.cpp
   src/supervisor/server.cpp
   src/supervisor/listener_windows.cpp
   src/supervisor/listener_posix.cpp)
 target_include_directories(excubitor_native_supervisor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_supervisor PUBLIC excubitor_native_common)
+target_link_libraries(excubitor_native_supervisor PUBLIC excubitor_native_common excubitor_native_process)
 excubitor_configure_target(excubitor_native_supervisor)
 
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
@@ -157,6 +162,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(supervisor_ipc)
   excubitor_add_core_test(process)
   excubitor_add_core_test(reconcile)
+  excubitor_add_core_test(service_control)
   # supervisor-ipc-parity.mjs drives this against the Node LocalControlServer.
   add_executable(excubitor-ipc-echo tests/parity/ipc_echo_server.cpp)
   target_link_libraries(excubitor-ipc-echo PRIVATE excubitor_native_supervisor)

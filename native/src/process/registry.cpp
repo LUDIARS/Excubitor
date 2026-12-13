@@ -38,6 +38,13 @@ std::optional<long long> ProcessRegistry::managed_pid(const std::string& code) c
 
 bool ProcessRegistry::is_adopted(const std::string& code) const { return is_managed(code); }
 
+std::optional<Identity> ProcessRegistry::adopted_identity(const std::string& code) const {
+    std::lock_guard lock(mutex_);
+    const auto found = adopted_.find(code);
+    if (found == adopted_.end()) return std::nullopt;
+    return found->second.identity;
+}
+
 std::vector<std::string> ProcessRegistry::adopted_codes() const {
     std::lock_guard lock(mutex_);
     std::vector<std::string> codes;
@@ -85,6 +92,12 @@ std::uint64_t ProcessRegistry::set_desired_locked(const std::string& code, Desir
     entry.state = state;
     entry.generation += 1;
     return entry.generation;
+}
+
+bool ProcessRegistry::mark_stopped(const std::string& code) {
+    std::lock_guard lock(mutex_);
+    set_desired_locked(code, DesiredState::stopped);
+    return false;
 }
 
 std::optional<ProcessRegistry::DesiredState> ProcessRegistry::desired(const std::string& code) const {

@@ -37,6 +37,8 @@ public:
     /** getManagedPid. */
     std::optional<long long> managed_pid(const std::string& code) const;
     bool is_adopted(const std::string& code) const;
+    /** The adopted pid and its recorded start time. */
+    std::optional<Identity> adopted_identity(const std::string& code) const;
     std::vector<std::string> adopted_codes() const;
     /** Drop an adoption (stop/kill in 3c); false when it was not adopted. */
     bool forget(const std::string& code);
@@ -52,6 +54,11 @@ public:
     /** updateDesiredState: returns the new generation. */
     std::uint64_t set_desired(const std::string& code, DesiredState state);
     std::optional<DesiredState> desired(const std::string& code) const;
+    /**
+     * markServiceStopped: the service is wanted stopped; true when a pending restart or start
+     * was cancelled by it. 3c-1 has neither (they come with spawning in 3c-2), so false.
+     */
+    bool mark_stopped(const std::string& code);
     std::uint64_t desired_generation(const std::string& code) const;
 
 private:
