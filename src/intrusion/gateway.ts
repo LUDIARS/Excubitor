@@ -6,6 +6,7 @@ import type { AccessEvidence } from './detection.js';
 import type { IntrusionMonitor } from './monitor.js';
 import { proxyHttp, proxyUpgrade } from './proxy.js';
 import { hasRequiredHeader } from './foreign-country-exemption.js';
+import { compileForeignCountrySources } from './foreign-country-sources.js';
 import { userAccessMetadata, type UserAccessMetadata } from './user-access-metadata.js';
 
 /** A separate loopback listener; it never mounts the management router. */
@@ -14,6 +15,8 @@ export async function startIntrusionGateway(config: IntrusionConfig, port: numbe
   recordUserAccess?: (event: AccessEvidence, metadata: UserAccessMetadata) => void): Promise<{ closeConnections(): void; close(): Promise<void> }> {
   const sockets = new Set<Socket>();
   const routes = new Map(config.routes.map(route => [route.routeKey ?? route.hostname, route]));
+  const sourceMatchers = new Map(config.routes.flatMap(route => route.foreignCountrySources
+    ? [[route, compileForeignCountrySources(route.foreignCountrySources)] as const] : []));
   const resolve = (request: IncomingMessage): { origin: string; evidence: AccessEvidence } | null => {
     // Host identity is exact. Absolute-form URLs and duplicate/ambiguous authority are rejected.
     const host = request.headers.host?.toLowerCase();
@@ -24,12 +27,15 @@ export async function startIntrusionGateway(config: IntrusionConfig, port: numbe
     if (!route || !raw.startsWith('/') || raw.startsWith('//') || raw.length > 8192) return null;
     const country = request.headers['cf-ipcountry'];
     const ip = request.headers['cf-connecting-ip'];
+    const clientIp = typeof ip === 'string' ? ip : '';
+    const sources = sourceMatchers.get(route);
     const evidence: AccessEvidence = { service: route.service, hostname: route.hostname,
-      clientIp: typeof ip === 'string' ? ip : '', country: typeof country === 'string' ? country : '',
+      clientIp, country: typeof country === 'string' ? country : '',
       path: raw.split('?')[0] ?? '/', method: request.method ?? 'GET', at: now(),
       requestId: randomUUID(), cfRay: userAccessMetadata(request.headers).cf_ray,
       ...(route.foreignCountryPaths ? { foreignCountryPaths: route.foreignCountryPaths,
-        foreignCountryHeaderPresent: hasRequiredHeader(route.foreignCountryRequiredHeaders, request.headers) } : {}) };
+        foreignCountryHeaderPresent: hasRequiredHeader(route.foreignCountryRequiredHeaders, request.headers) } : {}),
+      ...(sources ? { foreignSourcePaths: sources.paths, foreignSourceMatched: sources.matches(clientIp) } : {}) };
     recordUserAccess?.(evidence, userAccessMetadata(request.headers));
     if (!monitor.inspect(evidence)) return null;
     // Restore the reviewed origin Host; the internal selector must never reach the service.

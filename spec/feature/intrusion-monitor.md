@@ -85,6 +85,48 @@ restart. Example for the Concordia playtest relay (the Tunnel already forwards o
   "foreignCountryRequiredHeaders": ["x-excubitor-token", "authorization"] }
 ```
 
+## Route foreign-country source ranges {#SPEC-EX-INTRUSION-FOREIGN-SOURCES}
+
+User authorization: K.M., 2026-12-11 ("IP例外を入れて"): the Duet remote MCP
+(spec/feature/remote-mcp-duet.md) is called from Anthropic's cloud, outside JP. OAuth discovery
+(`/.well-known/*`) and the token exchange carry no credential header, so the header-keyed exemption
+above cannot cover them.
+
+A route may carry `foreignCountrySources`: `{ source, cidrs, paths }`.
+
+- `source` (required): URL of the provider's published address list, kept for review.
+- `cidrs`: 1-16 CIDRs, IPv4 `/16`-`/32` or IPv6 `/32`-`/128`. Broader ranges (including `0.0.0.0/0`,
+  `::/0`, `10.0.0.0/8`), bare addresses and malformed values are rejected by the schema.
+- `paths`: literal prefixes with the same schema and matching as `foreignCountryPaths` (`/` is rejected).
+
+The gateway compiles the ranges once per route (Node `net.BlockList`) and, per request, checks the
+`CF-Connecting-IP` address (trusted under the same loopback-behind-Tunnel model as `CF-IPCountry`;
+`X-Forwarded-For` is never used). Only when the address is inside a range **and** the decoded path is
+on a listed prefix are `foreign_country` and `unknown_country` skipped for that request. Tor (`T1`),
+invalid identity, exploit paths, request/authentication bursts, capacity limits and service request
+policy still apply; other paths on the route keep the allowed-country check. The evidence carries only
+a boolean `foreignSourceMatched` and the configured prefixes, and an exempt request is logged as
+`reason=foreign_country_exempt` like the header-keyed exemption. It is independent of
+`foreignCountryPaths`/`foreignCountryRequiredHeaders`; either may pass a request.
+
+Provider egress ranges are shared by all of the provider's customers, so they are not an identity:
+the origin service must still authenticate every request (the remote MCP requires an OAuth bearer on
+`/mcp` and client authentication on `/oauth/token`). Do not list a browser-facing path such as
+`/oauth/authorize`; the owner opens it from JP behind Cloudflare Access.
+
+Example for the remote MCP (Anthropic outbound IPv4, read from
+https://platform.claude.com/docs/en/api/ip-addresses on 2026-12-11, section "Outbound IP addresses";
+re-check that page before deploying and when Anthropic announces a change):
+
+```json
+{ "hostname": "<remote-mcp hostname>", "service": "excubitor-remote-mcp", "origin": "http://127.0.0.1:<catalog port>",
+  "foreignCountrySources": {
+    "source": "https://platform.claude.com/docs/en/api/ip-addresses",
+    "cidrs": ["160.79.104.0/21", "153.61.208.0/20"],
+    "paths": ["/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server",
+              "/oauth/token", "/oauth/revoke"] } }
+```
+
 ## Evidence and reporting
 
 Record access evidence in Vg JSONL with a structured `ctx.evt=security_access`.

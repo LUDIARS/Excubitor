@@ -56,11 +56,14 @@ Tunnel の public hostname ルート (ingress) を list / add / remove する経
    Internal 公開の残りの手順もブローカーが持つ (Castra の `cf:*` はこの API を呼ぶ)。
    ```
    GET  /api/v1/cf-access/policies   → { policies: [{ id, name, decision }] }   (再利用ポリシー)
-   POST /api/v1/cf-access/apps       { hostname, name, policy_id, service }
-   POST /api/v1/cf-access/apps/remove { hostname, service? }
+   POST /api/v1/cf-access/apps       { hostname, name, policy_id, service, path? }
+   POST /api/v1/cf-access/apps/remove { hostname, service?, path? }
    POST /api/v1/cf-tunnel/dns        { hostname, tunnel? }
    POST /api/v1/cf-tunnel/routes     { ..., require_access: true }
    ```
+   - apps の `path` (省略可): `/` で始まる literal のパス (例 `/oauth/authorize`)。付けるとアプリの domain は
+     `<hostname><path>` になり、そのパス配下だけを Access で守る (他のパスは守らない)。ワイルドカード・クエリ・
+     `.` / `..`・末尾 `/` は拒否。allowlist の判定は hostname で行い、既存アプリの照合は domain の完全一致。
    - apps: 同じ domain のアプリがあれば作らずに使う。無ければ self-hosted で作り、
      指定した **既存の再利用 Allow ポリシー** だけを付ける (ポリシーは作らない・Allow 以外は 400)。
      続けて組織の `auth_domain` とアプリの `aud` を検証し、サービスの runtime-config

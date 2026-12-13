@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { isPrivateHttpOrigin, isCloudfrontHttpsOrigin } from './origin.js';
 import { foreignCountryPathsSchema, foreignCountryRequiredHeadersSchema } from './foreign-country-exemption.js';
+import { foreignCountrySourcesSchema } from './foreign-country-sources.js';
 
 const hostname = z.string().regex(/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/);
 export const intrusionConfigSchema = z.object({
@@ -22,6 +23,8 @@ export const intrusionConfigSchema = z.object({
     foreignCountryPaths: foreignCountryPathsSchema.optional(),
     // At least one must be present (non-blank) for the exemption; values are never compared or logged.
     foreignCountryRequiredHeaders: foreignCountryRequiredHeadersSchema.optional(),
+    // Fixed provider egress ranges + literal path prefixes, both required (SPEC-EX-INTRUSION-FOREIGN-SOURCES).
+    foreignCountrySources: foreignCountrySourcesSchema.optional(),
     adoptExisting: z.object({ tunnelId: z.string().uuid(), sourceHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional(),
   }).strict()).min(1).max(200),
   tunnels: z.array(z.object({

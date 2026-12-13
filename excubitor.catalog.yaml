@@ -20,6 +20,29 @@ services:
       interval_sec: 30
       grace_period_sec: 30
 
+  # Duet (claude.ai のクラウド側) 向けのリモート MCP (OAuth)。 spec/feature/remote-mcp-duet.md。
+  # loopback にだけ bind し、 外からは cloudflared → Ex の public-ingress → ここ、 だけで届く。
+  # 管理ポート (17332) を tunnel に出さないために本体と別プロセスにしている。 既定で停止。
+  # 必要な Vault 変数: EXCUBITOR_REMOTE_MCP_CLIENT_SECRET。 設定は excubitor.config.yaml の remote_mcp:。
+  - code: excubitor-remote-mcp
+    name: Ex Remote MCP (Duet)
+    description: claude.ai の custom connector から Excubitor を操作するリモート MCP。OAuth で本人に限る。
+    project_code: Ex
+    component: backend
+    tier: personal
+    runtime: node
+    repo: LUDIARS/Excubitor
+    cwd: ${ARS_ROOT}/Excubitor
+    command: node dist/remote-mcp/main.js
+    port: 17337
+    autostart: false
+    restart_policy: on-failure
+    health:
+      type: http
+      url: http://127.0.0.1:17337/health
+      interval_sec: 30
+      grace_period_sec: 30
+
   # Excubitor 自身。 **観測専用**で、 lifecycle は持たせない。
   #
   # Excubitor は他サービスの監督者であって被監督者ではないので、 `command` も

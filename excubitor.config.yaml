@@ -155,3 +155,21 @@ ergo_watch:
   concordia_service: concordia
   # 日次要約を送る時 (ローカル時刻)。
   summary_hour: 9
+
+# remote_mcp:
+#   Duet (claude.ai のクラウド側) 向けのリモート MCP (catalog の excubitor-remote-mcp、spec/feature/remote-mcp-duet.md)。
+#   宣言しないと excubitor-remote-mcp は起動を拒否する (既定で停止)。client secret はここに書かず、
+#   Vault の EXCUBITOR_REMOTE_MCP_CLIENT_SECRET (32 文字以上) を excubitor-remote-mcp に紐付ける。
+#   public_base_url: https://<公開 hostname>          # 末尾の / なし。MCP の URL は <これ>/mcp
+#   client_id: <claude.ai の「自分の OAuth client」に入れる ID>
+#   redirect_uris: [https://claude.ai/api/mcp/auth_callback]
+#   # allowed_emails は書かない: 個人データなので Vault の EXCUBITOR_REMOTE_MCP_ALLOWED_EMAILS (カンマ区切り) から読む。
+#   # access (team_domain / audience) も書かない: ブローカーで Access アプリを作ると runtime-config から届く。
+#   allowed_services:                                  # 書いていないサービス・操作は拒否。excubitor* と cloudflared は常に拒否
+#     "*": [start, stop, restart]                      # "*" は個別に書いていない全サービスの既定
+#   spawn:                                             # Concordia の spawn テンプレート (provider はテンプレートが決める)
+#     templates: []
+#     projects: []
+#   access_token_ttl_sec: 600
+#   refresh_token_ttl_sec: 2592000
+#   rate_limits: { read: 60, control: 10, spawn: 3, oauth: 30 }

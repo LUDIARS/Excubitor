@@ -13,7 +13,23 @@ const TEAM_DOMAIN = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.cloudflareaccess\.
 const AUDIENCE = /^[a-f0-9]{64}$/i;
 const APP_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/;
 
-/** アプリの domain と hostname の一致 (パス無しの完全一致のみ)。 @implements SPEC-CF-TUNNEL-ROUTES */
+const ACCESS_PATH = /^(?:\/[A-Za-z0-9._~-]+)+$/;
+
+/**
+ * Access アプリの domain (hostname、または hostname + path)。path は "/" で始まる literal だけを受ける
+ * (ワイルドカード・クエリ・dot segment・末尾 "/" は不可)。 @implements SPEC-CF-TUNNEL-ROUTES
+ */
+export function accessAppDomain(hostname: string, path: string | undefined): string {
+  const host = hostname.trim().toLowerCase();
+  if (path === undefined || path === '') return host;
+  const trimmed = path.trim();
+  if (!ACCESS_PATH.test(trimmed) || trimmed.split('/').some((segment) => segment === '.' || segment === '..')) {
+    throw new RouteRejectedError(`Access の path "${trimmed}" は "/" で始まる literal のみ`);
+  }
+  return `${host}${trimmed}`;
+}
+
+/** アプリの domain と、hostname (または hostname + path) の完全一致。 @implements SPEC-CF-TUNNEL-ROUTES */
 export function findAppForHostname(apps: CfAccessApp[], hostname: string): CfAccessApp | null {
   const host = hostname.trim().toLowerCase();
   return apps.find((a) => a.domain.trim().toLowerCase() === host) ?? null;

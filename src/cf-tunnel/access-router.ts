@@ -1,10 +1,12 @@
 /**
  * CF ブローカーの Access アプリ / DNS API。トークンは cf-tunnel と同じく Excubitor 内だけ。
  *   GET  /api/v1/cf-access/policies   … 再利用ポリシー一覧 {id, name, decision}
- *   POST /api/v1/cf-access/apps       … {hostname, name, policy_id, service}
+ *   POST /api/v1/cf-access/apps       … {hostname, name, policy_id, service, path?}
+ *        path (例 /oauth/authorize) を付けると Access アプリの domain は <hostname><path> になり、
+ *        その path 配下だけを Access で守る (hostname の他のパスは守らない)。
  *        同じ domain のアプリがあれば再利用、無ければ self-hosted で作る。続けて team / AUD を
  *        サービスの runtime-config (cloudflareAccess) に書く。AUD は応答・ログに出さない。
- *   POST /api/v1/cf-access/apps/remove … {hostname, service?}
+ *   POST /api/v1/cf-access/apps/remove … {hostname, service?, path?}
  *        domain が完全一致する Access アプリだけを削除する。service があれば runtime-config から
  *        cloudflareAccess を外す (他のキーは保持)。ポリシー・DNS は消さない。
  *   POST /api/v1/cf-tunnel/dns        … {hostname, tunnel?}
@@ -18,6 +20,7 @@ import { Hono } from 'hono';
 import { createNamedLogger } from '../shared/logger.js';
 import { getServiceRuntimeConfig, saveServiceRuntimeConfig } from '../secrets/config-store.js';
 import {
+  accessAppDomain,
   accessIdentity,
   assertAppName,
   findAppForHostname,
@@ -64,6 +67,7 @@ export function buildCfAccessRouter(): Hono {
       name?: string;
       policy_id?: string;
       service?: string;
+      path?: string;
     } | null;
     if (!body?.hostname || !body?.name || !body?.policy_id || !body?.service) {
       return c.json({ error: 'bad_request', message: 'hostname / name / policy_id / service は必須' }, 400);
@@ -71,20 +75,21 @@ export function buildCfAccessRouter(): Hono {
     const hostname = body.hostname.trim().toLowerCase();
     try {
       assertAllowed(hostname);
+      const domain = accessAppDomain(hostname, body.path);
       const name = assertAppName(body.name);
       const access = new CloudflareAccessApi(await resolveCfCredentials());
-      let target = findAppForHostname(await access.listApps(), hostname);
+      let target = findAppForHostname(await access.listApps(), domain);
       const created = target === null;
       if (!target) {
         const policy = requireAllowPolicy(await access.listReusablePolicies(), body.policy_id);
-        target = await access.createSelfHostedApp({ name, domain: hostname, policyId: policy.id });
+        target = await access.createSelfHostedApp({ name, domain, policyId: policy.id });
       }
       const identity = accessIdentity(await access.authDomain(), target);
       const runtime = saveServiceRuntimeConfig(
         body.service,
         withCloudflareAccess(getServiceRuntimeConfig(body.service), identity),
       );
-      logger.info({ hostname, service: body.service, created }, 'cf-access app ready and runtime-config written');
+      logger.info({ domain, service: body.service, created }, 'cf-access app ready and runtime-config written');
       return c.json({
         ok: true,
         app: { id: target.id, name: target.name, domain: target.domain, created },
@@ -99,19 +104,20 @@ export function buildCfAccessRouter(): Hono {
   });
 
   app.post('/api/v1/cf-access/apps/remove', async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { hostname?: string; service?: string } | null;
+    const body = (await c.req.json().catch(() => null)) as { hostname?: string; service?: string; path?: string } | null;
     if (!body?.hostname) return c.json({ error: 'bad_request', message: 'hostname は必須' }, 400);
     const hostname = body.hostname.trim().toLowerCase();
     try {
       assertAllowed(hostname);
+      const domain = accessAppDomain(hostname, body.path);
       const access = new CloudflareAccessApi(await resolveCfCredentials());
-      const target = findAppForHostname(await access.listApps(), hostname);
-      if (!target) throw new RouteRejectedError(`"${hostname}" と domain が一致する Access アプリが無い`);
+      const target = findAppForHostname(await access.listApps(), domain);
+      if (!target) throw new RouteRejectedError(`"${domain}" と domain が一致する Access アプリが無い`);
       await access.deleteApp(target.id);
       const runtime = body.service
         ? saveServiceRuntimeConfig(body.service, withoutCloudflareAccess(getServiceRuntimeConfig(body.service)))
         : null;
-      logger.info({ hostname, service: body.service ?? null, appId: target.id }, 'cf-access app removed');
+      logger.info({ domain, service: body.service ?? null, appId: target.id }, 'cf-access app removed');
       return c.json({
         ok: true,
         removed: { id: target.id, name: target.name, domain: target.domain },

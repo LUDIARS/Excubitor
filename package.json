@@ -29,6 +29,8 @@
     "ergo:watch:job": "node dist/update/ergo-watch/cli.js --deliver --json",
     "release": "tsx src/release/cli.ts",
     "mcp": "tsx src/mcp/server.ts",
+    "remote-mcp": "node dist/remote-mcp/main.js",
+    "remote-mcp:ctl": "node dist/remote-mcp/ctl.js",
     "test": "vitest run --pool=forks",
     "smoke:runtime": "node scripts/runtime-smoke.mjs"
   },

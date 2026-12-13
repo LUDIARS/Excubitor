@@ -1,6 +1,7 @@
 import { isIP } from 'node:net';
 import type { IntrusionConfig } from './config.js';
 import { decodeRequestPath, isForeignCountryExempt } from './foreign-country-exemption.js';
+import { isForeignSourceExempt } from './foreign-country-sources.js';
 
 export interface AccessEvidence {
   service: string;
@@ -16,6 +17,10 @@ export interface AccessEvidence {
   foreignCountryPaths?: readonly string[];
   /** Gateway-computed presence of a route-required header; the header value itself is never carried. */
   foreignCountryHeaderPresent?: boolean;
+  /** Route-configured literal prefixes for the source-range exemption (SPEC-EX-INTRUSION-FOREIGN-SOURCES). */
+  foreignSourcePaths?: readonly string[];
+  /** Gateway-computed: the Cloudflare-reported client address is inside the route's source ranges. */
+  foreignSourceMatched?: boolean;
 }
 export type DetectionReason = 'foreign_country' | 'unknown_country' | 'invalid_identity' |
   'exploit_path' | 'request_burst' | 'authentication_burst' | 'capacity_exceeded' | 'evidence_failure';
@@ -31,8 +36,9 @@ export class IntrusionDetector {
   inspect(event: AccessEvidence, servicePolicy = false): DetectionReason | null {
     if (!isIP(event.clientIp)) return 'invalid_identity';
     const path = decodeRequestPath(event.path);
-    const exempt = path !== null && event.foreignCountryHeaderPresent === true &&
-      isForeignCountryExempt(event.foreignCountryPaths, path);
+    const exempt = path !== null && (
+      (event.foreignCountryHeaderPresent === true && isForeignCountryExempt(event.foreignCountryPaths, path)) ||
+      isForeignSourceExempt(event.foreignSourceMatched, event.foreignSourcePaths, path));
     if (!/^[A-Z]{2}$/.test(event.country) || event.country === 'XX') {
       if (event.country === 'T1') return 'foreign_country'; // Tor is never exempt.
       if (!exempt) return 'unknown_country';

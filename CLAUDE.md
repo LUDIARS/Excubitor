@@ -37,6 +37,7 @@ LUDIARS 全サービスの **死活監視 / ログ集約 / 設定編集 / エラ
 | `src/aws-compute/` | **AWS 計算ジョブ**。登録された EC2 / ECS Fargate 実行先を Vault の資格情報で起動・照会・停止する。SQLite 台帳、期限監視、実行先ごとの孤立資源棚卸しを持つ。ループバックの `/api/v1/aws-compute`、MCP、WebUI「AWS 計算」から操作する。 spec/feature/aws-compute.md |
 | `src/colab/` | Colab 拠点ランナー。登録済みプログラムの本人同席実行、SQLite 履歴、期限停止、Cr メッシュ経由の成果回収。 [仕様](spec/feature/colab-site-runner.md) |
 | `src/mcp/` | MCP サーバ (stdio, `npm run mcp`)。 稼働中 backend を叩きログ/死活/ポート/メモリCPU を公開 + 制御 (control/update/branch/federation) |
+| `src/remote-mcp/` | **Duet (claude.ai) 向けリモート MCP**。別プロセス (catalog `excubitor-remote-mcp`、既定で停止、loopback のみ)。OAuth の認可サーバ兼リソースサーバ (PKCE S256、事前登録 client 1 件、refresh rotation)、本人確認は `/oauth/authorize` の Cloudflare Access JWT + email 許可リスト。ツールは一覧・状態・起動・停止・再起動 (停止・再起動は確認 token の 2 段階)・Concordia の spawn。許可リストは `excubitor.config.yaml` の `remote_mcp:` (`"*"` で全サービス)。本人の email は Vault env、Access の team/AUD は runtime-config から読む。停止・全失効は `npm run remote-mcp:ctl`。公開手順と未実装は spec/feature/remote-mcp-duet.md §12–13 |
 | `src/auto_fix/` | error_task から Claude Code CLI を spawn して修正 PR まで |
 | `src/release/` | リリースマニフェスト (`releases/*.yaml`) から自己完結ランナブル配布物を焼く (build→assemble→launcher→archive)。 spec/release.md / `npm run release` |
 | `src/service-runner.ts` | local-control supervisor entrypoint |

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CfAccessApp } from './cloudflare-access-api.js';
 import {
+  accessAppDomain,
   accessIdentity,
   accessOriginRequest,
   assertAppName,
@@ -21,6 +22,23 @@ describe('findAppForHostname', () => {
     const apps = [app('br.example.com'), app('Kintai.Example.com')];
     expect(findAppForHostname(apps, 'kintai.example.com')?.domain).toBe('Kintai.Example.com');
     expect(findAppForHostname(apps, 'x.kintai.example.com')).toBeNull();
+  });
+});
+
+describe('accessAppDomain', () => {
+  it('path 無しは hostname、path 付きは hostname + path', () => {
+    expect(accessAppDomain('Ex-MCP.example.com', undefined)).toBe('ex-mcp.example.com');
+    expect(accessAppDomain('ex-mcp.example.com', '/oauth/authorize')).toBe('ex-mcp.example.com/oauth/authorize');
+  });
+  it('literal でない path は拒否する', () => {
+    for (const bad of ['oauth', '/', '/oauth/', '/a/*', '/a?b=1', '/a/../b', '/./a', '//a']) {
+      expect(() => accessAppDomain('h.example.com', bad)).toThrow(RouteRejectedError);
+    }
+  });
+  it('path 付き domain のアプリは同じ path でだけ見つかる', () => {
+    const apps = [{ id: '1', name: 'x', domain: 'h.example.com/oauth/authorize' }] as CfAccessApp[];
+    expect(findAppForHostname(apps, accessAppDomain('h.example.com', '/oauth/authorize'))?.id).toBe('1');
+    expect(findAppForHostname(apps, 'h.example.com')).toBeNull();
   });
 });
 
