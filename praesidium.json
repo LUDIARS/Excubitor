@@ -2,6 +2,160 @@
   "version": 1,
   "native": [
     {
+      "file": "native/src/catalog/catalog_schema.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/catalog/fragment_trust.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/catalog/fragments.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/catalog/loader.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/catalog/roots.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/catalog/yaml_js.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/catalog/zod.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
       "file": "native/src/common/env.cpp",
       "standard": "c++20",
       "includes": [
@@ -37,6 +191,94 @@
         "excubitor-lapilli-f4aa7d5",
         "excubitor-lorica-cab4f12",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/common/js_object.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/common/node_base64.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/common/node_path.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/dump/dump.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
       ]
     },
     {
@@ -268,6 +510,270 @@
       ]
     },
     {
+      "file": "native/src/process/git_head.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/process/inject.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/process/service_version.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/process/topology.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/secrets/cipher.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/secrets/config_paths.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/secrets/config_store.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/secrets/domain_root.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/secrets/encrypted_blob.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/secrets/key_store.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/secrets/master_key.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/secrets/service_agent_token.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
       "file": "native/src/tools/ex_native_main.cpp",
       "standard": "c++20",
       "includes": [
@@ -286,8 +792,8 @@
         "excubitor-lorica-cab4f12",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
-        "excubitor-sqlite-3-47-2",
-        "excubitor-yaml-cpp-0-8-0"
+        "excubitor-yaml-cpp-0-8-0",
+        "excubitor-sqlite-3-47-2"
       ]
     },
     {
@@ -307,6 +813,118 @@
         "excubitor-lapilli-f4aa7d5",
         "excubitor-lorica-cab4f12",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/vault/vault.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/vault/vault_doc.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/vault/vault_inject.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/tests/catalog_test.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/tests/common_test.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
       ]
     },
     {
@@ -367,6 +985,29 @@
       ]
     },
     {
+      "file": "native/tests/inject_test.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
       "file": "native/tests/protocol_test.cpp",
       "standard": "c++20",
       "includes": [
@@ -386,6 +1027,29 @@
       ]
     },
     {
+      "file": "native/tests/secrets_test.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
       "file": "native/tests/transport_test.cpp",
       "standard": "c++20",
       "includes": [
@@ -402,6 +1066,29 @@
         "excubitor-lapilli-f4aa7d5",
         "excubitor-lorica-cab4f12",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/tests/vault_test.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
       ]
     }
   ]

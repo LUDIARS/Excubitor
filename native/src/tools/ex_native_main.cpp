@@ -1,15 +1,32 @@
-// ex-native: the stage-0 placeholder for the shared C++ parts (stage 2 adds `dump catalog` and
-// `dump env <code>`). `ex-native version` proves that OpenSSL, SQLite and yaml-cpp are linked
-// and working by using each of them once.
-#include "lapilli/json.hpp"
+// ex-native: the shared C++ parts behind one command line (stage 2 of the native migration).
+//   ex-native version              OpenSSL, SQLite and yaml-cpp versions (each used once)
+//   ex-native dump catalog         {fragment_files, catalog} as scripts/native/dump.ts writes it
+//   ex-native dump env [code...]   each service's child env: names and value sha256, never values
+//   ex-native debug yaml <file>    the file as js-yaml's load() returns it (JSON)
+// Run from the Excubitor checkout whose data you want, as for the service. Output is JSON on
+// stdout ("\n" line ends); warnings go to stderr.
+#include "catalog/yaml_js.hpp"
+#include "common/env.hpp"
+#include "dump/dump.hpp"
+
+#include <lapilli/fs.hpp>
+#include <lapilli/json.hpp>
+#include <lapilli/text.hpp>
 
 #include <openssl/crypto.h>
 #include <sqlite3.h>
 #include <yaml-cpp/yaml.h>
 
 #include <cstdio>
+#include <exception>
+#include <filesystem>
 #include <string>
-#include <string_view>
+#include <vector>
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 namespace {
 
@@ -35,21 +52,86 @@ std::string yaml_probe() {
     return node["probe"]["ok"].as<bool>() ? "ok" : "unexpected";
 }
 
+void write_out(const std::string& text) { std::fwrite(text.data(), 1, text.size(), stdout); }
+
+void write_warnings(const std::vector<std::string>& warnings) {
+    for (const std::string& warning : warnings) {
+        const std::string line = "warning: " + warning + "\n";
+        std::fwrite(line.data(), 1, line.size(), stderr);
+    }
+}
+
 int usage() {
-    std::fputs("Usage: ex-native version\n", stderr);
+    std::fputs("Usage: ex-native version\n"
+                "       ex-native dump catalog\n"
+                "       ex-native dump env [code...]\n"
+                "       ex-native debug yaml <file>\n",
+                stderr);
     return 2;
+}
+
+int version() {
+    lapilli::Json report = lapilli::Json::object();
+    report["ex_native"] = "0.2.0";
+    report["openssl"] = OpenSSL_version(OPENSSL_VERSION);
+    report["sqlite"] = sqlite_probe();
+    report["yaml_cpp"] = yaml_probe();
+    write_out(lapilli::json::stringify(report) + "\n");
+    return 0;
+}
+
+int dump(const std::vector<std::string>& args) {
+    excubitor::dump::DumpContext context;
+    context.cwd = lapilli::fs::to_utf8(std::filesystem::current_path());
+    lapilli::Json document;
+    if (args[0] == "catalog" && args.size() == 1) {
+        document = excubitor::dump::dump_catalog(context);
+    } else if (args[0] == "env") {
+        document = excubitor::dump::dump_env(context, std::vector<std::string>(args.begin() + 1, args.end()));
+    } else {
+        return usage();
+    }
+    write_warnings(context.warnings);
+    write_out(lapilli::json::stringify(document, 2) + "\n");
+    return 0;
+}
+
+int debug_yaml(const std::string& file) {
+    const std::string text = lapilli::text::sanitize_utf8(lapilli::fs::read_file_or_throw(lapilli::fs::from_utf8(file), 64u << 20));
+    const auto value = excubitor::catalog::load_yaml(text);
+    write_out(value ? lapilli::json::stringify(*value) + "\n" : "undefined\n");
+    return 0;
+}
+
+int run(const std::vector<std::string>& args) {
+#ifdef _WIN32
+    _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stderr), _O_BINARY);
+#endif
+    if (args.size() == 1 && args[0] == "version") return version();
+    if (args.size() >= 2 && args[0] == "dump") return dump(std::vector<std::string>(args.begin() + 1, args.end()));
+    if (args.size() == 3 && args[0] == "debug" && args[1] == "yaml") return debug_yaml(args[2]);
+    return usage();
+}
+
+int run_guarded(const std::vector<std::string>& args) {
+    try {
+        return run(args);
+    } catch (const std::exception& error) {
+        const std::string line = std::string("ex-native: ") + error.what() + "\n";
+        std::fwrite(line.data(), 1, line.size(), stderr);
+        return 1;
+    }
 }
 
 } // namespace
 
-int main(int argc, char** argv) {
-    if (argc != 2 || std::string_view(argv[1]) != "version") return usage();
-    lapilli::Json report = lapilli::Json::object();
-    report["ex_native"] = "0.1.0";
-    report["openssl"] = OpenSSL_version(OPENSSL_VERSION);
-    report["sqlite"] = sqlite_probe();
-    report["yaml_cpp"] = yaml_probe();
-    const std::string line = lapilli::json::stringify(report) + "\n";
-    std::fwrite(line.data(), 1, line.size(), stdout);
-    return 0;
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+    std::vector<std::string> args;
+    for (int i = 1; i < argc; ++i) args.push_back(excubitor::env::narrow(argv[i]));
+    return run_guarded(args);
 }
+#else
+int main(int argc, char** argv) { return run_guarded(std::vector<std::string>(argv + 1, argv + argc)); }
+#endif

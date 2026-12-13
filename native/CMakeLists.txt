@@ -1,11 +1,12 @@
 # Excubitor native (C++): the C++ port of Excubitor's core, built beside the Node version.
 # Migration plan: spec/plan/native-migration.md. Stage 1 ships excubitorctl; ex-native is the
-# placeholder for the shared parts (catalog, env, secrets) of stage 2.
+# shared parts (catalog, env, secrets) of stage 2.
 #
 # Targets:
 #   excubitor_native_common   endpoint / protocol / client / activation / excubitorctl logic (static)
 #   excubitorctl              the local-control CLI (same arguments, output and exit codes as the Node CLI)
-#   ex-native                 stage-0 tool: proves the OpenSSL, SQLite and YAML builds (`ex-native version`)
+#   excubitor_native_core     catalog / config.enc / Vault / child env (stage 2, read side)
+#   ex-native                 `version`, `dump catalog`, `dump env`, `debug yaml`
 #   excubitor_native_test_*   unit tests (ctest)
 cmake_minimum_required(VERSION 3.24)
 project(ExcubitorNative VERSION 0.1.0 LANGUAGES C CXX)
@@ -52,12 +53,47 @@ target_include_directories(excubitor_native_common PUBLIC "${CMAKE_CURRENT_SOURC
 target_link_libraries(excubitor_native_common PUBLIC Lapilli::core Lapilli::crypto)
 excubitor_configure_target(excubitor_native_common)
 
+# Stage 2: catalog, config.enc, Vault, child environment (read side; nothing here writes them).
+add_library(excubitor_native_core STATIC
+  src/common/js_object.cpp
+  src/common/node_base64.cpp
+  src/common/node_path.cpp
+  src/secrets/cipher.cpp
+  src/secrets/key_store.cpp
+  src/secrets/config_paths.cpp
+  src/secrets/master_key.cpp
+  src/secrets/encrypted_blob.cpp
+  src/secrets/config_store.cpp
+  src/secrets/domain_root.cpp
+  src/secrets/service_agent_token.cpp
+  src/vault/vault_doc.cpp
+  src/vault/vault.cpp
+  src/vault/vault_inject.cpp
+  src/catalog/yaml_js.cpp
+  src/catalog/zod.cpp
+  src/catalog/catalog_schema.cpp
+  src/catalog/roots.cpp
+  src/catalog/fragment_trust.cpp
+  src/catalog/fragments.cpp
+  src/catalog/loader.cpp
+  src/process/topology.cpp
+  src/process/git_head.cpp
+  src/process/service_version.cpp
+  src/process/inject.cpp
+  src/dump/dump.cpp)
+target_include_directories(excubitor_native_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_core PUBLIC excubitor_native_common yaml-cpp::yaml-cpp OpenSSL::Crypto)
+if(WIN32)
+  target_link_libraries(excubitor_native_core PUBLIC crypt32)
+endif()
+excubitor_configure_target(excubitor_native_core)
+
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
 target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
 excubitor_configure_target(excubitorctl)
 
 add_executable(ex-native src/tools/ex_native_main.cpp)
-target_link_libraries(ex-native PRIVATE excubitor_native_common excubitor_sqlite yaml-cpp::yaml-cpp OpenSSL::Crypto)
+target_link_libraries(ex-native PRIVATE excubitor_native_core excubitor_sqlite)
 excubitor_configure_target(ex-native)
 
 if(EXCUBITOR_NATIVE_TESTS)
@@ -69,11 +105,23 @@ if(EXCUBITOR_NATIVE_TESTS)
     add_test(NAME excubitor.native.${name} COMMAND excubitor_native_test_${name})
     set_tests_properties(excubitor.native.${name} PROPERTIES TIMEOUT 120)
   endfunction()
+  # Stage-2 tests: they read native/tests/fixtures (written by scripts/native/make-crypto-fixtures.ts).
+  function(excubitor_add_core_test name)
+    excubitor_add_test(${name} excubitor_native_core)
+    target_include_directories(excubitor_native_test_${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_compile_definitions(excubitor_native_test_${name} PRIVATE
+      EXCUBITOR_NATIVE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  endfunction()
   excubitor_add_test(endpoint)
   excubitor_add_test(framer)
   excubitor_add_test(protocol)
   excubitor_add_test(ctl)
   excubitor_add_test(transport)
+  excubitor_add_core_test(common)
+  excubitor_add_core_test(secrets)
+  excubitor_add_core_test(vault)
+  excubitor_add_core_test(catalog)
+  excubitor_add_core_test(inject)
   add_test(NAME excubitor.native.ex_native_version COMMAND ex-native version)
   set_tests_properties(excubitor.native.ex_native_version PROPERTIES
     PASS_REGULAR_EXPRESSION "\"sqlite\":\"3\\.47\\.2\".*\"yaml_cpp\":\"ok\"")
