@@ -1,0 +1,51 @@
+# Dependencies of Excubitor native. Every download is pinned by commit or by SHA-256.
+#   - Lapilli native: the lib/lapilli submodule (the same commit the Node side pins), crypto on,
+#     net / one_shot off until a stage needs them. It brings Lorica, nlohmann_json and OpenSSL.
+#   - OpenSSL 3 or later (DEV-DT-123 has 4.1.1). OPENSSL_SUPPRESS_DEPRECATED keeps OpenSSL 4's
+#     deprecation warnings out of /W4 builds.
+#   - SQLite amalgamation 3.47.2 (stage 2: the excubitor.sqlite tables).
+#   - yaml-cpp 0.8.0 (stage 2: excubitor.catalog.yaml and excubitor.config.yaml).
+# FETCHCONTENT_SOURCE_DIR_<NAME> points a declaration at a local copy, as FetchContent allows.
+include_guard(GLOBAL)
+include(FetchContent)
+
+set(EXCUBITOR_LAPILLI_DIR "${CMAKE_CURRENT_LIST_DIR}/../../lib/lapilli/native" CACHE PATH
+    "Lapilli native sources (default: the lib/lapilli submodule)")
+if(NOT EXISTS "${EXCUBITOR_LAPILLI_DIR}/CMakeLists.txt")
+  message(FATAL_ERROR "Excubitor native: ${EXCUBITOR_LAPILLI_DIR} is missing; run `git submodule update --init lib/lapilli`")
+endif()
+# Found here (top-level scope) so Lapilli reuses the targets and ex-native can link them too.
+find_package(Threads REQUIRED)
+find_package(OpenSSL 3 REQUIRED)
+set_property(TARGET OpenSSL::Crypto APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS OPENSSL_SUPPRESS_DEPRECATED)
+set(LAPILLI_NATIVE_CRYPTO ON CACHE BOOL "" FORCE)
+set(LAPILLI_NATIVE_ONE_SHOT OFF CACHE BOOL "" FORCE)
+set(LAPILLI_NATIVE_NET OFF CACHE BOOL "" FORCE)
+set(LAPILLI_NATIVE_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory("${EXCUBITOR_LAPILLI_DIR}" "${CMAKE_BINARY_DIR}/_deps/lapilli-build")
+
+# --- SQLite ------------------------------------------------------------------------------------
+FetchContent_Declare(excubitor_sqlite
+  URL https://www.sqlite.org/2024/sqlite-amalgamation-3470200.zip
+  URL_HASH SHA256=aa73d8748095808471deaa8e6f34aa700e37f2f787f4425744f53fdd15a89c40)
+FetchContent_MakeAvailable(excubitor_sqlite)
+add_library(excubitor_sqlite STATIC "${excubitor_sqlite_SOURCE_DIR}/sqlite3.c")
+target_include_directories(excubitor_sqlite SYSTEM PUBLIC "${excubitor_sqlite_SOURCE_DIR}")
+target_compile_definitions(excubitor_sqlite PRIVATE SQLITE_DQS=0 SQLITE_THREADSAFE=1 SQLITE_OMIT_LOAD_EXTENSION)
+if(NOT WIN32)
+  target_link_libraries(excubitor_sqlite PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+endif()
+
+# --- yaml-cpp ----------------------------------------------------------------------------------
+set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(YAML_CPP_BUILD_CONTRIB OFF CACHE BOOL "" FORCE)
+set(YAML_CPP_INSTALL OFF CACHE BOOL "" FORCE)
+set(YAML_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+# yaml-cpp 0.8.0 declares cmake_minimum_required(3.4); CMake 4 needs the policy floor raised.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+FetchContent_Declare(yaml_cpp
+  URL https://github.com/jbeder/yaml-cpp/archive/refs/tags/0.8.0.tar.gz
+  URL_HASH SHA256=fbe74bbdcee21d656715688706da3c8becfd946d92cd44705cc6098bb23b3a16)
+FetchContent_MakeAvailable(yaml_cpp)
+unset(CMAKE_POLICY_VERSION_MINIMUM)

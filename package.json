@@ -32,7 +32,12 @@
     "remote-mcp": "node dist/remote-mcp/main.js",
     "remote-mcp:ctl": "node dist/remote-mcp/ctl.js",
     "test": "vitest run --pool=forks",
-    "smoke:runtime": "node scripts/runtime-smoke.mjs"
+    "smoke:runtime": "node scripts/runtime-smoke.mjs",
+    "native:configure": "cmake -S native -B build-native",
+    "native:build": "cmake --build build-native --config Release --parallel 3",
+    "native:test": "ctest --test-dir build-native -C Release --output-on-failure",
+    "native:dump": "tsx scripts/native/dump.ts",
+    "native:crypto-fixtures": "tsx scripts/native/make-crypto-fixtures.ts"
   },
   "dependencies": {
     "@duckdb/node-api": "^1.5.4-r.1",

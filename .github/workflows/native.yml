@@ -1,0 +1,44 @@
+# Excubitor native (C++, native/): build and tests on Windows (MSVC) and Linux.
+# Separate from harness.yml, which is distributed from AIFormat and must not be edited here.
+name: native
+
+on:
+  push:
+    branches: [main]
+    paths: ['native/**', 'src/local-control/**', 'lib/lapilli', '.github/workflows/native.yml']
+  pull_request:
+    paths: ['native/**', 'src/local-control/**', 'lib/lapilli', '.github/workflows/native.yml']
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: OpenSSL (developer build)
+        shell: pwsh
+        run: |
+          choco install openssl --no-progress -y
+          "OPENSSL_ROOT_DIR=C:\Program Files\OpenSSL-Win64" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Configure
+        run: cmake -S native -B build-native -A x64
+      - name: Build
+        run: cmake --build build-native --config Release --parallel 3
+      - name: Test
+        run: ctest --test-dir build-native -C Release --output-on-failure
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev ninja-build
+      - name: Configure
+        run: cmake -S native -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build-native --parallel 3
+      - name: Test
+        run: ctest --test-dir build-native --output-on-failure

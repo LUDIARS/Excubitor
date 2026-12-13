@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "entries": {
+    "API_TOKEN": {
+      "sealed": {
+        "iv": "C7+ssc2EAbWDeArY",
+        "tag": "Lp+8+Rn+plcQIVOJZceq/w==",
+        "ct": "wBYO9KkoBg=="
+      },
+      "updated_at": 1765584000000,
+      "visibility": "shared"
+    },
+    "EMPTY_VALUE": {
+      "sealed": {
+        "iv": "5l1M2xrIYURUkIP4",
+        "tag": "s76Pg7zMhBz05QFyrvRUyQ==",
+        "ct": ""
+      },
+      "updated_at": 1765584000000,
+      "visibility": "secret"
+    },
+    "MULTI_LINE": {
+      "sealed": {
+        "iv": "UtZPUict0xRFaher",
+        "tag": "P+iR2mg/WfH8umAORBYxHw==",
+        "ct": "BJDemMQVJNO0uTNdHw=="
+      },
+      "updated_at": 1765584000000,
+      "visibility": "secret"
+    },
+    "UNICODE_VALUE": {
+      "sealed": {
+        "iv": "TpN10rQWUPVPezOU",
+        "tag": "K0mAR/SLS68+QTpTkTPm+g==",
+        "ct": "OAIqZz86UKX8OorHqa3DqiN0"
+      },
+      "updated_at": 1765584000000,
+      "visibility": "secret"
+    }
+  },
+  "bindings": {
+    "demo": [
+      "API_TOKEN",
+      "MULTI_LINE",
+      "UNICODE_VALUE"
+    ],
+    "other": [
+      "EMPTY_VALUE",
+      "MISSING_NAME"
+    ]
+  },
+  "overrides": {},
+  "source_peer_id": null,
+  "cache": {}
+}

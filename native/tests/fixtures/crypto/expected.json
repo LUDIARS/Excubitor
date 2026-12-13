@@ -1,0 +1,53 @@
+{
+  "master_secret": "excubitor-native-fixture-master-secret ✓",
+  "dek_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "config": {
+    "service_runtime_config": {
+      "demo": {
+        "url": "http://127.0.0.1:4000",
+        "nested": {
+          "list": [
+            1,
+            2.5,
+            null,
+            true
+          ]
+        }
+      }
+    },
+    "domain_root": ".example.test",
+    "unicode": "こんにちは \"quoted\" \\ back\nslash"
+  },
+  "vault_values": {
+    "API_TOKEN": "tok-123",
+    "EMPTY_VALUE": "",
+    "MULTI_LINE": "line1\nline2\r\n",
+    "UNICODE_VALUE": "日本語 ✓ 😀"
+  },
+  "vault_env": {
+    "demo": {
+      "env": {
+        "API_TOKEN": "tok-123",
+        "MULTI_LINE": "line1\nline2\r\n",
+        "UNICODE_VALUE": "日本語 ✓ 😀"
+      },
+      "missing": []
+    },
+    "other": {
+      "env": {
+        "EMPTY_VALUE": ""
+      },
+      "missing": [
+        "MISSING_NAME"
+      ]
+    }
+  },
+  "project_values": {
+    "PROJECT_ONLY": "project-secret"
+  },
+  "service_agent_tokens": {
+    "demo": "exsa1.demo.JVHM6WITmKTpCkWX083OBcxkNxk4FCOF7NHg2dgEdvY",
+    "concordia": "exsa1.concordia.SP8OunE23ojmHbvuyzXlb95CKLeHiuzPx2aeljBcir8",
+    "pg-local": "exsa1.pg-local.eXj9Gz2zcv1EsI5RzF6UCgP2clCIQMDhW0aM7YsYO6s"
+  }
+}

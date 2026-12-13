@@ -1,0 +1,14 @@
+{
+  "project_id": "demo-project",
+  "entries": {
+    "PROJECT_ONLY": {
+      "sealed": {
+        "iv": "ZQCcqOKeh6lTWxcZ",
+        "tag": "hF8exPHZtiUqXe3cwI9YfA==",
+        "ct": "pn/pKMjBqo/NVaYjk18="
+      },
+      "updated_at": 1765584000000,
+      "visibility": "secret"
+    }
+  }
+}
