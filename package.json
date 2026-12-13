@@ -37,7 +37,8 @@
     "native:build": "cmake --build build-native --config Release --parallel 3",
     "native:test": "ctest --test-dir build-native -C Release --output-on-failure",
     "native:dump": "tsx scripts/native/dump.ts",
-    "native:crypto-fixtures": "tsx scripts/native/make-crypto-fixtures.ts"
+    "native:crypto-fixtures": "tsx scripts/native/make-crypto-fixtures.ts",
+    "native:ctl-parity": "node native/tests/parity/ctl-parity.mjs"
   },
   "dependencies": {
     "@duckdb/node-api": "^1.5.4-r.1",

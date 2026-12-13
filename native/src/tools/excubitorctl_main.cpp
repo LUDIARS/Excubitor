@@ -1,0 +1,46 @@
+// excubitorctl: the C++ build of the local-control CLI (see local_control/ctl.hpp).
+#include "local_control/ctl.hpp"
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#ifdef _WIN32
+#include "common/env.hpp"
+
+#include <fcntl.h>
+#include <io.h>
+#endif
+
+namespace {
+
+void write_all(std::FILE* stream, const std::string& text) {
+    if (text.empty()) return;
+    std::fwrite(text.data(), 1, text.size(), stream);
+    std::fflush(stream);
+}
+
+int run(const std::vector<std::string>& args) {
+#ifdef _WIN32
+    // Node writes "\n" and UTF-8 bytes as they are: no CRLF translation.
+    _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stderr), _O_BINARY);
+#endif
+    const auto result =
+        excubitor::local_control::run_excubitorctl(args, excubitor::local_control::default_ctl_dependencies());
+    write_all(stdout, result.out);
+    write_all(stderr, result.err);
+    return result.exit_code;
+}
+
+} // namespace
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+    std::vector<std::string> args;
+    for (int i = 1; i < argc; ++i) args.push_back(excubitor::env::narrow(argv[i]));
+    return run(args);
+}
+#else
+int main(int argc, char** argv) { return run(std::vector<std::string>(argv + 1, argv + argc)); }
+#endif

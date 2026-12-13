@@ -18,7 +18,7 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 | 段 | 中身 | 完了条件 | 状態 |
 |---|---|---|---|
 | 0 土台と物差し | `native/` (CMake・C++20・Lapilli・OpenSSL・SQLite・yaml-cpp)、`ex-native`、CI (`.github/workflows/native.yml`)、ダンプ用スクリプト `scripts/native/dump.ts`、暗号化ファイルの見本 `native/tests/fixtures/crypto/` | 空の exe が Windows と Linux でビルドでき、ダンプ一式が PC で取れている | Windows は MELPOT PC で確認。Linux は CI で確認する。ダンプは 2026-12-13 に取得 (93 サービス、catalog 34 ファイル、環境変数 92 件 + 失敗 1 件、IPC と HTTP は全件) |
-| 1 excubitorctl | `native/src/local_control/` と `excubitorctl` | 全コマンドで Node 版と出力が一致 (operation_id を除く) | 未着手 |
+| 1 excubitorctl | `native/src/local_control/` と `excubitorctl` | 全コマンドで Node 版と出力が一致 (operation_id を除く) | `native/tests/parity/ctl-parity.mjs` の 61 件が一致。稼働中の監督役への `status` も一致 |
 | 2 共通部品 | catalog・excubitor.config.yaml・SQLite の表・config.enc・vault.json・DPAPI・`exsa1` トークン・子の環境変数。`ex-native dump catalog` / `dump env <code>` | PC 上の全 catalog で正規化 JSON が一致、全サービスの環境変数の名前と値のハッシュが一致、今の config.enc と vault を読める | 未着手 |
 | 3 監督役 | `excubitor-supervisor.exe` (IPC サーバー、起動・引き取り・再起動方針・健康監視) | 黒箱テスト、監督役だけを落としても子は再起動ゼロで引き取る、PC で 24 時間常用 | 未着手 |
 | 4 本体の前段 | 17332 を C++ が受け、移していないルートは Node 本体へ転送 | 群ごとにダンプと応答が一致し、実運用で 1 週間エラーがない | 未着手 |
@@ -26,6 +26,6 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 
 ## 運用の決まり
 
-- 動いている Excubitor の停止・差し替え (タスクの起動先の付け替えなど) は利用者の指示があるまで行わない。段1の `excubitorctl` ができても、呼び出し側 (start-excubitor.bat・手順書) の付け替えは別の判断とする。
+- 動いている Excubitor の停止・差し替え (タスクの起動先の付け替えなど) は利用者の指示があるまで行わない。段1の `excubitorctl` も、呼び出し側 (start-excubitor.bat・手順書) の付け替えは別の判断とする。
 - C++ に移した部分の Node 側を変えるときは、同じ PR で C++ 側か突き合わせの正解も直す。
 - ダンプは機械ごとの情報なので `data/` (git 管理外) に置き、リポには入れない。

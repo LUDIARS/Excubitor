@@ -1,4 +1,5 @@
-# Excubitor native (C++, native/): build and tests on Windows (MSVC) and Linux.
+# Excubitor native (C++, native/): build and unit tests on Windows (MSVC) and Linux, plus the
+# excubitorctl parity check against the Node CLI on Linux (Unix-socket path).
 # Separate from harness.yml, which is distributed from AIFormat and must not be edited here.
 name: native
 
@@ -42,3 +43,10 @@ jobs:
         run: cmake --build build-native --parallel 3
       - name: Test
         run: ctest --test-dir build-native --output-on-failure
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Node dependencies
+        run: npm ci --include=dev
+      - name: excubitorctl parity with the Node CLI
+        run: node native/tests/parity/ctl-parity.mjs --native build-native/excubitorctl --skip-activation
