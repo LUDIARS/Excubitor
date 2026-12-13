@@ -7,6 +7,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 |---|---|---|
 | `excubitorctl` | 段1 | local-control CLI。引数・出力 (`--json` を含む)・終了コード 0/1/2・監督役不在時の OS への起動要求が Node 版と同じ |
 | `ex-native` | 段0・段2 | `version` (OpenSSL・SQLite・yaml-cpp の動作確認)、`dump catalog` (catalog の正規化 JSON)、`dump env [code...]` (子の環境変数、値は sha256)、`debug yaml <file>` (js-yaml と同じ解釈の JSON)。出力は `scripts/native/dump.ts` と同じ形 |
+| `excubitor_native_supervisor` | 段3a | 監督役の IPC サーバー (`server` / `listener_*`)、要求の検査 (`request`、zod と同じ文言)、振り分け (`dispatcher`)、`data/local-control-state.json` (`state_store`)。サービスと本体の操作は `Host` で差し込む (3b 以降) |
 | `excubitor_native_core` | 段2 | catalog (js-yaml 4.3.2・zod 3.25 の再現)、config.enc・master 鍵・DPAPI、Vault、topology・版・子の環境変数の組み立て。読むだけで書かない |
 
 ## 依存
@@ -41,6 +42,9 @@ node <このリポ>/node_modules/tsx/dist/cli.mjs <このリポ>/scripts/native/
 cd <動いている Excubitor のチェックアウト>
 node <このリポ>/native/tests/parity/common-parity.mjs --native <このリポ>/build-native/Release/ex-native.exe
 
+# 段3a: C++ の IPC サーバーと Node の LocalControlServer に同じ生の入力を送り、応答を比べる
+npm run native:supervisor-ipc-parity -- --native build-native/Release/excubitor-ipc-echo.exe
+
 # 復号テスト用の暗号化ファイル (固定のテスト鍵) を作り直す
 npm run native:crypto-fixtures
 ```
@@ -57,4 +61,7 @@ npm run native:crypto-fixtures
 - POSIX のソケットの置き場は末尾の `/` だけを整える (Node の `path.join` は `..` なども正規化する)。
 - `ex-native dump env` は取得元ピアのある Vault を読まない (Node 版はピアから取り、控えを書く)。
 - js-yaml の例外文と行・桁の表示は yaml-cpp のもの (壊れたファイルを issues に載せる点は同じ)。
+- 監督役の名前付きパイプはリモートからの接続を拒む (`PIPE_REJECT_REMOTE_CLIENTS`。Node は付けない)。
+- 大きすぎる行 (FRAME_TOO_LARGE) の後、C++ は接続を閉じる。Windows の Node は `socket.end()` がパイプでは EOF にならず開いたまま (応答の行は同じ)。
+- 状態ファイルが壊れているときのエラー文 (Node は zod の文、C++ は自前の文)。どちらも監督役は起動しない。
 - Windows で接続に失敗したときのエラー名は主な Win32 エラーだけを libuv と同じ名前にし、残りは `UNKNOWN`。

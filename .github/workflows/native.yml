@@ -1,5 +1,5 @@
 # Excubitor native (C++, native/): build and unit tests on Windows (MSVC) and Linux, plus the
-# excubitorctl parity check against the Node CLI on Linux (Unix-socket path).
+# excubitorctl and local-control server parity checks against Node on Linux (Unix-socket path).
 # Separate from harness.yml, which is distributed from AIFormat and must not be edited here.
 name: native
 

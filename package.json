@@ -39,7 +39,8 @@
     "native:dump": "tsx scripts/native/dump.ts",
     "native:crypto-fixtures": "tsx scripts/native/make-crypto-fixtures.ts",
     "native:ctl-parity": "node native/tests/parity/ctl-parity.mjs",
-    "native:common-parity": "node native/tests/parity/common-parity.mjs"
+    "native:common-parity": "node native/tests/parity/common-parity.mjs",
+    "native:supervisor-ipc-parity": "node native/tests/parity/supervisor-ipc-parity.mjs"
   },
   "dependencies": {
     "@duckdb/node-api": "^1.5.4-r.1",

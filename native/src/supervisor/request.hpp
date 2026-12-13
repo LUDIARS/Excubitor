@@ -1,0 +1,43 @@
+// The supervisor's side of local-control IPC v1 (src/local-control/protocol.ts and server.ts):
+// a received request is checked like LocalControlRequestSchema.safeParse, and a refusal carries
+// zod's first issue message, so the Node and C++ supervisors answer bad requests with the same
+// INVALID_REQUEST text.
+#pragma once
+
+#include "lapilli/json.hpp"
+
+#include <optional>
+#include <string>
+#include <variant>
+
+namespace excubitor::supervisor {
+
+using lapilli::Json;
+
+inline constexpr int kProtocolVersion = 1;
+
+/** A request that passed LocalControlRequestSchema (dispatch defaults to "execute"). */
+struct Request {
+    std::string operation_id;
+    /** "service" or "excubitor". */
+    std::string target_kind;
+    /** The service code; empty for the excubitor target. */
+    std::string code;
+    std::string action;
+    std::string actor;
+    std::string dispatch = "execute";
+    /** parameters as received (kill-port / claude-port-fix only), or null. */
+    Json parameters;
+
+    [[nodiscard]] bool is_service() const { return target_kind == "service"; }
+    /** targetKey(): "service:<code>" or "excubitor". */
+    [[nodiscard]] std::string target_key() const;
+};
+
+/** The request, or zod's first issue message. */
+std::variant<Request, std::string> parse_request(const Json& value);
+
+/** server.ts readOperationId: a non-empty string operation_id, else "invalid". */
+std::string read_operation_id(const Json& value);
+
+} // namespace excubitor::supervisor
