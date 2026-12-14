@@ -363,7 +363,9 @@ export function applyMigrations(db: Database.Database): void {
       CREATE TABLE IF NOT EXISTS daily_manual_updates (id TEXT PRIMARY KEY);`);
     for (const c of ADD_COLUMNS) ensureColumn(db, c.table, c.column, c.ddl);
   });
-  tx();
+  // 監督役 (C++) も同じ DB に書く。遅延トランザクションだと読み取りから書き込みへの
+  // 切り替えで busy timeout を待たずに SQLITE_BUSY になるため、最初に書き込みロックを取る。
+  tx.immediate();
 }
 
 
