@@ -62,6 +62,9 @@ public:
 
     [[nodiscard]] bool closing() const;
 
+    /** The per-target queue (the adopted-process reaper queues its recoveries here too). */
+    TargetQueue& operations() { return operations_; }
+
 private:
     struct Inflight {
         std::string target_key;

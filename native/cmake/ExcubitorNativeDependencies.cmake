@@ -1,6 +1,6 @@
 # Dependencies of Excubitor native. Every download is pinned by commit or by SHA-256.
 #   - Lapilli native: the lib/lapilli submodule (the same commit the Node side pins), crypto on,
-#     net / one_shot off until a stage needs them. It brings Lorica, nlohmann_json and OpenSSL.
+#     net on since stage 3d-2b (the supervisor's HTTPS to Cernere; it fetches the pinned Boost 1.87 headers), one_shot off. It brings Lorica, nlohmann_json and OpenSSL.
 #   - OpenSSL 3 or later (DEV-DT-123 has 4.1.1). OPENSSL_SUPPRESS_DEPRECATED keeps OpenSSL 4's
 #     deprecation warnings out of /W4 builds.
 #   - SQLite amalgamation 3.47.2 (stage 2: the excubitor.sqlite tables).
@@ -20,7 +20,7 @@ find_package(OpenSSL 3 REQUIRED)
 set_property(TARGET OpenSSL::Crypto APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS OPENSSL_SUPPRESS_DEPRECATED)
 set(LAPILLI_NATIVE_CRYPTO ON CACHE BOOL "" FORCE)
 set(LAPILLI_NATIVE_ONE_SHOT OFF CACHE BOOL "" FORCE)
-set(LAPILLI_NATIVE_NET OFF CACHE BOOL "" FORCE)
+set(LAPILLI_NATIVE_NET ON CACHE BOOL "" FORCE)
 set(LAPILLI_NATIVE_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${EXCUBITOR_LAPILLI_DIR}" "${CMAKE_BINARY_DIR}/_deps/lapilli-build")
 

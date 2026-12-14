@@ -7,6 +7,7 @@
 #   excubitorctl              the local-control CLI (same arguments, output and exit codes as the Node CLI)
 #   excubitor_native_core     catalog / config.enc / Vault / child env (stage 2, read side)
 #   ex-native                 `version`, `dump catalog`, `dump env`, `debug yaml`
+#   excubitor-supervisor      the local-control supervisor (dist/service-runner.js), also `breakaway-launch`
 #   excubitor_native_test_*   unit tests (ctest)
 cmake_minimum_required(VERSION 3.24)
 project(ExcubitorNative VERSION 0.1.0 LANGUAGES C CXX)
@@ -138,12 +139,25 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/excubitor_backend.cpp
   src/supervisor/launch.cpp
   src/supervisor/catalog_runtime.cpp
+  src/supervisor/service_runner_args.cpp
+  src/supervisor/supervisor_log.cpp
+  src/supervisor/supervisor_version.cpp
   src/supervisor/server.cpp
   src/supervisor/listener_windows.cpp
   src/supervisor/listener_posix.cpp)
 target_include_directories(excubitor_native_supervisor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(excubitor_native_supervisor PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process)
 excubitor_configure_target(excubitor_native_supervisor)
+
+# Stage 3d-2b: the supervisor put together (Lapilli::net for Cernere's launch credential over HTTPS)
+# and its executable, which is also the job-breakaway launcher (`excubitor-supervisor breakaway-launch`).
+add_library(excubitor_native_supervisor_main STATIC src/supervisor/local_control_supervisor.cpp)
+target_link_libraries(excubitor_native_supervisor_main PUBLIC excubitor_native_supervisor Lapilli::net)
+excubitor_configure_target(excubitor_native_supervisor_main)
+
+add_executable(excubitor-supervisor src/tools/excubitor_supervisor_main.cpp)
+target_link_libraries(excubitor-supervisor PRIVATE excubitor_native_supervisor_main)
+excubitor_configure_target(excubitor-supervisor)
 
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
 target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
@@ -192,6 +206,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(control_runtimes)
   excubitor_add_core_test(excubitor_backend)
   excubitor_add_core_test(catalog_runtime)
+  excubitor_add_core_test(supervisor_runner)
+  target_link_libraries(excubitor_native_test_supervisor_runner PRIVATE excubitor_native_supervisor_main)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")
   add_dependencies(excubitor_native_test_service_spawn ex-native)
   # supervisor-ipc-parity.mjs drives this against the Node LocalControlServer.
