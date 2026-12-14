@@ -133,6 +133,8 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/android_control.cpp
   src/supervisor/service_executor.cpp
   src/supervisor/adopted_reaper.cpp
+  src/supervisor/loopback_http.cpp
+  src/supervisor/excubitor_backend.cpp
   src/supervisor/server.cpp
   src/supervisor/listener_windows.cpp
   src/supervisor/listener_posix.cpp)
@@ -185,6 +187,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(launch_credential)
   excubitor_add_core_test(adopted_reaper)
   excubitor_add_core_test(control_runtimes)
+  excubitor_add_core_test(excubitor_backend)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")
   add_dependencies(excubitor_native_test_service_spawn ex-native)
   # supervisor-ipc-parity.mjs drives this against the Node LocalControlServer.

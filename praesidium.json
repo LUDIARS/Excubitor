@@ -1271,6 +1271,25 @@
       ]
     },
     {
+      "file": "native/src/supervisor/excubitor_backend.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/supervisor/listener_posix.cpp",
       "standard": "c++20",
       "includes": [
@@ -1291,6 +1310,25 @@
     },
     {
       "file": "native/src/supervisor/listener_windows.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/supervisor/loopback_http.cpp",
       "standard": "c++20",
       "includes": [
         "native/src"
@@ -1658,6 +1696,29 @@
         "excubitor-lapilli-f4aa7d5",
         "excubitor-lorica-cab4f12",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/tests/excubitor_backend_test.cpp",
+      "standard": "c++20",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "excubitor-lapilli-f4aa7d5",
+        "excubitor-lorica-cab4f12",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
       ]
     },
     {
