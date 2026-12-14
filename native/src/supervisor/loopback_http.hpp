@@ -33,4 +33,7 @@ std::optional<LoopbackResponse> loopback_get(int port, const std::string& path, 
 /** Parses one whole HTTP/1.1 response (the bytes read until the server closed). nullopt when malformed. */
 std::optional<LoopbackResponse> parse_http_response(const std::string& raw, std::size_t max_body, std::string* why = nullptr);
 
+/** probeTcp: a TCP connection to 127.0.0.1:<port> opens within `timeout`. */
+bool loopback_tcp_connect(int port, std::chrono::milliseconds timeout);
+
 } // namespace excubitor::supervisor

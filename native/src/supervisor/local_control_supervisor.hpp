@@ -3,13 +3,14 @@
 //            supervisor's tables) -> the state file -> data/supervisor-version.json -> recover the
 //            Excubitor backend (holding the "excubitor" turn before requests are let in, so a CLI
 //            start/restart queues behind it) -> the catalog (refresh, reconcile, autostart, the
-//            launch profile) -> the adopted-process reaper.
-//   close(): refuse new requests -> stop the reaper -> drain the accepted operations (30 s; when
+//            launch profile; skipped while a daily update is unfinished) -> the adopted-process
+//            reaper -> the daily update (an interrupted run is recovered before it returns).
+//   close(): refuse new requests -> stop the daily update -> stop the reaper -> drain the accepted operations (30 s; when
 //            they do not drain, keep the endpoint and the DB and fail) -> release the endpoint ->
 //            leave the backend running -> record its status -> close the DB.
 // The services' environment comes from the catalog (global env, topology), config.enc, the Vault
 // and the secret-agent token, read afresh for each start; Cernere's launch credential goes over
-// HTTPS (Lapilli::net). The daily update (update/daily) is stage 3d-3.
+// HTTPS (Lapilli::net). While a daily update runs, every request but status is refused.
 #pragma once
 #include "common/env.hpp"
 #include "supervisor/excubitor_backend.hpp"

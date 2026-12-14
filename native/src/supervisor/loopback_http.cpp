@@ -234,6 +234,19 @@ std::optional<LoopbackResponse> parse_http_response(const std::string& raw, std:
     return parse(raw, max_body, true, out, why) == Parse::complete ? std::optional<LoopbackResponse>(out) : std::nullopt;
 }
 
+bool loopback_tcp_connect(int port, std::chrono::milliseconds timeout) {
+    if (port <= 0 || port > 65535 || !ensure_winsock()) return false;
+    const Clock::time_point deadline = Clock::now() + timeout;
+    const SocketGuard socket(::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
+    if (socket.get() == kInvalidSocket || !set_non_blocking(socket.get())) return false;
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(static_cast<unsigned short>(port));
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (::connect(socket.get(), reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0) return true;
+    return would_block() && wait_socket(socket.get(), true, deadline) && !connect_error(socket.get());
+}
+
 std::optional<LoopbackResponse> loopback_get(int port, const std::string& path, std::chrono::milliseconds timeout,
                                              LoopbackFailure* failure, std::size_t max_body) {
     const auto failed = [failure](const std::string& message) -> std::optional<LoopbackResponse> {

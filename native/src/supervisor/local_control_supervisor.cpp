@@ -3,6 +3,9 @@
 #include "catalog/loader.hpp"
 #include "catalog/roots.hpp"
 #include "common/node_path.hpp"
+#include "daily/daily_runtime.hpp"
+#include "daily/daily_scheduler.hpp"
+#include "daily/daily_store.hpp"
 #include "db/supervisor_schema.hpp"
 #include "local_control/client.hpp"
 #include "local_control/endpoint.hpp"
@@ -40,8 +43,28 @@
 #include <system_error>
 #include <thread>
 
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 namespace excubitor::supervisor {
 namespace {
+
+/** os.hostname(). */
+std::string host_name() {
+#ifdef _WIN32
+    wchar_t buffer[256];
+    DWORD size = 256;
+    if (GetComputerNameExW(ComputerNameDnsHostname, buffer, &size)) return env::narrow(std::wstring(buffer, size));
+    return "localhost";
+#else
+    char buffer[256] = {};
+    if (gethostname(buffer, sizeof(buffer) - 1) == 0) return buffer;
+    return "localhost";
+#endif
+}
 
 constexpr const char* kLogger = "excubitor.local-control";
 
@@ -112,6 +135,8 @@ struct LocalControlSupervisor::Impl {
     std::unique_ptr<Dispatcher> dispatcher;
     std::unique_ptr<Server> server;
     std::unique_ptr<AdoptedProcessReaper> reaper;
+    std::unique_ptr<daily::DailyStore> daily_store;
+    std::unique_ptr<daily::DailyScheduler> scheduler;
 
     // What the last catalog refresh published (setGlobalEnv / setTopologyFromCatalog).
     std::mutex published_mutex;
@@ -331,6 +356,7 @@ struct LocalControlSupervisor::Impl {
             if (action == "status") return backend->status();
             throw std::runtime_error("action " + action + " is invalid for Excubitor");
         };
+        host.daily_update_active = [this] { return daily_active(); };
         host.now = options.now;
         host.log_error = [this](const std::string& message) { log(50, message); };
         dispatcher = std::make_unique<Dispatcher>(*state, host);
@@ -351,7 +377,7 @@ struct LocalControlSupervisor::Impl {
         reap.list_adopted = [this] { return registry->adopted_codes(); };
         reap.is_adopted = [this](const std::string& code) { return registry->is_adopted(code); };
         reap.should_recover = [this](const std::string& code) {
-            return registry->desired(code) == process::ProcessRegistry::DesiredState::running;
+            return !daily_active() && registry->desired(code) == process::ProcessRegistry::DesiredState::running;
         };
         reap.validate_managed = [this](const std::string& code) { return registry->validate(code); };
         reap.control = [this](const Json& service, const std::string& actor) { executor->control(service, "start", actor); };
@@ -365,6 +391,75 @@ struct LocalControlSupervisor::Impl {
 
     // ----- start / close -------------------------------------------------------------------------
 
+    /** detectSafeMode(): the service runner always sets EXCUBITOR_SERVICE_MODE=1. */
+    bool safe_mode() const {
+        return env.get("EXCUBITOR_SERVICE_MODE") != std::optional<std::string>("1") &&
+               env.get("EXCUBITOR_SAFE_MODE") == std::optional<std::string>("1");
+    }
+
+    /** activeDailyRun() !== null. */
+    bool daily_active() {
+        if (!daily_store) return false;
+        try {
+            return daily_store->active_run().has_value();
+        } catch (const std::exception& error) {
+            log(50, "daily update state unreadable", err_field(error.what()));
+            return false;
+        }
+    }
+
+    void build_scheduler() {
+        daily::DailyRuntimeHooks hooks;
+        hooks.catalog = [this] { return catalog->refresh(); };
+        hooks.backend_running = [this] { return backend->status().value("state", std::string()) == "running"; };
+        hooks.backend_start = [this] { backend->start(); };
+        hooks.backend_stop = [this] { backend->stop(); };
+        hooks.validate_managed = [this](const std::string& code) { return registry->validate(code); };
+        hooks.control = [this](const Json& service, const std::string& action, const std::string& actor) {
+            return executor->control(service, action, actor);
+        };
+        hooks.health = daily::default_health_probe_deps(options.fetch);
+        hooks.process_cwd = options.root_dir;
+
+        daily::DailySchedulerOptions schedule;
+        schedule.store = daily_store.get();
+        schedule.root = catalog::ars_root(env, options.root_dir);
+        schedule.self_root = options.root_dir;
+        schedule.runtime = daily::make_daily_runtime(hooks);
+        schedule.drain_controls = [this] {
+            while (!dispatcher->drain_for(std::chrono::hours(1))) {
+            }
+        };
+        schedule.now_iso = options.now;
+        schedule.new_id = [] { return local_control::random_uuid(); };
+        schedule.safe_mode = [this] { return safe_mode(); };
+        schedule.log_error = [this](const std::string& message) { log(50, message); };
+        schedule.notify = [this](Json& run, const std::string& detail) {
+            daily::DailyNotifyDeps deps;
+            deps.database = database.get();
+            deps.hostname = host_name();
+            deps.fetch = options.fetch;
+            deps.now_ms = [] {
+                return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+            };
+            deps.discord = [this]() -> std::optional<daily::DiscordConfig> {
+                try {
+                    secrets::MasterKeys keys(env);
+                    secrets::ConfigStore config(env, keys);
+                    return daily::discord_config(env.get("EXCUBITOR_DISCORD_WEBHOOK_URL"), config.value());
+                } catch (const std::exception& error) {
+                    log(50, "Discord notification settings unreadable", err_field(error.what()));
+                    return std::nullopt;
+                }
+            };
+            deps.log_error = [this](const std::string& message, const Json& fields) {
+                if (options.log != nullptr) options.log->write(50, "excubitor.daily-update", fields, message);
+            };
+            daily::notify_daily_failure(run, detail, deps);
+        };
+        scheduler = std::make_unique<daily::DailyScheduler>(schedule);
+    }
+
     void initialize_catalog_now() {
         CatalogStartup startup;
         startup.reconcile = [this](const Json& value) {
@@ -376,11 +471,7 @@ struct LocalControlSupervisor::Impl {
             fields["adopted_by_port"] = result.adopted_by_port;
             log(30, "reconcile complete", fields);
         };
-        // detectSafeMode(): the service runner always sets EXCUBITOR_SERVICE_MODE=1.
-        startup.safe_mode = [this] {
-            return env.get("EXCUBITOR_SERVICE_MODE") != std::optional<std::string>("1") &&
-                   env.get("EXCUBITOR_SAFE_MODE") == std::optional<std::string>("1");
-        };
+        startup.safe_mode = [this] { return safe_mode(); };
         startup.autostart = [this](const Json& value, const std::function<bool()>& should_stop) {
             AutostartDeps deps;
             deps.prefs = read_autostart_prefs(*database);
@@ -430,7 +521,7 @@ struct LocalControlSupervisor::Impl {
             log(30, "startSelection complete", fields);
         };
         const auto should_stop = [this] { return dispatcher->closing(); };
-        initialize_catalog(*catalog, startup, should_stop, false);
+        initialize_catalog(*catalog, startup, should_stop, daily_active());
     }
 
     void start() {
@@ -468,6 +559,8 @@ struct LocalControlSupervisor::Impl {
         }
         dispatcher->mark_catalog_ready();
         reaper->start();
+        build_scheduler();
+        scheduler->start();
     }
 
     void open_database() {
@@ -476,6 +569,8 @@ struct LocalControlSupervisor::Impl {
         std::filesystem::create_directories(lapilli::fs::from_utf8(path).parent_path(), ec);
         database = std::make_unique<db::Database>(path, true);
         db::ensure_supervisor_schema(*database);
+        daily_store = std::make_unique<daily::DailyStore>(*database);
+        daily_store->clear_manual_updates();
     }
 
     void recover_backend() {
@@ -510,6 +605,8 @@ struct LocalControlSupervisor::Impl {
         dispatcher->begin_close();
         if (registry) registry->suspend_restarts();
         std::vector<std::string> errors;
+        // No deployment or rollback may still write when the DB and the endpoint are released.
+        if (scheduler) scheduler->close();
         if (reaper) {
             try {
                 reaper->close();
@@ -545,6 +642,7 @@ struct LocalControlSupervisor::Impl {
 
     /** Releases everything in the reverse order of its construction (the DB last). */
     void reset_owned() {
+        scheduler.reset();
         reaper.reset();
         server.reset();
         executor.reset();
@@ -553,6 +651,7 @@ struct LocalControlSupervisor::Impl {
         registry.reset();
         backend.reset();
         dispatcher.reset();
+        daily_store.reset();
         database.reset();
     }
 };
