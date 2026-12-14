@@ -1,9 +1,8 @@
 // LocalControlSupervisor.executeService (supervisor.ts) and controlService (control/manager.ts)
 // for the Dispatcher's Host. For the services Excubitor spawns itself (node / python /
 // dev-process-md / app): status, stop and kill-port (3c-1), start and restart (3c-2c, with the
-// environment, the build and the ProcessManager). claude-port-fix and the docker-compose / Android
-// runtimes answer CONTROL_FAILED / EMERGENCY_FAILED / OPERATION_FAILED with "not implemented in
-// the native supervisor yet" until 3c-3.
+// environment, the build and the ProcessManager). 3c-3: claude-port-fix, the docker-compose runtime
+// (the environment and the version go to the docker CLI) and the Android runtime (adb).
 #pragma once
 
 #include "db/sqlite.hpp"
@@ -11,6 +10,9 @@
 #include "process/lifecycle.hpp"
 #include "process/registry.hpp"
 #include "process/stop.hpp"
+#include "supervisor/android_control.hpp"
+#include "supervisor/compose_control.hpp"
+#include "supervisor/control_result.hpp"
 #include "supervisor/emergency.hpp"
 #include "supervisor/request.hpp"
 
@@ -20,14 +22,6 @@
 
 namespace excubitor::supervisor {
 
-/** ControlResult before bounding (boundControlResult). */
-struct ControlResult {
-    bool ok = false;
-    std::string stdout_text;
-    std::string stderr_text;
-    long long exit_code = -1;
-    std::string command;
-};
 
 /** boundControlResult, as the `value` of a control-result payload. */
 Json bound_control_result(const ControlResult& result);
@@ -48,6 +42,11 @@ struct ServiceExecutorDeps {
     std::function<std::optional<Json>(const Json& service)> infisical;
     /** runServiceBuild. */
     std::function<process::ServiceBuildResult(const Json& service, const std::string& reason)> build;
+    /** resolveServiceRuntimeVersion for docker compose (process::service_runtime_version when empty). */
+    std::function<std::string(const Json& service)> version;
+    ComposeDeps compose;
+    AndroidDeps android;
+    ClaudeCliDeps claude;
     std::function<void(const std::string&)> log_error = [](const std::string&) {};
 };
 
@@ -64,6 +63,7 @@ public:
 private:
     Json status(const Request& request, const Json& service);
     ControlResult control_process(const Json& service, const std::string& action);
+    ControlResult control_compose(const Json& service, const std::string& action);
     ControlResult start(const Json& service);
     ControlResult restart(const Json& service);
     ControlResult stop(const std::string& code);

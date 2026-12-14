@@ -8,7 +8,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 | `excubitorctl` | 段1 | local-control CLI。引数・出力 (`--json` を含む)・終了コード 0/1/2・監督役不在時の OS への起動要求が Node 版と同じ |
 | `ex-native` | 段0・段2 | `version` (OpenSSL・SQLite・yaml-cpp の動作確認)、`dump catalog` (catalog の正規化 JSON)、`dump env [code...]` (子の環境変数、値は sha256)、`debug yaml <file>` (js-yaml と同じ解釈の JSON)。出力は `scripts/native/dump.ts` と同じ形 |
 | `excubitor_native_supervisor` | 段3a | 監督役の IPC サーバー (`server` / `listener_*`)、要求の検査 (`request`、zod と同じ文言)、振り分け (`dispatcher`)、`data/local-control-state.json` (`state_store`)。サービスと本体の操作は `Host` で差し込む。段3c-1 でサービスの状態・停止・kill-port (`service_executor`・`emergency`) |
-| `excubitor_native_process` | 段3b | プロセスの見分け (`identity`: 作成時刻を OS から直接)、待ち受け (`listeners`)、プロセスの説明 (`describe`)、引き取りの規則 (`port_rules`: コンテナの転送・tailscale serve・宣言ポート)、台帳 (`registry`)、`service_instances` の書き込み (`instances`)、`reconcile`、SQLite の薄い包み (`db/sqlite`)。段3c-1 でツリーの終了 (`terminate`) と停止 (`stop`)。段3c-2a で起動の部品: 実行ファイルの解決 (`executable_resolver`)、起動方法 (`launch_plan`)、宣言ポートの見張り (`port_guard`)、起動時の環境変数 (`startup_env`)、プロセスログと起動記録 (`process_log`)、shell 実行 (`shell_run`: cmd.exe `/d /s /c`、Job Object で期限に木ごと止める) とビルド (`build`)。段3c-2b でサービスの起動 (`service_spawn`: 窓の無いコンソール・共有を許すログの追記)、Job からの脱出 (`breakaway`: WMI と `ex-native breakaway-launch`)、起動後の照合 (`identity` の `wait_for_identity`)。段3c-2c で起動側の管理 (`lifecycle`: 予約と世代・Job 脱出と子の起動・終了時の再起動方針)、Cernere の起動資格情報 (`launch_credential`)、台帳の予約・再起動タイマー (`registry`)。段3c-2d で引き取ったプロセスの回収 (`supervisor/adopted_reaper`) |
+| `excubitor_native_process` | 段3b | プロセスの見分け (`identity`: 作成時刻を OS から直接)、待ち受け (`listeners`)、プロセスの説明 (`describe`)、引き取りの規則 (`port_rules`: コンテナの転送・tailscale serve・宣言ポート)、台帳 (`registry`)、`service_instances` の書き込み (`instances`)、`reconcile`、SQLite の薄い包み (`db/sqlite`)。段3c-1 でツリーの終了 (`terminate`) と停止 (`stop`)。段3c-2a で起動の部品: 実行ファイルの解決 (`executable_resolver`)、起動方法 (`launch_plan`)、宣言ポートの見張り (`port_guard`)、起動時の環境変数 (`startup_env`)、プロセスログと起動記録 (`process_log`)、shell 実行 (`shell_run`: cmd.exe `/d /s /c`、Job Object で期限に木ごと止める) とビルド (`build`)。段3c-2b でサービスの起動 (`service_spawn`: 窓の無いコンソール・共有を許すログの追記)、Job からの脱出 (`breakaway`: WMI と `ex-native breakaway-launch`)、起動後の照合 (`identity` の `wait_for_identity`)。段3c-2c で起動側の管理 (`lifecycle`: 予約と世代・Job 脱出と子の起動・終了時の再起動方針)、Cernere の起動資格情報 (`launch_credential`)、台帳の予約・再起動タイマー (`registry`)。段3c-2d で引き取ったプロセスの回収 (`supervisor/adopted_reaper`)。段3c-3 で docker-compose の制御 (`supervisor/compose_control`: 版の override)、Android の制御 (`supervisor/android_control`: adb)、claude-port-fix (`supervisor/emergency`) |
 | `excubitor_native_core` | 段2 | catalog (js-yaml 4.3.2・zod 3.25 の再現)、config.enc・master 鍵・DPAPI、Vault、topology・版・子の環境変数の組み立て。読むだけで書かない |
 
 ## 依存
@@ -71,7 +71,7 @@ npm run native:crypto-fixtures
 - Windows の待ち受け・プロセス名・作成時刻・コマンドラインは `netstat` / `tasklist` / PowerShell を起動せず API (GetExtendedTcpTable・Toolhelp・GetProcessTimes・NtQueryInformationProcess) で読む。値は同じ (`process-parity.mjs`)。`netstat -p TCP` と同じく IPv4 だけ。
 - POSIX の作成時刻は C++ のほうが細かい (Node は `ps -o lstart=` の秒、C++ は /proc・sysctl)。照合の許容は ±5 秒で同じ。
 - Linux のプロセスの説明は /proc から読む。カーネルスレッドのコマンドラインは `ps args` の `[name]` ではなく名前だけ (待ち受けを持たないので引き取りには関わらない)。
-- 段3c-1 の時点では、起動・再起動・claude-port-fix・docker-compose と Android の制御に「not implemented in the native supervisor yet」の失敗を返す (3c-2・3c-3 で埋める)。3c-2c で起動・再起動は ProcessManager 経由で動く (監督役の main への組み込みは 3c-2d)。
+- 段3c-3 で操作はすべて native で動く (起動・再起動は ProcessManager、docker-compose・Android・claude-port-fix も)。監督役の main への組み込み (注入する環境変数・catalog の再読込・Cernere への HTTP) は段3d。ProcessManager の無い組み立てでは、node などの start / restart が「not implemented in the native supervisor yet」を返す。
 - Job からの脱出は Node と同じく WMI (Win32_Process.Create) で短命の launcher を起動する。Node は PowerShell の Invoke-CimMethod と、CreateProcessW を呼ぶ C# ヘルパーを挟むが、native は COM で WMI を呼び、launcher (`ex-native breakaway-launch`) が CreateProcessW を直接呼ぶ。launch spec の env 名 (`EXCUBITOR_BREAKAWAY_SPEC`)・形 (base64 JSON)・結果ファイル・エラー文言は同じ。
 - `shell_run` は期限切れのとき、Windows では Job Object ごと止める (Node は `taskkill /T /F`)。POSIX では Node と同じく子に SIGTERM だけを送る。
 - taskkill / kill の出力 (kill-port・停止の失敗の文) は UTF-8 として読み、壊れたバイトは置き換える。Node も UTF-8 として読むので、日本語の Windows の taskkill の文はどちらでも化ける。
@@ -80,3 +80,6 @@ npm run native:crypto-fixtures
 - 子へ渡す環境変数を重ねるとき、Windows では名前の大文字・小文字を区別しない (Node のオブジェクトは区別し、Windows の起動時に片方が残る)。
 - Cernere の起動資格情報の HTTP は差し込み (`LaunchCredentialOptions::fetch`)。`excubitor_native_process` は Lapilli::net (Boost) をリンクしない。差し込みが無いと、通信できないときと同じ文で起動を断る。
 - reaper は 1 回の見回りで対象ごとにスレッドを立てて並べて調べる (Node は Promise.all)。対象の列で明示の操作の後ろに並ぶ点、回数の数え方は同じ。
+- docker の出力は Node と同じく各 64 KiB の末尾を残すが、stdout が 32 MiB を超えると木ごと止めて失敗にする (Node は末尾だけ残して続ける)。期限切れは SIGTERM・SIGKILL の段を踏まず Job / プロセスグループごと止める (文は `[timeout after 30000ms]`)。
+- Android の設定の誤りの文は自前 (`Invalid android config: <項目>`。Node は zod の文)。adb の期限切れ・出力超過・起動失敗の文も自前。
+- claude-port-fix の bash の候補から、Node のソースで文字化けしている OneDrive の候補を外した。期限切れの終了コードは -1 (Node は taskkill 後のコード)。

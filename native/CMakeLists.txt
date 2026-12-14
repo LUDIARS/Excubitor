@@ -129,13 +129,15 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/state_store.cpp
   src/supervisor/dispatcher.cpp
   src/supervisor/emergency.cpp
+  src/supervisor/compose_control.cpp
+  src/supervisor/android_control.cpp
   src/supervisor/service_executor.cpp
   src/supervisor/adopted_reaper.cpp
   src/supervisor/server.cpp
   src/supervisor/listener_windows.cpp
   src/supervisor/listener_posix.cpp)
 target_include_directories(excubitor_native_supervisor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_supervisor PUBLIC excubitor_native_common excubitor_native_process)
+target_link_libraries(excubitor_native_supervisor PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process)
 excubitor_configure_target(excubitor_native_supervisor)
 
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
@@ -182,6 +184,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(lifecycle)
   excubitor_add_core_test(launch_credential)
   excubitor_add_core_test(adopted_reaper)
+  excubitor_add_core_test(control_runtimes)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")
   add_dependencies(excubitor_native_test_service_spawn ex-native)
   # supervisor-ipc-parity.mjs drives this against the Node LocalControlServer.

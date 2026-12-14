@@ -35,7 +35,7 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 | 3c-2b | 起動の実行: 窓の無いコンソールでの起動 (ログは共有を許す追記、継承は 3 本だけ)、Job からの脱出 (WMI で短命の `ex-native breakaway-launch` を起動し、実 pid を結果ファイルで受ける)、POSIX の切り離した起動、起動後の作成時刻の照合。まだ ServiceExecutor からは呼ばない |
 | 3c-2c | 起動側の管理: 起動の予約と世代、起動・再起動の流れ (ビルド・環境変数・版・Cernere の起動資格情報)、終了時の再起動方針 (backoff・上限のエラータスク)、ServiceExecutor の start / restart |
 | 3c-2d | 引き取ったプロセスの回収 (reaper: 5 秒ごとに対象の列で見て、消えていれば `supervisor-adopted-recovery` として start し直す。回数は max_restart まで、生きていると確かめたときだけ戻す)。監督役の main への組み込み (注入する環境変数・catalog の再読込・Cernere への HTTP) は 3d で組み上げるときに行う |
-| 3c-3 | docker-compose・Android の制御と claude-port-fix |
+| 3c-3 | docker-compose の制御 (起動・再起動は版を全コンテナへ入れる一時 override、パスは伏せる)・Android の制御 (adb で install・起動・停止・pidof)・claude-port-fix (`claude -p` を 120 秒) |
 | 3d | Excubitor 本体 (backend) の管理、再起動方針、健康監視、SQLite の表、catalog の監視。`excubitor-supervisor.exe` として組み上げ、PC で 24 時間常用 |
 
 ## 段2で後に回したもの

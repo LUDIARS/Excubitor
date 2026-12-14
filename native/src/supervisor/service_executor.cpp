@@ -1,6 +1,7 @@
 #include "supervisor/service_executor.hpp"
 
 #include "process/port_rules.hpp"
+#include "process/service_version.hpp"
 #include "process/startup_env.hpp"
 #include "supervisor/response.hpp"
 
@@ -93,11 +94,12 @@ Json ServiceExecutor::execute(const Request& request) {
             }
             result = kill_service_port(service, port, deps_.kill_port);
         } else {
-            result.action = "claude-port-fix";
-            result.code = code;
-            const auto port = service.find("port");
-            if (port != service.end() && port->is_number()) result.port = port->get<long long>();
-            result.stderr_text = not_implemented("claude-port-fix");
+            std::optional<std::string> prompt;
+            if (request.parameters.is_object()) {
+                const auto value = request.parameters.find("prompt");
+                if (value != request.parameters.end() && value->is_string()) prompt = value->get<std::string>();
+            }
+            result = run_claude_port_fix(catalog, service, prompt, deps_.claude);
         }
         Json payload = Json::object();
         payload["kind"] = "emergency-result";
@@ -122,7 +124,7 @@ Json ServiceExecutor::status(const Request& request, const Json& service) {
     const std::string code = string_field(service, "code");
     const std::string runtime = string_field(service, "runtime");
     if (runtime == "android") {
-        return failed_response(request.operation_id, "OPERATION_FAILED", not_implemented("Android status"));
+        return completed_response(request.operation_id, android_status(service, deps_.android));
     }
     Json payload = Json::object();
     payload["kind"] = "service-status";
@@ -148,9 +150,10 @@ ControlResult ServiceExecutor::control(const Json& service, const std::string& a
     ControlResult result;
     if (process::is_local_process_runtime(runtime)) {
         result = control_process(service, action);
-    } else if (runtime == "android" || runtime == "docker-compose") {
-        result.stderr_text = not_implemented(action + " for runtime=" + runtime);
-        result.command = "(not implemented)";
+    } else if (runtime == "android") {
+        result = control_android(service, action, deps_.android);
+    } else if (runtime == "docker-compose") {
+        result = control_compose(service, action);
     } else {
         result.stderr_text = "runtime=" + runtime + " control is not implemented in v0.1";
         result.command = "(not implemented)";
@@ -169,6 +172,27 @@ ControlResult ServiceExecutor::control_process(const Json& service, const std::s
         return result;
     }
     return action == "start" ? start(service) : restart(service);
+}
+
+ControlResult ServiceExecutor::control_compose(const Json& service, const std::string& action) {
+    process::EnvList env;
+    if (action == "start" || action == "restart") {
+        try {
+            if (!deps_.inject_env) throw std::runtime_error(not_implemented("resolveInjectEnv"));
+            env = deps_.inject_env(service);
+            const std::string version = deps_.version ? deps_.version(service) : process::service_runtime_version(service);
+            process::set_env(env, "EXCUBITOR_SERVICE_VERSION", version);
+            process::set_env(env, "VITE_EXCUBITOR_SERVICE_VERSION", version);
+            const auto infisical = deps_.infisical ? deps_.infisical(service) : std::nullopt;
+            process::assert_startup_env(service, infisical, [&env](const std::string& name) { return process::lookup_env(env, name); });
+        } catch (const std::exception& error) {
+            ControlResult result;
+            result.stderr_text = error.what();
+            result.command = "resolveStartupEnv";
+            return result;
+        }
+    }
+    return control_docker_compose(service, action, env, deps_.compose);
 }
 
 ControlResult ServiceExecutor::stop(const std::string& code) {
