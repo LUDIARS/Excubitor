@@ -8,10 +8,10 @@
 1. 移す順番は excubitorctl → 共通部品 → 常駐の監督役 → 本体の前段 (API を群ごと)。
 2. C++ のコードは Excubitor リポの `native/` に置く。
 3. Lapilli にない部品 (YAML・名前付きパイプ・AES-GCM・DPAPI など) はまず Ex 側で作り、動いてから Lapilli `native/` へ移す。
-4. C++ にするのは中核 (local-control・process・control・catalog・db・secrets・vault、次に scanner・log など) だけ。MCP・remote-mcp・auto_fix・release・aws-compute・colab・各種インストーラーは Node の別プロセスとして残す。
+4. ~~C++ にするのは中核だけ。MCP・remote-mcp・auto_fix・release・aws-compute・colab・各種インストーラーは Node の別プロセスとして残す。~~ → 2026-12-14 に変更: **Node.js は全部撤去する** (下の「Node の撤去 (2026-12-14)」)。
 
 外部契約 (catalog・IPC v1・excubitorctl・HTTP 17332・子プロセスの環境変数・データファイル・暗号化ファイル・常駐の登録) は変えない。
-Node 版は段6まで消さず、各段は Revisor のローカル PR に分ける。
+Node 版は段7まで消さず、各段は Revisor のローカル PR に分ける。
 
 ## 段と完了条件
 
@@ -21,8 +21,10 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 | 1 excubitorctl | `native/src/local_control/` と `excubitorctl` | 全コマンドで Node 版と出力が一致 (operation_id を除く) | `native/tests/parity/ctl-parity.mjs` の 61 件が一致。稼働中の監督役への `status` も一致 |
 | 2 共通部品 | catalog・excubitor.config.yaml・SQLite の表・config.enc・vault.json・DPAPI・`exsa1` トークン・子の環境変数。`ex-native dump catalog` / `dump env <code>` | PC 上の全 catalog で正規化 JSON が一致、全サービスの環境変数の名前と値のハッシュが一致、今の config.enc と vault を読める | catalog・config.enc・Vault・子の環境変数は `native/tests/parity/common-parity.mjs` で PC の実データと一致 (2026-12-13: yaml 35 ファイル・catalog・環境変数 95 サービス、キーの順番まで)。SQLite の表は段3で使う分と一緒に別 PR。下の「段2で後に回したもの」 |
 | 3 監督役 | `excubitor-supervisor.exe` (IPC サーバー、起動・引き取り・再起動方針・健康監視) | 黒箱テスト、監督役だけを落としても子は再起動ゼロで引き取る、PC で 24 時間常用 | PR を 4 つに分ける (下の「段3の分け方」)。3a は単体テストと `native/tests/parity/supervisor-ipc-parity.mjs` (Node の LocalControlServer と同じ入力 72 件で応答が一致)、Node 版と C++ 版の excubitorctl も C++ のサーバーと話せる |
-| 4 本体の前段 | 17332 を C++ が受け、移していないルートは Node 本体へ転送 | 群ごとにダンプと応答が一致し、実運用で 1 週間エラーがない | 未着手 |
-| 5・6 | 周辺の要否判断と Node 本体の退役 | — | 未着手 |
+| 4 本体の前段 | `excubitor-backend.exe` が 17332 を受け、移していないルートは内部ポートの Node 本体へ転送する | 全ルートが転送で今と同じに動き、監督役が exe を本体として管理する | 未着手 (下の「段4以降の分け方」) |
+| 5 本体の群 | API と常駐ループを群ごとに C++ へ移す | 群ごとに Node 版と応答が一致 (ダンプ)、単体テスト | 未着手 |
+| 6 Node に残す予定だったもの | MCP・remote-mcp・auto_fix・aws-compute・colab・DB と KVS の導入・pg-backup・release・CLI | 同上 | 未着手 |
+| 7 Node の退役 | Node 本体の転送をやめ、`src/` の TS・`package.json` の実行時の依存・Node 前提の手順を消す | Node が無い PC で全機能が動く | 未着手 |
 
 ## 段3の分け方
 
@@ -41,14 +43,48 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 | 3d-2b | 監督役の組み上げ: 注入する環境変数と Cernere への HTTP、状態ファイル・監督役ログ・致命的な例外の扱い、`excubitor-supervisor.exe` (Task から起動する引数、`breakaway-launch` も同じ exe) |
 | 3d-3a | 毎日の更新の部品: 設定と予定 (地域の時刻で 1 時間の窓、日付で 1 回)、実行の記録 (Node と同じ JSON)、リポジトリの列挙・準備・確認・ビルド、取引 (checkpoint・停止・ff-only・submodule・ビルド・起動と健康確認・rollback)、コマンド実行 (stderr を残さない) |
 | 3d-3b | 毎日の更新の組み込み: スケジューラ (30 秒ごと、中断した実行の回復、失敗時は自動更新を止める)、サービスの稼働と健康の確認、失敗の通知 (エラータスク・Discord)、監督役への組み込み (更新中の操作の拒否・autostart と回収の見送り) |
-| 3d-4 | PC での 24 時間常用: 動いている監督役を `excubitor-supervisor.exe` に差し替える (利用者の一言の後) |
+| 3d-4 | PC での 24 時間常用: 動いている監督役を `excubitor-supervisor.exe` に差し替える (利用者の一言の後) — 2026-12-14 に差し替え済み (Task の action を `data/native-supervisor/excubitor-supervisor.exe --service-name=Excubitor` に、戻す定義は同じフォルダの `excubitor-task-node.xml`) |
+
+## Node の撤去 (2026-12-14)
+
+利用者の指示「NodeJS部分全部撤去できるようにして」で、決まったこと 4 を変えた。
+
+- Excubitor の実行時に Node.js を使わない。本体・監督役・CLI・MCP・周辺の常駐も C++ にする。
+- 画面 (`frontend/`、React) はブラウザで動くので TS のまま。Node はビルドの道具としてだけ使い、配る物にはビルド済みの静的ファイルを入れる。本体は静的ファイルを C++ で配る。
+- `packages/test-db` は他のリポの Node のテストが読み込むライブラリで、Excubitor の実行時ではない。段7で別リポへ移すか残すかを決める。
+- 管理するサービス自身 (他のリポ) が Node で動くのはそのまま。Excubitor が `node` を見つけて起動する処理は残る。
+- Node 固有の依存の置き換え: Hono → Beast の HTTP (ストリーミングと SSE は Ex 側で作り、動いてから Lapilli へ)、better-sqlite3 / drizzle → SQLite C API、pino → 同じ形の行、zod → 同じ文言の検査、DuckDB (parquet) → DuckDB の C API、ssh2 → libssh2、postgres → libpq、MCP SDK → JSON-RPC を自前で、log-weaver → 同じ形の行。
+
+## 段4以降の分け方
+
+| 小段 | 中身 |
+|---|---|
+| 4a | `excubitor-backend.exe`: 17332 の HTTP サーバー (Beast、ストリーミングの応答)、ループバックとブラウザの守り (local browser guard・admin access・origin)、画面の静的ファイル、移していないルートを内部ポートの Node 本体へそのまま転送 (SSE と大きな応答も)。exe が Node 本体を子として起動・停止し、/health は exe のキャッシュで返す |
+| 4b | 監督役が `excubitor-backend.exe` を本体として管理する (instance token・pid・/health の照合は今と同じ)。Node の `dist/server.js` を直接起動する道は 4b で切り替え、戻すのは設定 1 つ |
+| 5a | 基盤: backend が作る表すべて・保存期間の掃除、config store の書き込み、catalog の監視と last-known-good、safe mode・log safe mode、拠点の情報 |
+| 5b | 監視: 死活と棚卸しのループ (HTTP/TCP/プロセス/port、git の直読み、docker)、health キャッシュ、プロセス一覧、ポート衝突、Docker Engine API、停止時間、overview キャッシュ、版の照合 |
+| 5c | 制御と更新の窓口: サービスの一覧・設定 (prefs)・制御の転送、launch、discovery、update・ブランチ・毎日の更新のルート |
+| 5d | ログ: file-tail・プロセスログの tail・リングバッファ・エラー検知・SSE・検索・parquet への圧縮 (DuckDB) |
+| 5e | メモリと CPU: プロセスツリー・docker stats・WSL・マシン全体、時系列とリーク検知 |
+| 5f | 秘密: config.enc と Vault の書き込み・鍵の作成と付け替え・取得元ピア、secret-agent とトークン、起動ラッパー (secret-launcher) |
+| 5g | 拠点メッシュ: ピアの保存と署名、巡回、依頼 (更新・再起動・デプロイ・自己再起動の handoff・git bundle)、拠点間専用リスナー 17335 |
+| 5h | 守り: 通信監視 (tshark)・遮断、DNS フィルタ (UDP/TCP)、侵入検知・security-defense・security-reports、Cloudflare Tunnel と Access |
+| 5i | 残りのルート: hub・reviews・viewer・terminal (libssh2)・revisor-build・notify・ops・android・deploy・bootstrap。起動時の npm install は消す |
+| 6a | MCP (stdio と HTTP) |
+| 6b | remote-mcp (OAuth の認可とリソースサーバー、Cloudflare Access JWT) |
+| 6c | auto_fix (Claude Code CLI の起動・調査・Concordia への依頼) |
+| 6d | aws-compute (SigV4、EC2 / ECS) |
+| 6e | colab |
+| 6f | pg-local・garnet-app・pg-test・garnet-test・test-clusters の導入と pg-backup (libpq、塊ごとの AES-256-GCM) |
+| 6g | release と `npm run` の CLI (agent-token・remote-mcp:ctl など) を `ex-native` のサブコマンドへ |
+| 7 | Node 本体の転送と起動をやめる、`src/` の TS と実行時の依存を消す、導入スクリプト・start-excubitor.bat・CLAUDE.md・README を exe 前提に書き直す |
 
 ## 段2で後に回したもの
 
 - SQLite の表 (service_prefs など): 読む側を段3の監督役と一緒に入れる。
 - catalog の監視 (file watch・polling) と last-known-good の控え: 常駐する段3で入れる。今は 1 回読むだけ。
 - Vault の取得元ピア (拠点が本社から値を受け取る設定): C++ はピアから取らず、取得元ピアがある Vault では環境変数の組み立てを `vault_source_peer_not_supported_by_native` で止める (控えだけで黙って起動しない)。
-- 鍵・config.enc・Vault は読むだけ。鍵の新規作成・書き込み・古い鍵からの付け替えは Node 版が受け持つ。
+- 鍵・config.enc・Vault は読むだけ。鍵の新規作成・書き込み・古い鍵からの付け替えは Node 版が受け持つ (段5f で C++ へ)。
 
 ## 運用の決まり
 

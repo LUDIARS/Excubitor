@@ -3,6 +3,9 @@ import { installBeforeExitReport } from './shared/before-exit-report.js';
 import { runStartupNpmInstallAndAudit } from './startup/npm-install.js';
 
 const port = Number(process.env.EXCUBITOR_PORT ?? 17332);
+// excubitor-backend.exe (native, stage 4a) keeps 17332 and relays to Node on this internal loopback port.
+// EXCUBITOR_PORT stays the public port for every self URL.
+const listenPort = Number(process.env.EXCUBITOR_LISTEN_PORT ?? port);
 
 type Logger = {
   info: (...args: unknown[]) => void;
@@ -121,7 +124,7 @@ try {
     return c.json({ error: 'internal_server_error', message: err.message }, 500);
   });
 
-  const server = serve({ fetch: booted.router.fetch, port, hostname: '127.0.0.1' }) as CloseableServer;
+  const server = serve({ fetch: booted.router.fetch, port: listenPort, hostname: '127.0.0.1' }) as CloseableServer;
   activeServer = server;
   server.ref?.();
   server.requestTimeout = requestTimeoutMs;

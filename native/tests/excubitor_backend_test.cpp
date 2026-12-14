@@ -563,3 +563,34 @@ LAPILLI_TEST("loopback HTTP: a real GET over the loopback, answered in pieces") 
     LAPILLI_CHECK(error && !error->ok());
     LAPILLI_CHECK_EQ(error->body, std::string("boom"));
 }
+
+LAPILLI_TEST("backend runtime: native when excubitor-backend sits next to the supervisor, node on request") {
+#ifdef _WIN32
+    const std::string self = "C:/ex/data/native-supervisor/excubitor-supervisor.exe";
+    const std::string exe = "C:/ex/data/native-supervisor/excubitor-backend.exe";
+#else
+    const std::string self = "/ex/bin/excubitor-supervisor";
+    const std::string exe = "/ex/bin/excubitor-backend";
+#endif
+    const auto there = [&exe](const std::string& path) { return path == exe; };
+    const auto absent = [](const std::string&) { return false; };
+    LAPILLI_CHECK_EQ(sv::select_native_backend(std::nullopt, self, there), exe);
+    LAPILLI_CHECK_EQ(sv::select_native_backend(std::string(" "), self, there), exe);
+    LAPILLI_CHECK_EQ(sv::select_native_backend(std::nullopt, self, absent), std::string());
+    LAPILLI_CHECK_EQ(sv::select_native_backend(std::string("node"), self, there), std::string());
+    LAPILLI_CHECK_EQ(sv::select_native_backend(std::string("native"), self, there), exe);
+    std::string why;
+    try {
+        sv::select_native_backend(std::string("native"), self, absent);
+    } catch (const std::invalid_argument& error) {
+        why = error.what();
+    }
+    LAPILLI_CHECK_EQ(why, "EXCUBITOR_BACKEND_RUNTIME=native but " + exe + " does not exist");
+    why.clear();
+    try {
+        sv::select_native_backend(std::string("deno"), self, there);
+    } catch (const std::invalid_argument& error) {
+        why = error.what();
+    }
+    LAPILLI_CHECK_EQ(why, std::string("EXCUBITOR_BACKEND_RUNTIME must be node or native (got 'deno')"));
+}

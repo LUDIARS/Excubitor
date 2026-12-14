@@ -11,6 +11,9 @@
       "pathPattern": "(^|/)src/index"
     },
     {
+      "pathPattern": "(^|/)native/src/backend/"
+    },
+    {
       "pathPattern": "(^|/)src/shared/"
     },
     {

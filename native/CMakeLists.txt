@@ -165,6 +165,22 @@ add_executable(excubitor-supervisor src/tools/excubitor_supervisor_main.cpp)
 target_link_libraries(excubitor-supervisor PRIVATE excubitor_native_supervisor_main)
 excubitor_configure_target(excubitor-supervisor)
 
+# Stage 4a: excubitor-backend.exe on 17332, relaying what C++ does not answer yet to the Node backend.
+add_library(excubitor_native_backend STATIC
+  src/backend/health_cache.cpp
+  src/backend/http_relay.cpp
+  src/backend/node_child.cpp)
+target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_common Lapilli::net lapilli_boost)
+if(WIN32)
+  target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
+endif()
+excubitor_configure_target(excubitor_native_backend)
+
+add_executable(excubitor-backend src/tools/excubitor_backend_main.cpp)
+target_link_libraries(excubitor-backend PRIVATE excubitor_native_backend excubitor_native_supervisor)
+excubitor_configure_target(excubitor-backend)
+
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
 target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
 excubitor_configure_target(excubitorctl)
@@ -215,6 +231,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(supervisor_runner)
   excubitor_add_core_test(daily)
   excubitor_add_core_test(daily_scheduler)
+  excubitor_add_core_test(backend_relay)
+  target_link_libraries(excubitor_native_test_backend_relay PRIVATE excubitor_native_backend)
   target_link_libraries(excubitor_native_test_supervisor_runner PRIVATE excubitor_native_supervisor_main)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")
   add_dependencies(excubitor_native_test_service_spawn ex-native)

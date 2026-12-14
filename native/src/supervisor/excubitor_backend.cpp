@@ -1070,13 +1070,42 @@ void terminate_pid(long long pid) {
 
 } // namespace
 
+std::string select_native_backend(const std::optional<std::string>& runtime, const std::string& supervisor_executable,
+                                  const std::function<bool(const std::string&)>& is_file) {
+    std::string mode = runtime.value_or("");
+    mode.erase(0, mode.find_first_not_of(" 	"));
+    mode.erase(mode.find_last_not_of(" 	") + 1);
+#ifdef _WIN32
+    const char* name = "excubitor-backend.exe";
+    const auto slash = supervisor_executable.find_last_of("/\\");
+#else
+    const char* name = "excubitor-backend";
+    const auto slash = supervisor_executable.find_last_of('/');
+#endif
+    // The same directory, written with the separator the supervisor's own path uses.
+    const std::string candidate = slash == std::string::npos ? std::string() : supervisor_executable.substr(0, slash + 1) + name;
+    const bool present = !candidate.empty() && is_file(candidate);
+    if (mode == "node") return "";
+    if (mode == "native") {
+        if (!present) throw std::invalid_argument("EXCUBITOR_BACKEND_RUNTIME=native but " + (candidate.empty() ? std::string(name) : candidate) + " does not exist");
+        return candidate;
+    }
+    if (!mode.empty()) throw std::invalid_argument("EXCUBITOR_BACKEND_RUNTIME must be node or native (got '" + mode + "')");
+    return present ? candidate : "";
+}
+
 BackendDeps default_backend_deps(const BackendLaunchConfig& config) {
     BackendDeps deps;
     deps.spawn_checks_occupant = true;
     deps.spawn = [config](const std::string& token) {
         process::SpawnRequest request;
-        request.command = config.node_path;
-        request.args = {config.root_dir + "/dist/server.js", "--service"};
+        if (config.native_backend_path.empty()) {
+            request.command = config.node_path;
+            request.args = {config.root_dir + "/dist/server.js", "--service"};
+        } else {
+            request.command = config.native_backend_path;
+            request.args = {"--service", "--node=" + config.node_path};
+        }
         request.cwd = config.root_dir;
         request.env = process::current_environment();
         process::set_env(request.env, "EXCUBITOR_SERVICE_MODE", "1");

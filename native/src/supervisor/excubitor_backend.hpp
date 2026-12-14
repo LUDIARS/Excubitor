@@ -111,7 +111,21 @@ struct BackendLaunchConfig {
     std::string stderr_path;
     /** EXCUBITOR_PORT (17332 by default). */
     int port = 17332;
+    /**
+     * Stage 4b: excubitor-backend.exe, started as `<exe> --service --node=<node_path>` in place of
+     * `node dist/server.js --service` (empty = the Node backend directly).
+     */
+    std::string native_backend_path;
 };
+
+/**
+ * The backend the supervisor starts. EXCUBITOR_BACKEND_RUNTIME: `node` = dist/server.js directly,
+ * `native` = excubitor-backend(.exe) next to the supervisor executable (it must exist), unset or
+ * blank = native when that file exists, else node. Returns the exe path, or "" for node. Throws
+ * std::invalid_argument for another value, or for `native` without the file.
+ */
+std::string select_native_backend(const std::optional<std::string>& runtime, const std::string& supervisor_executable,
+                                  const std::function<bool(const std::string&)>& is_file);
 
 /**
  * The real effects: the backend spawned outside the supervisor's job (Windows) / in its own

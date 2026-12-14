@@ -3,6 +3,7 @@
 #include "catalog/loader.hpp"
 #include "catalog/roots.hpp"
 #include "common/node_path.hpp"
+#include "process/breakaway.hpp"
 #include "daily/daily_runtime.hpp"
 #include "daily/daily_scheduler.hpp"
 #include "daily/daily_store.hpp"
@@ -320,10 +321,21 @@ struct LocalControlSupervisor::Impl {
             launch.stderr_path = process::process_log_file(log_config, "excubitor-backend", "stderr");
             const auto port = backend_port(env);
             launch.port = port.value_or(17332);
+            std::string runtime_error;
+            try {
+                launch.native_backend_path = select_native_backend(env.get("EXCUBITOR_BACKEND_RUNTIME"), process::current_executable_path(),
+                                                                   resolve.is_file);
+            } catch (const std::invalid_argument& error) {
+                runtime_error = error.what();
+            }
+            log(30, "Excubitor backend runtime",
+                Json{{"backend", launch.native_backend_path.empty() ? "node" : launch.native_backend_path}});
             deps = default_backend_deps(launch);
             if (!port) {
                 const std::string raw = env.get("EXCUBITOR_PORT").value_or("");
                 deps.spawn = [raw](const std::string&) -> long long { throw std::runtime_error("invalid EXCUBITOR_PORT: " + raw); };
+            } else if (!runtime_error.empty()) {
+                deps.spawn = [runtime_error](const std::string&) -> long long { throw std::runtime_error(runtime_error); };
             }
         }
         // Returning after the write lets the controller wait for the durable pid / token.

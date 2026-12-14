@@ -21,6 +21,11 @@ const check = process.argv.includes('--check');
 const CORE_PACKAGES = ['excubitor-lapilli-f4aa7d5', 'excubitor-lorica-cab4f12', 'excubitor-json-3-11-3'];
 const CORE_DEPENDENT_PACKAGES = [...CORE_PACKAGES, 'excubitor-openssl', 'excubitor-yaml-cpp-0-8-0'];
 const EX_NATIVE_PACKAGES = [...CORE_DEPENDENT_PACKAGES, 'excubitor-sqlite-3-47-2'];
+// Boost 1.87.0 headers (what Lapilli::net fetches, pinned by SHA-256) for the units that include
+// Boost directly (the stage-4 HTTP front). The host already carries this exact version under
+// Odeum's name, so Excubitor reuses it instead of adding a second copy.
+const BOOST_PACKAGE = 'odeum-boost-1-87-0';
+const BOOST_DEFINES = ['BOOST_ERROR_CODE_HEADER_ONLY', 'BOOST_ASIO_NO_DEPRECATED'];
 // The definitions excubitor_configure_target() gives every target on MSVC.
 const DEFINES = ['NOMINMAX', 'WIN32_LEAN_AND_MEAN', '_WIN32_WINNT=0x0A00', 'UNICODE', '_UNICODE'];
 
@@ -45,13 +50,17 @@ const native = tracked.map((file) => {
   const coreTest = coreTests.has(file);
   const core = exNative || coreTest || coreSources.has(file);
   // Units that include SQLite's header (ex-native and the db/ wrapper) also need the SQLite package.
-  const sqlite = exNative || /#include\s*<sqlite3\.h>/.test(readFileSync(join(ROOT, file), 'utf8'));
+  const source = readFileSync(join(ROOT, file), 'utf8');
+  const sqlite = exNative || /#include\s*<sqlite3\.h>/.test(source);
+  const boost = /#include\s*<boost\//.test(source);
+  const defines = core ? [...DEFINES, 'OPENSSL_SUPPRESS_DEPRECATED'] : DEFINES;
+  const packages = sqlite ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : CORE_PACKAGES;
   return {
     file,
     standard: 'c++20',
     includes: coreTest ? ['native/src', 'native/tests'] : ['native/src'],
-    defines: core ? [...DEFINES, 'OPENSSL_SUPPRESS_DEPRECATED'] : DEFINES,
-    packages: sqlite ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : CORE_PACKAGES,
+    defines: boost ? [...defines, ...BOOST_DEFINES] : defines,
+    packages: boost ? [...packages, BOOST_PACKAGE] : packages,
   };
 });
 const text = `${JSON.stringify({ version: 1, native }, null, 2)}\n`;
