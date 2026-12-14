@@ -110,6 +110,8 @@ add_library(excubitor_native_process STATIC
   src/process/build.cpp
   src/process/service_spawn.cpp
   src/process/breakaway.cpp
+  src/process/lifecycle.cpp
+  src/process/launch_credential.cpp
   src/db/sqlite.cpp)
 target_include_directories(excubitor_native_process PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(excubitor_native_process PUBLIC excubitor_native_common excubitor_sqlite)
@@ -176,6 +178,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(service_control)
   excubitor_add_core_test(service_start)
   excubitor_add_core_test(service_spawn)
+  excubitor_add_core_test(lifecycle)
+  excubitor_add_core_test(launch_credential)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")
   add_dependencies(excubitor_native_test_service_spawn ex-native)
   # supervisor-ipc-parity.mjs drives this against the Node LocalControlServer.

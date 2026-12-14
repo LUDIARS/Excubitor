@@ -90,6 +90,33 @@ EnvList sorted_environment(EnvList env) {
     return env;
 }
 
+EnvList current_environment() {
+    EnvList env;
+#ifdef _WIN32
+    wchar_t* block = GetEnvironmentStringsW();
+    if (block == nullptr) return env;
+    for (const wchar_t* entry = block; *entry != L'\0'; entry += wcslen(entry) + 1) {
+        const std::wstring wide(entry);
+        // Per-drive "=C:" entries are hidden from process.env.
+        if (wide.empty() || wide[0] == L'=') continue;
+        const std::string text = lapilli::text::to_utf8(std::u16string(wide.begin(), wide.end()));
+        const std::size_t equals = text.find('=');
+        if (equals == std::string::npos) continue;
+        env.emplace_back(text.substr(0, equals), text.substr(equals + 1));
+    }
+    FreeEnvironmentStringsW(block);
+#else
+    for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
+        const std::string text(*entry);
+        const std::size_t equals = text.find('=');
+        if (equals == std::string::npos || equals == 0) continue;
+        env.emplace_back(text.substr(0, equals), text.substr(equals + 1));
+    }
+#endif
+    return env;
+}
+
+
 #ifdef _WIN32
 
 namespace {

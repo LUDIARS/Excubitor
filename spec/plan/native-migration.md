@@ -33,7 +33,8 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 | 3c-1 | 停止側: サービスの状態 (status)、停止 (引き取ったプロセスは作成時刻を確かめ直してからツリーごと止める)、kill-port、監査ログ。まだ移していない操作 (起動・再起動・claude-port-fix・docker-compose・Android) は「native ではまだ」と失敗を返す |
 | 3c-2a | 起動の部品: 実行ファイルの解決 (PATHEXT・npm の shim を node.exe へ)、起動方法の決定とホットリロード禁止、宣言ポートの見張り、起動時の環境変数の確認、プロセスログ (ローテーション・起動記録)、shell 経由のビルド (`build_command`)。まだ起動はしない |
 | 3c-2b | 起動の実行: 窓の無いコンソールでの起動 (ログは共有を許す追記、継承は 3 本だけ)、Job からの脱出 (WMI で短命の `ex-native breakaway-launch` を起動し、実 pid を結果ファイルで受ける)、POSIX の切り離した起動、起動後の作成時刻の照合。まだ ServiceExecutor からは呼ばない |
-| 3c-2c | 起動側の管理: 起動の予約と世代、起動・再起動の流れ (ビルド・環境変数・版・Cernere の起動資格情報)、終了時の再起動方針、引き取ったプロセスの回収 (reaper)、ServiceExecutor の start / restart |
+| 3c-2c | 起動側の管理: 起動の予約と世代、起動・再起動の流れ (ビルド・環境変数・版・Cernere の起動資格情報)、終了時の再起動方針 (backoff・上限のエラータスク)、ServiceExecutor の start / restart |
+| 3c-2d | 引き取ったプロセスの回収 (reaper: 5 秒ごとに見て、消えていれば監督役として start し直す) と、監督役の main への組み込み (注入する環境変数・catalog・HTTP) |
 | 3c-3 | docker-compose・Android の制御と claude-port-fix |
 | 3d | Excubitor 本体 (backend) の管理、再起動方針、健康監視、SQLite の表、catalog の監視。`excubitor-supervisor.exe` として組み上げ、PC で 24 時間常用 |
 

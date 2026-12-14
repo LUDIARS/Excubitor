@@ -69,32 +69,6 @@ std::string js_string(const Json* value) {
     return lapilli::json::stringify(*value);
 }
 
-EnvList process_environment() {
-    EnvList env;
-#ifdef _WIN32
-    wchar_t* block = GetEnvironmentStringsW();
-    if (block == nullptr) return env;
-    for (const wchar_t* entry = block; *entry != L'\0'; entry += wcslen(entry) + 1) {
-        const std::wstring wide(entry);
-        // Per-drive "=C:" entries are hidden from process.env.
-        if (wide.empty() || wide[0] == L'=') continue;
-        const std::string text = lapilli::text::to_utf8(std::u16string(wide.begin(), wide.end()));
-        const std::size_t equals = text.find('=');
-        if (equals == std::string::npos) continue;
-        env.emplace_back(text.substr(0, equals), text.substr(equals + 1));
-    }
-    FreeEnvironmentStringsW(block);
-#else
-    for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
-        const std::string text(*entry);
-        const std::size_t equals = text.find('=');
-        if (equals == std::string::npos || equals == 0) continue;
-        env.emplace_back(text.substr(0, equals), text.substr(equals + 1));
-    }
-#endif
-    return env;
-}
-
 } // namespace
 
 std::string encode_launch_spec(const LaunchSpec& spec) {
@@ -208,7 +182,7 @@ int launch_breakaway_child(const LaunchSpec& spec, const EnvList& child_env,
 
 int run_breakaway_launcher() {
     try {
-        const LaunchSpecRead read = read_launch_spec(process_environment());
+        const LaunchSpecRead read = read_launch_spec(current_environment());
         return launch_breakaway_child(read.spec, read.child_env);
     } catch (const std::exception&) {
         // Without a readable spec there is no result file to write to; the supervisor times out

@@ -54,6 +54,9 @@ EnvList sorted_environment(EnvList env);
 /** Case-insensitive on Windows, exact elsewhere. */
 std::optional<std::string> lookup_env(const EnvList& env, const std::string& name);
 
+/** This process's environment as process.env lists it (Windows per-drive "=C:" entries left out). */
+EnvList current_environment();
+
 /** Starts the process and returns its pid. Throws SpawnError. */
 long long spawn_service_process(const SpawnRequest& request);
 

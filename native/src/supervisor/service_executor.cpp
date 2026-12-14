@@ -1,6 +1,7 @@
 #include "supervisor/service_executor.hpp"
 
 #include "process/port_rules.hpp"
+#include "process/startup_env.hpp"
 #include "supervisor/response.hpp"
 
 #include <lapilli/text.hpp>
@@ -146,7 +147,7 @@ ControlResult ServiceExecutor::control(const Json& service, const std::string& a
     const std::string runtime = string_field(service, "runtime");
     ControlResult result;
     if (process::is_local_process_runtime(runtime)) {
-        result = control_process(code, action);
+        result = control_process(service, action);
     } else if (runtime == "android" || runtime == "docker-compose") {
         result.stderr_text = not_implemented(action + " for runtime=" + runtime);
         result.command = "(not implemented)";
@@ -158,16 +159,24 @@ ControlResult ServiceExecutor::control(const Json& service, const std::string& a
     return result;
 }
 
-ControlResult ServiceExecutor::control_process(const std::string& code, const std::string& action) {
-    ControlResult result;
-    if (action != "stop") {
+ControlResult ServiceExecutor::control_process(const Json& service, const std::string& action) {
+    const std::string code = string_field(service, "code");
+    if (action == "stop") return stop(code);
+    if (deps_.manager == nullptr || !deps_.inject_env || !deps_.build) {
+        ControlResult result;
         result.stderr_text = not_implemented(action);
         result.command = action == "start" ? "spawn " + code : "restart " + code;
         return result;
     }
+    return action == "start" ? start(service) : restart(service);
+}
+
+ControlResult ServiceExecutor::stop(const std::string& code) {
+    ControlResult result;
     result.command = "kill " + code;
     try {
-        const bool ok = process::kill_service(*deps_.registry, code, deps_.stop);
+        const bool ok = deps_.manager != nullptr ? deps_.manager->kill_service(code)
+                                                 : process::kill_service(*deps_.registry, code, deps_.stop);
         result.ok = ok;
         result.stdout_text = ok ? "stopped" : "not running";
         result.stderr_text = ok ? "" : "service " + code + " is not managed";
@@ -176,6 +185,94 @@ ControlResult ServiceExecutor::control_process(const std::string& code, const st
         result.stderr_text = error.what();
     }
     return result;
+}
+
+std::optional<ControlResult> ServiceExecutor::prepare_env(const Json& service, process::EnvList& env) {
+    try {
+        env = deps_.inject_env(service);
+        const auto infisical = deps_.infisical ? deps_.infisical(service) : std::nullopt;
+        process::assert_startup_env(service, infisical, [&env](const std::string& name) { return process::lookup_env(env, name); });
+        return std::nullopt;
+    } catch (const std::exception& error) {
+        ControlResult result;
+        result.stderr_text = error.what();
+        result.command = "resolveStartupEnv";
+        return result;
+    }
+}
+
+namespace {
+
+ControlResult build_failure(const process::ServiceBuildResult& build) {
+    ControlResult result;
+    result.stdout_text = build.result.stdout_text;
+    result.stderr_text = build.result.stderr_text;
+    result.exit_code = build.result.code.value_or(-1);
+    result.command = build.command;
+    return result;
+}
+
+} // namespace
+
+ControlResult ServiceExecutor::start(const Json& service) {
+    const std::string code = string_field(service, "code");
+    const std::string command = "spawn " + string_field(service, "runtime") + ":" + code;
+    process::ProcessRegistry& registry = *deps_.registry;
+    registry.wait_for_pending_spawn(code);
+    if (registry.validate(code)) return {true, "already running", "", 0, "(noop)"};
+    const std::uint64_t generation = registry.set_desired(code, process::ProcessRegistry::DesiredState::running);
+    process::EnvList env;
+    if (auto failure = prepare_env(service, env)) {
+        registry.mark_stopped(code);
+        return *failure;
+    }
+    const process::ServiceBuildResult build = deps_.build(service, "manual-start");
+    if (!build.result.ok) {
+        registry.mark_stopped(code);
+        return build_failure(build);
+    }
+    process::SpawnOptions options;
+    options.env = env;
+    options.expected_generation = generation;
+    try {
+        const process::SpawnedProcess spawned = deps_.manager->spawn_service(service, options);
+        return {true, std::string(build.skipped ? "" : "build ok\n") + "spawned pid=" + std::to_string(spawned.pid), "", 0, command};
+    } catch (const std::exception& error) {
+        registry.mark_stopped(code);
+        const std::string message = error.what();
+        return {false, "", message.empty() ? "start failed" : message, -1, command};
+    }
+}
+
+ControlResult ServiceExecutor::restart(const Json& service) {
+    const std::string code = string_field(service, "code");
+    const std::string command = "restart " + code;
+    process::ProcessRegistry& registry = *deps_.registry;
+    registry.cancel_restart(code);
+    registry.wait_for_pending_spawn(code);
+    process::EnvList env;
+    if (auto failure = prepare_env(service, env)) return *failure;
+    const process::ServiceBuildResult build = deps_.build(service, "manual-restart");
+    if (!build.result.ok) return build_failure(build);
+    if (registry.validate(code)) {
+        try {
+            if (!deps_.manager->kill_service(code)) return {false, "", "service " + code + " stopped before restart", -1, command};
+        } catch (const std::exception& error) {
+            return {false, "", error.what(), -1, command};
+        }
+    }
+    const std::uint64_t generation = registry.set_desired(code, process::ProcessRegistry::DesiredState::running);
+    process::SpawnOptions options;
+    options.env = env;
+    options.expected_generation = generation;
+    try {
+        const process::SpawnedProcess spawned = deps_.manager->spawn_service(service, options);
+        return {true, std::string(build.skipped ? "" : "build ok\n") + "restarted pid=" + std::to_string(spawned.pid), "", 0, command};
+    } catch (const std::exception& error) {
+        registry.mark_stopped(code);
+        const std::string message = error.what();
+        return {false, "", message.empty() ? "restart failed" : message, -1, command};
+    }
 }
 
 void ServiceExecutor::audit(const std::string& code, const std::string& action, const std::string& actor,
