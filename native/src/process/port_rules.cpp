@@ -163,7 +163,7 @@ std::vector<ManagedPort> managed_ports_for_service(const Json& service) {
 }
 
 bool is_local_process_runtime(std::string_view runtime) {
-    return runtime == "node" || runtime == "python" || runtime == "dev-process-md" || runtime == "app";
+    return runtime == "node" || runtime == "python" || runtime == "dev-process-md" || runtime == "app" || runtime == "native";
 }
 
 } // namespace excubitor::process

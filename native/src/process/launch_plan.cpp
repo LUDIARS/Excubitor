@@ -1,6 +1,7 @@
 #include "process/launch_plan.hpp"
 
 #include "common/node_path.hpp"
+#include "process/native_exec.hpp"
 #include "process/port_rules.hpp"
 
 #include <lapilli/fs.hpp>
@@ -171,7 +172,21 @@ LaunchPlan plan_launch(const lapilli::Json& service) {
     const auto cwd = string_field(service, "cwd");
 
     LaunchPlan plan;
-    if (runtime != "app" && start_script && !start_script->empty()) {
+    if (runtime == "native") {
+        // Started as it is: no start_script, no shell, no PATH search (process/native_exec.hpp).
+        if (!cwd || cwd->empty()) throw LaunchError("service " + code + " has no cwd");
+        if (!exec || exec->empty()) throw LaunchError("service " + code + " has no exec");
+        plan.command = resolve_native_exec(*cwd, *exec);
+        const auto args = service.find("exec_args");
+        if (args != service.end() && args->is_array()) {
+            for (const auto& arg : *args) {
+                if (arg.is_string()) plan.args.push_back(arg.get<std::string>());
+            }
+        }
+        std::string joined = plan.command;
+        for (const std::string& arg : plan.args) joined += " " + arg;
+        plan.hot_reload = {HotReloadSource::Kind::command, joined};
+    } else if (runtime != "app" && start_script && !start_script->empty()) {
         plan.command = *start_script;
         plan.hot_reload = {HotReloadSource::Kind::start_script, *start_script};
     } else if (runtime == "app") {

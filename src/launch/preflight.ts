@@ -8,7 +8,8 @@
  * レポートで返し、 UI / orchestrator が判断する。
  */
 
-import { existsSync } from 'node:fs';
+import { accessSync, constants, existsSync, openSync, readSync, closeSync, statSync } from 'node:fs';
+import { extname, isAbsolute, join } from 'node:path';
 import type { Service } from '../catalog/loader.js';
 import { listListeners, type PortListener } from '../scanner/ports.js';
 import { listenersForService } from '../scanner/tailscale-serve.js';
@@ -20,7 +21,7 @@ import { needsWorkingDirectory } from '../catalog/runtime-kind.js';
 export type CheckStatus = 'ok' | 'warn' | 'fail';
 
 export interface PreflightCheck {
-  kind: 'cwd' | 'compose_file' | 'vault' | 'requires_secret' | 'env' | 'start_script' | 'port' | 'disabled';
+  kind: 'cwd' | 'compose_file' | 'vault' | 'requires_secret' | 'env' | 'start_script' | 'exec' | 'port' | 'disabled';
   status: CheckStatus;
   detail: string;
 }
@@ -78,6 +79,15 @@ function checkPaths(svc: Service): PreflightCheck[] {
       checks.push({ kind: 'cwd', status: 'ok', detail: svc.cwd });
     }
   }
+  if (svc.runtime === 'native') {
+    if (!svc.exec) {
+      checks.push({ kind: 'exec', status: 'fail', detail: 'exec が未設定' });
+    } else {
+      const path = isAbsolute(svc.exec) || !svc.cwd ? svc.exec : join(svc.cwd, svc.exec);
+      const problem = nativeExecProblem(path);
+      checks.push(problem ? { kind: 'exec', status: 'fail', detail: problem } : { kind: 'exec', status: 'ok', detail: path });
+    }
+  }
   if (svc.runtime === 'docker-compose') {
     if (!svc.compose_file) {
       checks.push({ kind: 'compose_file', status: 'fail', detail: 'compose_file が未設定' });
@@ -88,6 +98,41 @@ function checkPaths(svc: Service): PreflightCheck[] {
     }
   }
   return checks;
+}
+
+const SCRIPT_EXTENSIONS = new Set(['.cmd', '.bat', '.ps1', '.sh', '.py', '.js', '.mjs', '.cjs', '.vbs', '.wsf']);
+
+/**
+ * runtime native の実行ファイルを shell 無しで直接起動できるか (native/src/process/native_exec.cpp と同じ判定・同じ文言)。
+ */
+function nativeExecProblem(path: string): string | null {
+  let stat;
+  try {
+    stat = statSync(path);
+  } catch {
+    return `exec が存在しない: ${path}`;
+  }
+  if (stat.isDirectory()) return `exec がディレクトリ: ${path}`;
+  if (!stat.isFile()) return `exec が通常のファイルではない: ${path}`;
+  const extension = extname(path).toLowerCase();
+  if (SCRIPT_EXTENSIONS.has(extension)) return `exec がスクリプト (runtime native は shell を使わない): ${path}`;
+  if (process.platform === 'win32') {
+    if (extension !== '.exe' && extension !== '.com') return `exec が実行ファイル (.exe) ではない: ${path}`;
+    return null;
+  }
+  try {
+    accessSync(path, constants.X_OK);
+  } catch {
+    return `exec に実行権限が無い: ${path}`;
+  }
+  const head = Buffer.alloc(2);
+  const fd = openSync(path, 'r');
+  try {
+    readSync(fd, head, 0, 2, 0);
+  } finally {
+    closeSync(fd);
+  }
+  return head.toString('latin1') === '#!' ? `exec がスクリプト (runtime native は shell を使わない): ${path}` : null;
 }
 
 /** 宣言 port が既に LISTEN されているか (起動済み or foreign 占有) を warn で知らせる。 */

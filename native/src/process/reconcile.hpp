@@ -42,7 +42,18 @@ struct PortAdoptionDeps {
     std::function<std::optional<ProcessDescription>(long long)> describe;
     /** Warnings Node logs (no secret values). */
     std::function<void(const std::string&)> warn;
+    /** runtime native: the live pid's executable path (process_executable_path); empty = unreadable. */
+    std::function<std::optional<std::string>(long long)> executable;
+    /** runtime native: records the adopted executable (service_instances.extra.executable). */
+    std::function<void(const std::string&, const std::string&)> persist_executable;
 };
+
+/**
+ * runtime native ownership (process/native_exec.hpp): the live pid runs the declared executable,
+ * and the recorded one when a record exists. Always true for other runtimes.
+ */
+bool native_owner_matches(const lapilli::Json& service, long long pid, const std::optional<std::string>& recorded,
+                          const std::function<std::optional<std::string>(long long)>& executable);
 
 /** adoptDeclaredPortOwners. */
 void adopt_declared_port_owners(const lapilli::Json& catalog, const std::set<std::string>& process_codes,

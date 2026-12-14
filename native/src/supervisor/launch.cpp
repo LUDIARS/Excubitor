@@ -1,5 +1,6 @@
 #include "supervisor/launch.hpp"
 
+#include "process/native_exec.hpp"
 #include "process/port_rules.hpp"
 #include "process/startup_env.hpp"
 
@@ -189,6 +190,12 @@ std::optional<std::string> preflight_failure(const Json& service, const Prefligh
         if (has_script && !exists(*start_script)) return "start_script が存在しない: " + *start_script;
         if (!has_cwd && !has_script) return std::string("cwd が未設定");
         if (has_cwd && !exists(*cwd)) return "cwd が存在しない: " + *cwd;
+    }
+    if (runtime == "native") {
+        const auto exec = process::native_exec_of(service);
+        if (!exec) return std::string("exec が未設定");
+        const auto problem = deps.native_exec ? deps.native_exec(*exec) : process::native_exec_problem(*exec);
+        if (problem) return *problem;
     }
     if (runtime == "docker-compose") {
         const auto compose_file = text_field(service, "compose_file");

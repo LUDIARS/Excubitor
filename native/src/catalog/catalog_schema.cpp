@@ -137,7 +137,7 @@ SchemaPtr build_service() {
         {"domain", opt(str())},
         {"monitor_only", def(boolean(), false)},
         {"repo", opt(str())},
-        {"runtime", enumeration({"docker-compose", "docker", "node", "python", "dev-process-md", "app", "android"})},
+        {"runtime", enumeration({"docker-compose", "docker", "node", "python", "dev-process-md", "app", "native", "android"})},
         {"android", opt(android_app())},
         {"cwd", opt(str())},
         {"command", opt(str())},

@@ -23,7 +23,8 @@ void ensure_instance_row(db::Database& database, const std::string& code) {
 
 std::vector<PersistedInstance> reconcile_candidates(db::Database& database) {
     const auto rows = database.all(
-        "SELECT s.code AS code, si.pid AS pid, si.state AS state, si.started_at AS started_at "
+        "SELECT s.code AS code, si.pid AS pid, si.state AS state, si.started_at AS started_at, "
+        "CASE WHEN json_valid(si.extra) THEN json_extract(si.extra, '$.executable') END AS executable "
         "FROM service_instances si "
         "JOIN services s ON s.id = si.service_id "
         "WHERE si.state IN ('running', 'pending') "
@@ -35,6 +36,7 @@ std::vector<PersistedInstance> reconcile_candidates(db::Database& database) {
         if (const auto pid = db::as_integer(row[1])) instance.pid = *pid;
         instance.state = db::as_text(row[2]).value_or("");
         if (const auto started_at = db::as_integer(row[3])) instance.started_at = *started_at;
+        if (const auto executable = db::as_text(row[4])) instance.executable = *executable;
         out.push_back(std::move(instance));
     }
     return out;
@@ -72,6 +74,18 @@ void update_instance_status(db::Database& database, const std::string& code, con
         "exit_code = ?4, updated_at = unixepoch() * 1000 "
         "WHERE service_id IN (SELECT id FROM services WHERE code = ?1)",
         {code, state, optional_value(pid), optional_value(exit_code), optional_value(started_at)});
+}
+
+void record_instance_executable(db::Database& database, const std::string& code, const std::optional<std::string>& executable) {
+    ensure_instance_row(database, code);
+    database.run(
+        "UPDATE service_instances "
+        "SET extra = CASE WHEN ?2 IS NULL "
+        "THEN CASE WHEN json_valid(extra) THEN json_remove(extra, '$.executable') ELSE extra END "
+        "ELSE json_set(CASE WHEN json_valid(extra) AND json_type(extra) = 'object' THEN extra ELSE '{}' END, '$.executable', ?2) END, "
+        "updated_at = unixepoch() * 1000 "
+        "WHERE service_id IN (SELECT id FROM services WHERE code = ?1)",
+        {code, executable ? db::Value(*executable) : db::Value(std::monostate{})});
 }
 
 } // namespace excubitor::process

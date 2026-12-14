@@ -164,7 +164,7 @@ const ServiceSchema = z.object({
    *   (Tauri / Electron / native exe / CLI バイナリ)。 `exec` で起動し、 死活は
    *   プロセス生存で判定、 既定では自動 respawn しない (GUI を勝手に再起動しない)。
    */
-  runtime: z.enum(['docker-compose', 'docker', 'node', 'python', 'dev-process-md', 'app', 'android']),
+  runtime: z.enum(['docker-compose', 'docker', 'node', 'python', 'dev-process-md', 'app', 'native', 'android']),
   android: AndroidAppSchema.optional(),
   cwd: z.string().optional(),
   command: z.string().optional(),
@@ -244,7 +244,8 @@ const ServiceSchema = z.object({
   /** 起動前に空値を許容しない env 名。Infisical required_env/include と合算して検査する。 */
   required_env: z.array(z.string()).default([]),
   /**
-   * runtime=app 専用。 起動する実行ファイル (絶対パス推奨) と引数。
+   * runtime=app / native の実行ファイルと引数。 app は絶対パス推奨。 native は cwd からの相対パスか絶対パスで、
+   * shell を使わず直接起動する (スクリプト・ディレクトリ・見つからない実行ファイルは preflight で設定エラー)。
    * 例: exec: ${ARS_ROOT}/Hora/src-tauri/target/release/hora.exe
    * dev 起動 (npm run tauri dev 等) は runtime=node + command で表現する。
    */

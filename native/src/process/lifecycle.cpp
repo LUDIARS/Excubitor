@@ -6,6 +6,7 @@
 #include "process/instances.hpp"
 #include "process/launch_credential.hpp"
 #include "process/launch_plan.hpp"
+#include "process/native_exec.hpp"
 #include "process/listeners.hpp"
 #include "process/port_guard.hpp"
 #include "process/port_rules.hpp"
@@ -177,6 +178,9 @@ LifecycleDeps default_lifecycle_deps(db::Database& database, ProcessLogConfig lo
                        std::optional<long long> exit_code, std::optional<EpochMs> started_at) {
         update_instance_status(*db, code, state, pid, exit_code, started_at);
     };
+    deps.record_executable = [db](const std::string& code, const std::optional<std::string>& executable) {
+        record_instance_executable(*db, code, executable);
+    };
     deps.raise_error_task = [db](const std::string& code, const std::string& summary, const std::optional<std::string>& excerpt) {
         // first_seen_at / last_seen_at are NOT NULL without a default (manager.ts).
         db->run("INSERT INTO error_tasks (id, service_instance_id, severity, summary, log_excerpt, first_seen_at, last_seen_at) "
@@ -279,6 +283,17 @@ struct ProcessManager::Shared : std::enable_shared_from_this<ProcessManager::Sha
     void auto_restart(const Json& service, const SpawnOptions& options, long long previous_restarts, std::uint64_t generation);
     void record_spawn_failure(const std::string& code, const std::string& message, std::optional<long long> surviving_pid);
     void lifecycle(const std::string& code, const LifecycleEvent& event) { append_lifecycle_event(deps.log, code, event); }
+
+    /** runtime native: the ownership record's third part, the executable the live pid runs. */
+    void record_native_owner(const Json& service, long long pid, const std::string& command) {
+        const auto runtime = service.find("runtime");
+        if (runtime == service.end() || !runtime->is_string() || runtime->get<std::string>() != "native" || !deps.record_executable) return;
+        try {
+            deps.record_executable(code_of(service), process_executable_path(pid).value_or(command));
+        } catch (const std::exception& error) {
+            deps.error("failed to record the executable of " + code_of(service) + ": " + error.what());
+        }
+    }
     bool kill(const std::string& code);
 };
 
@@ -339,8 +354,11 @@ SpawnedProcess ProcessManager::Shared::spawn_reserved(const Json& service, const
         throw ReservationError("service " + code + " start canceled by a newer lifecycle request");
     }
 
-    const ResolvedCommand resolved = runtime == "app" ? ResolvedCommand{plan.command, false, {}}
-                                                      : deps.resolve(plan.command, plan.cwd, env);
+    if (runtime == "native") {
+        if (const auto problem = native_exec_problem(plan.command)) throw LaunchError("service " + code + ": " + *problem);
+    }
+    const ResolvedCommand resolved = runtime == "app" || runtime == "native" ? ResolvedCommand{plan.command, false, {}}
+                                                                            : deps.resolve(plan.command, plan.cwd, env);
     if (deps.outside_job) return spawn_breakaway(service, options, generation, env, plan.cwd, resolved, plan.args, version);
     return spawn_child(service, options, generation, env, plan.cwd, resolved, plan.args, plan, version);
 }
@@ -412,6 +430,7 @@ SpawnedProcess ProcessManager::Shared::spawn_breakaway(const Json& service, cons
     }
     registry.set_adopted(code, outcome.identity);
     deps.record(code, "running", pid, std::nullopt, outcome.identity.started_at);
+    record_native_owner(service, pid, resolved.command);
     LifecycleEvent spawned;
     spawned.kind = LifecycleEvent::Kind::spawned;
     spawned.pid = pid;
@@ -479,6 +498,7 @@ SpawnedProcess ProcessManager::Shared::spawn_child(const Json& service, const Sp
     lifecycle(code, spawned);
     try {
         deps.record(code, "running", pid, std::nullopt, spawned_at);
+        record_native_owner(service, pid, resolved.command);
     } catch (const std::exception& error) {
         // The process is real and its pending identity is persisted; reconcile adopts it later.
         deps.error("failed to promote spawned service " + code + " to running: " + error.what());

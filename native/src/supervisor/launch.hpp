@@ -65,6 +65,8 @@ struct PreflightDeps {
     std::function<process::EnvList(const Json& service)> inject_env;
     /** resolveServiceInfisical for the required env. */
     std::function<std::optional<Json>(const Json& service)> infisical;
+    /** runtime native: why the executable cannot start directly (default process::native_exec_problem). */
+    std::function<std::optional<std::string>(const std::string& path)> native_exec;
 };
 
 /** runPreflight's `ready` for one service: nullopt when ready, else the first failing check's detail. */

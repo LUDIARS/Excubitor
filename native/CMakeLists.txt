@@ -104,6 +104,7 @@ add_library(excubitor_native_process STATIC
   src/process/stop.cpp
   src/process/executable_resolver.cpp
   src/process/launch_plan.cpp
+  src/process/native_exec.cpp
   src/process/port_guard.cpp
   src/process/startup_env.cpp
   src/process/process_log.cpp
@@ -231,6 +232,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(supervisor_runner)
   excubitor_add_core_test(daily)
   excubitor_add_core_test(daily_scheduler)
+  excubitor_add_core_test(native_runtime)
   excubitor_add_core_test(backend_relay)
   target_link_libraries(excubitor_native_test_backend_relay PRIVATE excubitor_native_backend)
   target_link_libraries(excubitor_native_test_supervisor_runner PRIVATE excubitor_native_supervisor_main)

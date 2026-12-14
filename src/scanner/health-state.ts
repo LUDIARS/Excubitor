@@ -3,6 +3,7 @@ import { db } from '../db/client.js';
 import type { Catalog } from '../catalog/loader.js';
 import { createNamedLogger } from '../shared/logger.js';
 import { serviceHealthResults, type ServiceHealthResult } from './health.js';
+import { applyNativeOwnership } from './native-ownership.js';
 
 const logger = createNamedLogger('excubitor.health-state');
 
@@ -36,7 +37,7 @@ export async function syncHealthyServiceStates(
   catalog: Catalog,
   options: HealthStateSyncOptions = {},
 ): Promise<HealthStateSyncResult> {
-  const results = await serviceHealthResults(catalog);
+  const results = await applyNativeOwnership(catalog, await serviceHealthResults(catalog));
   const now = (options.now ?? Date.now)();
   const heartbeatMs = options.livenessHeartbeatMs
     ?? (catalog.monitor?.liveness_heartbeat_sec ?? DEFAULT_LIVENESS_HEARTBEAT_SEC) * 1000;

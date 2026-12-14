@@ -135,3 +135,16 @@ breakaway launcher、manager、catalog schema、port scanner を責務別に分�
 
 実装前に、Windows で creation time と image path を確実に採取できること、resident entry
 が子を入れ替えても自ら常駐すること、Job 脱出状態を確認できることは別途検証する前提である。
+
+## 実装: runtime native (2026-12-14)
+
+案 A の直接実行の契約を、catalog の runtime `native` として入れた (Conflux の C++ 版 `bin/conflux` の依頼から)。
+
+- catalog: `runtime: native`、`cwd`、`exec` (cwd からの相対パスか絶対パス)、`exec_args`。shell・PATH の探索・`start_script`・`command` は使わない。分類では LOCAL_PROCESS_RUNTIMES に入れ、COMMAND_RUNTIMES には入れない (`src/catalog/runtime-kind.ts`、native は `process::is_local_process_runtime`)。
+- preflight の設定エラー: exec が未設定・存在しない・ディレクトリ・通常のファイルでない・スクリプト (.cmd / .bat / .ps1 / .sh / .py / .js など)。Windows は .exe / .com だけ、それ以外は実行権限があり `#!` で始まらないこと (`native/src/process/native_exec.cpp`、TS の表示は `src/launch/preflight.ts` が同じ文言)。起動の直前にも同じ検査をする。
+- ownership record: 起動した pid と OS の生成時刻は今までどおり `service_instances.pid` / `started_at`。これに、生きている pid の実行ファイルのパス (QueryFullProcessImageName / `/proc/<pid>/exe`) を `service_instances.extra.executable` として加えた。
+- 再採用: 監督役の再起動後、native のサービスは、pid・生成時刻 (±5 秒)・実行パスが記録と一致し、実行パスが catalog の exec とも一致するときだけ managed に戻す。食い違えば crashed (管理外) にする。宣言した port からの引き取りも、待ち受けているプロセスの実行パスが exec と一致するときだけ行う。
+- health: 記録した pid があるときは、宣言した port を LISTEN している pid にその pid が含まれることも確かめる (`src/scanner/native-ownership.ts`)。別の pid が持っていれば失敗にする。記録が無い (管理外) ときは今までどおり port で判定する。
+- stop / restart と宣言 port の掃除は、改訂方針どおり managed / unmanaged を問わず今のままにした。
+- `build_command` は runtime に関係なく update apply の git 取り込みの後に走る (今までの仕組みのまま)。
+- まだ入れていないもの: spawn ごとの spawn_id、argv_hash、starting / verified / released / stale の state。今の記録は service_instances の 1 行。

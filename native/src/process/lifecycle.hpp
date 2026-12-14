@@ -68,6 +68,8 @@ struct LifecycleDeps {
     std::function<void(const std::string& code, const std::string& state, std::optional<long long> pid,
                        std::optional<long long> exit_code, std::optional<EpochMs> started_at)>
         record;
+    /** runtime native: the executable recorded with the pid (service_instances.extra.executable). */
+    std::function<void(const std::string& code, const std::optional<std::string>& executable)> record_executable;
     /** The error_tasks row (raiseRestartLimitError / raiseRestartBuildError). */
     std::function<void(const std::string& code, const std::string& summary, const std::optional<std::string>& excerpt)>
         raise_error_task;

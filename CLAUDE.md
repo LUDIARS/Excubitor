@@ -113,6 +113,7 @@ catalog の各サービスは `tier` でデプロイ/挙動クラスを分ける
 - 他拠点で動くサービスへ全サービスを向けるときは拠点ごとの env `EXCUBITOR_TOPOLOGY_HOSTS`
   (`code=host,...`、例 `cernere=100.84.227.24`) で topology の host を上書きする (`<CODE>_URL` と
   `provides` の `${host}` に効く)。catalog は全拠点共有なので拠点差は catalog に書かない。不正な値は警告して無視する。
+- runtime=native は自分自身が実行ファイルのサービス (例: Conflux の `bin/conflux`)。`cwd` 起点の `exec` を `exec_args` で shell なしに直接起動し、スクリプトや見つからない実行ファイルは preflight で設定エラーにする。pid・生成時刻・実行ファイルのパスが記録と一致したときだけ再起動後も管理下に戻し、health では宣言 port の待ち受け pid が記録した pid と一致することも確かめる (spec/plan/breakaway-launcher-process-ownership-fable-packet.md の「実装: runtime native」)。
 - runtime=app は port を持たないため、 `process_match` (image 名) で host プロセススキャンし
   「Excubitor 外から起動した実体」 の生存も死活に反映する (scanner/host-process.ts)。
 

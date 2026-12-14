@@ -1,6 +1,7 @@
 #include "process/reconcile.hpp"
 
 #include "process/instances.hpp"
+#include "process/native_exec.hpp"
 #include "process/port_rules.hpp"
 
 #include <algorithm>
@@ -71,7 +72,21 @@ const PortListener* listener_on(const std::vector<PortListener>& listeners, long
     return nullptr;
 }
 
+bool is_native(const lapilli::Json& service) {
+    const auto runtime = service.find("runtime");
+    return runtime != service.end() && runtime->is_string() && runtime->get<std::string>() == "native";
+}
+
 } // namespace
+
+bool native_owner_matches(const lapilli::Json& service, long long pid, const std::optional<std::string>& recorded,
+                          const std::function<std::optional<std::string>(long long)>& executable) {
+    if (!is_native(service)) return true;
+    const auto declared = native_exec_of(service);
+    const auto live = executable ? executable(pid) : std::nullopt;
+    if (!declared || !live || !same_executable_path(*live, *declared)) return false;
+    return !recorded || same_executable_path(*live, *recorded);
+}
 
 void adopt_declared_port_owners(const lapilli::Json& catalog, const std::set<std::string>& process_codes,
                                 ReconcileResult& result, const PortAdoptionDeps& deps) {
@@ -116,6 +131,11 @@ void adopt_declared_port_owners(const lapilli::Json& catalog, const std::set<std
             warn(deps, "skipped a container port forwarder while reconciling " + service.code);
             continue;
         }
+        // runtime native: only a listener running the declared executable is the service.
+        if (!native_owner_matches(*service.service, *pid, std::nullopt, deps.executable)) {
+            warn(deps, "left a listener unmanaged that does not run the declared executable: " + service.code);
+            continue;
+        }
         bool still_owns_port = false;
         try {
             const std::vector<PortListener> refreshed = listeners_for_service(*service.service, deps.listeners());
@@ -133,6 +153,9 @@ void adopt_declared_port_owners(const lapilli::Json& catalog, const std::set<std
         }
         // Persist first: a failed write must not leave an adoption that vanishes on the next restart.
         deps.persist(service.code, *identity);
+        if (is_native(*service.service) && deps.persist_executable) {
+            if (const auto live = deps.executable ? deps.executable(*pid) : std::nullopt) deps.persist_executable(service.code, *live);
+        }
         deps.adopt(service.code, *identity);
         adopted_codes.insert(service.code);
         adopted_pids.insert(*pid);
@@ -153,16 +176,22 @@ PortAdoptionDeps default_port_adoption_deps(ProcessRegistry& registry, db::Datab
         persist_adopted_identity(database, code, identity);
     };
     deps.describe = [](long long pid) { return describe_process(pid); };
+    deps.executable = [](long long pid) { return process_executable_path(pid); };
+    deps.persist_executable = [&database](const std::string& code, const std::string& executable) {
+        record_instance_executable(database, code, executable);
+    };
     return deps;
 }
 
 ReconcileResult reconcile_processes(const lapilli::Json& catalog, ProcessRegistry& registry, db::Database& database,
                                     const PortAdoptionDeps& deps) {
     std::set<std::string> process_codes;
+    std::map<std::string, const lapilli::Json*> by_code;
     for (const lapilli::Json& service : services_of(catalog)) {
         const auto runtime = service.find("runtime");
         if (runtime != service.end() && runtime->is_string() && is_local_process_runtime(runtime->get<std::string>())) {
             process_codes.insert(code_of(service));
+            by_code[code_of(service)] = &service;
         }
     }
 
@@ -182,6 +211,11 @@ ReconcileResult reconcile_processes(const lapilli::Json& catalog, ProcessRegistr
             } catch (const std::exception&) {
                 forwarder = false;
             }
+        }
+        // runtime native: pid, creation time and executable must all still match.
+        if (identity && !native_owner_matches(*by_code[row.code], identity->pid, row.executable, deps.executable)) {
+            if (deps.warn) deps.warn("the recorded process of " + row.code + " runs another executable; left unmanaged");
+            identity.reset();
         }
         const auto managed_pid = registry.managed_pid(row.code);
         if (identity && !forwarder && (!registry.is_pid_managed(identity->pid) || managed_pid == identity->pid)) {

@@ -16,6 +16,8 @@ struct PersistedInstance {
     std::optional<long long> pid;
     std::string state;
     std::optional<EpochMs> started_at;
+    /** extra.executable: the executable path recorded for a runtime-native service. */
+    std::optional<std::string> executable;
 };
 
 /** Rows reconcile looks at: running / pending, and crashed rows that kept a pid. */
@@ -31,5 +33,8 @@ void persist_adopted_identity(db::Database& database, const std::string& code, c
 void update_instance_status(db::Database& database, const std::string& code, const std::string& state,
                             std::optional<long long> pid, std::optional<long long> exit_code = std::nullopt,
                             std::optional<EpochMs> started_at = std::nullopt);
+
+/** Sets (or, with nullopt, removes) extra.executable, keeping the rest of extra. */
+void record_instance_executable(db::Database& database, const std::string& code, const std::optional<std::string>& executable);
 
 } // namespace excubitor::process

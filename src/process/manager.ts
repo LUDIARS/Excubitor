@@ -12,7 +12,7 @@
  */
 
 import { spawn, type ChildProcess } from 'node:child_process';
-import { dirname } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { createNamedLogger } from '../shared/logger.js';
@@ -317,7 +317,15 @@ async function spawnReservedService(svc: Service, opts: SpawnOptions): Promise<S
   let hotReloadSource: HotReloadSource;
   // 起動方式の解決。 runtime=node/python/dev-process-md で start_script があれば最優先で使う
   // (= 既存 start-<service>.bat の pull/build/dev 一式をそのまま起動)。
-  if (svc.runtime !== 'app' && svc.start_script) {
+  if (svc.runtime === 'native') {
+    // 直接実行のサービス: cwd 起点の exec をそのまま起動する (shell も PATH の探索も使わない)。
+    // 実行ファイルの検査と所有権 (pid・生成時刻・実行パス) は native の監督役が持つ (native/src/process/native_exec.hpp)。
+    if (!svc.cwd) throw new Error(`service ${svc.code} has no cwd`);
+    if (!svc.exec) throw new Error(`service ${svc.code} has no exec`);
+    cmd = isAbsolute(svc.exec) ? svc.exec : join(svc.cwd, svc.exec);
+    args = svc.exec_args ?? [];
+    hotReloadSource = { kind: 'command', command: [cmd, ...args].join(' ') };
+  } else if (svc.runtime !== 'app' && svc.start_script) {
     cmd = svc.start_script;
     args = [];
     hotReloadSource = { kind: 'start_script', path: svc.start_script };
@@ -398,7 +406,7 @@ async function spawnReservedService(svc: Service, opts: SpawnOptions): Promise<S
     // app は元から exe 直起動。それ以外は先頭語を実行ファイルへ解決し、cmd.exe が
     // 本当に要る (.cmd / .bat) 場合だけ shell を挟む (§17.4.2)。cmd.exe を挟むと
     // 返り pid が cmd.exe になって pid 契約が破れ、detached も付けられなくなる。
-    const resolved = svc.runtime === 'app'
+    const resolved = svc.runtime === 'app' || svc.runtime === 'native'
       ? { command: cmd, shell: false }
       : resolveExecutable(cmd, { cwd: resolvedCwd, env: childEnv });
     // npm / npx は cmd.exe を挟まず node + CLI js の直起動に置き換わる (prefixArgs = CLI js)。
@@ -424,7 +432,7 @@ async function spawnReservedService(svc: Service, opts: SpawnOptions): Promise<S
   let spawnedAt: Date;
   try {
     // breakaway 戦略と同じ解決を使う (§17.4.2)。cmd.exe が要る入口だけ shell を挟む。
-    const resolvedChild = svc.runtime === 'app'
+    const resolvedChild = svc.runtime === 'app' || svc.runtime === 'native'
       ? { command: cmd, shell: false }
       : resolveExecutable(cmd, { cwd: resolvedCwd, env: childEnv });
     child = spawn(resolvedChild.command, [...(resolvedChild.prefixArgs ?? []), ...args], {

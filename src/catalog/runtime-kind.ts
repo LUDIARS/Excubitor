@@ -13,10 +13,11 @@ type Runtime = Service['runtime'];
  * Excubitor 自身が spawn してプロセスとして面倒を見る runtime。
  * 制御・autostart・再採用・メモリ監視の対象判定はすべてこれを使う。
  */
-const LOCAL_PROCESS_RUNTIMES = new Set<string>(['node', 'python', 'dev-process-md', 'app']);
+const LOCAL_PROCESS_RUNTIMES = new Set<string>(['node', 'python', 'dev-process-md', 'app', 'native']);
 
 /**
  * cwd + command を解決してそのまま spawn する runtime。
+ * native (cwd 起点の `exec` を shell も解決のフォールバックも無しに直接起動する) はここに入れない。
  * `command` の先頭トークンを実行ファイルとして起動するため、 node 以外の処理系でも同じ経路に乗る。
  */
 const COMMAND_RUNTIMES = new Set<string>(['node', 'python']);
