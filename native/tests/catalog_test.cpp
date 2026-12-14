@@ -166,3 +166,81 @@ LAPILLI_TEST("ars_root and interpolation") {
     LAPILLI_CHECK(catalog::ars_root(empty_but_set, "/srv/ars/Excubitor") != std::string("ignored"));
     LAPILLI_CHECK_EQ(catalog::interpolate_roots("${ARS_ROOT}/a ${DOMAIN_ROOT} ${ARS_ROOT}", "R", ".d"), std::string("R/a .d R"));
 }
+
+namespace {
+
+std::string codes_of(const catalog::FragmentAggregate& aggregate) {
+    std::string out;
+    for (const auto& entry : aggregate.entries) out += entry.service["code"].get<std::string>() + (entry.trusted ? "+" : "-") + ",";
+    return out;
+}
+
+const catalog::FragmentIssue* issue_of(const catalog::FragmentAggregate& aggregate, const std::string& kind) {
+    for (const auto& issue : aggregate.issues) {
+        if (issue.kind == kind) return &issue;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+LAPILLI_TEST("fragments: a cache keeps a broken file's last good services, a one-shot read drops them") {
+    TempDir root;
+    root.write("Alpha/excubitor.catalog.yaml", "services:\n  - {code: alpha, name: A, runtime: node}\n");
+    root.write("Beta/excubitor.catalog.yaml", "services:\n  - {code: beta, name: B, runtime: node}\n");
+    FakeEnv env({{"EXCUBITOR_TRUSTED_FRAGMENT_REPOS", "alpha,beta"}});
+    catalog::FragmentCache cache;
+    catalog::FragmentContext context = context_for(root, env);
+    context.cache = &cache;
+    LAPILLI_CHECK_EQ(codes_of(catalog::read_fragment_services(context)), std::string("alpha+,beta+,"));
+    LAPILLI_CHECK_EQ(cache.files.size(), std::size_t(2));
+
+    // An edit in progress: the YAML is broken, then the shape.
+    root.write("Alpha/excubitor.catalog.yaml", "services:\n  - {code: alpha, name: [\n");
+    auto retained = catalog::read_fragment_services(context);
+    LAPILLI_CHECK_EQ(codes_of(retained), std::string("alpha+,beta+,"));
+    LAPILLI_CHECK(issue_of(retained, "yaml-parse") != nullptr && issue_of(retained, "yaml-parse")->retained);
+    root.write("Alpha/excubitor.catalog.yaml", "services: {}\n");
+    retained = catalog::read_fragment_services(context);
+    LAPILLI_CHECK_EQ(codes_of(retained), std::string("alpha+,beta+,"));
+    LAPILLI_CHECK(issue_of(retained, "document-shape")->retained);
+
+    catalog::FragmentContext one_shot = context_for(root, env);
+    const auto dropped = catalog::read_fragment_services(one_shot);
+    LAPILLI_CHECK_EQ(codes_of(dropped), std::string("beta+,"));
+    LAPILLI_CHECK(!issue_of(dropped, "document-shape")->retained);
+
+    // A fixed file replaces the copy; a removed file is forgotten.
+    root.write("Alpha/excubitor.catalog.yaml", "services:\n  - {code: alpha2, name: A, runtime: node}\n");
+    LAPILLI_CHECK_EQ(codes_of(catalog::read_fragment_services(context)), std::string("alpha2+,beta+,"));
+    std::filesystem::remove(lapilli::fs::from_utf8(root.file("Beta/excubitor.catalog.yaml")));
+    LAPILLI_CHECK_EQ(codes_of(catalog::read_fragment_services(context)), std::string("alpha2+,"));
+    LAPILLI_CHECK_EQ(cache.files.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(cache.trust.size(), std::size_t(1));
+
+    // A broken file that was never read whole gives nothing, and says so.
+    root.write("Gamma/excubitor.catalog.yaml", "services: [\n");
+    const auto fresh = catalog::read_fragment_services(context);
+    LAPILLI_CHECK_EQ(codes_of(fresh), std::string("alpha2+,"));
+    LAPILLI_CHECK(!issue_of(fresh, "yaml-parse")->retained);
+}
+
+LAPILLI_TEST("fragments: a root that cannot be listed keeps its cached files with the trust last resolved") {
+    TempDir root;
+    TempDir extra;
+    extra.write("Delta/excubitor.catalog.yaml", "services:\n  - {code: delta, name: D, runtime: node}\n");
+    extra.write("Omega/excubitor.catalog.yaml", "services:\n  - {code: omega, name: O, runtime: node}\n");
+    FakeEnv env({{"EXCUBITOR_TRUSTED_FRAGMENT_REPOS", "delta"}, {"EXCUBITOR_FRAGMENT_DIRS", extra.str()}});
+    catalog::FragmentCache cache;
+    catalog::FragmentContext context = context_for(root, env);
+    context.cache = &cache;
+    LAPILLI_CHECK_EQ(codes_of(catalog::read_fragment_services(context)), std::string("delta+,omega-,"));
+
+    const std::string moved = extra.str() + "-away";
+    std::filesystem::rename(lapilli::fs::from_utf8(extra.str()), lapilli::fs::from_utf8(moved));
+    const auto retained = catalog::read_fragment_services(context);
+    std::filesystem::rename(lapilli::fs::from_utf8(moved), lapilli::fs::from_utf8(extra.str()));
+    LAPILLI_CHECK_EQ(codes_of(retained), std::string("delta+,omega-,"));
+    const auto* issue = issue_of(retained, "root-read");
+    LAPILLI_CHECK(issue != nullptr && issue->retained && issue->source == extra.str());
+}

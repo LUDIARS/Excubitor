@@ -132,7 +132,7 @@ import { buildCfAccessRouter } from './cf-tunnel/access-router.js';
 import { buildCfAccessPolicyRouter } from './cf-tunnel/access-policy-router.js';
 import { buildCfAccessTokenHeaderRouter } from './cf-tunnel/access-token-header-router.js';
 import { buildCfRemovalRouter } from './cf-tunnel/removal-router.js';
-import { nativeOwns } from './shared/native-owned.js';
+import { nativeOwns, nativeTokenMatches } from './shared/native-owned.js';
 import { startRetentionLoop } from './db/retention.js';
 import { startProcessLogTail, type ProcessLogTailHandle } from './log/process-log-tail.js';
 import { arsRoot } from './shared/roots.js';
@@ -714,12 +714,17 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     );
     return fresh.services.length;
   };
-  const watcherHandle = watchRuntimeConfig('excubitor.config.yaml', async () => {
-    await reloadCatalog('runtime config change');
-  });
+  // excubitor-backend.exe (段5a-2) が catalog のファイルを見ているときは Node では見ない。
+  // exe は変化を見つけると内部ポートの /api/v1/internal/native/catalog-reload を呼ぶ。
+  const nativeCatalogWatch = nativeOwns('catalog-watch');
+  const watcherHandle: CatalogWatcherHandle = nativeCatalogWatch
+    ? { stop: () => {} }
+    : watchRuntimeConfig('excubitor.config.yaml', async () => {
+        await reloadCatalog('runtime config change');
+      });
   // Stable root watchers discover new fragment files themselves. Keeping this handle across reloads
   // prevents a reload from cancelling a debounce timer that was scheduled by a concurrent change.
-  const fragmentWatcherHandle: CatalogWatcherHandle | null = Object.prototype.hasOwnProperty.call(
+  const fragmentWatcherHandle: CatalogWatcherHandle | null = nativeCatalogWatch ? null : Object.prototype.hasOwnProperty.call(
     catalogWatcher,
     'watchFragments',
   )
@@ -727,7 +732,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
         await reloadCatalog('fragment change');
       })
     : null;
-  if (!fragmentWatcherHandle) {
+  if (!fragmentWatcherHandle && !nativeCatalogWatch) {
     logger.warn('fragment watcher unavailable; catalog fragments require an explicit reload');
   }
   // The backend never owns service lifecycle. Safe mode remains visible for
@@ -776,6 +781,14 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       started_at: observabilityStartedAt,
     }),
   );
+
+  if (nativeCatalogWatch) {
+    app.post('/api/v1/internal/native/catalog-reload', async (c) => {
+      if (!nativeTokenMatches(c.req.header('x-excubitor-native-token'))) return c.json({ error: 'forbidden' }, 403);
+      const services = await reloadCatalog('native catalog change');
+      return c.json({ ok: true, services });
+    });
+  }
 
   app.get('/api/v1/local-control/status', async (c) => {
     try {

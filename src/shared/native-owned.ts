@@ -3,11 +3,27 @@
  * backend as EXCUBITOR_NATIVE_OWNS (comma separated, native/src/backend/native_owned.hpp) and Node
  * skips each named part, so the two never run the same loop. Without the exe the variable is unset
  * and Node does everything, as before.
+ *   retention      the liveness_history sweep (段5a-1)
+ *   catalog-watch  the catalog file watch; the exe calls /api/v1/internal/native/catalog-reload (段5a-2)
  */
-export type NativeOwnedPart = 'retention';
+import { timingSafeEqual } from 'node:crypto';
+
+export type NativeOwnedPart = 'retention' | 'catalog-watch';
 
 export function nativeOwns(part: NativeOwnedPart, env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = env.EXCUBITOR_NATIVE_OWNS;
   if (!raw) return false;
   return raw.split(',').map((item) => item.trim()).includes(part);
+}
+
+/**
+ * The exe's calls on the internal port carry this boot's EXCUBITOR_NATIVE_TOKEN. Without the
+ * variable nothing matches.
+ */
+export function nativeTokenMatches(given: string | undefined, env: NodeJS.ProcessEnv = process.env): boolean {
+  const expected = env.EXCUBITOR_NATIVE_TOKEN;
+  if (!expected || !given) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

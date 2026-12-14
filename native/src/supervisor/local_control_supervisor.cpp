@@ -226,9 +226,13 @@ struct LocalControlSupervisor::Impl {
 
     // ----- the catalog ---------------------------------------------------------------------------
 
+    // Each fragment's last-known-good copy (fragments.ts fileCache). Only load_catalog touches it,
+    // and CatalogRuntime runs refreshes one at a time.
+    catalog::FragmentCache fragment_cache;
+
     Json load_catalog() {
         if (options.load_catalog) return options.load_catalog();
-        auto loaded = catalog::load_root_catalog(env, options.root_dir);
+        auto loaded = catalog::load_root_catalog(env, options.root_dir, &fragment_cache);
         for (const auto& warning : loaded.warnings) log(40, warning);
         return std::move(loaded.catalog);
     }

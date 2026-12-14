@@ -51,7 +51,8 @@ LoadedCatalog load_catalog(const FragmentContext& context, const std::string& ru
     std::set<std::string> conflicted;
     const FragmentAggregate aggregate = read_fragment_services(context);
     for (const FragmentIssue& issue : aggregate.issues) {
-        loaded.warnings.push_back("catalog fragment load issue: " + issue.kind + " " + issue.source + ": " + issue.message);
+        loaded.warnings.push_back("catalog fragment load issue: " + issue.kind + " " + issue.source + ": " + issue.message +
+                                  (issue.retained ? " (last good kept)" : ""));
     }
     for (const FragmentEntry& fragment : aggregate.entries) {
         zod::Context issues;

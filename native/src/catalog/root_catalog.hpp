@@ -7,10 +7,17 @@
 #include "common/env.hpp"
 
 #include <string>
+#include <vector>
 
 namespace excubitor::catalog {
 
-/** Throws CatalogError / YamlError like load_catalog, and what reading config.enc throws. */
-LoadedCatalog load_root_catalog(const env::Reader& env, const std::string& root_dir);
+/**
+ * Throws CatalogError / YamlError like load_catalog, and what reading config.enc throws.
+ * `cache` keeps each fragment's last-known-good copy across calls (one caller at a time).
+ */
+LoadedCatalog load_root_catalog(const env::Reader& env, const std::string& root_dir, FragmentCache* cache = nullptr);
+
+/** The files a catalog read depends on: <root>/excubitor.config.yaml, then fragmentFiles(). */
+std::vector<std::string> root_catalog_files(const env::Reader& env, const std::string& root_dir);
 
 } // namespace excubitor::catalog

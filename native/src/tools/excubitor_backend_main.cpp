@@ -9,11 +9,16 @@
 //
 // Stage 5a-1: before Node starts, this process applies every table of data/excubitor.sqlite
 // (db/excubitor_schema) and then runs the liveness_history retention sweep (backend/retention_loop).
+// Stage 5a-2: this process watches the catalog files (backend/catalog_watch), reads the catalog with
+// a last-known-good cache and tells the Node child to reload over its internal port
+// (POST /api/v1/internal/native/catalog-reload with this boot's EXCUBITOR_NATIVE_TOKEN). That path is
+// not relayed from 17332.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
 // The Node child dies with this process (backend/node_child). When it exits, this process exits with
 // its code, so the supervisor's restart policy covers both. Ctrl+C / Ctrl+Break / console close
 // (SIGINT / SIGTERM elsewhere) end the child and exit 0. Listen failure: exit 1 before Node starts.
+#include "backend/catalog_watch.hpp"
 #include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
 #include "backend/native_owned.hpp"
@@ -26,6 +31,7 @@
 #include "db/sqlite.hpp"
 #include "supervisor/loopback_http.hpp"
 
+#include <lapilli/crypto.hpp>
 #include <lapilli/fs.hpp>
 #include <lapilli/http/server.hpp>
 #include <lapilli/json.hpp>
@@ -147,6 +153,12 @@ int main(int argc, char** argv) {
     options.port = static_cast<std::uint16_t>(port);
     options.upstream_port = [&upstream] { return upstream.load(); };
     options.local = [&health](const be::LocalRequest& request) -> std::optional<be::LocalResponse> {
+        if (request.path.rfind(be::kNativeInternalPrefix, 0) == 0) {
+            be::LocalResponse response;
+            response.status = 404;
+            response.body = R"({"error":"not_found"})";
+            return response;
+        }
         if (request.path != "/health" || (request.method != "GET" && request.method != "HEAD")) return std::nullopt;
         const auto answer = health.answer();
         be::LocalResponse response;
@@ -203,6 +215,37 @@ int main(int argc, char** argv) {
         },
     });
 
+    // The catalog watch: the cache keeps each fragment's last good copy; only the watch thread reads.
+    const std::string native_token = lapilli::crypto::random_hex(32);
+    std::atomic<std::uint16_t> internal_port{0};
+    excubitor::catalog::FragmentCache fragment_cache;
+    be::CatalogWatch catalog_watch({
+        [&root] { return excubitor::catalog::root_catalog_files(excubitor::env::process_reader(), root); },
+        [](const std::string& path) { return be::file_signature(path); },
+        [&] {
+            try {
+                const auto loaded =
+                    excubitor::catalog::load_root_catalog(excubitor::env::process_reader(), root, &fragment_cache);
+                for (const auto& warning : loaded.warnings) log_line(40, warning);
+                log_line(30, "catalog change seen",
+                         Json{{"services", loaded.catalog.contains("services") ? loaded.catalog["services"].size() : std::size_t{0}}});
+            } catch (const std::exception& error) {
+                log_line(40, "catalog read failed; the Node backend keeps its last catalog", Json{{"err", error.what()}});
+            }
+            excubitor::supervisor::LoopbackFailure failure;
+            const auto response = excubitor::supervisor::loopback_request(
+                internal_port.load(), "POST", std::string(be::kNativeInternalPrefix) + "catalog-reload",
+                {{"x-excubitor-native-token", native_token}, {"Content-Type", "application/json"}}, std::chrono::seconds(60), &failure);
+            if (!response || !response->ok()) {
+                log_line(40, "catalog reload request to the Node backend failed",
+                         Json{{"err", response ? "HTTP " + std::to_string(response->status) : failure.message}});
+            }
+        },
+        [](int level, const std::string& message, const std::string& detail) {
+            log_line(level, message, Json{{"err", detail}});
+        },
+    });
+
     be::NodeChild child;
     g_child = &child;
     std::uint16_t internal = 0;
@@ -211,15 +254,19 @@ int main(int argc, char** argv) {
         std::vector<std::string> node_args{root + "/dist/server.js"};
         if (args.service) node_args.emplace_back("--service");
         child.start({node, node_args, root,
-                     {{"EXCUBITOR_LISTEN_PORT", std::to_string(internal)}, {"EXCUBITOR_NATIVE_OWNS", be::kNativeOwned}}});
+                     {{"EXCUBITOR_LISTEN_PORT", std::to_string(internal)},
+                      {"EXCUBITOR_NATIVE_OWNS", be::kNativeOwned},
+                      {"EXCUBITOR_NATIVE_TOKEN", native_token}}});
     } catch (const std::exception& error) {
         log_line(50, "Node backend failed to start", Json{{"err", error.what()}, {"node", node}});
         relay.stop();
         return 1;
     }
     upstream = internal;
+    internal_port = internal;
     relay.start();
     retention.start();
+    catalog_watch.start();
     log_line(30, "Excubitor server listening",
              Json{{"port", port}, {"node_port", static_cast<int>(internal)}, {"node_pid", child.pid()}, {"cwd", root}});
 
@@ -247,6 +294,7 @@ int main(int argc, char** argv) {
     }
     poll_wake.notify_all();
     poller.join();
+    catalog_watch.stop();
     retention.stop();
     relay.stop();
     g_child = nullptr;

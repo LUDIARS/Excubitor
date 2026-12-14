@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace excubitor::supervisor {
 
@@ -29,6 +31,15 @@ struct LoopbackFailure {
  */
 std::optional<LoopbackResponse> loopback_get(int port, const std::string& path, std::chrono::milliseconds timeout,
                                              LoopbackFailure* failure = nullptr, std::size_t max_body = 1u << 20);
+
+/**
+ * The same exchange with another method and extra request headers (no body: Content-Length: 0 for
+ * a method other than GET / HEAD). Excubitor-backend.exe tells its Node child things this way.
+ */
+std::optional<LoopbackResponse> loopback_request(int port, const std::string& method, const std::string& path,
+                                                 const std::vector<std::pair<std::string, std::string>>& headers,
+                                                 std::chrono::milliseconds timeout, LoopbackFailure* failure = nullptr,
+                                                 std::size_t max_body = 1u << 20);
 
 /** Parses one whole HTTP/1.1 response (the bytes read until the server closed). nullopt when malformed. */
 std::optional<LoopbackResponse> parse_http_response(const std::string& raw, std::size_t max_body, std::string* why = nullptr);

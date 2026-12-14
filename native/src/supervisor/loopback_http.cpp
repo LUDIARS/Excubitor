@@ -249,6 +249,13 @@ bool loopback_tcp_connect(int port, std::chrono::milliseconds timeout) {
 
 std::optional<LoopbackResponse> loopback_get(int port, const std::string& path, std::chrono::milliseconds timeout,
                                              LoopbackFailure* failure, std::size_t max_body) {
+    return loopback_request(port, "GET", path, {}, timeout, failure, max_body);
+}
+
+std::optional<LoopbackResponse> loopback_request(int port, const std::string& method, const std::string& path,
+                                                 const std::vector<std::pair<std::string, std::string>>& headers,
+                                                 std::chrono::milliseconds timeout, LoopbackFailure* failure,
+                                                 std::size_t max_body) {
     const auto failed = [failure](const std::string& message) -> std::optional<LoopbackResponse> {
         if (failure != nullptr) failure->message = message;
         return std::nullopt;
@@ -269,8 +276,11 @@ std::optional<LoopbackResponse> loopback_get(int port, const std::string& path, 
         if (connect_error(socket.get())) return failed("connect ECONNREFUSED 127.0.0.1:" + std::to_string(port));
     }
 
-    const std::string request = "GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
-                                "\r\nAccept: application/json\r\nConnection: close\r\nUser-Agent: excubitor-supervisor\r\n\r\n";
+    std::string request = method + " " + path + " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+                          "\r\nAccept: application/json\r\nConnection: close\r\nUser-Agent: excubitor-supervisor\r\n";
+    for (const auto& [name, value] : headers) request += name + ": " + value + "\r\n";
+    if (method != "GET" && method != "HEAD") request += "Content-Length: 0\r\n";
+    request += "\r\n";
     std::size_t sent = 0;
     while (sent < request.size()) {
 #ifdef MSG_NOSIGNAL

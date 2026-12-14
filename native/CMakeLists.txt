@@ -173,7 +173,8 @@ add_library(excubitor_native_backend STATIC
   src/backend/health_cache.cpp
   src/backend/http_relay.cpp
   src/backend/node_child.cpp
-  src/backend/retention_loop.cpp)
+  src/backend/retention_loop.cpp
+  src/backend/catalog_watch.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost)
 if(WIN32)
@@ -239,6 +240,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(backend_relay)
   excubitor_add_core_test(backend_db)
   target_link_libraries(excubitor_native_test_backend_db PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(catalog_watch)
+  target_link_libraries(excubitor_native_test_catalog_watch PRIVATE excubitor_native_backend)
   target_link_libraries(excubitor_native_test_backend_relay PRIVATE excubitor_native_backend)
   target_link_libraries(excubitor_native_test_supervisor_runner PRIVATE excubitor_native_supervisor_main)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")
