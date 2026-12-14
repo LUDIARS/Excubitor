@@ -7,7 +7,7 @@
 #include "daily/daily_runtime.hpp"
 #include "daily/daily_scheduler.hpp"
 #include "daily/daily_store.hpp"
-#include "db/supervisor_schema.hpp"
+#include "db/excubitor_schema.hpp"
 
 #include <lapilli/fs.hpp>
 #include <lapilli/json.hpp>
@@ -71,7 +71,7 @@ struct Harness {
     bool prepare_fails = false;
     bool rollback_fails = false;
 
-    Harness() { db::ensure_supervisor_schema(database); }
+    Harness() { db::ensure_excubitor_schema(database); }
 
     dl::DailyScheduler scheduler() {
         dl::DailySchedulerOptions options;
@@ -173,7 +173,7 @@ LAPILLI_TEST("discord: the message body, its limit and a failed delivery") {
 
 LAPILLI_TEST("notify: the critical error task and the delivery outcome") {
     db::Database database(":memory:", true);
-    db::ensure_supervisor_schema(database);
+    db::ensure_excubitor_schema(database);
     Json run = dl::new_daily_run("r1", "2026-10-06", "t");
     dl::DailyNotifyDeps deps;
     deps.database = &database;

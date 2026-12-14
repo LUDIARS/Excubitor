@@ -6,12 +6,15 @@
 //   ex-native debug listeners      TCP listeners as listListeners() returns them (JSON)
 //   ex-native debug identity <pid...>  each pid's creation time as readProcessIdentity() reads it
 //   ex-native debug describe <pid...>  each pid's name and command line (reconcile.ts describeProcess)
+//   ex-native debug schema <file>  applies db/excubitor_schema to the SQLite file (created when missing)
 //   ex-native breakaway-launch     the short-lived launcher WMI starts outside the supervisor's job
 //                                  (process/breakaway.hpp; its spec comes from the environment)
 // Run from the Excubitor checkout whose data you want, as for the service. Output is JSON on
 // stdout ("\n" line ends); warnings go to stderr.
 #include "catalog/yaml_js.hpp"
 #include "common/env.hpp"
+#include "db/excubitor_schema.hpp"
+#include "db/sqlite.hpp"
 #include "dump/dump.hpp"
 #include "process/breakaway.hpp"
 #include "process/describe.hpp"
@@ -165,6 +168,12 @@ int debug_describe(const std::vector<std::string>& pids) {
     return 0;
 }
 
+int debug_schema(const std::string& file) {
+    excubitor::db::Database database(file, true);
+    excubitor::db::ensure_excubitor_schema(database);
+    return 0;
+}
+
 int run(const std::vector<std::string>& args) {
 #ifdef _WIN32
     _setmode(_fileno(stdout), _O_BINARY);
@@ -177,6 +186,7 @@ int run(const std::vector<std::string>& args) {
     if (args.size() >= 2 && args[0] == "dump") return dump(std::vector<std::string>(args.begin() + 1, args.end()));
     if (args.size() == 3 && args[0] == "debug" && args[1] == "yaml") return debug_yaml(args[2]);
     if (args.size() == 2 && args[0] == "debug" && args[1] == "listeners") return debug_listeners();
+    if (args.size() == 3 && args[0] == "debug" && args[1] == "schema") return debug_schema(args[2]);
     if (args.size() >= 3 && args[0] == "debug" && args[1] == "identity") {
         return debug_identity(std::vector<std::string>(args.begin() + 2, args.end()));
     }

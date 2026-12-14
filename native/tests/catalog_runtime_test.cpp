@@ -3,7 +3,7 @@
 // autostart-prefs.ts, the readiness part of preflight.ts, startSelection and runAutostart.
 #include "lapilli/test/check.hpp"
 
-#include "db/supervisor_schema.hpp"
+#include "db/excubitor_schema.hpp"
 #include "supervisor/catalog_runtime.hpp"
 #include "supervisor/launch.hpp"
 
@@ -63,8 +63,8 @@ sv::PreflightDeps ready_preflight() {
 LAPILLI_TEST("schema: the supervisor's tables are created once and the later columns are added") {
     db::Database database(":memory:", true);
     database.exec("CREATE TABLE service_prefs (code TEXT PRIMARY KEY, uses_corpus INTEGER, updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000))");
-    db::ensure_supervisor_schema(database);
-    db::ensure_supervisor_schema(database);
+    db::ensure_excubitor_schema(database);
+    db::ensure_excubitor_schema(database);
     const auto profile = database.all("SELECT id, configured, auto_launch, selection FROM launch_profile");
     LAPILLI_CHECK_EQ(profile.size(), std::size_t{1});
     LAPILLI_CHECK(db::as_text(profile[0][3]) == std::string("[]"));
@@ -76,7 +76,7 @@ LAPILLI_TEST("schema: the supervisor's tables are created once and the later col
 
 LAPILLI_TEST("sync: upsert keeps the id, stores JSON.stringify and soft-deletes dropped services") {
     db::Database database(":memory:", true);
-    db::ensure_supervisor_schema(database);
+    db::ensure_excubitor_schema(database);
     int next = 0;
     const auto new_id = [&next] { return "id-" + std::to_string(++next); };
     auto first = sv::sync_catalog(database, catalog_of({svc("alpha"), svc("beta")}), new_id);
@@ -193,7 +193,7 @@ LAPILLI_TEST("corpus and autostart: the DB override wins over the catalog") {
 
 LAPILLI_TEST("prefs and profile: read from service_prefs and launch_profile") {
     db::Database database(":memory:", true);
-    db::ensure_supervisor_schema(database);
+    db::ensure_excubitor_schema(database);
     database.run("INSERT INTO service_prefs (code, uses_corpus, autostart) VALUES ('a', 1, NULL), ('b', NULL, 0), ('c', 0, 1)");
     const auto autostart = sv::read_autostart_prefs(database);
     LAPILLI_CHECK_EQ(autostart.size(), std::size_t{2});

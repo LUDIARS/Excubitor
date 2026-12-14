@@ -77,6 +77,7 @@ add_library(excubitor_native_core STATIC
   src/catalog/fragment_trust.cpp
   src/catalog/fragments.cpp
   src/catalog/loader.cpp
+  src/catalog/root_catalog.cpp
   src/process/topology.cpp
   src/process/git_head.cpp
   src/process/service_version.cpp
@@ -115,7 +116,8 @@ add_library(excubitor_native_process STATIC
   src/process/lifecycle.cpp
   src/process/launch_credential.cpp
   src/db/sqlite.cpp
-  src/db/supervisor_schema.cpp)
+  src/db/excubitor_schema.cpp
+  src/db/retention.cpp)
 target_include_directories(excubitor_native_process PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(excubitor_native_process PUBLIC excubitor_native_common excubitor_sqlite)
 if(WIN32)
@@ -170,9 +172,10 @@ excubitor_configure_target(excubitor-supervisor)
 add_library(excubitor_native_backend STATIC
   src/backend/health_cache.cpp
   src/backend/http_relay.cpp
-  src/backend/node_child.cpp)
+  src/backend/node_child.cpp
+  src/backend/retention_loop.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_common Lapilli::net lapilli_boost)
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost)
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -234,6 +237,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(daily_scheduler)
   excubitor_add_core_test(native_runtime)
   excubitor_add_core_test(backend_relay)
+  excubitor_add_core_test(backend_db)
+  target_link_libraries(excubitor_native_test_backend_db PRIVATE excubitor_native_backend)
   target_link_libraries(excubitor_native_test_backend_relay PRIVATE excubitor_native_backend)
   target_link_libraries(excubitor_native_test_supervisor_runner PRIVATE excubitor_native_supervisor_main)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")

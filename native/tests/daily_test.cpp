@@ -8,7 +8,7 @@
 #include "daily/daily_repositories.hpp"
 #include "daily/daily_store.hpp"
 #include "daily/daily_transaction.hpp"
-#include "db/supervisor_schema.hpp"
+#include "db/excubitor_schema.hpp"
 
 #include <lapilli/fs.hpp>
 #include <lapilli/json.hpp>
@@ -165,7 +165,7 @@ LAPILLI_TEST("settings: strict parse of time, zone and keys") {
 
 LAPILLI_TEST("store: disabled by default, manual updates, the day key and federation operations") {
     db::Database database(":memory:", true);
-    db::ensure_supervisor_schema(database);
+    db::ensure_excubitor_schema(database);
     dl::DailyStore store(database);
     LAPILLI_CHECK(!store.read_settings().enabled);
     store.save_settings({true, "05:30", "Asia/Tokyo"});

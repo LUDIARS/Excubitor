@@ -132,6 +132,7 @@ import { buildCfAccessRouter } from './cf-tunnel/access-router.js';
 import { buildCfAccessPolicyRouter } from './cf-tunnel/access-policy-router.js';
 import { buildCfAccessTokenHeaderRouter } from './cf-tunnel/access-token-header-router.js';
 import { buildCfRemovalRouter } from './cf-tunnel/removal-router.js';
+import { nativeOwns } from './shared/native-owned.js';
 import { startRetentionLoop } from './db/retention.js';
 import { startProcessLogTail, type ProcessLogTailHandle } from './log/process-log-tail.js';
 import { arsRoot } from './shared/roots.js';
@@ -644,7 +645,10 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   } catch (err) {
     logger.warn({ err: (err as Error).message }, 'remote_peers re-encryption skipped; legacy values kept');
   }
-  const retentionHandle = startRetentionLoop(() => currentCatalog!);
+  // excubitor-backend.exe (段5a-1) が掃除を受け持つときは Node では回さない。
+  const retentionHandle = nativeOwns('retention')
+    ? { stop: () => {} }
+    : startRetentionLoop(() => currentCatalog!);
   // 拠点間ヘルス: 有効な各ピアの health (相手がキャッシュしている値) を周期的に取りに行く。
   const peerPollerHandle = startPeerPoller({ getCatalog: () => currentCatalog! });
   // 拠点への依頼 (更新 / 再起動 / デプロイ / 反映) を 1 件ずつ実行する。 起動時の版を控えてから

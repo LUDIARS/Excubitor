@@ -1,13 +1,14 @@
 #include "supervisor/local_control_supervisor.hpp"
 
 #include "catalog/loader.hpp"
+#include "catalog/root_catalog.hpp"
 #include "catalog/roots.hpp"
 #include "common/node_path.hpp"
 #include "process/breakaway.hpp"
 #include "daily/daily_runtime.hpp"
 #include "daily/daily_scheduler.hpp"
 #include "daily/daily_store.hpp"
-#include "db/supervisor_schema.hpp"
+#include "db/excubitor_schema.hpp"
 #include "local_control/client.hpp"
 #include "local_control/endpoint.hpp"
 #include "process/executable_resolver.hpp"
@@ -227,14 +228,7 @@ struct LocalControlSupervisor::Impl {
 
     Json load_catalog() {
         if (options.load_catalog) return options.load_catalog();
-        secrets::MasterKeys keys(env);
-        secrets::ConfigStore config(env, keys);
-        catalog::FragmentContext fragments;
-        fragments.env = &env;
-        fragments.cwd = options.root_dir;
-        fragments.ars_root = catalog::ars_root(env, options.root_dir);
-        fragments.domain_root = secrets::domain_root(env, config);
-        auto loaded = catalog::load_catalog(fragments, node_path::join(options.root_dir, "excubitor.config.yaml"));
+        auto loaded = catalog::load_root_catalog(env, options.root_dir);
         for (const auto& warning : loaded.warnings) log(40, warning);
         return std::move(loaded.catalog);
     }
@@ -580,7 +574,7 @@ struct LocalControlSupervisor::Impl {
         std::error_code ec;
         std::filesystem::create_directories(lapilli::fs::from_utf8(path).parent_path(), ec);
         database = std::make_unique<db::Database>(path, true);
-        db::ensure_supervisor_schema(*database);
+        db::ensure_excubitor_schema(*database);
         daily_store = std::make_unique<daily::DailyStore>(*database);
         daily_store->clear_manual_updates();
     }

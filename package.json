@@ -41,7 +41,8 @@
     "native:ctl-parity": "node native/tests/parity/ctl-parity.mjs",
     "native:common-parity": "node native/tests/parity/common-parity.mjs",
     "native:supervisor-ipc-parity": "node native/tests/parity/supervisor-ipc-parity.mjs",
-    "native:process-parity": "node native/tests/parity/process-parity.mjs"
+    "native:process-parity": "node native/tests/parity/process-parity.mjs",
+    "native:schema-parity": "node native/tests/parity/schema-parity.mjs"
   },
   "dependencies": {
     "@duckdb/node-api": "^1.5.4-r.1",

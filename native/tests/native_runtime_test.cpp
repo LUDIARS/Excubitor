@@ -5,7 +5,7 @@
 #include "lapilli/test/check.hpp"
 
 #include "db/sqlite.hpp"
-#include "db/supervisor_schema.hpp"
+#include "db/excubitor_schema.hpp"
 #include "process/instances.hpp"
 #include "process/launch_plan.hpp"
 #include "process/native_exec.hpp"
@@ -160,7 +160,7 @@ LAPILLI_TEST("native: the preflight reports a missing exec and a script") {
 
 LAPILLI_TEST("native: the ownership record keeps the executable next to the rest of extra") {
     db::Database database(":memory:", true);
-    db::ensure_supervisor_schema(database);
+    db::ensure_excubitor_schema(database);
     database.run("INSERT INTO services (id, code, name, catalog_snapshot) VALUES ('s1', 'conflux', 'Conflux', '{}')");
     database.run("INSERT INTO service_instances (id, service_id, state, pid, started_at, extra) VALUES ('i1', 's1', 'running', 42, 1000, '{\"note\":1}')");
     pr::record_instance_executable(database, "conflux", std::string("D:/LUDIARS/Conflux/bin/conflux.exe"));

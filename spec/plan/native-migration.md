@@ -61,12 +61,14 @@ Node 版は段7まで消さず、各段は Revisor のローカル PR に分け�
 |---|---|
 | 4a | `excubitor-backend.exe`: 17332 の HTTP サーバー (Beast、ストリーミングの応答)、ループバックとブラウザの守り (local browser guard・admin access・origin)、画面の静的ファイル、移していないルートを内部ポートの Node 本体へそのまま転送 (SSE と大きな応答も)。exe が Node 本体を子として起動・停止し、/health は exe のキャッシュで返す |
 | 4b | 監督役が `excubitor-backend.exe` を本体として管理する (instance token・pid・/health の照合は今と同じ)。Node の `dist/server.js` を直接起動する道は 4b で切り替え、戻すのは設定 1 つ |
-| 5a | 基盤: backend が作る表すべて・保存期間の掃除、config store の書き込み、catalog の監視と last-known-good、safe mode・log safe mode、拠点の情報 |
+| 5a-1 | 表と掃除: backend が作る表すべてを exe が Node より先に作る (`db/excubitor_schema`、Node の文そのまま、`schema-parity.mjs` で一致、`BEGIN IMMEDIATE`)。liveness_history の保存期間の掃除を exe が受け持ち、Node へは `EXCUBITOR_NATIVE_OWNS=retention` で渡して Node 側は回さない |
+| 5a-2 | catalog の監視 (file watch・polling) と last-known-good の控え、変わったら DB へ同期して Node 本体へ再読込を伝える |
+| 5a-3 | safe mode・log safe mode の判定と /health を exe だけで答える、拠点の情報 (`/api/v1/federation/self` の node 部分) |
 | 5b | 監視: 死活と棚卸しのループ (HTTP/TCP/プロセス/port、git の直読み、docker)、health キャッシュ、プロセス一覧、ポート衝突、Docker Engine API、停止時間、overview キャッシュ、版の照合 |
 | 5c | 制御と更新の窓口: サービスの一覧・設定 (prefs)・制御の転送、launch、discovery、update・ブランチ・毎日の更新のルート |
 | 5d | ログ: file-tail・プロセスログの tail・リングバッファ・エラー検知・SSE・検索・parquet への圧縮 (DuckDB) |
 | 5e | メモリと CPU: プロセスツリー・docker stats・WSL・マシン全体、時系列とリーク検知 |
-| 5f | 秘密: config.enc と Vault の書き込み・鍵の作成と付け替え・取得元ピア、secret-agent とトークン、起動ラッパー (secret-launcher) |
+| 5f | 秘密: config store (config.enc) と Vault の書き込み・鍵の作成と付け替え・取得元ピア、secret-agent とトークン、起動ラッパー (secret-launcher) |
 | 5g | 拠点メッシュ: ピアの保存と署名、巡回、依頼 (更新・再起動・デプロイ・自己再起動の handoff・git bundle)、拠点間専用リスナー 17335 |
 | 5h | 守り: 通信監視 (tshark)・遮断、DNS フィルタ (UDP/TCP)、侵入検知・security-defense・security-reports、Cloudflare Tunnel と Access |
 | 5i | 残りのルート: hub・reviews・viewer・terminal (libssh2)・revisor-build・notify・ops・android・deploy・bootstrap。起動時の npm install は消す |

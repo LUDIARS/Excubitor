@@ -7,13 +7,23 @@
 //       /health is answered from the cache a background poll of the Node child fills
 //       (backend/health_cache). Node is `--node`, else EXCUBITOR_NODE_PATH, else `node` on PATH.
 //
+// Stage 5a-1: before Node starts, this process applies every table of data/excubitor.sqlite
+// (db/excubitor_schema) and then runs the liveness_history retention sweep (backend/retention_loop).
+// The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
+//
 // The Node child dies with this process (backend/node_child). When it exits, this process exits with
 // its code, so the supervisor's restart policy covers both. Ctrl+C / Ctrl+Break / console close
 // (SIGINT / SIGTERM elsewhere) end the child and exit 0. Listen failure: exit 1 before Node starts.
 #include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
+#include "backend/native_owned.hpp"
 #include "backend/node_child.hpp"
+#include "backend/retention_loop.hpp"
+#include "catalog/root_catalog.hpp"
 #include "common/env.hpp"
+#include "db/excubitor_schema.hpp"
+#include "db/retention.hpp"
+#include "db/sqlite.hpp"
 #include "supervisor/loopback_http.hpp"
 
 #include <lapilli/fs.hpp>
@@ -26,6 +36,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -158,6 +169,40 @@ int main(int argc, char** argv) {
     std::signal(SIGTERM, on_signal);
 #endif
 
+    // Node's openDb: create data/, apply the schema. A failure ends the boot like Node's does.
+    std::unique_ptr<excubitor::db::Database> retention_db;
+    try {
+        const auto data_dir = std::filesystem::path(lapilli::fs::from_utf8(root)) / "data";
+        std::filesystem::create_directories(data_dir);
+        const std::string db_path = lapilli::fs::to_utf8(data_dir / "excubitor.sqlite");
+        {
+            excubitor::db::Database database(db_path, true);
+            excubitor::db::ensure_excubitor_schema(database);
+        }
+        retention_db = std::make_unique<excubitor::db::Database>(db_path);
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+    be::RetentionLoop retention({
+        [&root] {
+            return excubitor::db::retention_config_of(
+                excubitor::catalog::load_root_catalog(excubitor::env::process_reader(), root).catalog);
+        },
+        [&retention_db](const excubitor::db::RetentionConfig& config) {
+            const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                 std::chrono::system_clock::now().time_since_epoch()).count();
+            return excubitor::db::sweep_retention_once(*retention_db, config, now);
+        },
+        [](int level, const std::string& message, const std::string& detail) {
+            Json fields = Json::object();
+            if (level >= 40) fields["err"] = detail;
+            else fields["liveness_deleted"] = std::stoll(detail);
+            log_line(level, message, fields);
+        },
+    });
+
     be::NodeChild child;
     g_child = &child;
     std::uint16_t internal = 0;
@@ -165,7 +210,8 @@ int main(int argc, char** argv) {
         internal = be::pick_free_loopback_port();
         std::vector<std::string> node_args{root + "/dist/server.js"};
         if (args.service) node_args.emplace_back("--service");
-        child.start({node, node_args, root, {{"EXCUBITOR_LISTEN_PORT", std::to_string(internal)}}});
+        child.start({node, node_args, root,
+                     {{"EXCUBITOR_LISTEN_PORT", std::to_string(internal)}, {"EXCUBITOR_NATIVE_OWNS", be::kNativeOwned}}});
     } catch (const std::exception& error) {
         log_line(50, "Node backend failed to start", Json{{"err", error.what()}, {"node", node}});
         relay.stop();
@@ -173,6 +219,7 @@ int main(int argc, char** argv) {
     }
     upstream = internal;
     relay.start();
+    retention.start();
     log_line(30, "Excubitor server listening",
              Json{{"port", port}, {"node_port", static_cast<int>(internal)}, {"node_pid", child.pid()}, {"cwd", root}});
 
@@ -200,6 +247,7 @@ int main(int argc, char** argv) {
     }
     poll_wake.notify_all();
     poller.join();
+    retention.stop();
     relay.stop();
     g_child = nullptr;
     if (g_stopping) {
