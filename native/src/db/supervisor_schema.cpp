@@ -22,6 +22,14 @@ const char* const kStatements[] = {
     "INSERT OR IGNORE INTO launch_profile (id, configured, auto_launch, selection, updated_at) VALUES (1, 0, 1, '[]', unixepoch() * 1000)",
     "CREATE TABLE IF NOT EXISTS service_prefs (code TEXT PRIMARY KEY, uses_corpus INTEGER, updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000))",
     "CREATE TABLE IF NOT EXISTS service_deployments (service_code TEXT PRIMARY KEY, git_hash TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000))",
+    // The daily update checks for federation operations before it begins a run.
+    "CREATE TABLE IF NOT EXISTS federation_operations (id TEXT PRIMARY KEY, requested_by TEXT NOT NULL, requester_peer_id TEXT, target_kind TEXT NOT NULL, target_code TEXT, action TEXT NOT NULL, source TEXT NOT NULL, status TEXT NOT NULL, steps TEXT NOT NULL DEFAULT '[]', error TEXT, meta TEXT, created_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER)",
+    "CREATE INDEX IF NOT EXISTS idx_federation_operations_status ON federation_operations (status, created_at)",
+    // applyMigrations' daily update tables.
+    "CREATE TABLE IF NOT EXISTS daily_update_state (id INTEGER PRIMARY KEY CHECK(id=1), settings TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS daily_update_runs (id TEXT PRIMARY KEY, day TEXT NOT NULL UNIQUE, started_at TEXT NOT NULL, status TEXT NOT NULL, payload TEXT NOT NULL)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_update_active ON daily_update_runs(status) WHERE status='running'",
+    "CREATE TABLE IF NOT EXISTS daily_manual_updates (id TEXT PRIMARY KEY)",
 };
 
 struct AddedColumn {

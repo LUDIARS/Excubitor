@@ -39,7 +39,9 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 | 3d-1 | Excubitor 本体 (backend) の管理: 起動前に instance token を残し、spawn 直後に pid を残す。/health が pid と token を返すまで待つ (timeout は生きている間 1 回だけ延長)。監督役の再起動後は pid と token が一致するときだけ引き取る。健康監視 (自分で起動した本体は 3 回続けて失敗したら止めて起動し直す。引き取った本体は 1 秒ごと)。再起動の backoff、監督役が止まるときは本体を残す。/health はループバックの HTTP |
 | 3d-2a | catalog の常駐: 読み込み・DB への同期 (services 表、論理削除)・再読込の直列化 (失敗したら前の catalog を残す)、起動時の reconcile・autostart (拠点の上書き → catalog)・起動セットの自動起動 (依存と Corpus を足し、preflight で準備のできていないものを外し、段ごとに 1.5 秒あける)。監督役が使う表は native でも作る (Node の文をそのまま写す) |
 | 3d-2b | 監督役の組み上げ: 注入する環境変数と Cernere への HTTP、状態ファイル・監督役ログ・致命的な例外の扱い、`excubitor-supervisor.exe` (Task から起動する引数、`breakaway-launch` も同じ exe) |
-| 3d-3 | 毎日の更新 (update/daily: 予定・取引・ルーター・通知) と、PC での 24 時間常用 (動いている監督役の差し替えは利用者の一言の後) |
+| 3d-3a | 毎日の更新の部品: 設定と予定 (地域の時刻で 1 時間の窓、日付で 1 回)、実行の記録 (Node と同じ JSON)、リポジトリの列挙・準備・確認・ビルド、取引 (checkpoint・停止・ff-only・submodule・ビルド・起動と健康確認・rollback)、コマンド実行 (stderr を残さない) |
+| 3d-3b | 毎日の更新の組み込み: スケジューラ (30 秒ごと、中断した実行の回復、失敗時は自動更新を止める)、サービスの稼働と健康の確認、失敗の通知 (エラータスク・Discord)、監督役への組み込み (更新中の操作の拒否・autostart と回収の見送り) |
+| 3d-4 | PC での 24 時間常用: 動いている監督役を `excubitor-supervisor.exe` に差し替える (利用者の一言の後) |
 
 ## 段2で後に回したもの
 

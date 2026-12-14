@@ -142,6 +142,10 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/service_runner_args.cpp
   src/supervisor/supervisor_log.cpp
   src/supervisor/supervisor_version.cpp
+  src/daily/daily_command.cpp
+  src/daily/daily_store.cpp
+  src/daily/daily_repositories.cpp
+  src/daily/daily_transaction.cpp
   src/supervisor/server.cpp
   src/supervisor/listener_windows.cpp
   src/supervisor/listener_posix.cpp)
@@ -207,6 +211,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(excubitor_backend)
   excubitor_add_core_test(catalog_runtime)
   excubitor_add_core_test(supervisor_runner)
+  excubitor_add_core_test(daily)
   target_link_libraries(excubitor_native_test_supervisor_runner PRIVATE excubitor_native_supervisor_main)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")
   add_dependencies(excubitor_native_test_service_spawn ex-native)

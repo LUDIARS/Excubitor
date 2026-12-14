@@ -8,6 +8,9 @@
       "pathPattern": "(^|/)src/update/"
     },
     {
+      "pathPattern": "(^|/)native/src/daily/"
+    },
+    {
       "namePattern": "[Uu]pdate"
     },
     {
