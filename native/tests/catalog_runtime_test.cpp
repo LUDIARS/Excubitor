@@ -102,6 +102,23 @@ LAPILLI_TEST("sync: upsert keeps the id, stores JSON.stringify and soft-deletes 
     LAPILLI_CHECK_EQ(database.all("SELECT 1 FROM service_instances").size(), std::size_t{2});
 }
 
+LAPILLI_TEST("sync: an unchanged service is not written again; a changed or deactivated one is") {
+    db::Database database(":memory:", true);
+    db::ensure_excubitor_schema(database);
+    int next = 0;
+    const auto new_id = [&next] { return "id-" + std::to_string(++next); };
+    sv::sync_catalog(database, catalog_of({svc("alpha"), svc("beta"), svc("gamma")}), new_id);
+    database.run("UPDATE services SET updated_at = 0");
+    database.run("UPDATE services SET is_active = 0 WHERE code = 'gamma'");
+    const auto again = sv::sync_catalog(database, catalog_of({svc("alpha"), svc("beta", R"({"port":1})"), svc("gamma")}), new_id);
+    LAPILLI_CHECK_EQ(again.upserted, 3);
+    const auto rows = database.all("SELECT code, updated_at, is_active FROM services ORDER BY code");
+    LAPILLI_CHECK(db::as_integer(rows[0][1]) == 0);
+    LAPILLI_CHECK(db::as_integer(rows[1][1]) != 0);
+    LAPILLI_CHECK(db::as_integer(rows[2][1]) != 0);
+    LAPILLI_CHECK(db::as_integer(rows[2][2]) == 1);
+}
+
 LAPILLI_TEST("runtime: refresh syncs and publishes; a failed load keeps the last catalog") {
     std::vector<std::string> calls;
     bool fail = false;
