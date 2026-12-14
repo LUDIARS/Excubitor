@@ -130,6 +130,7 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/dispatcher.cpp
   src/supervisor/emergency.cpp
   src/supervisor/service_executor.cpp
+  src/supervisor/adopted_reaper.cpp
   src/supervisor/server.cpp
   src/supervisor/listener_windows.cpp
   src/supervisor/listener_posix.cpp)
@@ -180,6 +181,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(service_spawn)
   excubitor_add_core_test(lifecycle)
   excubitor_add_core_test(launch_credential)
+  excubitor_add_core_test(adopted_reaper)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")
   add_dependencies(excubitor_native_test_service_spawn ex-native)
   # supervisor-ipc-parity.mjs drives this against the Node LocalControlServer.

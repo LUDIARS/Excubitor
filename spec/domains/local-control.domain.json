@@ -20,6 +20,9 @@
       "pathPattern": "(^|/)src/process-snapshot/"
     },
     {
+      "pathPattern": "(^|/)native/src/supervisor/"
+    },
+    {
       "namePattern": "[Ss]upervisor"
     },
     {

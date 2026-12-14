@@ -58,9 +58,11 @@ public:
     /** The whole response for a service request (Host::execute_service). */
     Json execute(const Request& request);
 
+    /** controlService: the action on a catalog service, audited under `actor` (also the reaper's recovery start). */
+    ControlResult control(const Json& service, const std::string& action, const std::string& actor);
+
 private:
     Json status(const Request& request, const Json& service);
-    ControlResult control(const Json& service, const std::string& action, const std::string& actor);
     ControlResult control_process(const Json& service, const std::string& action);
     ControlResult start(const Json& service);
     ControlResult restart(const Json& service);
