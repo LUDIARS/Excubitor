@@ -1,6 +1,8 @@
 #include "process/identity.hpp"
 
+#include <algorithm>
 #include <cstdlib>
+#include <thread>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -126,6 +128,27 @@ std::optional<Identity> read_identity(long long pid) {
     const StartProbe probe = probe_start_time(pid);
     if (probe.kind != StartProbe::Kind::started_at) return std::nullopt;
     return Identity{pid, probe.started_at};
+}
+
+IdentityOutcome wait_for_identity(long long pid, EpochMs expected_started_at, const IdentityWaitOptions& options) {
+    if (pid <= 0) return {IdentityOutcome::Result::unreadable, {}};
+    const auto sleep = options.sleep ? options.sleep
+                                     : std::function<void(std::chrono::milliseconds)>(
+                                           [](std::chrono::milliseconds duration) { std::this_thread::sleep_for(duration); });
+    const auto deadline = std::chrono::steady_clock::now() + std::max(std::chrono::milliseconds(0), options.timeout);
+    while (true) {
+        const StartProbe probe = options.probe(pid);
+        if (probe.kind == StartProbe::Kind::started_at &&
+            std::llabs(probe.started_at - expected_started_at) <= options.tolerance_ms) {
+            return {IdentityOutcome::Result::ok, {pid, probe.started_at}};
+        }
+        const auto reason = probe.kind == StartProbe::Kind::exited ? IdentityOutcome::Result::exited
+                                                                   : IdentityOutcome::Result::unreadable;
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        if (remaining.count() <= 0) return {reason, {}};
+        sleep(std::min(std::max(std::chrono::milliseconds(1), options.retry_interval), remaining));
+    }
 }
 
 } // namespace excubitor::process

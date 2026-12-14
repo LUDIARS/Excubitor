@@ -5,6 +5,9 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
+
+#include <chrono>
 #include <cstdint>
 #include <optional>
 
@@ -43,5 +46,26 @@ IdentityCheck check_identity(long long pid, EpochMs expected_started_at, EpochMs
 
 /** readProcessIdentity: the live pid's own creation time, without an expectation. */
 std::optional<Identity> read_identity(long long pid);
+
+/** waitForProcessIdentityOutcome's result: ok with the identity, else exited or unreadable. */
+struct IdentityOutcome {
+    enum class Result { ok, exited, unreadable };
+    Result result = Result::unreadable;
+    Identity identity;
+};
+
+struct IdentityWaitOptions {
+    EpochMs tolerance_ms = kStartTimeToleranceMs;
+    std::chrono::milliseconds timeout{0};
+    std::chrono::milliseconds retry_interval{100};
+    std::function<StartProbe(long long)> probe = probe_start_time;
+    std::function<void(std::chrono::milliseconds)> sleep;
+};
+
+/**
+ * waitForProcessIdentityOutcome: retries until the creation time matches within the tolerance.
+ * A readable but different time counts as unreadable (the pid lives and must be reclaimed).
+ */
+IdentityOutcome wait_for_identity(long long pid, EpochMs expected_started_at, const IdentityWaitOptions& options);
 
 } // namespace excubitor::process
