@@ -112,7 +112,8 @@ add_library(excubitor_native_process STATIC
   src/process/breakaway.cpp
   src/process/lifecycle.cpp
   src/process/launch_credential.cpp
-  src/db/sqlite.cpp)
+  src/db/sqlite.cpp
+  src/db/supervisor_schema.cpp)
 target_include_directories(excubitor_native_process PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(excubitor_native_process PUBLIC excubitor_native_common excubitor_sqlite)
 if(WIN32)
@@ -135,6 +136,8 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/adopted_reaper.cpp
   src/supervisor/loopback_http.cpp
   src/supervisor/excubitor_backend.cpp
+  src/supervisor/launch.cpp
+  src/supervisor/catalog_runtime.cpp
   src/supervisor/server.cpp
   src/supervisor/listener_windows.cpp
   src/supervisor/listener_posix.cpp)
@@ -188,6 +191,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(adopted_reaper)
   excubitor_add_core_test(control_runtimes)
   excubitor_add_core_test(excubitor_backend)
+  excubitor_add_core_test(catalog_runtime)
   target_compile_definitions(excubitor_native_test_service_spawn PRIVATE EXCUBITOR_EX_NATIVE_EXE="$<TARGET_FILE:ex-native>")
   add_dependencies(excubitor_native_test_service_spawn ex-native)
   # supervisor-ipc-parity.mjs drives this against the Node LocalControlServer.

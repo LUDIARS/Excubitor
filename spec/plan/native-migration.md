@@ -37,7 +37,8 @@ Node 版は段6まで消さず、各段は Revisor のローカル PR に分け�
 | 3c-2d | 引き取ったプロセスの回収 (reaper: 5 秒ごとに対象の列で見て、消えていれば `supervisor-adopted-recovery` として start し直す。回数は max_restart まで、生きていると確かめたときだけ戻す)。監督役の main への組み込み (注入する環境変数・catalog の再読込・Cernere への HTTP) は 3d で組み上げるときに行う |
 | 3c-3 | docker-compose の制御 (起動・再起動は版を全コンテナへ入れる一時 override、パスは伏せる)・Android の制御 (adb で install・起動・停止・pidof)・claude-port-fix (`claude -p` を 120 秒) |
 | 3d-1 | Excubitor 本体 (backend) の管理: 起動前に instance token を残し、spawn 直後に pid を残す。/health が pid と token を返すまで待つ (timeout は生きている間 1 回だけ延長)。監督役の再起動後は pid と token が一致するときだけ引き取る。健康監視 (自分で起動した本体は 3 回続けて失敗したら止めて起動し直す。引き取った本体は 1 秒ごと)。再起動の backoff、監督役が止まるときは本体を残す。/health はループバックの HTTP |
-| 3d-2 | 監督役の組み上げ: catalog の常駐 (再読込・autostart・reconcile)、注入する環境変数と Cernere への HTTP、状態ファイル・監督役ログ・致命的な例外の扱い、`excubitor-supervisor.exe` (Task から起動する引数、`breakaway-launch` も同じ exe) |
+| 3d-2a | catalog の常駐: 読み込み・DB への同期 (services 表、論理削除)・再読込の直列化 (失敗したら前の catalog を残す)、起動時の reconcile・autostart (拠点の上書き → catalog)・起動セットの自動起動 (依存と Corpus を足し、preflight で準備のできていないものを外し、段ごとに 1.5 秒あける)。監督役が使う表は native でも作る (Node の文をそのまま写す) |
+| 3d-2b | 監督役の組み上げ: 注入する環境変数と Cernere への HTTP、状態ファイル・監督役ログ・致命的な例外の扱い、`excubitor-supervisor.exe` (Task から起動する引数、`breakaway-launch` も同じ exe) |
 | 3d-3 | 毎日の更新 (update/daily: 予定・取引・ルーター・通知) と、PC での 24 時間常用 (動いている監督役の差し替えは利用者の一言の後) |
 
 ## 段2で後に回したもの
