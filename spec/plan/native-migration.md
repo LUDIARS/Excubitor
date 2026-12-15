@@ -26,6 +26,8 @@ Node 版は段7まで消さず、各段は Revisor のローカル PR に分け�
 | 6 Node に残す予定だったもの | MCP・remote-mcp・auto_fix・aws-compute・colab・DB と KVS の導入・pg-backup・release・CLI | 同上 | 未着手 |
 | 7 Node の退役 | Node 本体の転送をやめ、`src/` の TS・`package.json` の実行時の依存・Node 前提の手順を消す | Node が無い PC で全機能が動く | 未着手 |
 
+引き継ぎ資料 (2026-12-15 時点の状態・PC の構成・進め方・つまずいた所): [`native-migration-handoff.md`](native-migration-handoff.md)
+
 ## 段3の分け方
 
 | 小段 | 中身 |

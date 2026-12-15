@@ -30,4 +30,5 @@ catalog/services.auto.yaml
 
 # C++ port (native/) build tree
 /build-native/
+/build-pdb/
 /build-revisor/
