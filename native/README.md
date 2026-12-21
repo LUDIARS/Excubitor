@@ -14,7 +14,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 
 ## 依存
 
-- C++20、CMake 3.24 以上 (MELPOT PC は 4.4)、VS2022 BuildTools または GCC / Clang
+- C++23、CMake 3.24 以上 (MELPOT PC は 4.4)、VS2022 BuildTools または GCC / Clang
 - OpenSSL 3 以上の開発版 (DEV-DT-123 は ShiningLight の 4.1.1。4 の非推奨警告は `OPENSSL_SUPPRESS_DEPRECATED` で抑える)
 - Lapilli native: `lib/lapilli` サブモジュール (Node 側と同じ固定先) を `add_subdirectory` する。Lorica・nlohmann_json はそこから取得
 - SQLite 3.47.2 (amalgamation)・yaml-cpp 0.8.0: FetchContent で SHA-256 固定

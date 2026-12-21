@@ -5,9 +5,11 @@
 //
 //   node scripts/native/sync-praesidium.mjs [--check]
 //
-// The packages are names in the review host's praesidium.host.json (outside the repository),
-// pinned to the versions native/ builds with: Lapilli = the lib/lapilli submodule commit, Lorica
-// and nlohmann_json = what that Lapilli pins, SQLite and yaml-cpp = the FetchContent pins.
+// The packages are pinned to the versions native/ builds with: Lapilli = the lib/lapilli
+// submodule commit, Lorica and nlohmann_json = what that Lapilli pins, SQLite and yaml-cpp = the
+// FetchContent pins. Lapilli (lp-<commit>) and Lorica (lr-<commit>) are Structor header packages
+// (structor headers fetch --project Lp|Lr --rev <commit>; Lapilli with --include native/include);
+// the others are names in the review host's praesidium.host.json (outside the repository).
 // Bumping one of them needs a new package on the host and a new name here.
 // --check exits 1 when praesidium.json differs from what would be written.
 import { execFileSync } from 'node:child_process';
@@ -18,7 +20,7 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const OUTPUT = join(ROOT, 'praesidium.json');
 const check = process.argv.includes('--check');
 
-const CORE_PACKAGES = ['excubitor-lapilli-f4aa7d5', 'excubitor-lorica-cab4f12', 'excubitor-json-3-11-3'];
+const CORE_PACKAGES = ['lp-ddb3a35b0099', 'lr-8ca65b83061d', 'excubitor-json-3-11-3'];
 const CORE_DEPENDENT_PACKAGES = [...CORE_PACKAGES, 'excubitor-openssl', 'excubitor-yaml-cpp-0-8-0'];
 const EX_NATIVE_PACKAGES = [...CORE_DEPENDENT_PACKAGES, 'excubitor-sqlite-3-47-2'];
 // Boost 1.87.0 headers (what Lapilli::net fetches, pinned by SHA-256) for the units that include
@@ -57,7 +59,7 @@ const native = tracked.map((file) => {
   const packages = sqlite ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : CORE_PACKAGES;
   return {
     file,
-    standard: 'c++20',
+    standard: 'c++23',
     includes: coreTest ? ['native/src', 'native/tests'] : ['native/src'],
     defines: boost ? [...defines, ...BOOST_DEFINES] : defines,
     packages: boost ? [...packages, BOOST_PACKAGE] : packages,

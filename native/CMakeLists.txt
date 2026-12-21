@@ -12,7 +12,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(ExcubitorNative VERSION 0.1.0 LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -22,9 +22,13 @@ endif()
 option(EXCUBITOR_NATIVE_TESTS "Build the Excubitor native tests" ON)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExcubitorNativeDependencies.cmake")
+# MSVC 19.52 or newer: ISO /std:c++23 instead of /std:c++latest (a Lorica macro).
+if(COMMAND lorica_use_iso_cxx23)
+  lorica_use_iso_cxx23()
+endif()
 
 function(excubitor_configure_target target)
-  target_compile_features(${target} PUBLIC cxx_std_20)
+  target_compile_features(${target} PUBLIC cxx_std_23)
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
   if(MSVC)
     target_compile_options(${target} PRIVATE /utf-8 /W4 /permissive- /bigobj)

@@ -3,7 +3,7 @@
   "native": [
     {
       "file": "native/src/backend/catalog_watch.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -15,14 +15,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/backend/health_cache.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -34,14 +34,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/backend/http_relay.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -55,15 +55,15 @@
         "BOOST_ASIO_NO_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "odeum-boost-1-87-0"
       ]
     },
     {
       "file": "native/src/backend/node_child.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -75,14 +75,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/backend/retention_loop.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -94,14 +94,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/catalog/catalog_schema.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -114,8 +114,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -123,7 +123,7 @@
     },
     {
       "file": "native/src/catalog/fragment_trust.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -136,8 +136,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -145,7 +145,7 @@
     },
     {
       "file": "native/src/catalog/fragments.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -158,8 +158,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -167,7 +167,7 @@
     },
     {
       "file": "native/src/catalog/loader.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -180,8 +180,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -189,7 +189,7 @@
     },
     {
       "file": "native/src/catalog/root_catalog.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -202,8 +202,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -211,7 +211,7 @@
     },
     {
       "file": "native/src/catalog/roots.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -224,8 +224,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -233,7 +233,7 @@
     },
     {
       "file": "native/src/catalog/yaml_js.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -246,8 +246,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -255,7 +255,7 @@
     },
     {
       "file": "native/src/catalog/zod.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -268,8 +268,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -277,7 +277,7 @@
     },
     {
       "file": "native/src/common/env.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -289,14 +289,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/common/errno_name.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -308,14 +308,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/common/js_object.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -328,8 +328,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -337,7 +337,7 @@
     },
     {
       "file": "native/src/common/node_base64.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -350,8 +350,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -359,7 +359,7 @@
     },
     {
       "file": "native/src/common/node_path.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -372,8 +372,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -381,7 +381,7 @@
     },
     {
       "file": "native/src/daily/daily_command.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -393,14 +393,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/daily/daily_repositories.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -412,14 +412,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/daily/daily_runtime.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -431,14 +431,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/daily/daily_scheduler.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -450,14 +450,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/daily/daily_store.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -469,14 +469,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/daily/daily_transaction.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -488,14 +488,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/db/excubitor_schema.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -507,14 +507,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/db/retention.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -526,14 +526,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/db/sqlite.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -545,8 +545,8 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
@@ -555,7 +555,7 @@
     },
     {
       "file": "native/src/dump/dump.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -568,8 +568,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -577,7 +577,7 @@
     },
     {
       "file": "native/src/local_control/activation.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -589,14 +589,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/client.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -608,14 +608,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/connection_posix.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -627,14 +627,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/connection_windows.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -646,14 +646,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/ctl.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -665,14 +665,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/endpoint.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -684,14 +684,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/ensure.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -703,14 +703,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/framer.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -722,14 +722,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/protocol_request.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -741,14 +741,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/protocol_response.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -760,14 +760,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/render.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -779,14 +779,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/local_control/transport.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -798,14 +798,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/breakaway.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -817,14 +817,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/build.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -836,14 +836,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/describe.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -855,14 +855,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/executable_resolver.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -874,14 +874,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/git_head.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -894,8 +894,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -903,7 +903,7 @@
     },
     {
       "file": "native/src/process/identity.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -915,14 +915,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/inject.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -935,8 +935,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -944,7 +944,7 @@
     },
     {
       "file": "native/src/process/instances.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -956,14 +956,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/launch_credential.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -975,14 +975,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/launch_plan.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -994,14 +994,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/lifecycle.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1013,14 +1013,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/listeners.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1032,14 +1032,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/native_exec.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1051,14 +1051,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/port_guard.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1070,14 +1070,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/port_rules.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1089,14 +1089,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/process_log.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1108,14 +1108,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/reconcile.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1127,14 +1127,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/registry.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1146,14 +1146,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/service_spawn.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1165,14 +1165,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/service_version.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1185,8 +1185,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1194,7 +1194,7 @@
     },
     {
       "file": "native/src/process/shell_run.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1206,14 +1206,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/startup_env.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1225,14 +1225,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/stop.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1244,14 +1244,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/terminate.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1263,14 +1263,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/process/topology.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1283,8 +1283,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1292,7 +1292,7 @@
     },
     {
       "file": "native/src/secrets/cipher.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1305,8 +1305,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1314,7 +1314,7 @@
     },
     {
       "file": "native/src/secrets/config_paths.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1327,8 +1327,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1336,7 +1336,7 @@
     },
     {
       "file": "native/src/secrets/config_store.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1349,8 +1349,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1358,7 +1358,7 @@
     },
     {
       "file": "native/src/secrets/domain_root.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1371,8 +1371,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1380,7 +1380,7 @@
     },
     {
       "file": "native/src/secrets/encrypted_blob.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1393,8 +1393,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1402,7 +1402,7 @@
     },
     {
       "file": "native/src/secrets/key_store.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1415,8 +1415,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1424,7 +1424,7 @@
     },
     {
       "file": "native/src/secrets/master_key.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1437,8 +1437,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1446,7 +1446,7 @@
     },
     {
       "file": "native/src/secrets/service_agent_token.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1459,8 +1459,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1468,7 +1468,7 @@
     },
     {
       "file": "native/src/supervisor/adopted_reaper.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1480,14 +1480,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/android_control.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1499,14 +1499,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/catalog_runtime.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1518,14 +1518,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/compose_control.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1537,14 +1537,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/dispatcher.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1556,14 +1556,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/emergency.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1575,14 +1575,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/excubitor_backend.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1594,14 +1594,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/launch.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1613,14 +1613,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/listener_posix.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1632,14 +1632,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/listener_windows.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1651,14 +1651,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/local_control_supervisor.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1670,14 +1670,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/loopback_http.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1689,14 +1689,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/request.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1708,14 +1708,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/response.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1727,14 +1727,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/server.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1746,14 +1746,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/service_executor.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1765,14 +1765,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/service_runner_args.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1784,14 +1784,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/state_store.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1803,14 +1803,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/supervisor_log.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1822,14 +1822,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/supervisor_version.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1841,14 +1841,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/supervisor/target_queue.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1860,14 +1860,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/tools/ex_native_main.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1880,8 +1880,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
@@ -1890,7 +1890,7 @@
     },
     {
       "file": "native/src/tools/excubitor_backend_main.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1902,14 +1902,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/tools/excubitor_supervisor_main.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1921,14 +1921,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/tools/excubitorctl_main.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1940,14 +1940,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/src/vault/vault.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1960,8 +1960,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1969,7 +1969,7 @@
     },
     {
       "file": "native/src/vault/vault_doc.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -1982,8 +1982,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -1991,7 +1991,7 @@
     },
     {
       "file": "native/src/vault/vault_inject.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -2004,8 +2004,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2013,7 +2013,7 @@
     },
     {
       "file": "native/tests/adopted_reaper_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2027,8 +2027,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2036,7 +2036,7 @@
     },
     {
       "file": "native/tests/backend_db_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2050,8 +2050,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2059,7 +2059,7 @@
     },
     {
       "file": "native/tests/backend_relay_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2075,8 +2075,8 @@
         "BOOST_ASIO_NO_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
@@ -2085,7 +2085,7 @@
     },
     {
       "file": "native/tests/catalog_runtime_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2099,8 +2099,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2108,7 +2108,7 @@
     },
     {
       "file": "native/tests/catalog_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2122,8 +2122,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2131,7 +2131,7 @@
     },
     {
       "file": "native/tests/catalog_watch_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2145,8 +2145,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2154,7 +2154,7 @@
     },
     {
       "file": "native/tests/common_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2168,8 +2168,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2177,7 +2177,7 @@
     },
     {
       "file": "native/tests/control_runtimes_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2191,8 +2191,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2200,7 +2200,7 @@
     },
     {
       "file": "native/tests/ctl_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -2212,14 +2212,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/tests/daily_scheduler_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2233,8 +2233,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2242,7 +2242,7 @@
     },
     {
       "file": "native/tests/daily_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2256,8 +2256,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2265,7 +2265,7 @@
     },
     {
       "file": "native/tests/endpoint_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -2277,14 +2277,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/tests/excubitor_backend_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2298,8 +2298,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2307,7 +2307,7 @@
     },
     {
       "file": "native/tests/framer_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -2319,14 +2319,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/tests/inject_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2340,8 +2340,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2349,7 +2349,7 @@
     },
     {
       "file": "native/tests/launch_credential_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2363,8 +2363,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2372,7 +2372,7 @@
     },
     {
       "file": "native/tests/lifecycle_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2386,8 +2386,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2395,7 +2395,7 @@
     },
     {
       "file": "native/tests/native_runtime_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2409,8 +2409,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2418,7 +2418,7 @@
     },
     {
       "file": "native/tests/parity/ipc_echo_server.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -2430,14 +2430,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/tests/process_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2451,8 +2451,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2460,7 +2460,7 @@
     },
     {
       "file": "native/tests/protocol_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -2472,14 +2472,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/tests/reconcile_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2493,8 +2493,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2502,7 +2502,7 @@
     },
     {
       "file": "native/tests/secrets_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2516,8 +2516,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2525,7 +2525,7 @@
     },
     {
       "file": "native/tests/service_control_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2539,8 +2539,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2548,7 +2548,7 @@
     },
     {
       "file": "native/tests/service_spawn_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2562,8 +2562,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2571,7 +2571,7 @@
     },
     {
       "file": "native/tests/service_start_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2585,8 +2585,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2594,7 +2594,7 @@
     },
     {
       "file": "native/tests/supervisor_ipc_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2608,8 +2608,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2617,7 +2617,7 @@
     },
     {
       "file": "native/tests/supervisor_runner_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2631,8 +2631,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2640,7 +2640,7 @@
     },
     {
       "file": "native/tests/supervisor_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2654,8 +2654,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
@@ -2663,7 +2663,7 @@
     },
     {
       "file": "native/tests/transport_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src"
       ],
@@ -2675,14 +2675,14 @@
         "_UNICODE"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
       ]
     },
     {
       "file": "native/tests/vault_test.cpp",
-      "standard": "c++20",
+      "standard": "c++23",
       "includes": [
         "native/src",
         "native/tests"
@@ -2696,8 +2696,8 @@
         "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
-        "excubitor-lapilli-f4aa7d5",
-        "excubitor-lorica-cab4f12",
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"

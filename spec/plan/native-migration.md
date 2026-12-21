@@ -17,7 +17,7 @@ Node 版は段7まで消さず、各段は Revisor のローカル PR に分け�
 
 | 段 | 中身 | 完了条件 | 状態 |
 |---|---|---|---|
-| 0 土台と物差し | `native/` (CMake・C++20・Lapilli・OpenSSL・SQLite・yaml-cpp)、`ex-native`、CI (`.github/workflows/native.yml`)、ダンプ用スクリプト `scripts/native/dump.ts`、暗号化ファイルの見本 `native/tests/fixtures/crypto/` | 空の exe が Windows と Linux でビルドでき、ダンプ一式が PC で取れている | Windows は MELPOT PC で確認。Linux は CI で確認する。ダンプは 2026-12-13 に取得 (93 サービス、catalog 34 ファイル、環境変数 92 件 + 失敗 1 件、IPC と HTTP は全件) |
+| 0 土台と物差し | `native/` (CMake・C++23・Lapilli・OpenSSL・SQLite・yaml-cpp)、`ex-native`、CI (`.github/workflows/native.yml`)、ダンプ用スクリプト `scripts/native/dump.ts`、暗号化ファイルの見本 `native/tests/fixtures/crypto/` | 空の exe が Windows と Linux でビルドでき、ダンプ一式が PC で取れている | Windows は MELPOT PC で確認。Linux は CI で確認する。ダンプは 2026-12-13 に取得 (93 サービス、catalog 34 ファイル、環境変数 92 件 + 失敗 1 件、IPC と HTTP は全件) |
 | 1 excubitorctl | `native/src/local_control/` と `excubitorctl` | 全コマンドで Node 版と出力が一致 (operation_id を除く) | `native/tests/parity/ctl-parity.mjs` の 61 件が一致。稼働中の監督役への `status` も一致 |
 | 2 共通部品 | catalog・excubitor.config.yaml・SQLite の表・config.enc・vault.json・DPAPI・`exsa1` トークン・子の環境変数。`ex-native dump catalog` / `dump env <code>` | PC 上の全 catalog で正規化 JSON が一致、全サービスの環境変数の名前と値のハッシュが一致、今の config.enc と vault を読める | catalog・config.enc・Vault・子の環境変数は `native/tests/parity/common-parity.mjs` で PC の実データと一致 (2026-12-13: yaml 35 ファイル・catalog・環境変数 95 サービス、キーの順番まで)。SQLite の表は段3で使う分と一緒に別 PR。下の「段2で後に回したもの」 |
 | 3 監督役 | `excubitor-supervisor.exe` (IPC サーバー、起動・引き取り・再起動方針・健康監視) | 黒箱テスト、監督役だけを落としても子は再起動ゼロで引き取る、PC で 24 時間常用 | PR を 4 つに分ける (下の「段3の分け方」)。3a は単体テストと `native/tests/parity/supervisor-ipc-parity.mjs` (Node の LocalControlServer と同じ入力 72 件で応答が一致)、Node 版と C++ 版の excubitorctl も C++ のサーバーと話せる |

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -115,11 +116,18 @@ void order_keys(Json& value) {
     for (auto& [key, member] : value.items()) {
         (is_array_index(key) ? indices : names).emplace_back(key, std::move(member));
     }
-    std::stable_sort(indices.begin(), indices.end(), [](const auto& a, const auto& b) {
-        return array_index_value(a.first) < array_index_value(b.first);
-    });
+    // Sort (index value, position) pairs instead of the members: equal values keep their order, and
+    // each member moves once, into its final place.
+    std::vector<std::pair<unsigned long long, std::size_t>> order;
+    order.reserve(indices.size());
+    for (std::size_t position = 0; position < indices.size(); ++position) {
+        order.emplace_back(array_index_value(indices[position].first), position);
+    }
+    std::sort(order.begin(), order.end());
     Json rebuilt = Json::object();
-    for (auto& [index_key, indexed] : indices) rebuilt[index_key] = std::move(indexed);
+    for (const auto& [index_value, position] : order) {
+        rebuilt[indices[position].first] = std::move(indices[position].second);
+    }
     for (auto& [name_key, named] : names) rebuilt[name_key] = std::move(named);
     value = std::move(rebuilt);
 }

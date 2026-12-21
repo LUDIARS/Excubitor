@@ -5,6 +5,8 @@
 #include <lapilli/text.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <numeric>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -85,9 +87,19 @@ CreateProcessCommand build_create_process_command(const SpawnRequest& request) {
 }
 
 EnvList sorted_environment(EnvList env) {
-    std::stable_sort(env.begin(), env.end(),
-                     [](const auto& a, const auto& b) { return upper_ascii(a.first) < upper_ascii(b.first); });
-    return env;
+    // Sort positions by the upper-cased name (equal names keep their order), then move each entry
+    // once into its place. The names are upper-cased once, not on every comparison.
+    std::vector<std::string> keys;
+    keys.reserve(env.size());
+    for (const auto& entry : env) keys.push_back(upper_ascii(entry.first));
+    std::vector<std::size_t> order(env.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::stable_sort(order.begin(), order.end(),
+                     [&keys](std::size_t a, std::size_t b) { return keys[a] < keys[b]; });
+    EnvList sorted;
+    sorted.reserve(env.size());
+    for (const std::size_t position : order) sorted.push_back(std::move(env[position]));
+    return sorted;
 }
 
 EnvList current_environment() {
