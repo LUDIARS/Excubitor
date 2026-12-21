@@ -27,6 +27,7 @@ Node 版は段7まで消さず、各段は Revisor のローカル PR に分け�
 | 7 Node の退役 | Node 本体の転送をやめ、`src/` の TS・`package.json` の実行時の依存・Node 前提の手順を消す | Node が無い PC で全機能が動く | 未着手 |
 
 引き継ぎ資料 (2026-12-15 時点の状態・PC の構成・進め方・つまずいた所): [`native-migration-handoff.md`](native-migration-handoff.md)
+Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-requirements.md`](duet-ops-requirements.md)
 
 ## 段3の分け方
 
