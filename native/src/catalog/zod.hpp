@@ -10,6 +10,7 @@
 
 #include <lapilli/json.hpp>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <regex>
@@ -64,7 +65,9 @@ SchemaPtr string(StringRules rules = {});
 SchemaPtr number(NumberRules rules = {});
 SchemaPtr boolean();
 SchemaPtr enumeration(std::vector<std::string> values);
-SchemaPtr array(SchemaPtr item, std::optional<std::size_t> min = std::nullopt);
+SchemaPtr array(SchemaPtr item, std::optional<std::size_t> min = std::nullopt, std::optional<std::size_t> max = std::nullopt);
+/** .refine(accepts, message): asked about the parsed value. */
+SchemaPtr refined(SchemaPtr inner, std::function<bool(const Json&)> accepts, std::string message);
 /** z.record(value): string keys. */
 SchemaPtr record(SchemaPtr value);
 SchemaPtr object(std::vector<std::pair<std::string, SchemaPtr>> fields, bool strict = false);

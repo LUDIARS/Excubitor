@@ -93,18 +93,7 @@ Json ingress_of(const Json& config) { return fields::list(config, "ingress"); }
 Json or_null(const std::string& text) { return text.empty() ? Json(nullptr) : Json(text); }
 
 Cloudflare Broker::cloudflare() const {
-    const auto from_env = [this](const char* name) { return js_trim(deps_.env->get(name).value_or("")); };
-    Credentials credentials{from_env("EXCUBITOR_CF_API_TOKEN"), from_env("EXCUBITOR_CF_ACCOUNT_ID")};
-    if (credentials.token.empty() || credentials.account_id.empty()) {
-        const Json stored = deps_.vault_values({"CF_API_TOKEN", "CF_ACCOUNT_ID"});
-        if (credentials.token.empty()) credentials.token = js_trim(fields::text_or_empty(stored, "CF_API_TOKEN"));
-        if (credentials.account_id.empty()) credentials.account_id = js_trim(fields::text_or_empty(stored, "CF_ACCOUNT_ID"));
-    }
-    std::string missing;
-    if (credentials.token.empty()) missing = "CF_API_TOKEN (または EXCUBITOR_CF_API_TOKEN)";
-    if (credentials.account_id.empty()) missing += std::string(missing.empty() ? "" : " / ") + "CF_ACCOUNT_ID (または EXCUBITOR_CF_ACCOUNT_ID)";
-    if (!missing.empty()) throw std::runtime_error("Cloudflare API 資格情報が未設定: Excubitor の Vault (WebUI「環境変数」) に " + missing + " を登録する");
-    return {std::move(credentials), deps_.fetch};
+    return {resolve_credentials(*deps_.env, deps_.vault_values), deps_.fetch};
 }
 
 Tunnel Broker::find_tunnel(const Cloudflare& api, const std::string& wanted) {

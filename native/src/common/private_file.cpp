@@ -14,6 +14,7 @@
 #else
 #include <cerrno>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -40,7 +41,48 @@ bool create_new(const std::filesystem::path& path, std::string_view text) {
     return true;
 }
 
+void append(const std::filesystem::path& path, std::string_view text) {
+    const HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        throw std::runtime_error("open " + lapilli::fs::to_utf8(path) + ": " + std::system_category().message(static_cast<int>(GetLastError())));
+    }
+    DWORD written = 0;
+    const bool ok = WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &written, nullptr) && written == text.size();
+    const DWORD error = GetLastError();
+    CloseHandle(file);
+    if (!ok) throw std::runtime_error("append " + lapilli::fs::to_utf8(path) + ": " + std::system_category().message(static_cast<int>(error)));
+}
+
+void make_folder(const std::filesystem::path& path) { std::filesystem::create_directory(path); }
+
 #else
+
+/** False when not all of it could be written; errno says why. */
+bool write_all(int fd, std::string_view text) {
+    while (!text.empty()) {
+        const auto written = ::write(fd, text.data(), text.size());
+        if (written < 0 && errno == EINTR) continue;
+        if (written <= 0) return false;
+        text.remove_prefix(static_cast<std::size_t>(written));
+    }
+    return true;
+}
+
+void append(const std::filesystem::path& path, std::string_view text) {
+    const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+    if (fd < 0) throw std::runtime_error("open " + path.string() + ": " + std::generic_category().message(errno));
+    const bool ok = write_all(fd, text);
+    const int error = errno;
+    ::close(fd);
+    if (!ok) throw std::runtime_error("append " + path.string() + ": " + std::generic_category().message(error));
+}
+
+void make_folder(const std::filesystem::path& path) {
+    if (::mkdir(path.c_str(), 0700) != 0 && errno != EEXIST) {
+        throw std::runtime_error("mkdir " + path.string() + ": " + std::generic_category().message(errno));
+    }
+}
 
 bool create_new(const std::filesystem::path& path, std::string_view text) {
     const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
@@ -48,14 +90,7 @@ bool create_new(const std::filesystem::path& path, std::string_view text) {
         if (errno == EEXIST) return false;
         throw std::runtime_error("create " + path.string() + ": " + std::generic_category().message(errno));
     }
-    bool ok = true;
-    while (ok && !text.empty()) {
-        const auto written = ::write(fd, text.data(), text.size());
-        if (written < 0 && errno == EINTR) continue;
-        ok = written > 0;
-        if (ok) text.remove_prefix(static_cast<std::size_t>(written));
-    }
-    ok = ok && ::fsync(fd) == 0;
+    const bool ok = write_all(fd, text) && ::fsync(fd) == 0;
     const int error = errno;
     ::close(fd);
     if (!ok) {
@@ -90,5 +125,22 @@ void replace_private_file(const std::string& path, std::string_view text) {
     std::filesystem::remove(lapilli::fs::from_utf8(temporary), ignored);
     throw std::runtime_error("replace " + path + ": " + ec.message());
 }
+
+void create_private_folder(const std::string& path) {
+    std::filesystem::path made;
+    for (const auto& part : lapilli::fs::from_utf8(path)) {
+        made /= part;
+        if (!made.has_relative_path() || std::filesystem::is_directory(made)) continue;
+        make_folder(made);
+    }
+}
+
+const std::string& create_private_parent(const std::string& path) {
+    const auto parent = lapilli::fs::from_utf8(path).parent_path();
+    if (!parent.empty()) create_private_folder(lapilli::fs::to_utf8(parent));
+    return path;
+}
+
+void append_private_file(const std::string& path, std::string_view text) { append(lapilli::fs::from_utf8(path), text); }
 
 } // namespace excubitor

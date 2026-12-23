@@ -2,6 +2,8 @@
 // {success, errors, result} opened here. The token goes into the header only; no message or log holds it.
 #pragma once
 
+#include "common/env.hpp"
+
 #include <lapilli/http/client.hpp>
 #include <lapilli/json.hpp>
 
@@ -20,6 +22,9 @@ struct Credentials {
     std::string token;
     std::string account_id;
 };
+
+/** EXCUBITOR_CF_API_TOKEN and EXCUBITOR_CF_ACCOUNT_ID, else the Vault's CF_API_TOKEN and CF_ACCOUNT_ID. Throws when one is missing. */
+Credentials resolve_credentials(const env::Reader& env, const std::function<Json(const std::vector<std::string>& names)>& vault_values);
 
 struct Tunnel {
     std::string id;

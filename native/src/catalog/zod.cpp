@@ -24,6 +24,8 @@ class StringSchema final : public Schema {
 public:
     explicit StringSchema(StringRules rules) : rules_(std::move(rules)) {
         if (rules_.pattern) regex_.emplace(*rules_.pattern, std::regex::ECMAScript);
+        // MSVC lets ^ and $ stand at every line break; a pattern for the whole text is matched as one.
+        whole_ = rules_.pattern && rules_.pattern->starts_with('^') && rules_.pattern->ends_with('$');
     }
     Outcome parse(const Json* input, Json& output, Context& context) const override {
         if (input == nullptr || !input->is_string()) {
@@ -36,7 +38,7 @@ public:
             context.issue("String length out of range");
             return Outcome::invalid;
         }
-        if (regex_ && !std::regex_search(text, *regex_)) {
+        if (regex_ && !(whole_ ? std::regex_match(text, *regex_) : std::regex_search(text, *regex_))) {
             context.issue("Invalid");
             return Outcome::invalid;
         }
@@ -47,6 +49,7 @@ public:
 private:
     StringRules rules_;
     std::optional<std::regex> regex_;
+    bool whole_ = false;
 };
 
 class NumberSchema final : public Schema {
@@ -111,7 +114,7 @@ private:
 
 class ArraySchema final : public Schema {
 public:
-    ArraySchema(SchemaPtr item, std::optional<std::size_t> min) : item_(std::move(item)), min_(min) {}
+    ArraySchema(SchemaPtr item, std::optional<std::size_t> min, std::optional<std::size_t> max) : item_(std::move(item)), min_(min), max_(max) {}
     Outcome parse(const Json* input, Json& output, Context& context) const override {
         if (input == nullptr || !input->is_array()) {
             context.issue("Expected array");
@@ -119,6 +122,10 @@ public:
         }
         if (min_ && input->size() < *min_) {
             context.issue("Array too short");
+            return Outcome::invalid;
+        }
+        if (max_ && input->size() > *max_) {
+            context.issue("Array too long");
             return Outcome::invalid;
         }
         Json out = Json::array();
@@ -140,6 +147,7 @@ public:
 private:
     SchemaPtr item_;
     std::optional<std::size_t> min_;
+    std::optional<std::size_t> max_;
 };
 
 bool is_plain_object(const Json* input) { return input != nullptr && input->is_object(); }
@@ -273,6 +281,23 @@ private:
     std::vector<SchemaPtr> options_;
 };
 
+class RefinedSchema final : public Schema {
+public:
+    RefinedSchema(SchemaPtr inner, std::function<bool(const Json&)> accepts, std::string message)
+        : inner_(std::move(inner)), accepts_(std::move(accepts)), message_(std::move(message)) {}
+    Outcome parse(const Json* input, Json& output, Context& context) const override {
+        const Outcome outcome = inner_->parse(input, output, context);
+        if (outcome != Outcome::value || accepts_(output)) return outcome;
+        context.issue(message_);
+        return Outcome::invalid;
+    }
+
+private:
+    SchemaPtr inner_;
+    std::function<bool(const Json&)> accepts_;
+    std::string message_;
+};
+
 class UnknownSchema final : public Schema {
 public:
     Outcome parse(const Json* input, Json& output, Context&) const override {
@@ -288,8 +313,11 @@ SchemaPtr string(StringRules rules) { return std::make_shared<StringSchema>(std:
 SchemaPtr number(NumberRules rules) { return std::make_shared<NumberSchema>(rules); }
 SchemaPtr boolean() { return std::make_shared<BooleanSchema>(); }
 SchemaPtr enumeration(std::vector<std::string> values) { return std::make_shared<EnumSchema>(std::move(values)); }
-SchemaPtr array(SchemaPtr item, std::optional<std::size_t> min) {
-    return std::make_shared<ArraySchema>(std::move(item), min);
+SchemaPtr array(SchemaPtr item, std::optional<std::size_t> min, std::optional<std::size_t> max) {
+    return std::make_shared<ArraySchema>(std::move(item), min, max);
+}
+SchemaPtr refined(SchemaPtr inner, std::function<bool(const Json&)> accepts, std::string message) {
+    return std::make_shared<RefinedSchema>(std::move(inner), std::move(accepts), std::move(message));
 }
 SchemaPtr record(SchemaPtr value) { return std::make_shared<RecordSchema>(std::move(value)); }
 SchemaPtr object(std::vector<std::pair<std::string, SchemaPtr>> fields, bool strict) {

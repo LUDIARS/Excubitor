@@ -26,6 +26,21 @@ Json rules(const Json& policy, const char* key) { return fields::list(policy, ke
 
 } // namespace
 
+Credentials resolve_credentials(const env::Reader& env, const std::function<Json(const std::vector<std::string>& names)>& vault_values) {
+    const auto from_env = [&env](const char* name) { return lapilli::text::js_trim(env.get(name).value_or("")); };
+    Credentials credentials{from_env("EXCUBITOR_CF_API_TOKEN"), from_env("EXCUBITOR_CF_ACCOUNT_ID")};
+    if (credentials.token.empty() || credentials.account_id.empty()) {
+        const Json stored = vault_values({"CF_API_TOKEN", "CF_ACCOUNT_ID"});
+        if (credentials.token.empty()) credentials.token = lapilli::text::js_trim(text_or_empty(stored, "CF_API_TOKEN"));
+        if (credentials.account_id.empty()) credentials.account_id = lapilli::text::js_trim(text_or_empty(stored, "CF_ACCOUNT_ID"));
+    }
+    std::string missing;
+    if (credentials.token.empty()) missing = "CF_API_TOKEN (または EXCUBITOR_CF_API_TOKEN)";
+    if (credentials.account_id.empty()) missing += std::string(missing.empty() ? "" : " / ") + "CF_ACCOUNT_ID (または EXCUBITOR_CF_ACCOUNT_ID)";
+    if (!missing.empty()) throw std::runtime_error("Cloudflare API 資格情報が未設定: Excubitor の Vault (WebUI「環境変数」) に " + missing + " を登録する");
+    return credentials;
+}
+
 Json Cloudflare::call(const std::string& method, const std::string& path, const std::optional<Json>& body) const {
     lapilli::http::ClientRequest request;
     request.method = method;

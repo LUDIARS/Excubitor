@@ -227,6 +227,18 @@ add_library(excubitor_native_defense STATIC
   src/dnsfilter/rules.cpp
   src/dnsfilter/server.cpp
   src/dnsfilter/settings.cpp
+  src/intrusion/access_log.cpp
+  src/intrusion/config.cpp
+  src/intrusion/detection.cpp
+  src/intrusion/gateway.cpp
+  src/intrusion/http_head.cpp
+  src/intrusion/messages.cpp
+  src/intrusion/monitor.cpp
+  src/intrusion/origins.cpp
+  src/intrusion/request_filter.cpp
+  src/intrusion/runtime.cpp
+  src/intrusion/store.cpp
+  src/intrusion/tunnel_rules.cpp
   src/netwatch/address.cpp
   src/netwatch/attribution.cpp
   src/netwatch/blocks.cpp
@@ -236,9 +248,18 @@ add_library(excubitor_native_defense STATIC
   src/netwatch/list_view.cpp
   src/netwatch/netwatch.cpp
   src/netwatch/observation.cpp
-  src/netwatch/settings.cpp)
+  src/netwatch/settings.cpp
+  src/security_defense/baseline.cpp
+  src/security_defense/config.cpp
+  src/security_defense/defense.cpp
+  src/security_defense/host_observer.cpp
+  src/security_defense/inventory.cpp
+  src/security_defense/report.cpp
+  src/security_defense/request_policy.cpp
+  src/security_defense/store.cpp
+  src/security_reports/reports.cpp)
 target_include_directories(excubitor_native_defense PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_defense PUBLIC excubitor_native_monitor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net PRIVATE lapilli_boost)
+target_link_libraries(excubitor_native_defense PUBLIC excubitor_native_monitor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net PRIVATE lapilli_boost OpenSSL::SSL)
 excubitor_configure_target(excubitor_native_defense)
 
 add_library(excubitor_native_backend STATIC
@@ -252,6 +273,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/federation_routes.cpp
   src/backend/health_cache.cpp
   src/backend/http_relay.cpp
+  src/backend/intrusion_routes.cpp
   src/backend/launch_routes.cpp
   src/backend/log_routes.cpp
   src/backend/memory_routes.cpp

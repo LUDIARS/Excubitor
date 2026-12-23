@@ -12,7 +12,7 @@ namespace excubitor::db {
 
 class SharedDatabase {
 public:
-    explicit SharedDatabase(const std::string& path) : database_(path) {}
+    explicit SharedDatabase(const std::string& path, bool create = false) : database_(path, create) {}
 
     /** work(Database&) with the lock held. */
     template <typename Work>
