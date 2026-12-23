@@ -9,13 +9,13 @@
 namespace excubitor::zod {
 
 void Context::issue(const std::string& message) {
-    if (first_) return;
     std::string where;
     for (const std::string& segment : path_) {
         if (!where.empty()) where += ".";
         where += segment;
     }
-    first_ = where.empty() ? message : where + ": " + message;
+    if (!first_) first_ = where.empty() ? message : where + ": " + message;
+    paths_.push_back(std::move(where));
 }
 
 namespace {
@@ -35,14 +35,16 @@ public:
         const std::string& given = input->get_ref<const std::string&>();
         const std::string text = rules_.trim ? lapilli::text::js_trim(given) : given;
         const std::size_t length = lapilli::text::js_length(text);
+        bool ok = true;
         if ((rules_.min && length < *rules_.min) || (rules_.max && length > *rules_.max)) {
             context.issue("String length out of range");
-            return Outcome::invalid;
+            ok = false;
         }
         if (regex_ && !(whole_ ? std::regex_match(text, *regex_) : std::regex_search(text, *regex_))) {
             context.issue("Invalid");
-            return Outcome::invalid;
+            ok = false;
         }
+        if (!ok) return Outcome::invalid;
         output = rules_.to_upper ? lapilli::text::ascii_upper(text) : text;
         return Outcome::value;
     }
@@ -66,13 +68,11 @@ public:
             context.issue("Expected number, received nan");
             return Outcome::invalid;
         }
-        const bool bad = (rules_.integer && !lapilli::js_math::js_is_integer(value)) || (rules_.positive && !(value > 0))
-                         || (rules_.nonnegative && !(value >= 0)) || (rules_.min && value < *rules_.min)
-                         || (rules_.max && value > *rules_.max);
-        if (bad) {
-            context.issue("Number out of range");
-            return Outcome::invalid;
-        }
+        // Each rule that is broken is a problem of its own.
+        const int broken = (rules_.integer && !lapilli::js_math::js_is_integer(value)) + (rules_.positive && !(value > 0))
+                           + (rules_.nonnegative && !(value >= 0)) + (rules_.min && value < *rules_.min) + (rules_.max && value > *rules_.max);
+        for (int i = 0; i < broken; ++i) context.issue("Number out of range");
+        if (broken > 0) return Outcome::invalid;
         output = *input;
         return Outcome::value;
     }
@@ -121,16 +121,16 @@ public:
             context.issue("Expected array");
             return Outcome::invalid;
         }
+        bool ok = true;
         if (min_ && input->size() < *min_) {
             context.issue("Array too short");
-            return Outcome::invalid;
+            ok = false;
         }
         if (max_ && input->size() > *max_) {
             context.issue("Array too long");
-            return Outcome::invalid;
+            ok = false;
         }
         Json out = Json::array();
-        bool ok = true;
         for (std::size_t i = 0; i < input->size(); ++i) {
             context.push(std::to_string(i));
             Json item;
@@ -209,6 +209,7 @@ public:
                 if (known.count(key) == 0) {
                     context.issue("Unrecognized key: " + key);
                     ok = false;
+                    break;
                 }
             }
         }
@@ -282,6 +283,29 @@ private:
     std::vector<SchemaPtr> options_;
 };
 
+class DiscriminatedSchema final : public Schema {
+public:
+    DiscriminatedSchema(std::string key, std::vector<std::pair<std::string, SchemaPtr>> options) : key_(std::move(key)), options_(std::move(options)) {}
+    Outcome parse(const Json* input, Json& output, Context& context) const override {
+        if (!is_plain_object(input)) {
+            context.issue("Expected object");
+            return Outcome::invalid;
+        }
+        const auto kind = input->find(key_);
+        for (const auto& [name, schema] : options_) {
+            if (kind != input->end() && *kind == name) return schema->parse(input, output, context);
+        }
+        context.push(key_);
+        context.issue("Invalid discriminator value");
+        context.pop();
+        return Outcome::invalid;
+    }
+
+private:
+    std::string key_;
+    std::vector<std::pair<std::string, SchemaPtr>> options_;
+};
+
 class RefinedSchema final : public Schema {
 public:
     RefinedSchema(SchemaPtr inner, std::function<bool(const Json&)> accepts, std::string message)
@@ -330,6 +354,9 @@ SchemaPtr with_default(SchemaPtr inner, Json value) {
 }
 SchemaPtr nullable(SchemaPtr inner) { return std::make_shared<NullableSchema>(std::move(inner)); }
 SchemaPtr union_of(std::vector<SchemaPtr> options) { return std::make_shared<UnionSchema>(std::move(options)); }
+SchemaPtr discriminated(std::string key, std::vector<std::pair<std::string, SchemaPtr>> options) {
+    return std::make_shared<DiscriminatedSchema>(std::move(key), std::move(options));
+}
 SchemaPtr unknown() { return std::make_shared<UnknownSchema>(); }
 
 std::optional<Json> safe_parse(const Schema& schema, const Json& value, Context& context) {

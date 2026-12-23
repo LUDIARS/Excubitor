@@ -307,6 +307,15 @@ excubitor_configure_target(excubitor_native_mcp)
 
 add_library(excubitor_native_backend STATIC
   src/auto_fix/claude_cli.cpp
+  src/aws_compute/aws_protocol.cpp
+  src/aws_compute/aws_xml.cpp
+  src/aws_compute/credentials.cpp
+  src/aws_compute/ec2.cpp
+  src/aws_compute/fargate.cpp
+  src/aws_compute/job_journal.cpp
+  src/aws_compute/target_schema.cpp
+  src/aws_compute/worker.cpp
+  src/backend/aws_compute_routes.cpp
   src/auto_fix/concordia_dispatch.cpp
   src/auto_fix/prompts.cpp
   src/auto_fix/repair_runner.cpp
@@ -516,6 +525,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_mcp PRIVATE excubitor_native_backend)
   excubitor_add_core_test(auto_fix)
   target_link_libraries(excubitor_native_test_auto_fix PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(aws_compute)
+  target_link_libraries(excubitor_native_test_aws_compute PRIVATE excubitor_native_backend)
   excubitor_add_core_test(remote_mcp)
   target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
   excubitor_add_core_test(terminal)

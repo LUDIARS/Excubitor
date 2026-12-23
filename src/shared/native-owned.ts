@@ -21,10 +21,11 @@
  *   viewer         data/viewer-manifest.json, what the viewer worker may show (段5i)
  *   mcp            /mcp and the entry in <arsRoot>/.mcp.json (段6a)
  *   auto-fix       the crashes of Anatomia handed to Concordia (段6c); the runs of Claude Code start only from routes
+ *   aws-compute    the computing jobs on AWS, their loop and their routes (段6d)
  */
 import { timingSafeEqual } from 'node:crypto';
 
-export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs' | 'memory' | 'federation' | 'guards' | 'viewer' | 'mcp' | 'auto-fix';
+export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs' | 'memory' | 'federation' | 'guards' | 'viewer' | 'mcp' | 'auto-fix' | 'aws-compute';
 
 export function nativeOwns(part: NativeOwnedPart, env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = env.EXCUBITOR_NATIVE_OWNS;

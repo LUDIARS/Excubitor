@@ -83,7 +83,7 @@ node native/tests/parity/mcp-parity.mjs [--native <excubitor-backend>] [--keep] 
 # 段6b: 同じ設定の Duet 向けの窓口 2 つを、偽の Excubitor と MCP SDK のクライアントで比べる (要 npm run build)
 node native/tests/parity/remote-mcp-parity.mjs [--native <excubitor-remote-mcp>]
 
-# 段6c: 偽の claude・gh・Concordia を付けた 2 つの導入先で、修正・調査・クラッシュの依頼を比べる (要 npm run build、Windows では動かない)
+# 段6c: 偽の claude・gh・Concordia を付けた 2 つの導入先で、修正・調査・クラッシュの依頼と、AWS の窓口の答えを比べる (要 npm run build、Windows では動かない)
 node native/tests/parity/auto-fix-parity.mjs [--native <excubitor-backend>] [--keep] [--only <名前の一部>]
 
 # 復号テスト用の暗号化ファイル (固定のテスト鍵) を作り直す
@@ -144,6 +144,7 @@ npm run native:crypto-fixtures
 - 守り (段5h): 公開の入口は 17332 が開いた後に裏で立ち上がり、その間の状態は `starting`。入口が自分で返す答えは `content-length: 0` で接続を閉じる。違いの一覧は計画書の「段5h で変えたもの」。
 - 残りの画面 (段5i): SSH は PuTTY 形式の鍵を読まず、SHA-1 の `ssh-rsa` だけのサーバーにはつながらない。起動時の `npm install` はしない。違いの一覧は計画書の「段5i で変えたもの」。
 - MCP (段6a): クライアントが切れたら道具の要求も切る。違いの一覧は計画書の「段6a で変えたもの」。
+- AWS の計算ジョブ (段6d): 違いの一覧は計画書の「段6d で変えたもの」。
 - 自動修正 (段6c): 違いの一覧は計画書の「段6c で変えたもの」。
 - Duet 向けの窓口 (段6b): 読むだけの道具を 2 つ足し、停止の道具を出さない。違いの一覧は計画書の「段6b で変えたもの」。
 - メモリ (段5e): サービスの CPU はプロセス一覧を読んだ時刻の差で出し、同じ一覧を 2 回見た周は不明にする (Node は 0%)。vmmem は `tasklist` ではなくプロセス一覧から取る。

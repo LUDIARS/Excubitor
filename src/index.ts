@@ -924,8 +924,9 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
 
   // MCP (Streamable HTTP, stateless)。 セッション毎 stdio プロセス (≈100MB×N) の置き換え。
   if (!nativeOwns('mcp')) app.route('/', buildMcpHttpRouter(`http://127.0.0.1:${backendPort()}`));
-  const awsCompute = createAwsComputeRuntime(currentDb(), sharedVault, () => !isSafeMode());
-  app.route('/api/v1/aws-compute', awsCompute.router);
+  // 段6d: AWS の計算ジョブ (窓口と見回り) は exe が持つ。
+  const awsCompute = nativeOwns('aws-compute') ? null : createAwsComputeRuntime(currentDb(), sharedVault, () => !isSafeMode());
+  if (awsCompute) app.route('/api/v1/aws-compute', awsCompute.router);
   app.route('/api/v1/colab', colab.localRouter);
 
   if (overviewCache) app.route('/', overviewCache.router);
@@ -1474,7 +1475,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   return {
     router: app,
     shutdown: async () => {
-      await awsCompute.stop();
+      await awsCompute?.stop();
       try { await colab.close(); }
       catch { logger.error('Colab shutdown failed; recovery will inspect its journal'); }
       try { await intrusionRuntime?.stop(); }

@@ -184,6 +184,7 @@ const cases = [
   { name: 'process snapshot', path: '/api/v1/processes/snapshot' },
   // 段5c: there is no supervisor here, so every operation ends as "unavailable".
   { name: 'local-control status', path: '/api/v1/local-control/status' },
+  { name: 'auto-fix runs', path: '/api/v1/auto-fix/runs' },
   { name: 'excubitor control: start', ...post('/api/v1/excubitor/control', { action: 'start' }) },
   { name: 'excubitor control: restart', ...post('/api/v1/excubitor/control', { action: 'restart' }) },
   { name: 'excubitor control: wrong action', ...post('/api/v1/excubitor/control', { action: 'boot' }) },

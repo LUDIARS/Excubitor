@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stage-6c parity: Claude Code on an error task and the crashes handed to Concordia, by excubitor-backend and by the
+// Stage-6c (and 6d, see below) parity: Claude Code on an error task and the crashes handed to Concordia, by excubitor-backend and by the
 // Node backend (spec/plan/native-migration.md). POSIX only: the CLIs are small scripts.
 //
 //   npm run build && node native/tests/parity/auto-fix-parity.mjs [--native <excubitor-backend>] [--keep] [--only <text>]
@@ -37,17 +37,17 @@ const freePort = () => new Promise((done, fail) => {
   server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => done(port)); });
 });
 
-function call(port, method, path, headers = {}) {
+function call(port, method, path, headers = {}, body = '') {
   return new Promise((done, fail) => {
     const req = httpRequest({ host: '127.0.0.1', port, method, path, headers }, (res) => {
       let out = '';
       res.setEncoding('utf8');
       res.on('data', (chunk) => { out += chunk; });
-      res.on('end', () => done({ status: res.statusCode, data: JSON.parse(out) }));
+      res.on('end', () => done({ status: res.statusCode, data: /^[[{]/.test(out) ? JSON.parse(out) : out }));
     });
     req.setTimeout(40_000, () => req.destroy(new Error(`timeout ${path}`)));
     req.on('error', fail);
-    req.end();
+    req.end(body);
   });
 }
 
@@ -275,6 +275,14 @@ try {
     const end = seen.runs.map((run) => `${run.state} ${run.verify_result} ${seen.tasks[0].state}`).join();
     if (end !== (item.end ?? '')) { failed += 1; console.log(`NG  ${item.name}: ended as "${end}"`); }
     report(item.name, a, b, `  [${seen.answer.status}]${values.keep ? `\n${a}` : ''}`);
+  }
+  // Stage 6d: what the jobs on AWS answer without any key; the whole life of a job is in aws_compute_test.
+  const target = { id: 'linux', name: ' L ', kind: 'ec2', region: 'us-east-1', maxRuntimeSeconds: 300, image: { kind: 'ami', id: 'ami-01234567' }, instanceType: 't3.micro', subnet: 'subnet-01234567', securityGroup: 'sg-01234567', runners: [{ id: 'r', executable: '/x', inputKeys: [] }] };
+  for (const [method, path, body, headers] of [['GET', 'targets'], ['PUT', 'targets/linux', target], ['PUT', 'targets/linux', { ...target, region: 'x' }], ['PUT', 'targets/other', target], ['GET', 'targets'], ['GET', 'orphans'], ['GET', 'jobs?limit=2'], ['GET', 'jobs?limit=0'], ['GET', 'jobs/x'],
+    ['POST', 'jobs', {}], ['POST', 'jobs/x/cancel', {}], ['GET', 'targets', undefined, { 'x-forwarded-for': '192.0.2.1' }], ['DELETE', 'targets/linux'], ['DELETE', 'targets/linux'], ['GET', 'nothing']]) {
+    if (values.only) break;
+    const [a, b] = await Promise.all(sites.map(async (one) => JSON.stringify(await call(one.port, method, `/api/v1/aws-compute/${path}`, { 'content-type': 'application/json', ...headers }, body === undefined ? '' : JSON.stringify(body))).replace(/excubitor-[0-9a-f-]{36}/, '<owner>')));
+    report(`aws: ${method} ${path}`, a, b, `  [${JSON.parse(a).status}]`);
   }
   report('restarts', exe.restarts.join('\n'), node.restarts.join('\n'), `  [${exe.restarts.length}]`);
   if (!values.only) {

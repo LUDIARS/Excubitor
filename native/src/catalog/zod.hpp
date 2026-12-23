@@ -31,10 +31,13 @@ public:
     void issue(const std::string& message);
     /** "path.to.field: message" of the first problem. */
     [[nodiscard]] const std::optional<std::string>& first_issue() const { return first_; }
+    /** The path of every problem, in zod's order ("" for the value itself). */
+    [[nodiscard]] const std::vector<std::string>& issue_paths() const { return paths_; }
 
 private:
     std::vector<std::string> path_;
     std::optional<std::string> first_;
+    std::vector<std::string> paths_;
 };
 
 class Schema {
@@ -77,6 +80,8 @@ SchemaPtr optional(SchemaPtr inner);
 SchemaPtr with_default(SchemaPtr inner, Json value);
 SchemaPtr nullable(SchemaPtr inner);
 SchemaPtr union_of(std::vector<SchemaPtr> options);
+/** z.discriminatedUnion(key, options): the option whose name stands under `key`. */
+SchemaPtr discriminated(std::string key, std::vector<std::pair<std::string, SchemaPtr>> options);
 SchemaPtr unknown();
 
 /** schema.safeParse(value): the output, or nullopt with `context` holding the first issue. */

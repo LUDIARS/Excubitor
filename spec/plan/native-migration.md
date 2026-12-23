@@ -80,7 +80,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 6a | MCP (stdio と HTTP): `native/src/mcp/` (JSON-RPC・道具の一覧・引数の検査・`.mcp.json` の整合) と `backend/mcp_routes` (`/mcp`)。stdio は `ex-native mcp` (`npm run mcp` の代わり)。道具は今までどおり Excubitor 自身の API を呼ぶだけ。道具の一覧の元は `mcp/tool_list.cpp`。Node は `mcp` を受け取ると `/mcp` も `.mcp.json` も持たない。正解は MCP SDK の入った Node 版から取った `native/tests/fixtures/mcp.json` (`scripts/native/make-mcp-fixtures.ts`)、SDK の本物のクライアントで両方につなぐ突き合わせは `native/tests/parity/mcp-parity.mjs` |
 | 6b | remote-mcp (OAuth の認可とリソースサーバー、Cloudflare Access JWT): 別のプログラム `excubitor-remote-mcp` (`native/src/remote_mcp/`、`tools/excubitor_remote_mcp_main.cpp`)。停止スイッチと全失効 (`npm run remote-mcp:ctl` の代わり) も同じプログラムの引数 (`status` / `disable` / `enable` / `revoke-all`)。DB (`data/remote-mcp.sqlite`) の形は Node 版と同じで、token もそのまま使える。正解は Node 版との 187 手順のやり取り `native/tests/fixtures/remote-mcp.json` (`scripts/native/make-remote-mcp-fixtures.ts`)、本物の MCP クライアントでの突き合わせは `native/tests/parity/remote-mcp-parity.mjs`。Duet の要件 1・2 はここで満たした |
 | 6c | auto_fix (`native/src/auto_fix/`、`backend/auto_fix_routes`): エラータスクに Claude Code を 1 回だけ走らせる修正と調査 (`repair_runner`、起動は `Lapilli::one_shot`)、Anatomia のクラッシュを Concordia へ頼む 30 秒ごとの見回り (`concordia_dispatch`)。Node へは `auto-fix` を渡し、見回りを始めさせない |
-| 6d | aws-compute (SigV4、EC2 / ECS) |
+| 6d | aws-compute (`native/src/aws_compute/`、`backend/aws_compute_routes`): SigV4 の署名、EC2・STS の XML と ECS の JSON (SDK は使わない)、ジョブの記録 (表と行の形は Node 版のまま)、1 秒ごとの見回りと 5 分ごとの置き去りの確認。Node へは `aws-compute` を渡し、窓口も見回りも始めさせない |
 | 6e | colab |
 | 6f | pg-local・garnet-app・pg-test・garnet-test・test-clusters の導入と pg-backup (libpq、塊ごとの AES-256-GCM)、これらが使う起動ラッパー (secret-launcher) |
 | 6g | release と `npm run` の CLI (agent-token・remote-mcp:ctl など) を `ex-native` のサブコマンドへ |
@@ -177,6 +177,12 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - push の前に見るファイルは、1 つずつ名前で挙げさせ、実行前の commit からの差も見る。
 - git と gh は 1 回 10 分まで (Node 版は無制限)。Excubitor が終わるときは、走っている CLI も終わらせて `failed` と書く。
 - `trigger.ts` (エラーのたびに自動で直す) は Node 版でも呼ばれていないので移さない。始めるのは画面と API からだけ。
+
+## 段6d で変えたもの
+
+- 動きと記録は Node 版と同じ (同じ手順で AWS への要求が署名まで一致する)。
+- `PUT /targets/:id` の誤りの一覧 (`fields`) で、同じ配列に「値の誤り」と「重なり」の両方があるときは、重なりのほうは値を直してから出る。
+- 実行時の契約検査 (log-weaver の observe) は付けない。同じ条件は ctest で確かめる。
 
 ## 切り替えのときに要ること
 

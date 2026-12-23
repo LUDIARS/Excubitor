@@ -17,11 +17,12 @@
 //   viewer         data/viewer-manifest.json, what the viewer worker may show (stage 5i)
 //   mcp            /mcp and this backend's entry in <arsRoot>/.mcp.json (stage 6a)
 //   auto-fix       the crashes of Anatomia handed to Concordia (stage 6c); the runs of Claude Code start only from routes
+//   aws-compute    the computing jobs on AWS, their loop and their routes (stage 6d)
 #pragma once
 
 namespace excubitor::backend {
 
-inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer,mcp,auto-fix";
+inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer,mcp,auto-fix,aws-compute";
 
 /** Paths the exe calls on the Node child's internal port; 17332 never relays them. */
 inline constexpr const char* kNativeInternalPrefix = "/api/v1/internal/native/";

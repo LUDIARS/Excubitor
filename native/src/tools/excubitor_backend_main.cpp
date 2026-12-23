@@ -31,6 +31,7 @@
 // the public entrance and its record, the security reports. An entrance that is set up but cannot start ends this process.
 // Stage 6c: Claude Code on an error task (auto_fix/repair_runner, backend/auto_fix_routes) and the crashes of Anatomia handed
 // to Concordia (auto_fix/concordia_dispatch).
+// Stage 6d: the computing jobs on AWS (aws_compute/worker, backend/aws_compute_routes).
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -41,6 +42,7 @@
 #include "auto_fix/repair_runner.hpp"
 #include "backend/api_router.hpp"
 #include "backend/auto_fix_routes.hpp"
+#include "backend/aws_compute_routes.hpp"
 #include "backend/boot_mode.hpp"
 #include "backend/build_version.hpp"
 #include "backend/catalog_state.hpp"
@@ -859,6 +861,21 @@ int main(int argc, char** argv) {
         [] { return std::chrono::seconds(30); },
         [](const std::string& error) { log_named("excubitor.concordia_dispatch", 40, "dispatch retry tick failed", Json{{"err", error}}); },
     });
+    std::atomic<bool> aws_over{false};
+    be::AwsComputeOptions aws_options;
+    aws_options.database = control_db.get();
+    aws_options.vault = [&vault](const std::vector<std::string>& names) { return vault.with([&names](excubitor::vault::Vault& open) { return open.values_of(names); }); };
+    aws_options.transport = [&aws_over](const lapilli::http::ClientRequest& request) {
+        auto call = request;
+        call.cancel = &aws_over;
+        return lapilli::http::fetch(call);
+    };
+    aws_options.allow_launch = [safe = mode.safe] { return !safe; };
+    aws_options.now_ms = epoch_ms;
+    aws_options.new_id = new_id;
+    aws_options.log = log_to("excubitor.aws-compute");
+    be::AwsCompute aws_compute(std::move(aws_options));
+    aws_compute.add_routes(router);
     be::add_mcp_routes(router, {"http://127.0.0.1:" + std::to_string(port), {}, std::chrono::seconds(15)});
     // The viewer's pages are its worker's (excubitor-viewer) alone.
     for (const char* path : {"/viewer", "/viewer/*", "/api/v1/viewer/*"}) {
@@ -952,6 +969,7 @@ int main(int argc, char** argv) {
     discovery.start();
     viewer_publisher.start();
     crash_dispatch.start();
+    aws_compute.start();
     mesh.start();
     operation_runner.start(boot_hash);
     mesh_listener->start();
@@ -1035,6 +1053,8 @@ int main(int argc, char** argv) {
     repairs_over = true;
     guards->stop();
     crash_dispatch.stop();
+    aws_over = true;
+    aws_compute.stop();
     mesh_listener->stop();
     // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
     const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
