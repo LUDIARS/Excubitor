@@ -38,8 +38,8 @@ struct MeshServiceOptions {
     std::function<void(const std::string& webhook_url, const std::string& content)> send;
     /** What a known peer may ask to be done (backend/operation_routes); nullopt: not such a route. */
     std::function<std::optional<backend::LocalResponse>(const Caller& caller, const backend::LocalRequest& request)> operations;
-    /** Proves to the Node backend that the caller it is told was checked here. */
-    std::string native_token;
+    /** The head office's Colab jobs on this site (backend/colab_routes). */
+    std::function<std::optional<backend::LocalResponse>(const Caller& caller, const backend::LocalRequest& request)> colab;
     std::function<long long()> now_ms;
     std::function<void(const std::string& logger, int level, const std::string& message, const Json& fields)> log;
 };
@@ -55,10 +55,7 @@ public:
     void start();
     void stop();
 
-    /**
-     * The routes for peers. Those the Node backend still answers are checked here and sent on with the caller's name.
-     * nullopt: not such a route.
-     */
+    /** The routes for peers. nullopt: not such a route. */
     std::optional<backend::LocalResponse> peer_route(const backend::LocalRequest& request);
     /** What a body on this path may hold. */
     static std::size_t body_limit(const std::string& path);

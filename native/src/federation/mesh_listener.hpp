@@ -24,7 +24,6 @@ struct MeshListenerOptions {
     std::optional<int> default_port;
     /** The routes for peers. */
     std::function<backend::LocalResponse(const backend::LocalRequest&)> handle;
-    std::function<std::uint16_t()> upstream_port;
     /** The most a body may hold, by path. */
     std::function<std::size_t(const std::string& path)> body_limit;
     std::size_t body_bytes = 64 * 1024;

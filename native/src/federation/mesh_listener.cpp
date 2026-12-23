@@ -66,7 +66,6 @@ void MeshListener::bind_missing() {
         relay.max_connections = kMaxConnections;
         relay.body_bytes = options_.body_bytes;
         relay.body_limit = options_.body_limit;
-        relay.upstream_port = options_.upstream_port;
         relay.local = [this](const backend::LocalRequest& request) { return answer(request); };
         auto server = std::make_unique<backend::RelayServer>(std::move(relay));
         try {

@@ -76,7 +76,4 @@ private:
     NonceCache legacy_nonces_;
 };
 
-/** The caller as Node's requireMutualPeer takes it from this process (x-excubitor-native-caller), base64url JSON. */
-std::string caller_header(const Caller& caller);
-
 } // namespace excubitor::federation

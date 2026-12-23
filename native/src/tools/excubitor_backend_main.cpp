@@ -32,6 +32,7 @@
 // Stage 6c: Claude Code on an error task (auto_fix/repair_runner, backend/auto_fix_routes) and the crashes of Anatomia handed
 // to Concordia (auto_fix/concordia_dispatch).
 // Stage 6d: the computing jobs on AWS (aws_compute/worker, backend/aws_compute_routes).
+// Stage 6e: the Colab job of this site, for the head office (colab/runner, backend/colab_routes).
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -43,6 +44,7 @@
 #include "backend/api_router.hpp"
 #include "backend/auto_fix_routes.hpp"
 #include "backend/aws_compute_routes.hpp"
+#include "backend/colab_routes.hpp"
 #include "backend/boot_mode.hpp"
 #include "backend/build_version.hpp"
 #include "backend/catalog_state.hpp"
@@ -692,8 +694,11 @@ int main(int argc, char** argv) {
     mesh_options.operations = [&operation_deps](const fed::Caller& caller, const be::LocalRequest& request) {
         return operation_deps ? be::answer_peer_operation(*operation_deps, caller, request) : std::nullopt;
     };
+    std::unique_ptr<be::Colab> colab;
+    mesh_options.colab = [&colab](const fed::Caller& caller, const be::LocalRequest& request) {
+        return colab ? colab->answer_peer(caller, request) : std::nullopt;
+    };
     const auto boot_hash = mesh_options.self.git_hash;
-    mesh_options.native_token = native_token;
     mesh_options.now_ms = epoch_ms;
     mesh_options.log = log_by_name;
     fed::MeshService mesh(std::move(mesh_options));
@@ -704,7 +709,6 @@ int main(int argc, char** argv) {
         auto answer = mesh.peer_route(request);
         return answer ? std::move(*answer) : be::json_response(Json{{"error", "not_found"}}, 404);
     };
-    listener_options.upstream_port = [&internal_port] { return internal_port.load(); };
     listener_options.body_limit = fed::MeshService::body_limit;
     listener_options.body_bytes = fed::MeshService::max_body();
     listener_options.log = log_to("excubitor.federation.listener");
@@ -876,6 +880,23 @@ int main(int argc, char** argv) {
     aws_options.log = log_to("excubitor.aws-compute");
     be::AwsCompute aws_compute(std::move(aws_options));
     aws_compute.add_routes(router);
+    be::ColabOptions colab_options;
+    colab_options.database = control_db.get();
+    colab_options.log = log_to("excubitor.colab");
+    try {
+        colab_options.settings = excubitor::colab::load_settings(excubitor::env::get("EXCUBITOR_COLAB_CONFIG_FILE"));
+    } catch (const std::exception&) {
+        colab_options.settings = Json::object();
+        colab_options.log(50, "Invalid Colab settings; submission is disabled", Json::object());
+    }
+    colab_options.peers = &mesh_node->peers();
+    colab_options.client = &mesh_node->client();
+    colab_options.run = [](const excubitor::colab::Command& command) { return excubitor::colab::run_colab(command, epoch_ms()); };
+    colab_options.allow_launch = [safe = mode.safe] { return !safe; };
+    colab_options.now_ms = epoch_ms;
+    colab_options.new_id = [] { return excubitor::local_control::random_uuid(); };
+    colab = std::make_unique<be::Colab>(std::move(colab_options));
+    colab->add_routes(router);
     be::add_mcp_routes(router, {"http://127.0.0.1:" + std::to_string(port), {}, std::chrono::seconds(15)});
     // The viewer's pages are its worker's (excubitor-viewer) alone.
     for (const char* path : {"/viewer", "/viewer/*", "/api/v1/viewer/*"}) {
@@ -970,6 +991,7 @@ int main(int argc, char** argv) {
     viewer_publisher.start();
     crash_dispatch.start();
     aws_compute.start();
+    colab->start();
     mesh.start();
     operation_runner.start(boot_hash);
     mesh_listener->start();
@@ -1056,6 +1078,8 @@ int main(int argc, char** argv) {
     aws_over = true;
     aws_compute.stop();
     mesh_listener->stop();
+    // Its runtime at Google is given back, if that is quick; otherwise the next process does it.
+    (void)colab->stop(std::chrono::seconds(5));
     // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
     const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
     mesh.stop();

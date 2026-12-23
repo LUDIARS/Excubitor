@@ -2,6 +2,7 @@
 
 #include "backend/api_router.hpp"
 #include "backend/project_view.hpp"
+#include "colab/protocol.hpp"
 #include "common/body_reader.hpp"
 #include "common/json_fields.hpp"
 #include "overview/overview.hpp"
@@ -25,18 +26,12 @@ constexpr const char* kOperationsPath = "/api/v1/federation/operations";
 constexpr const char* kReauthorizePath = "/api/v1/federation/operations/reauthorize";
 constexpr const char* kBuildPath = "/api/v1/federation/operations/revisor-build";
 constexpr const char* kBundlePath = "/api/v1/federation/git/bundle";
-constexpr const char* kColabPath = "/api/v1/federation/colab/jobs";
 
 constexpr std::size_t kBodyBytes = 64 * 1024;
 /** MAX_BUILD_BODY_BYTES: 64 MiB as base64 and what is around it. */
 constexpr std::size_t kBuildBodyBytes = (64u * 1024 * 1024 + 2) / 3 * 4 + 1024 * 1024;
 
 LocalResponse error_response(int status, const std::string& error) { return json_response(Json{{"error", error}}, status); }
-
-/** Routes for peers that the Node backend still answers. */
-bool node_answers(const LocalRequest& request) {
-    return request.path.starts_with(kColabPath) && (request.method == "POST" || request.method == "GET" || request.method == "HEAD");
-}
 
 /** Routes of backend/operation_routes. */
 bool is_operation_route(const LocalRequest& request) {
@@ -71,7 +66,7 @@ std::size_t MeshService::body_limit(const std::string& path) {
     constexpr std::size_t kSmall = 4 * 1024;
     // Only a Mac builds for others: elsewhere nobody's build is read just to be refused.
     if (path == kBuildPath && revisor_build::runs_on_mac()) return kBuildBodyBytes;
-    return path == kReauthorizePath || path.starts_with(kColabPath) ? kSmall : kBodyBytes;
+    return path == kReauthorizePath || path.starts_with(colab::kMeshJobs) ? kSmall : kBodyBytes;
 }
 
 std::size_t MeshService::max_body() { return kBuildBodyBytes; }
@@ -226,20 +221,13 @@ std::optional<LocalResponse> MeshService::peer_route(const LocalRequest& request
     const bool health = reading && request.path == kHealthPath;
     const bool node = reading && request.path == kNodePath;
     const bool vault = request.method == "POST" && request.path == kVaultPath;
-    const bool relayed = !health && !node && !vault && node_answers(request);
+    const bool colab = options_.colab && colab::mesh_route(request.method, request.path).action != nullptr;
     const bool operation = options_.operations && is_operation_route(request);
-    if (!health && !node && !vault && !relayed && !operation) return std::nullopt;
+    if (!health && !node && !vault && !colab && !operation) return std::nullopt;
     const auto result = auth_.authenticate(request, request.https, body_limit(request.path));
     if (const auto* refusal = std::get_if<Refusal>(&result)) return error_response(refusal->status, refusal->error);
     const Caller& caller = std::get<Caller>(result);
-    if (relayed) {
-        LocalResponse onward;
-        // The peer named this node's mesh address, which the browser guard in Node does not know.
-        onward.relay_with = backend::HeaderList{{"Host", "127.0.0.1"},
-                                                {"x-excubitor-native-token", options_.native_token},
-                                                {"x-excubitor-native-caller", caller_header(caller)}};
-        return onward;
-    }
+    if (colab) return options_.colab(caller, request).value_or(error_response(404, "not_found"));
     if (operation) return options_.operations(caller, request).value_or(error_response(404, "not_found"));
     if (vault) return deliver_vault(caller, request);
     if (!caller.may_monitor(options_.now_ms())) return error_response(403, "forbidden");

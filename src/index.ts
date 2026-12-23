@@ -685,7 +685,8 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     ? { read: () => null, stop: () => {} }
     : startFederationPayloadCache(() => currentCatalog!, getListenerStatus);
   const overviewCache = nativeFederation ? null : startOverviewCache(() => currentCatalog!);
-  const colab = createColabRuntime(currentDb(), () => !isSafeMode());
+  // 段6e: exe が持つときは、 ここでは作らない。
+  const colab = nativeOwns('colab') ? null : createColabRuntime(currentDb(), () => !isSafeMode());
   const federationPublicRouter = operationRunner && buildFederationPublicRouter({
     readHealth: federationPayloadCache.read,
     getCatalog: () => currentCatalog!,
@@ -695,7 +696,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   if (federationPublicRouter) {
     federationListener = startFederationListener({
       publicRouter: federationPublicRouter,
-      peerOnlyRouter: colab.meshRouter,
+      ...(colab ? { peerOnlyRouter: colab.meshRouter } : {}),
       catalog: currentCatalog!,
     });
   }
@@ -927,7 +928,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   // 段6d: AWS の計算ジョブ (窓口と見回り) は exe が持つ。
   const awsCompute = nativeOwns('aws-compute') ? null : createAwsComputeRuntime(currentDb(), sharedVault, () => !isSafeMode());
   if (awsCompute) app.route('/api/v1/aws-compute', awsCompute.router);
-  app.route('/api/v1/colab', colab.localRouter);
+  if (colab) app.route('/api/v1/colab', colab.localRouter);
 
   if (overviewCache) app.route('/', overviewCache.router);
   app.route('/', buildReviewsRouter());
@@ -1029,8 +1030,6 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       publicRouter: federationPublicRouter,
     }));
   }
-  // exe のリスナーから回ってくる分。 17332 に直接来た要求は requireMutualPeer が HTTPS でないので断る。
-  if (nativeFederation) app.route('/', colab.meshRouter);
 
   // Cloudflare Tunnel ルート管理 (/api/v1/cf-tunnel/* — allowlist 付きの狭い CF ブローカー)
   // と同ブローカーの Access アプリ / DNS (/api/v1/cf-access/*, /api/v1/cf-tunnel/dns)
@@ -1476,7 +1475,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     router: app,
     shutdown: async () => {
       await awsCompute?.stop();
-      try { await colab.close(); }
+      try { await colab?.close(); }
       catch { logger.error('Colab shutdown failed; recovery will inspect its journal'); }
       try { await intrusionRuntime?.stop(); }
       catch { logger.error('intrusion shutdown failed; crash marker remains closed on restart'); }

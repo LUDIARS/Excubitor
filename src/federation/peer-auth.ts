@@ -17,7 +17,6 @@ import {
   type MeshAuthPolicy,
 } from './security/legacy-monitor.js';
 import { readLegacyMonitorMigration, readMeshAuthPolicy } from './security/legacy-monitor-store.js';
-import { nativeCaller } from './native-caller.js';
 
 /** @implements SPEC-SECURITY-MESH-CR-AUTH */
 export interface FederationCaller {
@@ -68,13 +67,6 @@ export function requireMutualPeer(deps: PeerAuthDeps = {}): MiddlewareHandler<Fe
   };
 
   return async (c, next) => {
-    // Checked by excubitor-backend.exe already, which holds the listener.
-    const checked = nativeCaller(name => c.req.header(name));
-    if (checked) {
-      if (checked.authMode === 'cr-v1') checked.reauthorize = reauthorizer(checked, (c.req.header('authorization') ?? '').slice(7));
-      c.set('federationCaller', checked);
-      return next();
-    }
     let policy: MeshAuthPolicy;
     try { policy = readPolicy(); }
     catch { return c.json({ error: 'mesh_security_unavailable' }, 503); }

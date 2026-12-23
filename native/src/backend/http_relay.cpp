@@ -429,11 +429,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
                              request.version(), request.keep_alive(), head);
                 return true;
             }
-            if (answer && answer->relay_with) {
-                for (const auto& [name, value] : *answer->relay_with) request.set(name, value);
-            } else if (answer) {
-                return write_local(connection, *answer, request.version(), request.keep_alive(), head);
-            }
+            if (answer) return write_local(connection, *answer, request.version(), request.keep_alive(), head);
         }
         const std::uint16_t port = options.upstream_port ? options.upstream_port() : 0;
         if (port == 0) {

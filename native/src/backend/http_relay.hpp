@@ -65,8 +65,6 @@ struct LocalResponse {
     std::function<void(StreamWriter&)> stream;
     /** Runs after the answer went out whole (true) or could not be sent (false). */
     std::function<void(bool sent)> after;
-    /** Set: no answer of its own; the request goes on to the Node backend with these headers in place of its own of that name. */
-    std::optional<HeaderList> relay_with;
 };
 
 /** A server certificate and its key. */

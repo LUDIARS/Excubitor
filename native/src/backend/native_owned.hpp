@@ -10,19 +10,19 @@
 //   memory         the memory and CPU samples, their error tasks and this machine's alerts (stage 5e); the exe
 //                  hands Node the alerts
 //   federation     the other nodes (stage 5g): who they are, their health, the overview, the listener for them, and the
-//                  operations, bundles and builds they and this node ask for. What Node still answers on that listener
-//                  (Colab) comes to it with the caller the exe checked, in x-excubitor-native-caller
+//                  operations, bundles and builds they and this node ask for.
 //   guards         what guards this machine (stage 5h): the traffic watch, the blocks, the DNS filter, the Cloudflare
 //                  broker, the public entrance with its record and daily report, the security reports
 //   viewer         data/viewer-manifest.json, what the viewer worker may show (stage 5i)
 //   mcp            /mcp and this backend's entry in <arsRoot>/.mcp.json (stage 6a)
 //   auto-fix       the crashes of Anatomia handed to Concordia (stage 6c); the runs of Claude Code start only from routes
 //   aws-compute    the computing jobs on AWS, their loop and their routes (stage 6d)
+//   colab          the Colab job of this site and its routes, here and for the head office (stage 6e)
 #pragma once
 
 namespace excubitor::backend {
 
-inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer,mcp,auto-fix,aws-compute";
+inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer,mcp,auto-fix,aws-compute,colab";
 
 /** Paths the exe calls on the Node child's internal port; 17332 never relays them. */
 inline constexpr const char* kNativeInternalPrefix = "/api/v1/internal/native/";

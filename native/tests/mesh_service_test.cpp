@@ -91,7 +91,10 @@ struct ServiceFixture : test::MeshFixture {
             operations.push_back(caller.peer_id + " " + grant + " " + asked.method + " " + asked.path + (caller.reauthorize ? "" : " for good"));
             return std::optional(be::LocalResponse{});
         };
-        options.native_token = "native";
+        options.colab = [this](const Caller& caller, const be::LocalRequest& request) {
+            operations.push_back(caller.peer_id + " colab " + request.method + " " + request.path);
+            return std::optional(be::json_response(Json{{"error", "colab_job_missing"}}, 404));
+        };
         options.now_ms = [this] { return now; };
         options.log = quiet;
         service = std::make_unique<MeshService>(std::move(options));
@@ -126,7 +129,7 @@ struct ServiceFixture : test::MeshFixture {
     std::string ask(const be::LocalRequest& given) {
         const auto response = service->peer_route(given);
         if (!response) return "none";
-        return response->relay_with ? "relayed" : std::to_string(response->status) + " " + response->body.substr(0, 60);
+        return std::to_string(response->status) + " " + response->body.substr(0, 60);
     }
     std::string call(const std::string& method, const std::string& target, const Json& body = Json::object()) {
         const auto response = router.handle(request(method, target, lapilli::json::stringify(body)));
@@ -239,15 +242,13 @@ LAPILLI_TEST("a workload proves itself with its own key, over HTTPS") {
     LAPILLI_CHECK_EQ(mesh.ask(mesh.proven("GET", path)), std::string(R"(403 {"error":"forbidden"})"));
     mesh.claims["exp"] = "2026-01-02T00:00:09.000Z";
     LAPILLI_CHECK_EQ(mesh.ask(mesh.proven("GET", path)), std::string(R"(401 {"error":"workload_authentication_failed"})"));
-    // A request goes on with the caller checked here, who can be asked about again; Colab's still goes to Node.
+    // A request goes on with the caller checked here, who can be asked about again; Colab's likewise, and only its own routes.
     mesh.claims = test::mesh_claims(Json::array({grant("operation:restart", "service:web")}));
     (void)mesh.ask(mesh.proven("POST", "/api/v1/federation/operations", R"({"a":1})"));
     LAPILLI_CHECK_EQ(lapilli::json::stringify(Json(mesh.operations)), std::string(R"(["p1 operation:restart POST /api/v1/federation/operations"])"));
-    const auto onward = mesh.service->peer_route(mesh.proven("POST", "/api/v1/federation/colab/jobs", R"({"a":1})"));
-    LAPILLI_CHECK(onward && onward->relay_with);
-    const auto caller = lapilli::json::parse(*lapilli::crypto::base64url_decode((*onward->relay_with)[2].second));
-    LAPILLI_CHECK_EQ(caller["peerId"].get<std::string>(), std::string("p1"));
-    LAPILLI_CHECK_EQ(caller["grants"][0]["action"].get<std::string>(), std::string("operation:restart"));
+    LAPILLI_CHECK_EQ(mesh.ask(mesh.proven("POST", "/api/v1/federation/colab/jobs/x/cancel", "{}")), std::string(R"(404 {"error":"colab_job_missing"})"));
+    LAPILLI_CHECK_EQ(mesh.operations.back(), std::string("p1 colab POST /api/v1/federation/colab/jobs/x/cancel"));
+    LAPILLI_CHECK(!mesh.service->peer_route(mesh.proven("GET", "/api/v1/federation/colab/jobs")));
     PeerPatch off;
     off.enabled = false;
     mesh.node->peers().update("p1", off);

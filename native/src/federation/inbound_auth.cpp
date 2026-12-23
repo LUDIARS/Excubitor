@@ -175,24 +175,4 @@ std::variant<Caller, Refusal> InboundAuth::legacy(const backend::LocalRequest& r
     return Caller{peer->id, peer->name, "legacy-monitor", std::nullopt, std::nullopt, 0, {}};
 }
 
-std::string caller_header(const Caller& caller) {
-    Json out = Json::object();
-    out["peerId"] = caller.peer_id;
-    out["peerName"] = caller.peer_name;
-    out["claimedNode"] = nullptr;
-    out["authMode"] = caller.auth_mode;
-    if (caller.auth_mode == "cr-v1") {
-        out["subject"] = fields::or_null(caller.subject);
-        out["audience"] = fields::or_null(caller.audience);
-        out["expiresAt"] = caller.expires_at;
-        out["grants"] = Json::array();
-        for (const auto& grant : caller.grants) {
-            Json item{{"action", grant.action}, {"resource", grant.resource}};
-            if (!grant.keys.empty()) item["keys"] = grant.keys;
-            out["grants"].push_back(std::move(item));
-        }
-    }
-    return lapilli::crypto::base64url_encode(lapilli::json::stringify(out));
-}
-
 } // namespace excubitor::federation

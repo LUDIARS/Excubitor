@@ -316,6 +316,12 @@ add_library(excubitor_native_backend STATIC
   src/aws_compute/target_schema.cpp
   src/aws_compute/worker.cpp
   src/backend/aws_compute_routes.cpp
+  src/backend/colab_routes.cpp
+  src/colab/cli.cpp
+  src/colab/files.cpp
+  src/colab/journal.cpp
+  src/colab/protocol.cpp
+  src/colab/runner.cpp
   src/auto_fix/concordia_dispatch.cpp
   src/auto_fix/prompts.cpp
   src/auto_fix/repair_runner.cpp
@@ -527,6 +533,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_auto_fix PRIVATE excubitor_native_backend)
   excubitor_add_core_test(aws_compute)
   target_link_libraries(excubitor_native_test_aws_compute PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(colab)
+  target_link_libraries(excubitor_native_test_colab PRIVATE excubitor_native_backend)
   excubitor_add_core_test(remote_mcp)
   target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
   excubitor_add_core_test(terminal)

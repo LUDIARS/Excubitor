@@ -8,16 +8,14 @@
 // HTTPS with a certificate made here, as two real sites do: health, operations (with the asking site's git bundle, and
 // one that waits longer than its token lives) and Vault values, both ways, and with the other site gone.
 // Nothing of this machine's Excubitor is read or written. Linux and macOS only (Windows trusts its own store).
-import { execFileSync, spawn } from 'node:child_process';
-import { createHash, generateKeyPairSync } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { request as httpRequest } from 'node:http';
-import { createServer as createHttpsServer } from 'node:https';
-import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { authority, call, certificates, freePort, git, keyPair, meshPolicy, ownEnvironment, stop } from './support/mesh.mjs';
 
 if (process.platform === 'win32') {
   console.log('mesh parity: not run on Windows (the made-up certificate would have to go into the machine store)');
@@ -28,15 +26,6 @@ const { values } = parseArgs({
   options: { native: { type: 'string', default: join(repo, 'build-native', 'excubitor-backend') }, keep: { type: 'boolean', default: false } },
 });
 const base = mkdtempSync(join(tmpdir(), 'ex-mesh-parity-'));
-const JSON_TYPE = { 'content-type': 'application/json' };
-const freePort = () => new Promise((done, fail) => {
-  const server = createTcpServer();
-  server.once('error', fail);
-  server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => done(port)); });
-});
-const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=parity', '-c', 'user.email=parity@example.invalid', '-c', 'commit.gpgsign=false', ...args], {
-  cwd, stdio: 'pipe', encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: '2026-01-02T03:04:05Z', GIT_COMMITTER_DATE: '2026-01-02T03:04:05Z' },
-}).trim();
 function commit(dir, files) {
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, file)), { recursive: true });
@@ -45,57 +34,6 @@ function commit(dir, files) {
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'change');
 }
-const openssl = (...args) => execFileSync('openssl', args, { cwd: base, stdio: 'pipe' });
-
-function call(port, path, { method = 'GET', headers = {}, body } = {}) {
-  return new Promise((done, fail) => {
-    const req = httpRequest({ host: '127.0.0.1', port, method, path, headers: { ...(body === undefined ? {} : JSON_TYPE), ...headers } }, (res) => {
-      let text = '';
-      res.setEncoding('utf8');
-      res.on('data', (chunk) => { text += chunk; });
-      res.on('end', () => {
-        let data = text;
-        try { data = JSON.parse(text); } catch { /* shown as it is */ }
-        done({ status: res.statusCode, data });
-      });
-    });
-    req.setTimeout(30_000, () => req.destroy(new Error(`timeout ${method} ${path}`)));
-    req.on('error', fail);
-    if (body !== undefined) req.write(JSON.stringify(body));
-    req.end();
-  });
-}
-
-function certificates() {
-  openssl('req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-days', '2', '-subj', '/CN=parity-ca', '-keyout', 'ca.key', '-out', 'ca.pem');
-  openssl('req', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-subj', '/CN=parity-site', '-keyout', 'site.key', '-out', 'site.csr');
-  writeFileSync(join(base, 'site.ext'), 'subjectAltName=IP:127.0.0.1\nbasicConstraints=CA:FALSE\n');
-  openssl('x509', '-req', '-in', 'site.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial', '-days', '2', '-extfile', 'site.ext', '-out', 'site.pem');
-}
-
-/** The made-up Cernere: the token holds what was asked for, and looking it up says so again. */
-function authority(keys) {
-  const read = async (req) => { let text = ''; for await (const chunk of req) text += chunk; return JSON.parse(text); };
-  return createHttpsServer({ key: readFileSync(join(base, 'site.key')), cert: readFileSync(join(base, 'site.pem')) }, async (req, res) => {
-    const body = await read(req);
-    const known = keys[body.client_id] && body.client_secret === `secret-${body.client_id}`;
-    let answer = {};
-    if (known && req.url === '/token') {
-      answer = { access_token: Buffer.from(JSON.stringify({ by: body.client_id, audience: body.audience, action: body.action, resource: body.resource })).toString('base64url') };
-    } else if (known && req.url === '/introspect') {
-      const token = JSON.parse(Buffer.from(body.token, 'base64url').toString());
-      const grant = { action: token.action, resource: token.resource, ...(token.action === 'vault' ? { keys: ['MESH_VALUE'] } : {}) };
-      const now = Date.now();
-      const claims = {
-        kind: 'workload', sub: `${token.by}/excubitor`, aud: token.audience, iat: new Date(now - 1000).toISOString(), exp: new Date(now + (token.resource === 'service:late' ? 2_500 : 50_000)).toISOString(),
-        jti: `${now}`, cnf: { public_key: keys[token.by].publicKey }, grants: [grant],
-      };
-      answer = body.audience === token.audience ? { active: true, claims } : { active: false };
-    }
-    res.writeHead(known ? 200 : 401, JSON_TYPE).end(JSON.stringify(answer));
-  });
-}
-
 /** A checkout with one service of its own, and the settings of a site. */
 function site(name, other, { port, meshPort, authorityPort, key }) {
   const root = join(base, name, 'Excubitor');
@@ -127,19 +65,10 @@ function site(name, other, { port, meshPort, authorityPort, key }) {
     'excubitor.bootstrap.json': JSON.stringify({ version: 1, service: `gift-${name}`, setup: 'scripts/setup.mjs', data: { export: 'scripts/setup.mjs', import: 'scripts/setup.mjs' } }),
   });
   checkout('Queue', { 'excubitor.catalog.yaml': `services:\n${entry('slow', 'Queue', '    build_command: sleep 4\n')}${entry('late', 'Queue')}` });
-  const policy = {
-    version: 1,
-    local: { subject: `${name}/excubitor`, clientIdEnv: 'PARITY_CLIENT', clientSecretEnv: 'PARITY_SECRET', privateKeyEnv: 'PARITY_KEY' },
-    authority: { tokenUrl: `https://127.0.0.1:${authorityPort}/token`, introspectionUrl: `https://127.0.0.1:${authorityPort}/introspect` },
-    peers: { [other]: { mode: 'cr-v1', subject: `${other}/excubitor`, audience: `${other}/excubitor` } },
-    artifacts: {},
-  };
+  const policy = meshPolicy(name, other, authorityPort);
   const writePolicy = () => writeFileSync(join(home, 'mesh.json'), JSON.stringify(policy));
   writePolicy();
-  const env = {};
-  for (const [variable, value] of Object.entries(process.env)) {
-    if (!/^(EXCUBITOR_|EX_|INFISICAL|VAULT|LUDIARS|CLOUDFLARE|DISCORD|AWS_|ARS_|DOMAIN_|.*_PROXY$|.*_proxy$)/.test(variable)) env[variable] = value;
-  }
+  const env = ownEnvironment();
   Object.assign(env, {
     HOME: home, XDG_CONFIG_HOME: join(home, '.config'), APPDATA: join(home, 'AppData'),
     EXCUBITOR_PORT: String(port), EXCUBITOR_ARS_ROOT: join(base, name), EXCUBITOR_CONFIG_PATH: join(home, 'config.enc'), EXCUBITOR_NODE_NAME: `site ${name}`,
@@ -160,12 +89,6 @@ function site(name, other, { port, meshPort, authorityPort, key }) {
   return running;
 }
 
-async function stop(running) {
-  if (!running?.child || running.child.exitCode !== null) return;
-  running.child.kill('SIGTERM');
-  await new Promise((done) => { running.child.once('exit', done); setTimeout(done, 15_000).unref(); });
-}
-
 let failed = 0;
 function check(name, actual, expected) {
   const same = JSON.stringify(actual) === JSON.stringify(expected);
@@ -176,10 +99,9 @@ function check(name, actual, expected) {
 let sites = [];
 let cernere = null;
 try {
-  certificates();
-  const pair = () => generateKeyPairSync('ed25519', { publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
-  const keys = { exe: pair(), node: pair() };
-  cernere = authority(keys);
+  certificates(base);
+  const keys = { exe: keyPair(), node: keyPair() };
+  cernere = authority(base, keys);
   await new Promise((done) => cernere.listen(0, '127.0.0.1', done));
   const authorityPort = cernere.address().port;
   const ports = { exe: [await freePort(), await freePort()], node: [await freePort(), await freePort()] };
