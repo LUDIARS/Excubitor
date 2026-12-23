@@ -40,10 +40,11 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 5g-2 | `native/5g-2` | 依頼の実行 (`native/src/operations/`・`bootstrap/`・`revisor_build/`、`backend/operation_routes`)。Node は `federation` を渡されたら依頼の列も拠点のルートも作らない。同じ依頼を exe と Node に流して記録を比べるのは `native/tests/parity/operations-parity.mjs` |
 | 5h | `native/5h` | 守り (`native/src/netwatch/`・`dnsfilter/`・`intrusion/`・`security_defense/`・`security_reports/`・`cf_tunnel/`、`backend/guards`・`netwatch_routes`・`dns_filter_routes`・`cf_tunnel_routes`・`intrusion_routes`)。Node は `guards` を渡されたら始めない。2 つの使い捨ての導入先を並べて比べるのは `native/tests/parity/guards-parity.mjs`。入口の答えの 1 バイトごとの正解は `scripts/native/make-intrusion-fixtures.ts` で Node 版から取る |
 | 5i | `native/5i` | 残りのルート (`backend/hub_routes`・`review_routes`・`terminal_routes`、`native/src/terminal/`、`common/static_files`) と統合ビュー (`native/src/viewer/`、プログラム `excubitor-viewer`)。中継の土台は `common/reverse_proxy` に出し、公開の入口 (5h) と共用。本物の SSH サーバーと 2 つの導入先で比べるのは `native/tests/parity/pages-parity.mjs` (この PC に LAN のアドレスが要る。無ければ `ip addr add 10.99.0.1/32 dev lo`) |
+| 6a | `native/6a` | MCP (`native/src/mcp/`、`backend/mcp_routes`、`ex-native mcp`)。道具を足す・変えるときは `mcp/tool_list.cpp` (一覧と引数の形) と `mcp/tools.cpp` (何を呼ぶか)。Node 版 (`src/mcp/`) も残っている間は両方直し、`npx tsx scripts/native/make-mcp-fixtures.ts` で正解を取り直す。突き合わせは `native/tests/parity/mcp-parity.mjs` |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段6a (MCP)
+## 次: 段6b (remote-mcp)
 
 計画書の表の順 (6a〜6g → 7)。ルートを 1 つ移すときの型:
 

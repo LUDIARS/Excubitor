@@ -19,10 +19,11 @@
  *                  broker, the public entrance with its record and daily report, the security reports. The exe
  *                  answers their routes, so Node neither starts nor mounts them
  *   viewer         data/viewer-manifest.json, what the viewer worker may show (段5i)
+ *   mcp            /mcp and the entry in <arsRoot>/.mcp.json (段6a)
  */
 import { timingSafeEqual } from 'node:crypto';
 
-export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs' | 'memory' | 'federation' | 'guards' | 'viewer';
+export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs' | 'memory' | 'federation' | 'guards' | 'viewer' | 'mcp';
 
 export function nativeOwns(part: NativeOwnedPart, env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = env.EXCUBITOR_NATIVE_OWNS;

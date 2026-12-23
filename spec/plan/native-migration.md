@@ -77,7 +77,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5g-2 | 依頼の実行 (`native/src/operations/`: 受け付けの検査、1 件ずつの列、更新・デプロイ・反映・退避、自己再起動と監督役・ExView の後始末)、git bundle の受け渡し、導入とデータの移し替え (`native/src/bootstrap/`)、期限切れの依頼の再認可、revisor-build (`native/src/revisor_build/`)。ルートは `backend/operation_routes` (`/api/v1/operations*`・`/api/v1/peers/:id/operations*`・`/api/v1/revisor-builds/*` と、拠点から受ける `/api/v1/federation/operations*`・`/git/bundle`)。Colab だけは 6e まで exe が相手を確かめて Node へ回す |
 | 5h | 守り (`backend/guards` がまとめて持つ): 通信監視 (tshark) と遮断 (`native/src/netwatch/`)、DNS フィルタ (`dnsfilter/`、UDP/TCP)、公開の入口の監視と切り離し (`intrusion/`、WebSocket も通す中継)、毎日の防御の見張り (`security_defense/`)、サービスの安全の報告 (`security_reports/`)、Cloudflare Tunnel と Access の仲介 (`cf_tunnel/`)。Node は `guards` を受け取ると、これらを始めずルートも作らない。突き合わせは `native/tests/parity/guards-parity.mjs` と、Node 版から取った正解 `native/tests/fixtures/intrusion.json` (`scripts/native/make-intrusion-fixtures.ts`) |
 | 5i | 残りのルート: Corpus 向けの要約 (`backend/hub_routes`)、レビューの一覧 (`backend/review_routes`)、SSH の画面 (`native/src/terminal/`・`backend/terminal_routes`、libssh2。古い接続情報の Vault からの取り込みも)、画面の静的ファイル (`common/static_files`)、統合ビュー。統合ビューの中継は別のプログラム `excubitor-viewer` (`native/src/viewer/`)、公開してよいものの一覧 (`data/viewer-manifest.json`) は exe が 10 秒ごとに書き、Node は `viewer` を受け取ると書かない。中継の土台 (`common/reverse_proxy`) は 5h の公開の入口と共用。突き合わせは `native/tests/parity/pages-parity.mjs` (本物の SSH サーバー ssh2 と 2 つの使い捨ての導入先) と、Node 版から取った正解 `native/tests/fixtures/viewer.json` (`scripts/native/make-viewer-fixtures.ts`)。notify・ops・android・deploy・bootstrap は 5b〜5g で済んでいる |
-| 6a | MCP (stdio と HTTP) |
+| 6a | MCP (stdio と HTTP): `native/src/mcp/` (JSON-RPC・道具の一覧・引数の検査・`.mcp.json` の整合) と `backend/mcp_routes` (`/mcp`)。stdio は `ex-native mcp` (`npm run mcp` の代わり)。道具は今までどおり Excubitor 自身の API を呼ぶだけ。道具の一覧の元は `mcp/tool_list.cpp`。Node は `mcp` を受け取ると `/mcp` も `.mcp.json` も持たない。正解は MCP SDK の入った Node 版から取った `native/tests/fixtures/mcp.json` (`scripts/native/make-mcp-fixtures.ts`)、SDK の本物のクライアントで両方につなぐ突き合わせは `native/tests/parity/mcp-parity.mjs` |
 | 6b | remote-mcp (OAuth の認可とリソースサーバー、Cloudflare Access JWT) |
 | 6c | auto_fix (Claude Code CLI の起動・調査・Concordia への依頼) |
 | 6d | aws-compute (SigV4、EC2 / ECS) |
@@ -155,6 +155,12 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - 統合ビューで、セミコロンの無いモジュールの `import` の書き換えが 2 重になる Node 版の誤りは直した。gzip・deflate で返すサービスのページは開いて書き換える。それ以外の圧縮 (br など) は書き換えずにそのまま渡す (Node 版は br も開いた)。
 - SSH は libssh2 (main の 2026-12-21。最後の版 1.11.1 には 2025〜2026 年の修正が入っていないため)。サーバーの鍵を選ぶ順は Node 版 (ssh2) と同じにしたので、登録済みの指紋はそのまま使える。PuTTY 形式 (.ppk) の鍵は読めない。古い `ssh-rsa` (SHA-1) と DSA だけのサーバーにはつながらない。
 - 画面の静的ファイルは `Cache-Control: no-cache` を付け、`Range` は見ずに全部を返す。
+
+## 段6a で変えたもの
+
+- 道具の呼び出し中に MCP のクライアントが切れたら、Excubitor 自身の API への要求も切る。操作の依頼 (起動・更新など) は API が受けた時点で最後まで進む。SSH のコマンドは接続が切れて終わる (Node 版は最後まで待った)。
+- 1 つの要求に複数のメッセージが入っているとき (古い版の MCP の書き方) は、順番に 1 つずつ答える (Node 版は並べて実行した)。
+- `initialize` の `capabilities` と `clientInfo` は必要な項目だけを確かめ、細かい中身 (アイコンなど) は見ない。
 
 ## 切り替えのときに要ること
 
