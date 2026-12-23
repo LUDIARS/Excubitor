@@ -631,7 +631,9 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   const memoryHandle = nativeMemory ? { stop: () => {} } : startMemoryLoop(() => currentCatalog!);
   // 通信監視 (tshark で通信先を集め国外をマーク、 Tela 用一覧を書き出す)。 env
   // EXCUBITOR_NETWATCH_INTERFACE を設定した拠点だけ tshark を起動する。 spec/feature/network-watch.md
-  const netwatchHandle = startNetwatch({
+  // 段5h: 通信監視・遮断・DNS フィルタ・Cloudflare の窓口・公開用の入口・セキュリティ報告は exe が持つ。
+  const nativeGuards = nativeOwns('guards');
+  const netwatchHandle = nativeGuards ? null : startNetwatch({
     getCatalog: () => currentCatalog!,
     // サービス (とその子孫) の通信を一覧から外すための根 pid。 起動は supervisor が持つので DB の running instance から引く。
     listServiceRoots: () => [...loadRunningInstances().values()]
@@ -639,13 +641,13 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       .map((instance) => ({ code: instance.code, pid: instance.pid! })),
   });
   // 遮断 (Windows ファイアウォール)。 人が API で登録した遮断の希望状態を書き、 管理者権限の同期タスクが反映する。
-  const netwatchBlocking = startNetwatchBlocking({ getCatalog: () => currentCatalog! });
+  const netwatchBlocking = nativeGuards ? null : startNetwatchBlocking({ getCatalog: () => currentCatalog! });
   // DNS フィルタ (中継して規則に当たる名前を NXDOMAIN で止める)。 env EXCUBITOR_DNS_FILTER_LISTEN と
   // EXCUBITOR_DNS_FILTER_UPSTREAM を設定した拠点だけ待ち受ける。 解決した名前は通信監視の名前付けへ渡す。
   // spec/feature/dns-filter.md
-  const dnsFilterHandle = startDnsFilter({
+  const dnsFilterHandle = nativeGuards ? null : startDnsFilter({
     getCatalog: () => currentCatalog!,
-    onAnswer: (answer) => netwatchHandle.recordDnsAnswer(answer),
+    onAnswer: (answer) => netwatchHandle?.recordDnsAnswer(answer),
   });
   // 構造化された死活履歴の retention 剪定。
   // 旧 master 鍵 (hostname + user) で暗号化された peer secret を KeyStore の鍵で暗号化し直す。
@@ -924,7 +926,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
 
   if (overviewCache) app.route('/', overviewCache.router);
   app.route('/', buildReviewsRouter());
-  app.route('/', buildSecurityReportsRouter(code => Boolean(findService(code))));
+  if (!nativeGuards) app.route('/', buildSecurityReportsRouter(code => Boolean(findService(code))));
 
   // Corpus multi-hub backend (/api/hub/*)
   app.route('/', buildHubRouter());
@@ -1006,11 +1008,11 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   // メモリ監視 (/api/v1/memory/summary, /api/v1/memory/series)
   app.route('/', buildMemoryRouter(() => currentCatalog!));
   // 通信監視 (/api/v1/netwatch/status, /api/v1/netwatch/destinations)
-  app.route('/', buildNetwatchRouter(netwatchHandle.snapshot));
+  if (netwatchHandle) app.route('/', buildNetwatchRouter(netwatchHandle.snapshot));
   // 遮断 (/api/v1/netwatch/blocks)
-  app.route('/', buildBlockRouter(netwatchBlocking.service));
+  if (netwatchBlocking) app.route('/', buildBlockRouter(netwatchBlocking.service));
   // DNS フィルタ (/api/v1/dns-filter/status, /queries, /rules)
-  app.route('/', buildDnsFilterRouter(dnsFilterHandle));
+  if (dnsFilterHandle) app.route('/', buildDnsFilterRouter(dnsFilterHandle));
   app.route('/', buildProcessSnapshotRouter());
 
   // 他拠点連携 (/api/v1/peers/*, /api/v1/federation/* — 認証付きピア集約/操作、 メッシュ集約・担保)
@@ -1026,12 +1028,14 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   if (nativeFederation) app.route('/', colab.meshRouter);
 
   // Cloudflare Tunnel ルート管理 (/api/v1/cf-tunnel/* — allowlist 付きの狭い CF ブローカー)
-  app.route('/', buildCfTunnelRouter());
-  // 同ブローカーの Access アプリ / DNS (/api/v1/cf-access/*, /api/v1/cf-tunnel/dns)
-  app.route('/', buildCfAccessRouter());
-  app.route('/', buildCfAccessPolicyRouter());
-  app.route('/', buildCfAccessTokenHeaderRouter());
-  app.route('/', buildCfRemovalRouter());
+  // と同ブローカーの Access アプリ / DNS (/api/v1/cf-access/*, /api/v1/cf-tunnel/dns)
+  if (!nativeGuards) {
+    app.route('/', buildCfTunnelRouter());
+    app.route('/', buildCfAccessRouter());
+    app.route('/', buildCfAccessPolicyRouter());
+    app.route('/', buildCfAccessTokenHeaderRouter());
+    app.route('/', buildCfRemovalRouter());
+  }
 
   // 運用メタ (frontend が SafeMode バッジ等を出すため)。
   app.get(
@@ -1443,8 +1447,8 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     return c.json(payload, 502);
   });
 
-  const intrusionRuntime = await startIntrusionRuntime(currentCatalog, netwatchHandle.snapshot);
-  app.route('/', intrusionRuntime.router);
+  const intrusionRuntime = netwatchHandle && await startIntrusionRuntime(currentCatalog, netwatchHandle.snapshot);
+  if (intrusionRuntime) app.route('/', intrusionRuntime.router);
 
   // ─── built Web UI (frontend/dist) 配信 ─────────────────────
   // vite dev サーバ常駐 (~130MB) を不要にする。 API ルートに一致しなかった GET だけが
@@ -1468,7 +1472,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       await awsCompute.stop();
       try { await colab.close(); }
       catch { logger.error('Colab shutdown failed; recovery will inspect its journal'); }
-      try { await intrusionRuntime.stop(); }
+      try { await intrusionRuntime?.stop(); }
       catch { logger.error('intrusion shutdown failed; crash marker remains closed on restart'); }
       stopViewerPublication();
       overviewCache?.stop();
@@ -1482,10 +1486,10 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       try { dispatchHandle.stop(); } catch { /* best-effort shutdown */ }
       try { errorDetectorHandle.stop(); } catch { /* best-effort shutdown */ }
       try { memoryHandle?.stop?.(); } catch { /* noop */ }
-      try { netwatchHandle.stop(); } catch { /* best-effort shutdown */ }
-      try { netwatchBlocking.stop(); } catch { /* best-effort shutdown */ }
+      try { netwatchHandle?.stop(); } catch { /* best-effort shutdown */ }
+      try { netwatchBlocking?.stop(); } catch { /* best-effort shutdown */ }
       try {
-        await dnsFilterHandle.stop();
+        await dnsFilterHandle?.stop();
       } catch (err) {
         logger.warn({ err: (err as Error).message }, 'dns filter stop failed');
       }

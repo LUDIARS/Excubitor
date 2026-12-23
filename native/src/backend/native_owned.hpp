@@ -12,11 +12,13 @@
 //   federation     the other nodes (stage 5g): who they are, their health, the overview, the listener for them, and the
 //                  operations, bundles and builds they and this node ask for. What Node still answers on that listener
 //                  (Colab) comes to it with the caller the exe checked, in x-excubitor-native-caller
+//   guards         what guards this machine (stage 5h): the traffic watch, the blocks, the DNS filter, the Cloudflare
+//                  broker, the public entrance with its record and daily report, the security reports
 #pragma once
 
 namespace excubitor::backend {
 
-inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation";
+inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation,guards";
 
 /** Paths the exe calls on the Node child's internal port; 17332 never relays them. */
 inline constexpr const char* kNativeInternalPrefix = "/api/v1/internal/native/";

@@ -272,6 +272,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/discovery.cpp
   src/backend/federation_routes.cpp
   src/backend/health_cache.cpp
+  src/backend/guards.cpp
   src/backend/http_relay.cpp
   src/backend/intrusion_routes.cpp
   src/backend/launch_routes.cpp
@@ -421,6 +422,10 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_revisor_build PRIVATE excubitor_native_backend)
   excubitor_add_core_test(cf_tunnel)
   target_link_libraries(excubitor_native_test_cf_tunnel PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(intrusion)
+  target_link_libraries(excubitor_native_test_intrusion PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(security_defense)
+  target_link_libraries(excubitor_native_test_security_defense PRIVATE excubitor_native_backend)
   excubitor_add_core_test(netwatch)
   target_link_libraries(excubitor_native_test_netwatch PRIVATE excubitor_native_defense)
   excubitor_add_core_test(dns_filter)

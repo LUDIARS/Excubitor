@@ -51,6 +51,8 @@ public:
     [[nodiscard]] bool configured() const { return config_.has_value(); }
     /** Nothing to do without settings. Throws. */
     void start();
+    /** Makes a start on another thread give up; stop() comes after that thread has ended. */
+    void cancel() { cancel_ = true; }
     void stop();
 
     /** GET /api/v1/intrusion */

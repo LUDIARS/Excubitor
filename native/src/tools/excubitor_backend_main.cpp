@@ -27,6 +27,8 @@
 // them on 17335, their health, this node's answer to them, the overview, and the Vault values of a site PC.
 // Stage 5g-2: what this node or another asks to be done (operations/runner, execute, backend/operation_routes):
 // updates, restarts and first installs, one at a time; the end of an update of Excubitor itself.
+// Stage 5h: what guards this machine (backend/guards): the traffic watch, the blocks, the DNS filter, the Cloudflare broker,
+// the public entrance and its record, the security reports. An entrance that is set up but cannot start ends this process.
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -42,6 +44,7 @@
 #include "backend/control_routes.hpp"
 #include "backend/discovery.hpp"
 #include "backend/federation_routes.hpp"
+#include "backend/guards.hpp"
 #include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
 #include "backend/launch_routes.hpp"
@@ -782,6 +785,31 @@ int main(int argc, char** argv) {
     be::Discovery discovery({&catalog_state, ars_root, epoch_ms, positive_env("EXCUBITOR_DISCOVERY_CACHE_MS", 30000), log_to("excubitor.discovery")});
     be::add_discovery_routes(router, discovery);
 
+    std::unique_ptr<be::Guards> guards;
+    std::atomic<bool> entrance_failed{false};
+    try {
+        be::GuardOptions guard_options;
+        guard_options.catalog = &catalog_state;
+        guard_options.env = &excubitor::env::process_reader();
+        guard_options.root = root;
+        guard_options.logs_root = logs.logs_root();
+        guard_options.own_programs = {excubitor::process::current_executable_path(), node};
+        guard_options.own_pid = current_pid();
+        guard_options.monitor = monitor.get();
+        guard_options.database = control_db.get();
+        guard_options.settings = &settings;
+        guard_options.vault = &vault;
+        guard_options.now_ms = epoch_ms;
+        guard_options.new_id = new_id;
+        guard_options.log = log_by_name;
+        guards = std::make_unique<be::Guards>(std::move(guard_options));
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+    guards->add_routes(router);
+
     // The catalog watch: the cache keeps each fragment's last good copy.
     be::CatalogWatch catalog_watch({
         [&root] { return excubitor::catalog::root_catalog_files(excubitor::env::process_reader(), root); },
@@ -826,6 +854,11 @@ int main(int argc, char** argv) {
     mesh.start();
     operation_runner.start(boot_hash);
     mesh_listener->start();
+    guards->start([&entrance_failed, &child](const std::string& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error}});
+        entrance_failed = true;
+        child.terminate();
+    });
     log_line(30, "Excubitor server listening",
              Json{{"port", port}, {"node_port", static_cast<int>(internal)}, {"node_pid", child.pid()}, {"cwd", root}});
 
@@ -881,6 +914,8 @@ int main(int argc, char** argv) {
     }
     poll_wake.notify_all();
     poller.join();
+    const bool unguarded = entrance_failed;
+    guards->stop();
     mesh_listener->stop();
     // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
     const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
@@ -895,9 +930,10 @@ int main(int argc, char** argv) {
     retention.stop();
     relay.stop();
     g_child = nullptr;
-    const bool asked = g_stopping;
+    const bool asked = g_stopping && !unguarded;
     if (asked) log_line(30, "stopping Excubitor server", Json{{"reason", "signal"}});
-    else log_line(50, "Node backend exited", Json{{"code", code}});
-    if (!operations_ended) std::_Exit(asked ? 0 : code);
-    return asked ? 0 : code;
+    else if (!unguarded) log_line(50, "Node backend exited", Json{{"code", code}});
+    const int status = unguarded ? 1 : asked ? 0 : code;
+    if (!operations_ended) std::_Exit(status);
+    return status;
 }

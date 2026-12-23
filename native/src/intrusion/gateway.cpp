@@ -179,9 +179,9 @@ std::string status_line(int status) {
 
 std::string date_line() { return std::format("date: {:%a, %d %b %Y %H:%M:%S} GMT\r\n", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now())); }
 
-/** An answer of the gateway's own; the connection ends with it. */
-std::string bare_answer(int status) {
-    return status_line(status) + "cache-control: no-store\r\nconnection: close\r\ncontent-length: 0\r\n" + date_line() + "\r\n";
+/** An answer without a body; the connection ends with it. */
+std::string bare_answer(int status, const std::string& more = "cache-control: no-store\r\n") {
+    return status_line(status) + more + "connection: close\r\ncontent-length: 0\r\n" + date_line() + "\r\n";
 }
 
 bool has_token(const HttpHead& head, std::string_view name, std::string_view token) {
@@ -358,11 +358,11 @@ awaitable<bool> Gateway::Impl::handle(ClientPtr client, std::shared_ptr<RequestP
     // Framed in a way that is not certain to be read alike on the other side.
     if (const std::string* coding = head.find("transfer-encoding"); coding != nullptr && lapilli::text::ascii_lower(*coding) != "chunked") co_return false;
     if (!upgraded && request.version() == 11 && head.given("host") == 0) {
-        (void)co_await client->send(bare_answer(400));
+        (void)co_await client->send(bare_answer(400, ""));
         co_return false;
     }
     if (!upgraded && head.find("expect") != nullptr && !has_token(head, "expect", "100-continue")) {
-        (void)co_await client->send(bare_answer(417));
+        (void)co_await client->send(bare_answer(417, ""));
         co_return false;
     }
     const Entry* entry = entry_of(head, target);
