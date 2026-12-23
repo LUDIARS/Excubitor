@@ -5,6 +5,7 @@
 
 #include <lapilli/json.hpp>
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -43,6 +44,8 @@ public:
     Nullable<std::string> nullable_text(const std::string& key, const TextRule& rule = {});
     /** z.number().int().optional(), with .min() and .max() */
     std::optional<double> optional_integer(const std::string& key, std::optional<double> min = std::nullopt, std::optional<double> max = std::nullopt);
+    /** z.number().int().positive().optional() */
+    std::optional<double> optional_positive_integer(const std::string& key);
     /** z.record(z.unknown()).nullable(): `present` is false when the key is missing or wrong. */
     Nullable<lapilli::Json> nullable_record(const std::string& key);
     /** z.record(string, number, boolean or null), and .optional() */
@@ -69,10 +72,14 @@ public:
     [[nodiscard]] bool aborted() const { return aborted_; }
     /** parsed.error.flatten() */
     [[nodiscard]] lapilli::Json flatten() const;
+    /** issues.map(i => `${i.path || '(body)'}: ${i.message}`).join('; ') */
+    [[nodiscard]] std::string issue_line() const;
 
 private:
     const lapilli::Json* find(const std::string& key) const;
     void wrong_type(const std::string& key, const std::string& message);
+    /** The number of an integer field; `what` tells whether it is small or large enough. */
+    std::optional<double> checked_integer(const std::string& key, const std::function<std::string(double)>& refusal);
     std::optional<std::string> checked_text(const std::string& key, const lapilli::Json& value, const TextRule& rule);
 
     lapilli::Json body_;

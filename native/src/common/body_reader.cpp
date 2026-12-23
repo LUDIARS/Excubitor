@@ -122,7 +122,7 @@ Nullable<std::string> BodyReader::nullable_text(const std::string& key, const Te
     return {true, checked_text(key, *value, rule)};
 }
 
-std::optional<double> BodyReader::optional_integer(const std::string& key, std::optional<double> min, std::optional<double> max) {
+std::optional<double> BodyReader::checked_integer(const std::string& key, const std::function<std::string(double)>& refusal) {
     const Json* value = find(key);
     if (value == nullptr) return std::nullopt;
     if (!value->is_number()) {
@@ -131,12 +131,22 @@ std::optional<double> BodyReader::optional_integer(const std::string& key, std::
     }
     const double number = value->get<double>();
     const bool whole = lapilli::js_math::js_is_integer(number);
-    const bool low = min && number < *min;
-    const bool high = max && number > *max;
+    const std::string refused = refusal(number);
     if (!whole) field_error(key, "Expected integer, received float");
-    if (low) field_error(key, "Number must be greater than or equal to " + lapilli::json::number_to_js_string(*min));
-    if (high) field_error(key, "Number must be less than or equal to " + lapilli::json::number_to_js_string(*max));
-    return whole && !low && !high ? std::optional(number) : std::nullopt;
+    if (!refused.empty()) field_error(key, refused);
+    return whole && refused.empty() ? std::optional(number) : std::nullopt;
+}
+
+std::optional<double> BodyReader::optional_integer(const std::string& key, std::optional<double> min, std::optional<double> max) {
+    return checked_integer(key, [&](double number) -> std::string {
+        if (min && number < *min) return "Number must be greater than or equal to " + lapilli::json::number_to_js_string(*min);
+        if (max && number > *max) return "Number must be less than or equal to " + lapilli::json::number_to_js_string(*max);
+        return {};
+    });
+}
+
+std::optional<double> BodyReader::optional_positive_integer(const std::string& key) {
+    return checked_integer(key, [](double number) { return number > 0 ? std::string() : std::string("Number must be greater than 0"); });
 }
 
 Nullable<Json> BodyReader::nullable_record(const std::string& key) {
@@ -192,6 +202,16 @@ Json BodyReader::flatten() const {
     Json out = Json::object();
     out["formErrors"] = form_;
     out["fieldErrors"] = fields_;
+    return out;
+}
+
+std::string BodyReader::issue_line() const {
+    std::string out;
+    const auto add = [&out](const std::string& path, const std::string& message) { out += (out.empty() ? "" : "; ") + path + ": " + message; };
+    for (const auto& field : fields_.items()) {
+        for (const auto& message : field.value()) add(field.key(), message.get<std::string>());
+    }
+    for (const auto& message : form_) add("(body)", message);
     return out;
 }
 
