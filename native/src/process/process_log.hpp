@@ -72,5 +72,7 @@ void append_lifecycle_event(const ProcessLogConfig& config, const std::string& c
 
 /** new Date().toISOString(). */
 std::string iso_now();
+/** new Date(ms).toISOString() */
+std::string iso_time(long long ms);
 
 } // namespace excubitor::process

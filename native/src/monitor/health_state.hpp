@@ -59,7 +59,5 @@ void process_downtime_alerts(db::SharedDatabase& database, const lapilli::Json& 
 
 /** "1h 2m", "3m 4s", "5s" */
 std::string format_duration(long long ms);
-/** new Date(ms).toISOString() */
-std::string iso_time(long long ms);
 
 } // namespace excubitor::monitor

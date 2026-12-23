@@ -5,7 +5,9 @@
 #include "lapilli/test/check.hpp"
 
 #include "db/sqlite.hpp"
+#include "db/excubitor_schema.hpp"
 #include "process/lifecycle.hpp"
+#include "supervisor/deploy_notice.hpp"
 #include "supervisor/service_executor.hpp"
 #include "support/test_support.hpp"
 
@@ -177,6 +179,10 @@ LAPILLI_TEST("breakaway start: adopted after the identity check, rows and start 
     auto deps = fake_deps(dir, recorder, children);
     deps.outside_job = true;
     pr::EnvList seen_env;
+    std::vector<std::string> deployed;
+    deps.deployed = [&deployed](const Json&, const std::string& version, const pr::SpawnedProcess& started) {
+        deployed.push_back(started.code + " " + version + " " + std::to_string(started.restart_count));
+    };
     deps.spawn_outside_job = [&seen_env](const pr::SpawnRequest& request) {
         seen_env = request.env;
         return 4242LL;
@@ -186,6 +192,7 @@ LAPILLI_TEST("breakaway start: adopted after the identity check, rows and start 
     options.env = {{"API_KEY", "k"}};
     const auto spawned = manager.spawn_service(node_service(dir), options);
     LAPILLI_CHECK_EQ(spawned.pid, 4242LL);
+    LAPILLI_CHECK(deployed == std::vector<std::string>{"svc 1.2.3 0"});
     LAPILLI_CHECK(!spawned.child);
     LAPILLI_CHECK(registry.is_adopted("svc"));
     LAPILLI_CHECK(registry.desired("svc") == pr::ProcessRegistry::DesiredState::running);
@@ -200,6 +207,36 @@ LAPILLI_TEST("breakaway start: adopted after the identity check, rows and start 
     // A second start while it is managed is refused by the reservation.
     LAPILLI_CHECK_EQ(throws_message([&] { manager.spawn_service(node_service(dir), {}); }),
                      std::string("service svc is already managed or being started"));
+}
+
+LAPILLI_TEST("deploy notice: only another commit than last time is told, and it is written down first") {
+    excubitor::db::Database database(":memory:", true);
+    excubitor::db::ensure_excubitor_schema(database);
+    excubitor::test::FakeEnv env({{"EXCUBITOR_CONCORDIA_URL", "http://127.0.0.1:9/base"}, {"EXCUBITOR_CONCORDIA_DISPATCH_TOKEN", "t"}});
+    Recorder recorder;
+    bool offline = false;
+    sv::DeployNotifier notifier(
+        database, env,
+        [&](const lapilli::http::ClientRequest& request) {
+            recorder.add_row(request.method + " " + request.url + " " + request.body);
+            if (offline) throw std::runtime_error("offline");
+            lapilli::http::ClientResponse response;
+            response.status = 200;
+            return response;
+        },
+        [&](int, const std::string&, const Json& fields) { recorder.add_row(lapilli::json::stringify(fields)); });
+    const auto start = [&notifier](const std::string& hash) { notifier.service_started({"svc", hash, "1.0.0", "2026-09-11T00:00:00.000Z", 1}); };
+    start("first");
+    start("first");
+    notifier.service_started({"svc", std::nullopt, "1.0.0", "", 0});
+    start("second");
+    LAPILLI_CHECK(recorder.wait_for([&] { return recorder.rows.size() == 1; }));
+    LAPILLI_CHECK_EQ(recorder.rows[0], std::string(R"(POST http://127.0.0.1:9/v1/events/service-deployed {"code":"svc","previousHash":"first","currentHash":"second","version":"1.0.0","startedAt":"2026-09-11T00:00:00.000Z","restartCount":1})"));
+    offline = true;
+    start("third");
+    LAPILLI_CHECK(recorder.wait_for([&] { return recorder.rows.size() == 3; }));
+    LAPILLI_CHECK_EQ(recorder.rows[2], std::string(R"({"code":"svc","err":"offline"})"));
+    LAPILLI_CHECK(sv::record_deployment(database, {"svc", "third", "", "", 0}) == std::nullopt);
 }
 
 LAPILLI_TEST("breakaway start failures: exited at once, or the start superseded by a stop") {

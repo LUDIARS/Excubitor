@@ -20,12 +20,14 @@
 #include "process/process_log.hpp"
 #include "process/reconcile.hpp"
 #include "process/registry.hpp"
+#include "process/service_version.hpp"
 #include "secrets/config_paths.hpp"
 #include "secrets/config_store.hpp"
 #include "secrets/domain_root.hpp"
 #include "secrets/master_key.hpp"
 #include "supervisor/adopted_reaper.hpp"
 #include "supervisor/catalog_runtime.hpp"
+#include "supervisor/deploy_notice.hpp"
 #include "supervisor/dispatcher.hpp"
 #include "supervisor/launch.hpp"
 #include "supervisor/server.hpp"
@@ -127,6 +129,7 @@ struct LocalControlSupervisor::Impl {
 
     std::unique_ptr<db::Database> database;
     std::unique_ptr<process::ProcessRegistry> registry;
+    std::unique_ptr<DeployNotifier> deploy_notifier;
     process::LifecycleDeps lifecycle_deps;
     std::unique_ptr<process::ProcessManager> manager;
     std::unique_ptr<StateStore> state;
@@ -221,6 +224,14 @@ struct LocalControlSupervisor::Impl {
         lifecycle_deps.infisical = [this](const Json& service) { return infisical(service); };
         lifecycle_deps.info = [this](const std::string& message) { log(30, message); };
         lifecycle_deps.error = [this](const std::string& message) { log(50, message); };
+        deploy_notifier = std::make_unique<DeployNotifier>(db, env, options.fetch, [this](int level, const std::string& message, const Json& fields) {
+            log(level, message, fields);
+        });
+        lifecycle_deps.deployed = [this](const Json& service, const std::string& version, const process::SpawnedProcess& started) {
+            const auto directory = process::version_directory(service);
+            deploy_notifier->service_started({started.code, directory ? process::read_head_hash(*directory) : std::nullopt, version,
+                                              process::iso_time(static_cast<long long>(started.started_at)), started.restart_count});
+        };
         manager = std::make_unique<process::ProcessManager>(*registry, lifecycle_deps);
 
         CatalogRuntimeDeps catalog_deps;

@@ -20,14 +20,6 @@ std::optional<std::string> non_empty_string(const Json& service, const char* key
     return found->get<std::string>();
 }
 
-std::optional<std::string> version_directory(const Json& service) {
-    if (auto cwd = non_empty_string(service, "cwd")) return cwd;
-    for (const char* key : {"compose_file", "exec", "start_script"}) {
-        if (auto path = non_empty_string(service, key)) return node_path::dirname(*path);
-    }
-    return std::nullopt;
-}
-
 /** readPackageVersion(cwd): package.json's `version` (any JSON value), or null. */
 Json package_version(const std::string& cwd) {
     const auto read = lapilli::fs::read_file(lapilli::fs::from_utf8(node_path::resolve(cwd, "package.json")),
@@ -46,6 +38,14 @@ bool is_version_breaker(char32_t cp) {
 }
 
 } // namespace
+
+std::optional<std::string> version_directory(const Json& service) {
+    if (auto cwd = non_empty_string(service, "cwd")) return cwd;
+    for (const char* key : {"compose_file", "exec", "start_script"}) {
+        if (auto path = non_empty_string(service, key)) return node_path::dirname(*path);
+    }
+    return std::nullopt;
+}
 
 std::optional<std::string> normalized_version_component(const Json& value) {
     if (!value.is_string()) return std::nullopt;

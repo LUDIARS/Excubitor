@@ -94,6 +94,8 @@ struct LifecycleDeps {
     std::function<ServiceBuildResult(const lapilli::Json& service, const std::string& reason)> build;
     /** resolveServiceInfisical for the startup env check of an automatic restart. */
     std::function<std::optional<lapilli::Json>(const lapilli::Json& service)> infisical;
+    /** notifyDeployment: a service of a checkout came up (not when the catalog says deploy_notify: false). */
+    std::function<void(const lapilli::Json& service, const std::string& version, const SpawnedProcess& started)> deployed;
     /** Stopping an adoption (killService's adopted branch). */
     StopDeps stop;
     std::function<EpochMs()> now;

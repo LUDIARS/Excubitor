@@ -359,8 +359,12 @@ SpawnedProcess ProcessManager::Shared::spawn_reserved(const Json& service, const
     }
     const ResolvedCommand resolved = runtime == "app" || runtime == "native" ? ResolvedCommand{plan.command, false, {}}
                                                                             : deps.resolve(plan.command, plan.cwd, env);
-    if (deps.outside_job) return spawn_breakaway(service, options, generation, env, plan.cwd, resolved, plan.args, version);
-    return spawn_child(service, options, generation, env, plan.cwd, resolved, plan.args, plan, version);
+    const SpawnedProcess started = deps.outside_job
+        ? spawn_breakaway(service, options, generation, env, plan.cwd, resolved, plan.args, version)
+        : spawn_child(service, options, generation, env, plan.cwd, resolved, plan.args, plan, version);
+    const auto notify = service.find("deploy_notify");
+    if (deps.deployed && !(notify != service.end() && notify->is_boolean() && !notify->get<bool>())) deps.deployed(service, version, started);
+    return started;
 }
 
 SpawnedProcess ProcessManager::Shared::spawn_breakaway(const Json& service, const SpawnOptions& options, std::uint64_t generation,

@@ -1,5 +1,7 @@
 #include "monitor/health_state.hpp"
 
+#include "process/process_log.hpp"
+
 #include "common/json_fields.hpp"
 
 #include <lapilli/text.hpp>
@@ -119,7 +121,7 @@ void process_recovery(db::SharedDatabase& database, const Observation& seen, lon
     mark_attempt(database, seen.code, now_ms);
     try {
         deps.send(config->webhook_url, "✅ **Service recovered: " + seen.name + " (" + seen.code + ")**\nDowntime: " +
-                                           format_duration(now_ms - *state->down_since) + ".\nHealthy at " + iso_time(now_ms) + ".");
+                                           format_duration(now_ms - *state->down_since) + ".\nHealthy at " + process::iso_time(now_ms) + ".");
         clear_incident(database, seen.code, now_ms);
         deps.log(30, "recovery alert sent", Json{{"code", seen.code}});
     } catch (const std::exception& error) {
@@ -128,20 +130,6 @@ void process_recovery(db::SharedDatabase& database, const Observation& seen, lon
 }
 
 } // namespace
-
-std::string iso_time(long long ms) {
-    std::time_t seconds = static_cast<std::time_t>(ms / 1000);
-    std::tm parts{};
-#ifdef _WIN32
-    gmtime_s(&parts, &seconds);
-#else
-    gmtime_r(&seconds, &parts);
-#endif
-    char text[40];
-    std::snprintf(text, sizeof text, "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ", parts.tm_year + 1900, parts.tm_mon + 1, parts.tm_mday,
-                  parts.tm_hour, parts.tm_min, parts.tm_sec, static_cast<int>(ms % 1000));
-    return text;
-}
 
 std::string format_duration(long long ms) {
     const long long total = std::max(0LL, ms / 1000);
@@ -285,7 +273,7 @@ void process_downtime_alerts(db::SharedDatabase& database, const Json& services,
         }
         for (const auto& message : messages) {
             std::string text;
-            const std::string since = "Down for " + format_duration(now_ms - down_since) + " (since " + iso_time(down_since) + ").";
+            const std::string since = "Down for " + format_duration(now_ms - down_since) + " (since " + process::iso_time(down_since) + ").";
             if (together) {
                 text = "🚨 **" + std::to_string(message.size()) + " services went down in the same check**\n" + since +
                        "\nOne cause is likely (this PC, its network or the watcher itself).\n";

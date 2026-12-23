@@ -5,6 +5,7 @@
 
 #include <lapilli/json.hpp>
 
+#include <optional>
 #include <string>
 
 namespace excubitor::process {
@@ -13,6 +14,9 @@ using Json = lapilli::Json;
 
 /** resolveServiceRuntimeVersion(svc).value */
 std::string service_runtime_version(const Json& service);
+
+/** serviceVersionDirectory: the checkout the version comes from. */
+std::optional<std::string> version_directory(const Json& service);
 
 /** normalizedVersionComponent: trimmed, non-empty, no control / line-separator characters. */
 std::optional<std::string> normalized_version_component(const Json& value);

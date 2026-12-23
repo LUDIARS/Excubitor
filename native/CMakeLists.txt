@@ -141,6 +141,7 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/response.cpp
   src/supervisor/target_queue.cpp
   src/supervisor/state_store.cpp
+  src/supervisor/deploy_notice.cpp
   src/supervisor/dispatcher.cpp
   src/supervisor/emergency.cpp
   src/supervisor/compose_control.cpp
