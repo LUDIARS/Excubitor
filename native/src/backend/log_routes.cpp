@@ -73,7 +73,8 @@ LocalResponse stream_lines(log::LogBus& bus, std::function<bool(const std::strin
             log::LogBus& bus;
             std::uint64_t id;
             ~Subscription() { bus.unsubscribe(id); }
-        } subscription{bus, bus.subscribe([&](const log::LogLine& line) {
+        };
+        const auto take = [&wanted, &waiting](const log::LogLine& line) {
             if (!wanted(line.code)) return;
             {
                 std::lock_guard lock(waiting.mutex);
@@ -81,7 +82,8 @@ LocalResponse stream_lines(log::LogBus& bus, std::function<bool(const std::strin
                 waiting.lines.push_back(line);
             }
             waiting.arrived.notify_one();
-        })};
+        };
+        const Subscription subscription{bus, bus.subscribe(take)};
         if (!writer.write(event_text("open", lapilli::json::stringify(open)))) return;
         auto last_write = std::chrono::steady_clock::now();
         while (writer.open()) {
