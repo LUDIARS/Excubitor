@@ -600,22 +600,25 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   const nativeMonitor = nativeOwns('monitor');
   if (!nativeMonitor) await syncHealthyServiceStates(currentCatalog);
 
-  await seedDefaultRules();
+  // exe (段5d) がログを受け持つときは、購読/集積系もログの窓口も Node では動かさない。
+  const nativeLogs = nativeOwns('logs');
+  const nodeLogs = !logSafeMode && !nativeLogs;
+  if (!nativeLogs) await seedDefaultRules();
   // LogSafeMode: ログ購読/集積系を丸ごと起動しない (詳細は safe-mode.ts)。
   // handle は no-op スタブにして shutdown / reloadCatalog の経路は変えない。
   if (logSafeMode) {
     logger.warn('LOG SAFE MODE: file-tail / process-log-tail / error-detector / parquet compaction disabled');
   }
-  const fileTailHandle: FileTailHandle = logSafeMode
-    ? { stop: logSafeModeNoop, refresh: logSafeModeNoop }
-    : startFileTail(currentCatalog);
-  const processLogTailHandle: ProcessLogTailHandle = logSafeMode
-    ? { refresh: logSafeModeAsyncNoop, stop: logSafeModeAsyncNoop }
-    : await startProcessLogTail(currentCatalog);
+  const fileTailHandle: FileTailHandle = nodeLogs
+    ? startFileTail(currentCatalog)
+    : { stop: logSafeModeNoop, refresh: logSafeModeNoop };
+  const processLogTailHandle: ProcessLogTailHandle = nodeLogs
+    ? await startProcessLogTail(currentCatalog)
+    : { refresh: logSafeModeAsyncNoop, stop: logSafeModeAsyncNoop };
   setCatalogProvider(() => currentCatalog!);
-  const errorDetectorHandle = logSafeMode
-    ? { stop: logSafeModeNoop }
-    : await startErrorDetector();
+  const errorDetectorHandle = nodeLogs
+    ? await startErrorDetector()
+    : { stop: logSafeModeNoop };
   const dispatchHandle = startConcordiaDispatchLoop(() => currentCatalog!);
   // 死活確認 (短周期) と棚卸し (長周期) の 2 本。 catalog は live 参照で reload に追随させる。
   const scannerHandle = nativeMonitor ? { stop: () => {} } : startScannerLoop(() => currentCatalog!);
@@ -683,9 +686,9 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   });
   const meshAuth = describeMeshAuth(readMeshAuthPolicy);
   if (meshAuth.warning) logger.warn({ mesh_auth: meshAuth }, meshAuth.warning);
-  const parquetHandle = logSafeMode
-    ? { stop: logSafeModeNoop }
-    : startParquetCompactionLoop(() => currentCatalog!);
+  const parquetHandle = nodeLogs
+    ? startParquetCompactionLoop(() => currentCatalog!)
+    : { stop: logSafeModeNoop };
   const databasePath = currentDb().name;
   const downtimeWorker = options.readDowntimeSummaries || databasePath === ':memory:'
     ? null
@@ -973,8 +976,10 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   app.route('/', buildReleaseRouter(() => currentCatalog));
 
   // ライブログ SSE (/api/v1/services/:code/logs, /api/v1/logs[/recent])
-  app.route('/', buildLogStreamRouter());
-  app.route('/', buildLogQueryRouter());
+  if (!nativeLogs) {
+    app.route('/', buildLogStreamRouter());
+    app.route('/', buildLogQueryRouter());
+  }
 
   // ポート衝突検知 (/api/v1/ports)。 同じリスナー一覧をサービス状態 API も使うので、
   // provider は 1 つだけ作って共有する (エンドポイントごとの実測を避ける)。

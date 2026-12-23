@@ -33,6 +33,13 @@ jobs:
         run: cmake --build build-native --config Release --parallel 3
       - name: Test
         run: ctest --test-dir build-native -C Release --output-on-failure
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Node dependencies (the DuckDB library)
+        run: npm ci --ignore-scripts
+      - name: Parquet logs, now that the DuckDB library is there
+        run: ctest --test-dir build-native -C Release -R 'native[.]log$' --output-on-failure --no-tests=error
 
   linux:
     runs-on: ubuntu-24.04
@@ -53,6 +60,8 @@ jobs:
           node-version: 22
       - name: Node dependencies
         run: npm ci --include=dev
+      - name: Parquet logs, now that the DuckDB library is there
+        run: ctest --test-dir build-native -R 'native[.]log$' --output-on-failure --no-tests=error
       - name: excubitorctl parity with the Node CLI
         run: node native/tests/parity/ctl-parity.mjs --native build-native/excubitorctl --skip-activation
       - name: local-control server parity with the Node server (Unix socket)

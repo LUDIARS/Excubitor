@@ -70,7 +70,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5a-4 | exe が答える API の受け口 (`backend/api_router`: 道筋と引数、ブラウザの守り、要求の記録、例外は 500) と、その守り (`security/`: 許可する origin・host、Cloudflare Access の JWT)。最初のルートは `/api/v1/system` と `/api/v1/topology`。突き合わせは `native/tests/parity/backend-parity.mjs` (使い捨ての checkout で exe と Node の両方のポートへ同じ要求を送る) |
 | 5b | 監視 (`native/src/monitor/`): プロセス一覧 (60 秒ごと)、死活確認 (HTTP・TCP・コマンド・プロセス・port、native の所有権の照合、停止と復旧の Discord 通知)、棚卸し (Docker Engine API、git の直読み、ディスク上の版)、ポートの占有、停止時間。ルートは `/api/v1/services`・`/services/:code`・`/liveness`・`/function-metrics`・`/ports`・`/processes/snapshot`。exe は catalog を読むたびに services 表も合わせる。Node には `EXCUBITOR_NATIVE_OWNS` の `monitor` で渡して自分では回させず、プロセス一覧と死活の結果を内部ポートの `/api/v1/internal/native/process-snapshot`・`/health` で渡す (Node に残る overview・拠点間 health・memory・netwatch が使う)。overview のキャッシュは起動セットと拠点の一覧を使うので 5g へ。Duet 運用の要件のうち 3〜6・8 を足した (下の「段5b で足したもの」) |
 | 5c | 制御と更新の窓口。exe が監督役へ IPC で頼む: `/api/v1/local-control/status`・`/excubitor/control` (停止と再起動は準備だけして、応答が届いてから確定)・`/services/:code/control`・`/emergency`・`/android-status` (`backend/control_routes`、`local_control/service_adapter`)。ランチャー (`backend/launch_routes`・`project_view`): `/launch/plan`・`/profile`・`/preflight`・`/start`・`/stop`、`/services/:code/corpus-pref`・`autostart-pref`・`catalog-info`、`/projects`。preflight と環境変数の組み立ては監督役と同じ部品 (`supervisor/preflight`・`service_env`)。新しいリポの検出 (`/discovery`)。更新 (`native/src/update/`、`backend/update_routes`): `/updates`・`/services/:code/update`・`commits`・`branches`・`/daily-update`。起動時の全リポの git 確認を二重に回さないよう、`EXCUBITOR_NATIVE_OWNS` の `updates` で Node には載せない。zod の `flatten()` の形は `common/body_reader`。Duet 運用の要件 9 は `/api/v1/deploy-status` (下の「段5c で足したもの」)。ergo-watch と package-audit は CLI だけなので 6g |
-| 5d | ログ: file-tail・プロセスログの tail・リングバッファ・エラー検知・SSE・検索・parquet への圧縮 (DuckDB) |
+| 5d | ログ (`native/src/log/`、`backend/log_routes`): サービスの JSONL (`day_file_tail`) とプロセスログ (`process_log_tail`、読んだ位置は今と同じ `.observer-offsets.json`) を 1 秒ごとに読み、リングバッファ・SSE・エラー検知 (`error_detector`) へ流す。過去のログの検索 (`log_query`) と、1 日 1 回の Parquet への圧縮と保存期間の掃除 (`parquet_compactor`)。ルートは `/services/:code/logs`・`/logs` (SSE)・`…/recent`・`/logs/llm`・`/logs/query`・`/error-tasks`・`/error-rules`。Node には `EXCUBITOR_NATIVE_OWNS` の `logs` で渡して回させない。自動修正 (`/error-tasks/:id/auto-fix`・`investigate`・`/auto-fix/runs` と Concordia への依頼) は 6c まで Node が、表を見て行う。DuckDB は C の共有ライブラリを要るときだけ読み込む (exe のフォルダ → `EXCUBITOR_DUCKDB_LIBRARY` → Node 本体が使う `node_modules/@duckdb/node-bindings-<os>-<arch>`)。段7で `node_modules` を消すときは、`duckdb.dll` を exe の隣に置く |
 | 5e | メモリと CPU: プロセスツリー・docker stats・WSL・マシン全体、時系列とリーク検知 |
 | 5f | 秘密: config store (config.enc) と Vault の書き込み・鍵の作成と付け替え・取得元ピア、secret-agent とトークン、起動ラッパー (secret-launcher) |
 | 5g | 拠点の情報 (`/api/v1/federation/self`)・拠点の一覧 (overview)、拠点メッシュ: ピアの保存と署名、巡回、依頼 (更新・再起動・デプロイ・自己再起動の handoff・git bundle)、拠点間専用リスナー 17335 |
@@ -90,7 +90,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 `duet-ops-requirements.md` の要件から。
 
 - 監視の印 (要件3): catalog のサービスに `watch: { always_on, importance }`。`always_on` を省くと `autostart` と同じ。`always_on: false` と書いたサービスは停止の通知を出さない。書かなければ今までどおり。
-- サービスの応答の `ops` (要件4・7・8): `always_on`・`importance`・`down_since` (停止の始まり)・`last_exit` (終了コード)・`restart` (再起動の方針と上限)・`state_reason` (unknown の理由)。ログ最終行は 5d で足す。
+- サービスの応答の `ops` (要件4・7・8): `always_on`・`importance`・`down_since` (停止の始まり)・`last_exit` (終了コード)・`restart` (再起動の方針と上限)・`state_reason` (unknown の理由)。`last_log` (最後のログの時刻・重さ・先頭 200 文字、段5d)。
 - 一斉ダウン (要件6): 直前まで動いていたサービスの半分以上、かつ 5 件以上が同じ周で失敗したら、見張り側の一時的な失敗を疑って 5 秒後に確かめ直してから記録する。それでも 5 件以上が同じ周から止まっていれば、通知は 1 件にまとめる。
 - 死活の失敗の理由 (要件8): HTTP の失敗は `fetch failed:` の後ろに原因 (接続できない・名前が引けないなど) を書く。
 - `/health` の `monitor_checked_at` (要件10): 死活確認が最後に 1 周終わった時刻。
@@ -98,6 +98,14 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 ## 段5c で足したもの (Node 版に無い)
 
 - `GET /api/v1/deploy-status` (Duet の要件9): サービスごとに、反映がどこまで進んだかを `stage` と日本語の `reason` で返す。`behind` (origin より遅れている)・`update_failed` (前回の更新が途中で止まった)・`restart_pending` (手元は新しいが動いているのは前の版)・`stopped`・`unhealthy`・`done`・`unknown`。材料は手元にある記録だけ (更新確認の控え・`audit_log` の `service.update`・ディスクと応答の版・最後の死活) で、要求時に git や通信はしない。
+
+## 段5d で変えたもの
+
+- 起動してすぐの `/api/v1/logs/llm` は、空の一覧ではなく読んだ結果を返す。Redis の控えは使わない (読むのは exe だけ)。
+- `PATCH /api/v1/error-tasks/:id` と `POST /api/v1/error-rules` は、本文の形が違えば 400 `invalid_body` (Node 版はそのまま書くか 500)。
+- エラールールの正規表現は Boost.Regex の Perl 文法で読む。読めない式は Node 版と同じく記録して飛ばす。
+- SSE の読み手が遅いときは、待たせる行を 10000 行までにして古い方から捨てる (Node 版は際限なくためる)。
+- Anatomia の停止を Concordia へ頼むのは、Node 側の 30 秒ごとの見回りが拾う (行が入った瞬間ではない)。
 
 ## 段2で後に回したもの
 

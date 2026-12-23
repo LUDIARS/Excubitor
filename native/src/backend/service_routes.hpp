@@ -6,7 +6,8 @@
 //   GET /api/v1/ports, /api/v1/processes/snapshot
 //
 // `ops` is new in C++ (duet-ops-requirements.md #3, #4, #7, #8): whether the service is meant to run, its
-// importance, since when it is down, how it last ended, how it restarts, and why its state is unknown.
+// importance, since when it is down, how it last ended, how it restarts, why its state is unknown, and its
+// newest log line.
 #pragma once
 
 #include "backend/api_router.hpp"
@@ -20,6 +21,8 @@ struct ServiceRoutesOptions {
     std::function<long long()> now_ms;
     /** EXCUBITOR_FUNCTION_METRICS_TIMEOUT_MS */
     long long function_metrics_timeout_ms = 10000;
+    /** The newest log line of a service ({at, level, line}), null when none was seen. */
+    std::function<lapilli::Json(const std::string& code)> last_log;
 };
 
 void add_service_routes(ApiRouter& router, monitor::Monitor& monitor, const CatalogState& catalog, ServiceRoutesOptions options);

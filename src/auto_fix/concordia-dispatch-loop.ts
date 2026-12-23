@@ -10,6 +10,8 @@ import {
 const logger = createNamedLogger('excubitor.concordia_dispatch_loop');
 const DEFAULT_INTERVAL_MS = 30_000;
 const STUCK_AFTER_MS = 60_000;
+/** excubitor-backend.exe (段5d) がログから作った task はここで拾う。古い行は拾わない。 */
+const FRESH_MS = 10 * 60_000;
 
 interface PendingDispatchRow {
   id: string;
@@ -41,6 +43,11 @@ export async function retryPendingConcordiaDispatches(
         OR (et.auto_fix_state IS NULL
           AND et.severity = 'fatal'
           AND s.code = 'anatomia')
+        OR (et.auto_fix_state IS NULL
+          AND s.code = 'anatomia'
+          AND et.first_seen_at >= ${now - FRESH_MS}
+          AND (et.log_excerpt LIKE '%fatal%' OR et.log_excerpt LIKE '%crash%'
+            OR et.log_excerpt LIKE '%uncaught%' OR et.log_excerpt LIKE '%unhandled%'))
       )
     ORDER BY et.updated_at ASC
     LIMIT 20

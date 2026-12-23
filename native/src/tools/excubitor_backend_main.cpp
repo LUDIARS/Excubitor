@@ -18,6 +18,8 @@
 // over its internal port.
 // Stage 5c: what changes services (backend/control_routes, launch_routes, update_routes) and the scan for
 // new repositories (backend/discovery) are answered here; the supervisor does the starting and stopping.
+// Stage 5d: the logs (log/log_service, backend/log_routes): the lines of every service, the error rules, the
+// search in past logs and the daily packing into Parquet.
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -34,6 +36,7 @@
 #include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
 #include "backend/launch_routes.hpp"
+#include "backend/log_routes.hpp"
 #include "backend/native_owned.hpp"
 #include "backend/node_child.hpp"
 #include "backend/retention_loop.hpp"
@@ -43,13 +46,16 @@
 #include "catalog/root_catalog.hpp"
 #include "catalog/roots.hpp"
 #include "common/env.hpp"
+#include "common/node_path.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/retention.hpp"
 #include "db/sqlite.hpp"
 #include "daily/daily_scheduler.hpp"
 #include "local_control/client.hpp"
 #include "local_control/service_adapter.hpp"
+#include "log/log_service.hpp"
 #include "monitor/monitor.hpp"
+#include "process/breakaway.hpp"
 #include "process/process_log.hpp"
 #include "process/topology.hpp"
 #include "secrets/config_store.hpp"
@@ -392,8 +398,46 @@ int main(int argc, char** argv) {
         return 1;
     }
     catalog_state.on_change([&monitor](const be::CatalogPtr& catalog) { monitor->use_catalog(*catalog); });
+
+    // The logs: their own connection, since a burst of error lines writes a row for each.
+    std::unique_ptr<excubitor::db::SharedDatabase> log_db;
+    try {
+        log_db = std::make_unique<excubitor::db::SharedDatabase>(db_path);
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+    excubitor::log::LogServiceOptions log_options;
+    log_options.env = &excubitor::env::process_reader();
+    log_options.root = root;
+    log_options.executable_dir = excubitor::node_path::dirname(excubitor::process::current_executable_path());
+    excubitor::process::ProcessLogConfig process_logs;
+    process_logs.dir_env = excubitor::env::get("EXCUBITOR_PROCESS_LOG_DIR");
+    process_logs.cwd = root;
+    log_options.process_log_dir = excubitor::process::process_log_dir(process_logs);
+    log_options.database = log_db.get();
+    log_options.catalog = [&catalog_state] { return catalog_state.get(); };
+    log_options.now_ms = epoch_ms;
+    log_options.new_id = [] { return excubitor::local_control::random_uuid(); };
+    log_options.log = [](const std::string& logger, int level, const std::string& message, const Json& fields) {
+        log_named(logger.c_str(), level, message, fields);
+    };
+    log_options.safe_mode = mode.log_safe;
+    excubitor::log::LogService logs(std::move(log_options));
+    logs.use_catalog(*catalog_state.get());
+    catalog_state.on_change([&logs](const be::CatalogPtr& catalog) { logs.use_catalog(*catalog); });
+    be::LogRoutesDeps log_deps;
+    log_deps.logs = &logs;
+    log_deps.database = log_db.get();
+    log_deps.now_ms = epoch_ms;
+    log_deps.new_id = [] { return excubitor::local_control::random_uuid(); };
+    log_deps.llm_cache_ms = positive_env("EXCUBITOR_RECENT_LOG_CACHE_MS", 5000);
+    log_deps.log = [](int level, const std::string& message, const Json& fields) { log_named("excubitor.log-query", level, message, fields); };
+    be::add_log_routes(router, log_deps);
     be::add_service_routes(router, *monitor, catalog_state,
-                           {excubitor::secrets::host_name(), epoch_ms, positive_env("EXCUBITOR_FUNCTION_METRICS_TIMEOUT_MS", 10000)});
+                           {excubitor::secrets::host_name(), epoch_ms, positive_env("EXCUBITOR_FUNCTION_METRICS_TIMEOUT_MS", 10000),
+                            [&logs](const std::string& code) { return be::last_log_view(logs.bus(), code); }});
 
     // Reads the catalog here and has the Node backend read it too. The error when it cannot be read here.
     const auto reload_catalog = [&](const std::string& reason) {
@@ -490,6 +534,12 @@ int main(int argc, char** argv) {
     retention.start();
     catalog_watch.start();
     monitor->start();
+    try {
+        logs.start();
+    } catch (const std::exception& error) {
+        // The routes still answer; what services write stays in their files.
+        log_line(50, "the logs could not be started", Json{{"err", error.what()}});
+    }
     updates.start();
     discovery.start();
     log_line(30, "Excubitor server listening",
@@ -546,6 +596,7 @@ int main(int argc, char** argv) {
     poller.join();
     updates.stop();
     discovery.stop();
+    logs.stop();
     monitor->stop();
     catalog_watch.stop();
     retention.stop();

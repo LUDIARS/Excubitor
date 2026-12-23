@@ -42,13 +42,6 @@ enum Column {
     kInstanceUpdatedAt, kDownSince,
 };
 
-Json json_value(const db::Value& value) {
-    if (const auto* integer = std::get_if<std::int64_t>(&value)) return Json(*integer);
-    if (const auto* real = std::get_if<double>(&value)) return Json(*real);
-    if (const auto* text = std::get_if<std::string>(&value)) return Json(*text);
-    return nullptr;
-}
-
 /** parseHealthDetail */
 std::pair<Json, Json> health_detail(const db::Value& raw) {
     const auto text = db::as_text(raw);
@@ -68,12 +61,12 @@ Json ops_view(const db::Row& row, const Json& service, const std::string& state)
     Json ops = Json::object();
     ops["always_on"] = watch == nullptr ? autostart : fields::boolean(*watch, "always_on").value_or(autostart);
     ops["importance"] = watch == nullptr ? std::string("normal") : fields::text(*watch, "importance").value_or("normal");
-    ops["down_since"] = json_value(row[kDownSince]);
+    ops["down_since"] = db::to_json(row[kDownSince]);
     Json last_exit = nullptr;
     if (db::as_integer(row[kExitCode])) {
         last_exit = Json::object();
-        last_exit["code"] = json_value(row[kExitCode]);
-        last_exit["recorded_at"] = state == "crashed" || state == "stopped" ? json_value(row[kInstanceUpdatedAt]) : Json(nullptr);
+        last_exit["code"] = db::to_json(row[kExitCode]);
+        last_exit["recorded_at"] = state == "crashed" || state == "stopped" ? db::to_json(row[kInstanceUpdatedAt]) : Json(nullptr);
     }
     ops["last_exit"] = std::move(last_exit);
     Json restart = Json::object();
@@ -94,7 +87,7 @@ Json ops_view(const db::Row& row, const Json& service, const std::string& state)
 struct RowContext {
     const monitor::PortReportSnapshot& ports;
     const std::map<std::string, monitor::DowntimeSummary>& downtime;
-    const std::string& hostname;
+    const ServiceRoutesOptions& options;
 };
 
 /** serviceRowView with portOwnershipByCode for one row. */
@@ -112,7 +105,7 @@ Json row_view(const db::Row& row, const RowContext& context) {
     const auto host = db::as_text(row[kHostname]);
     // A listener list of this PC says nothing about another host's or a container's service.
     const bool local = context.ports.listeners_observed && !db::as_text(row[kDockerId]) &&
-                       (!host || lapilli::text::ascii_lower(*host) == lapilli::text::ascii_lower(context.hostname));
+                       (!host || lapilli::text::ascii_lower(*host) == lapilli::text::ascii_lower(context.options.hostname));
     const auto ownership = monitor::classify_port_ownership(
         declared ? std::optional<long long>(static_cast<long long>(*declared)) : std::nullopt,
         pid && *pid > 0 ? std::optional<long long>(*pid) : std::nullopt,
@@ -120,40 +113,41 @@ Json row_view(const db::Row& row, const RowContext& context) {
     const auto [reason, detail] = health_detail(row[kHealthDetail]);
 
     Json view = Json::object();
-    view["id"] = json_value(row[kId]);
+    view["id"] = db::to_json(row[kId]);
     view["code"] = code;
-    view["name"] = json_value(row[kName]);
+    view["name"] = db::to_json(row[kName]);
     view["catalog_snapshot"] = service;
     view["state"] = state;
-    view["docker_id"] = json_value(row[kDockerId]);
-    view["last_seen_at"] = json_value(row[kLastSeenAt]);
-    view["git_branch"] = json_value(row[kGitBranch]);
-    view["git_hash"] = json_value(row[kGitHash]);
-    view["git_dirty"] = json_value(row[kGitDirty]);
-    view["package_version"] = json_value(row[kPackageVersion]);
-    view["disk_version"] = json_value(row[kDiskVersion]);
-    view["reported_version"] = json_value(row[kReportedVersion]);
+    view["docker_id"] = db::to_json(row[kDockerId]);
+    view["last_seen_at"] = db::to_json(row[kLastSeenAt]);
+    view["git_branch"] = db::to_json(row[kGitBranch]);
+    view["git_hash"] = db::to_json(row[kGitHash]);
+    view["git_dirty"] = db::to_json(row[kGitDirty]);
+    view["package_version"] = db::to_json(row[kPackageVersion]);
+    view["disk_version"] = db::to_json(row[kDiskVersion]);
+    view["reported_version"] = db::to_json(row[kReportedVersion]);
     view["version_reconcile"] = reconcile_status(db::as_text(row[kDiskVersion]), db::as_text(row[kReportedVersion]));
     for (auto it = ports.begin(); it != ports.end(); ++it) view[it.key()] = it.value();
     Json host_view = nullptr;
     if (host && !host->empty()) {
         host_view = Json::object();
         host_view["hostname"] = *host;
-        host_view["name"] = json_value(row[kHostName]);
+        host_view["name"] = db::to_json(row[kHostName]);
     }
     view["host"] = std::move(host_view);
     view["health_ok"] = or_null(health_ok);
     view["health_reason"] = reason;
     view["health_detail"] = detail;
-    view["health_checked_at"] = json_value(row[kHealthAt]);
+    view["health_checked_at"] = db::to_json(row[kHealthAt]);
     view["port_owner"] = monitor::port_owner_name(ownership.owner);
     view["port_holder_pids"] = ownership.holder_pids;
     view["health_trusted"] = ownership.health_trusted;
     view["port_owner_reason"] = or_null(ownership.reason);
     const auto downtime = context.downtime.find(code);
     view["downtime_24h"] = downtime == context.downtime.end() ? Json(nullptr) : downtime->second.to_json();
-    view["updated_at"] = json_value(row[kUpdatedAt]);
+    view["updated_at"] = db::to_json(row[kUpdatedAt]);
     view["ops"] = ops_view(row, service, state);
+    view["ops"]["last_log"] = context.options.last_log ? context.options.last_log(code) : Json(nullptr);
     return view;
 }
 
@@ -269,7 +263,7 @@ void add_service_routes(ApiRouter& router, monitor::Monitor& monitor, const Cata
         const auto downtime = monitor.downtime().read(codes);
         const auto ports = monitor.ports().snapshot();
         Json services = Json::array();
-        for (const auto& row : rows) services.push_back(row_view(row, {ports, downtime, options.hostname}));
+        for (const auto& row : rows) services.push_back(row_view(row, {ports, downtime, options}));
         return json_response(Json{{"services", std::move(services)}});
     });
     router.add("GET", "/api/v1/services/:code", [&monitor, options](const ApiRequest& request) {
@@ -280,8 +274,8 @@ void add_service_routes(ApiRouter& router, monitor::Monitor& monitor, const Cata
         if (rows.empty()) return json_response(Json{{"error", "not_found"}}, 404);
         const auto downtime = monitor.downtime().read({code});
         const auto ports = monitor.ports().snapshot();
-        Json view = row_view(rows[0], {ports, downtime, options.hostname});
-        view["instance_id"] = json_value(rows[0][kInstanceId]);
+        Json view = row_view(rows[0], {ports, downtime, options});
+        view["instance_id"] = db::to_json(rows[0][kInstanceId]);
         return json_response(view);
     });
     router.add("GET", "/api/v1/services/:code/liveness", [&monitor, options](const ApiRequest& request) {

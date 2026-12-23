@@ -71,6 +71,13 @@ std::optional<std::string> as_text(const Value& value) {
     return std::nullopt;
 }
 
+lapilli::Json to_json(const Value& value) {
+    if (const auto* integer = std::get_if<std::int64_t>(&value)) return *integer;
+    if (const auto* real = std::get_if<double>(&value)) return *real;
+    if (const auto* text = std::get_if<std::string>(&value)) return *text;
+    return nullptr;
+}
+
 Database::Database(const std::string& path, bool create) {
     const int flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX | (create ? SQLITE_OPEN_CREATE : 0);
     if (sqlite3_open_v2(path.c_str(), &handle_, flags, nullptr) != SQLITE_OK) {
@@ -110,6 +117,20 @@ std::vector<Row> Database::all(const std::string& sql, const std::vector<Value>&
         Row row;
         const int count = sqlite3_column_count(statement.get());
         for (int i = 0; i < count; ++i) row.push_back(column(statement.get(), i));
+        rows.push_back(std::move(row));
+    }
+    if (status != SQLITE_DONE) fail(handle_, "step");
+    return rows;
+}
+
+lapilli::Json Database::objects(const std::string& sql, const std::vector<Value>& params) {
+    Statement statement = prepare(handle_, sql, params);
+    lapilli::Json rows = lapilli::Json::array();
+    int status = SQLITE_ROW;
+    while ((status = sqlite3_step(statement.get())) == SQLITE_ROW) {
+        lapilli::Json row = lapilli::Json::object();
+        const int count = sqlite3_column_count(statement.get());
+        for (int i = 0; i < count; ++i) row[sqlite3_column_name(statement.get(), i)] = to_json(column(statement.get(), i));
         rows.push_back(std::move(row));
     }
     if (status != SQLITE_DONE) fail(handle_, "step");

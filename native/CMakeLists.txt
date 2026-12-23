@@ -206,6 +206,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/health_cache.cpp
   src/backend/http_relay.cpp
   src/backend/launch_routes.cpp
+  src/backend/log_routes.cpp
   src/backend/node_child.cpp
   src/backend/project_view.cpp
   src/backend/retention_loop.cpp
@@ -214,13 +215,23 @@ add_library(excubitor_native_backend STATIC
   src/backend/service_routes.cpp
   src/backend/system_routes.cpp
   src/backend/update_routes.cpp
+  src/log/day_file_tail.cpp
+  src/log/duckdb.cpp
+  src/log/error_detector.cpp
+  src/log/file_range.cpp
+  src/log/log_bus.cpp
+  src/log/log_query.cpp
+  src/log/log_service.cpp
+  src/log/parquet_compactor.cpp
+  src/log/process_log_tail.cpp
+  src/log/vestigium.cpp
   src/update/apply.cpp
   src/update/checkout.cpp
   src/update/steps.cpp
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost)
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -286,6 +297,9 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_monitor PRIVATE excubitor_native_backend)
   excubitor_add_core_test(control_routes)
   target_link_libraries(excubitor_native_test_control_routes PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(log)
+  target_link_libraries(excubitor_native_test_log PRIVATE excubitor_native_backend)
+  target_compile_definitions(excubitor_native_test_log PRIVATE EXCUBITOR_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
   excubitor_add_core_test(update)
   target_link_libraries(excubitor_native_test_update PRIVATE excubitor_native_backend)
   excubitor_add_core_test(security)

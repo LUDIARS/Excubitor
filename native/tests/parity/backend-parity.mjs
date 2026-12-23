@@ -12,8 +12,9 @@
 // are compared with a second Node backend that still has them.
 // Nothing of this machine's Excubitor is read or written.
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
+import { createRequire } from 'node:module';
 import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -65,6 +66,22 @@ function call(port, { method = 'GET', path, headers = {}, body }) {
     req.setTimeout(30_000, () => req.destroy(new Error(`timeout ${method} ${path}`)));
     req.on('error', fail);
     if (body !== undefined) req.write(body);
+    req.end();
+  });
+}
+
+/** The first `ms` of an event stream, with `during` run once it is open. */
+function listen(port, path, ms, during) {
+  return new Promise((done, fail) => {
+    const req = httpRequest({ host: '127.0.0.1', port, path }, (res) => {
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { text += chunk; });
+      res.on('error', () => {});
+      setTimeout(during, 300);
+      setTimeout(() => { req.destroy(); done({ status: res.statusCode, type: res.headers['content-type'], body: text }); }, ms);
+    });
+    req.on('error', fail);
     req.end();
   });
 }
@@ -184,6 +201,24 @@ const cases = [
   { name: 'daily: saved', ...put('/api/v1/daily-update', { timezone: 'Asia/Tokyo', time: '05:30', enabled: false }) },
   { name: 'daily: after', path: '/api/v1/daily-update' },
   { name: 'daily: recover nothing', ...post('/api/v1/daily-update/runs/none/recover', {}) },
+  { name: 'logs of one', path: '/api/v1/services/alpha/logs/recent', alone: true, mask: ['id', 'ts'] },
+  { name: 'logs of one: limit', path: '/api/v1/services/alpha/logs/recent?limit=1', alone: true, mask: ['id', 'ts'] },
+  { name: 'logs of one: missing', path: '/api/v1/services/nope/logs/recent', alone: true },
+  { name: 'logs of all', path: '/api/v1/logs/recent?codes=alpha&limit=x', alone: true, mask: ['id', 'ts'] },
+  { name: 'llm logs', path: '/api/v1/logs/llm', alone: true },
+  { name: 'llm logs: codes', path: '/api/v1/logs/llm?codes=beta', alone: true },
+  { name: 'past logs', path: '/api/v1/logs/query?from=2026-01-01&to=2026-01-04', alone: true },
+  { name: 'past logs: filtered', path: '/api/v1/logs/query?from=2026-01-01T00:00:00Z&to=2026-01-04T09:00:00%2B09:00&codes=alpha,%20nope&contains=LINE&level=warn&limit=3', alone: true },
+  { name: 'past logs: text of percent and quote', path: "/api/v1/logs/query?from=0&to=1767400000000&contains=%25'", alone: true },
+  { name: 'past logs: wrong', path: `/api/v1/logs/query?level=loud&limit=6000.5&contains=${'x'.repeat(1001)}`, alone: true },
+  { name: 'past logs: not a number', path: '/api/v1/logs/query?from=1&to=&limit=many', alone: true },
+  { name: 'past logs: times', path: '/api/v1/logs/query?from=2026-01-05&to=2026-01-04', alone: true },
+  { name: 'error tasks', path: '/api/v1/error-tasks' },
+  { name: 'error task: change', ...post('/api/v1/error-tasks/parity-1', { state: 'ack', note: 'seen' }), method: 'PATCH' },
+  { name: 'error tasks: acknowledged', path: '/api/v1/error-tasks?state=ack' },
+  { name: 'error tasks: none', path: '/api/v1/error-tasks?state=odd' },
+  { name: 'error rules', path: '/api/v1/error-rules' },
+  { name: 'error rule: new', ...post('/api/v1/error-rules', { name: 'zz parity', pattern: 'x+', service_codes: ['alpha'] }), mask: ['id'] },
   { name: 'guard: foreign host', path: '/api/v1/system', headers: { host: 'evil.example' } },
   { name: 'guard: foreign origin', path: '/api/v1/system', headers: { origin: 'https://evil.example' } },
   { name: 'guard: cross-site', path: '/api/v1/system', headers: { 'sec-fetch-site': 'cross-site' } },
@@ -301,6 +336,28 @@ try {
   }
   git(join(ars, 'delta'), 'remote', 'add', 'origin', 'https://github.com/LUDIARS/delta.git');
 
+  // Three days of logs, the middle one packed, and what the services wrote before Excubitor started.
+  const dayLine = (day, second, level, msg, channel = 'app') =>
+    `${JSON.stringify({ ts: Date.parse(`2026-01-0${day}T00:00:0${second}Z`), level, service: 'alpha', channel, msg, pid: 7, ctx: { day } })}\n`;
+  const logs = join(base, 'logs');
+  for (const code of ['alpha', 'beta']) mkdirSync(join(logs, code), { recursive: true });
+  for (const day of [1, 2, 3]) {
+    writeFileSync(join(logs, 'alpha', `2026-01-0${day}.jsonl`), dayLine(day, 1, 'info', `line ${day} ひとつ`) + 'broken {\n'
+      + dayLine(day, 2, 'warn', `Line ${day} 100%'`) + dayLine(day, 3, 'info', `asked ${day}`, 'llm'));
+  }
+  writeFileSync(join(logs, 'beta', '2026-01-03.jsonl'), dayLine(3, 4, 'error', 'beta line', 'llm'));
+  {
+    const { DuckDBInstance } = await import(createRequire(join(repo, 'package.json')).resolve('@duckdb/node-api'));
+    const connection = await (await DuckDBInstance.create(':memory:')).connect();
+    const packed = join(logs, 'alpha', '2026-01-02').replaceAll('\\', '/');
+    await connection.run(`COPY (SELECT * FROM read_json_auto('${packed}.jsonl', format='newline_delimited', ignore_errors=true)) TO '${packed}.parquet' (FORMAT PARQUET)`);
+    connection.closeSync();
+  }
+  const processLogs = join(root, 'data', 'process-logs');
+  mkdirSync(processLogs, { recursive: true });
+  writeFileSync(join(processLogs, 'alpha.out.log'), 'started\r\n[warn] slow\nhalf a li');
+  const today = () => join(logs, 'alpha', `${new Date().toISOString().slice(0, 10)}.jsonl`);
+
   const port = await freePort();
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -335,9 +392,13 @@ try {
 
   if (cases.some((item) => item.alone && (!values.only || item.name.includes(values.only)))) {
     alonePort = await freePort();
+    // Its own copy: each reader keeps its place in the folder.
+    const aloneLogs = join(base, 'alone-process-logs');
+    mkdirSync(aloneLogs);
+    writeFileSync(join(aloneLogs, 'alpha.out.log'), 'started\r\n[warn] slow\nhalf a li');
     alone = spawn(process.execPath, [join(root, 'dist', 'server.js'), '--safe'], {
       cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...env, EXCUBITOR_LISTEN_PORT: String(alonePort), EXCUBITOR_NATIVE_OWNS: 'retention,catalog-watch,monitor', EXCUBITOR_NATIVE_TOKEN: 'parity' },
+      env: { ...env, EXCUBITOR_PROCESS_LOG_DIR: aloneLogs, EXCUBITOR_LISTEN_PORT: String(alonePort), EXCUBITOR_NATIVE_OWNS: 'retention,catalog-watch,monitor', EXCUBITOR_NATIVE_TOKEN: 'parity' },
     });
     alone.stdout.on('data', (chunk) => { aloneOutput += chunk; });
     alone.stderr.on('data', (chunk) => { aloneOutput += chunk; });
@@ -354,6 +415,26 @@ try {
   // Node makes the master key on its first use; the exe only reads it (段5f).
   await call(nodePort, post('/api/v1/launch/preflight', { codes: ['alpha'] }));
   await new Promise((done) => setTimeout(done, 1500));
+  {
+    const Database = createRequire(join(repo, 'package.json'))('better-sqlite3');
+    const db = new Database(join(root, 'data', 'excubitor.sqlite'));
+    db.prepare(`INSERT INTO error_tasks (id, service_instance_id, severity, summary, log_excerpt, first_seen_at, last_seen_at)
+      SELECT 'parity-1', si.id, 'error', 'sum', 'text', 1, 2 FROM service_instances si JOIN services s ON s.id = si.service_id WHERE s.code = 'alpha'`).run();
+    db.prepare("INSERT INTO error_tasks (id, severity, summary, first_seen_at, last_seen_at) VALUES ('parity-2', 'warn', 'other', 1, 1)").run();
+    db.close();
+  }
+  if (alone) {
+    // One line of today's JSONL file, seen live by both and kept for the cases below.
+    await call(alonePort, { path: '/api/v1/logs/llm' });
+    await call(alonePort, { path: '/api/v1/logs/llm?codes=beta' });
+    for (const [name, path] of [['live logs of one', '/api/v1/services/alpha/logs'], ['live logs of some', '/api/v1/logs?codes=beta,alpha']]) {
+      const line = `${JSON.stringify({ ts: 1767312010250, level: 'info', service: 'alpha', channel: 'stderr', msg: `${name} 生` })}\n`;
+      const [native, node] = await Promise.all([listen(port, path, 3000, () => appendFileSync(today(), line)), listen(alonePort, path, 3000, () => {})]);
+      const same = native.status === node.status && native.type === node.type && native.body === node.body && native.body.includes('生');
+      if (!same) failed += 1;
+      console.log(`${same ? 'ok' : 'NG'}  ${name}  [${native.status}]${same ? '' : `\n      C++ ${JSON.stringify(native)}\n      Node ${JSON.stringify(node)}`}`);
+    }
+  }
   for (const item of cases) {
     if (values.only && !item.name.includes(values.only)) continue;
     const native = await call(port, item);
