@@ -45,10 +45,11 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 6c | `native/6c` | 自動修正 (`native/src/auto_fix/`、`backend/auto_fix_routes`)。CLI の起動の規則 (モデルの役割、環境変数、npm の実体) は `Lapilli::one_shot`。git と偽の `claude`・`gh`・Concordia を付けた 2 つの導入先で比べるのは `native/tests/parity/auto-fix-parity.mjs` (POSIX だけ) |
 | 6d | `native/6d` | AWS の計算ジョブ (`native/src/aws_compute/`、`backend/aws_compute_routes`)。Node 版 (`src/aws-compute/`) を直すときは `npx tsx scripts/native/make-aws-compute-fixtures.ts` で正解を取り直す (偽の AWS との 1 続きのやり取り。鍵の形の文字は置き換えてある) |
 | 6e | `native/6e` | Colab 拠点ランナー (`native/src/colab/`、`backend/colab_routes`)。`colab` コマンドは root では動かず、その利用者の `~/.config/colab-cli/settings.json` で自動更新が切れていないと動かないので、突き合わせ `native/tests/parity/colab-parity.mjs` はそういう利用者を作って流す。2 拠点の土台は `native/tests/parity/support/mesh.mjs` (`mesh-parity.mjs` と共用) |
+| 6f-1 | `native/6f` | この PC の DB と KVS (`native/src/local_postgres/`・`garnet/`・`test_clusters/`・`secret_launcher/`、`backend/cluster_routes`、`native/src/cli/cluster_commands`)。突き合わせ `native/tests/parity/clusters-parity.mjs` は Linux の PostgreSQL (16 でよい) を固定版の名前のスクリプトで包んで使う。postgres は root で動かないので、ふつうの利用者で流す |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段6f (DB と Garnet の導入・テスト用クラスタ・pg-backup・起動ラッパー)
+## 次: 段6f-2 (pg-backup)
 
 計画書の表の順 (6a〜6g → 7)。ルートを 1 つ移すときの型:
 

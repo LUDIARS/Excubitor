@@ -5,6 +5,7 @@
   "templateRules": [],
   "membership": [
     { "pathPattern": "(^|/)src/pg-test/" },
+    { "pathPattern": "(^|/)native/src/test_clusters/" },
     { "pathPattern": "(^|/)src/garnet-test/" },
     { "pathPattern": "(^|/)src/test-clusters/" },
     { "pathPattern": "(^|/)packages/test-db/" }

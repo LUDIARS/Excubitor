@@ -82,7 +82,8 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 6c | auto_fix (`native/src/auto_fix/`、`backend/auto_fix_routes`): エラータスクに Claude Code を 1 回だけ走らせる修正と調査 (`repair_runner`、起動は `Lapilli::one_shot`)、Anatomia のクラッシュを Concordia へ頼む 30 秒ごとの見回り (`concordia_dispatch`)。Node へは `auto-fix` を渡し、見回りを始めさせない |
 | 6d | aws-compute (`native/src/aws_compute/`、`backend/aws_compute_routes`): SigV4 の署名、EC2・STS の XML と ECS の JSON (SDK は使わない)、ジョブの記録 (表と行の形は Node 版のまま)、1 秒ごとの見回りと 5 分ごとの置き去りの確認。Node へは `aws-compute` を渡し、窓口も見回りも始めさせない |
 | 6e | Colab 拠点ランナー (`native/src/colab/`、`backend/colab_routes`): 公式の `colab` コマンドで 1 件ずつ動かし、必ず解放する (`runner`)。台帳の行の形は Node 版のまま。拠点間リスナーに来る依頼も exe が答えるので、exe が確かめた相手を Node へ渡す仕組み (`x-excubitor-native-caller`) はなくした。Node へは `colab` を渡し、窓口も見回りも始めさせない。突き合わせは `native/tests/parity/colab-parity.mjs` (2 拠点と偽の `colab`、root でない利用者で動かす) |
-| 6f | pg-local・garnet-app・pg-test・garnet-test・test-clusters の導入と pg-backup (libpq、塊ごとの AES-256-GCM)、これらが使う起動ラッパー (secret-launcher) |
+| 6f-1 | この PC の DB と KVS (`native/src/local_postgres/`・`garnet/`・`test_clusters/`、`backend/cluster_routes`) と、秘密を渡して起動するラッパー (`native/src/secret_launcher/`)。導入・設定・ロール・資格情報の窓口と、`ex-native local-postgres`・`garnet-app`・`test-clusters` のコマンド、catalog の項目が動かす `ex-native service <code>`。突き合わせは `native/tests/parity/clusters-parity.mjs` (本物の PostgreSQL で動かす) |
+| 6f-2 | pg-backup (libpq、塊ごとの AES-256-GCM) |
 | 6g | release と `npm run` の CLI (agent-token・remote-mcp:ctl など) を `ex-native` のサブコマンドへ |
 | 7 | Node 本体の転送と起動をやめる、`src/` の TS と実行時の依存を消す、導入スクリプト・start-excubitor.bat・CLAUDE.md・README を exe 前提に書き直す |
 
@@ -192,7 +193,16 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - 4 KiB を超える本文を拠点間リスナーが断るときは、読む前に断るので文が違う (`Payload Too Large`)。
 - 実行時の契約検査 (log-weaver の observe) は付けない。C-39〜C-43 は ctest で確かめる。
 
+## 段6f で変えたもの
+
+- 動きは Node 版と同じ (窓口の答え、DB に送る文、ロールの権限、サーバーの設定ファイル、Garnet に渡す引数と一覧が一致する)。
+- 秘密を渡して起動したプログラムは、Windows ではラッパーが終わると一緒に終わる (ジョブに入れる)。Node 版は残ることがあり、次の起動で片付けていた。片付けも残してある。pg-local の本体は Windows サービスなので、今までどおりラッパーが終わっても動き続ける。
+- ZIP の中身が足りないときの文は 3 つの導入で同じにした。
+- 実行時の契約検査 (log-weaver の observe) は付けない。ctest と突き合わせで確かめる。
+
 ## 切り替えのときに要ること
+
+- この PC の DB と KVS: catalog の `pg-local`・`garnet-app`・`pg-test`・`garnet-test` を `runtime: native` と `ex-native service <code>` に変える。それまでは今の Node のラッパーが動く (Vault の値も設定ファイルも同じなので、どちらからでも起動できる)。
 
 - Duet 向けの窓口: `excubitor-remote-mcp.exe` を置き、catalog の `excubitor-remote-mcp` を `runtime: native` とその実行ファイルに変える。`cwd` は今のまま。公開の手順は `spec/feature/remote-mcp-duet.md` §13 のまま (利用者が決める)。
 - 統合ビュー: `excubitor-viewer.exe` を置き、catalog の `excubitor-viewer-dmz` を `runtime: native` とその実行ファイルに変える。`frontend/dist-dmz` と `data/viewer-manifest.json` を作業フォルダから読むので、`cwd` は今のまま。

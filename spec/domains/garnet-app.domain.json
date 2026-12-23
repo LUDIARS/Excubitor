@@ -6,6 +6,9 @@
   "membership": [
     {
       "pathPattern": "(^|/)src/garnet-app/"
+    },
+    {
+      "pathPattern": "(^|/)native/src/garnet/"
     }
   ],
   "cardTemplate": "Summarise the garnet-app domain: pinned and verified install of Garnet and the .NET runtime, server arguments that keep it in memory, the empty working folder check, ACL users and hash-only ACL file, generated passwords in Vault with rotation, URL bindings, and the garnet-app catalog entry.",
