@@ -33,6 +33,19 @@ Json results_json(const std::vector<sv::LaunchItemResult>& results) {
     return out;
 }
 
+/** What the plan is made of, read now. */
+Json plan_of(const CatalogState& catalog, db::SharedDatabase& database, const sv::LaunchProfile& profile, std::optional<std::set<std::string>> tiers) {
+    PlanInput input;
+    input.selection.insert(profile.selection.begin(), profile.selection.end());
+    input.tiers = std::move(tiers);
+    database.with([&input](db::Database& db) {
+        input.states = read_states(db);
+        input.corpus_prefs = sv::read_corpus_prefs(db);
+        return true;
+    });
+    return plan_projects(fields::list(*catalog.get(), "services"), input);
+}
+
 class Launcher {
 public:
     explicit Launcher(LaunchRoutesDeps deps) : deps_(std::move(deps)) {}
@@ -149,15 +162,7 @@ private:
     }
 
     [[nodiscard]] Json plan_json(const sv::LaunchProfile& profile, std::optional<std::set<std::string>> tiers) const {
-        PlanInput input;
-        input.selection.insert(profile.selection.begin(), profile.selection.end());
-        input.tiers = std::move(tiers);
-        deps_.database->with([&input](db::Database& db) {
-            input.states = read_states(db);
-            input.corpus_prefs = sv::read_corpus_prefs(db);
-            return true;
-        });
-        return plan_projects(fields::list(*deps_.catalog->get(), "services"), input);
+        return plan_of(*deps_.catalog, *deps_.database, profile, std::move(tiers));
     }
 
     /** The body's codes, else the saved selection; nullopt for a wrong body. */
@@ -238,6 +243,12 @@ void add_launch_routes(ApiRouter& router, LaunchRoutesDeps deps) {
                [launcher](const ApiRequest& request) { return launcher->save_pref(request, "autostart", sv::set_autostart_pref); });
     router.add("GET", "/api/v1/projects", [launcher](const ApiRequest&) { return launcher->projects(); });
     router.add("PUT", "/api/v1/services/:code/catalog-info", [launcher](const ApiRequest& request) { return launcher->save_catalog_info(request); });
+}
+
+Json project_cards(const CatalogState& catalog, db::SharedDatabase& database) {
+    const auto profile = database.with([](db::Database& db) { return sv::read_launch_profile(db); });
+    const Json plan = plan_of(catalog, database, profile, std::nullopt);
+    return database.with([&plan](db::Database& db) { return project_view(plan, db, {}); });
 }
 
 } // namespace excubitor::backend

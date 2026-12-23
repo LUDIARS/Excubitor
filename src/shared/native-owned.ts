@@ -18,10 +18,11 @@
  *   guards         what guards this machine (段5h): the traffic watch, the blocks, the DNS filter, the Cloudflare
  *                  broker, the public entrance with its record and daily report, the security reports. The exe
  *                  answers their routes, so Node neither starts nor mounts them
+ *   viewer         data/viewer-manifest.json, what the viewer worker may show (段5i)
  */
 import { timingSafeEqual } from 'node:crypto';
 
-export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs' | 'memory' | 'federation' | 'guards';
+export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs' | 'memory' | 'federation' | 'guards' | 'viewer';
 
 export function nativeOwns(part: NativeOwnedPart, env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = env.EXCUBITOR_NATIVE_OWNS;

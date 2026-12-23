@@ -1,11 +1,11 @@
-#include "intrusion/http_head.hpp"
+#include "common/http_head.hpp"
 
 #include <lapilli/text.hpp>
 
 #include <algorithm>
 #include <array>
 
-namespace excubitor::intrusion {
+namespace excubitor {
 namespace {
 
 /** The first one counts (matchKnownFields in Node's _http_incoming.js). */
@@ -75,4 +75,4 @@ bool has_any_header(const std::vector<std::string>& names, const HttpHead& head)
     return std::any_of(names.begin(), names.end(), [&head](const std::string& name) { return !lapilli::text::js_trim(head.text(name)).empty(); });
 }
 
-} // namespace excubitor::intrusion
+} // namespace excubitor

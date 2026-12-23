@@ -47,6 +47,7 @@
 #include "backend/guards.hpp"
 #include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
+#include "backend/hub_routes.hpp"
 #include "backend/launch_routes.hpp"
 #include "backend/log_routes.hpp"
 #include "backend/memory_routes.hpp"
@@ -54,8 +55,10 @@
 #include "backend/node_child.hpp"
 #include "backend/operation_routes.hpp"
 #include "backend/retention_loop.hpp"
+#include "backend/review_routes.hpp"
 #include "backend/service_routes.hpp"
 #include "backend/system_routes.hpp"
+#include "backend/terminal_routes.hpp"
 #include "backend/update_routes.hpp"
 #include "backend/vault_routes.hpp"
 #include "catalog/root_catalog.hpp"
@@ -63,6 +66,7 @@
 #include "common/env.hpp"
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
+#include "common/static_files.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/retention.hpp"
 #include "db/sqlite.hpp"
@@ -91,8 +95,11 @@
 #include "security/browser_allowlist.hpp"
 #include "security/cf_access_jwt.hpp"
 #include "supervisor/catalog_runtime.hpp"
+#include "supervisor/launch.hpp"
 #include "supervisor/loopback_http.hpp"
 #include "supervisor/service_env.hpp"
+#include "terminal/credentials.hpp"
+#include "viewer/manifest.hpp"
 #include "update/checkout.hpp"
 #include "update/steps.hpp"
 #include "vault/vault.hpp"
@@ -332,14 +339,26 @@ int main(int argc, char** argv) {
     be::RelayOptions options;
     options.port = static_cast<std::uint16_t>(port);
     options.upstream_port = [&upstream] { return upstream.load(); };
-    options.local = [&health, &router](const be::LocalRequest& request) -> std::optional<be::LocalResponse> {
+    const std::string pages = excubitor::node_path::join(root, "frontend/dist");
+    options.local = [&health, &router, &pages](const be::LocalRequest& request) -> std::optional<be::LocalResponse> {
         if (request.path.rfind(be::kNativeInternalPrefix, 0) == 0) {
             be::LocalResponse response;
             response.status = 404;
             response.body = R"({"error":"not_found"})";
             return response;
         }
-        if (request.path != "/health" || (request.method != "GET" && request.method != "HEAD")) return router.handle(request);
+        if (request.path != "/health" || (request.method != "GET" && request.method != "HEAD")) {
+            auto answer = router.handle(request);
+            if (answer || (request.method != "GET" && request.method != "HEAD")) return answer;
+            // The built page. A path without a file may be a route that Node still has.
+            auto file = excubitor::read_static_file(pages, request.path);
+            if (!file) return std::nullopt;
+            be::LocalResponse page;
+            page.content_type = std::move(file->content_type);
+            page.body = std::move(file->body);
+            page.headers = {{"Cache-Control", "no-cache"}};
+            return page;
+        }
         const auto answer = health.answer();
         be::LocalResponse response;
         response.status = answer.status;
@@ -629,6 +648,13 @@ int main(int argc, char** argv) {
     vault_deps.now_ms = epoch_ms;
     vault_deps.log = log_by_name;
     be::add_vault_routes(router, vault_deps);
+    be::TerminalRoutesDeps terminal_deps;
+    terminal_deps.vault_dir = excubitor::secrets::vault_dir(excubitor::env::process_reader());
+    terminal_deps.environment = &vault;
+    terminal_deps.now_ms = epoch_ms;
+    terminal_deps.new_id = [] { return excubitor::local_control::random_uuid(); };
+    terminal_deps.log = log_to("excubitor.terminal");
+    be::add_terminal_routes(router, terminal_deps);
 
     std::unique_ptr<fed::MeshListener> mesh_listener;
     const auto listener_status = [&mesh_listener] { return mesh_listener ? mesh_listener->status() : fed::ListenerStatus{}; };
@@ -784,6 +810,21 @@ int main(int argc, char** argv) {
     be::add_operation_routes(router, *operation_deps);
     be::Discovery discovery({&catalog_state, ars_root, epoch_ms, positive_env("EXCUBITOR_DISCOVERY_CACHE_MS", 30000), log_to("excubitor.discovery")});
     be::add_discovery_routes(router, discovery);
+    be::add_review_routes(router, ars_root);
+    be::add_hub_routes(router, *control_db, [&versions] {
+        const Json running = versions.runtime();
+        return running.is_string() ? running.get<std::string>() : std::string();
+    });
+    // The viewer's pages are its worker's (excubitor-viewer) alone.
+    for (const char* path : {"/viewer", "/viewer/*", "/api/v1/viewer/*"}) {
+        router.add("ALL", path, [](const be::ApiRequest&) {
+            be::LocalResponse none;
+            none.status = 404;
+            none.content_type = "text/plain;charset=UTF-8";
+            none.body = "404 Not Found";
+            return none;
+        });
+    }
 
     std::unique_ptr<be::Guards> guards;
     std::atomic<bool> entrance_failed{false};
@@ -810,6 +851,17 @@ int main(int argc, char** argv) {
     }
     guards->add_routes(router);
 
+    const std::string viewer_list = excubitor::node_path::join(root, "data/viewer-manifest.json");
+    excubitor::monitor::PeriodicTask viewer_publisher({
+        [&] {
+            const Json shown = excubitor::viewer::monitor_snapshot(be::project_cards(catalog_state, *control_db));
+            const auto corpus = control_db->with([](excubitor::db::Database& db) { return excubitor::supervisor::read_corpus_prefs(db); });
+            excubitor::viewer::publish_manifest(viewer_list, *catalog_state.get(), corpus, shown, epoch_ms());
+        },
+        [] { return std::chrono::seconds(10); },
+        [](const std::string& error) { log_line(40, "Viewer directory publication failed; DMZ lease will expire", Json{{"err", error}}); },
+    });
+
     // The catalog watch: the cache keeps each fragment's last good copy.
     be::CatalogWatch catalog_watch({
         [&root] { return excubitor::catalog::root_catalog_files(excubitor::env::process_reader(), root); },
@@ -830,6 +882,8 @@ int main(int argc, char** argv) {
         child.start({node, node_args, root,
                      {{"EXCUBITOR_LISTEN_PORT", std::to_string(internal)},
                       {"EXCUBITOR_NATIVE_OWNS", be::kNativeOwned},
+                      // What starts here neither installs nor asks the registry (stage 5i).
+                      {"EXCUBITOR_STARTUP_NPM_CHECK", "0"},
                       {"EXCUBITOR_NATIVE_TOKEN", native_token}}});
     } catch (const std::exception& error) {
         log_line(50, "Node backend failed to start", Json{{"err", error.what()}, {"node", node}});
@@ -851,6 +905,7 @@ int main(int argc, char** argv) {
     }
     updates.start();
     discovery.start();
+    viewer_publisher.start();
     mesh.start();
     operation_runner.start(boot_hash);
     mesh_listener->start();
@@ -923,6 +978,11 @@ int main(int argc, char** argv) {
     mesh_node->stop();
     updates.stop();
     discovery.stop();
+    viewer_publisher.stop();
+    {
+        std::error_code gone;
+        std::filesystem::remove(lapilli::fs::from_utf8(viewer_list), gone);
+    }
     logs.stop();
     memory->stop();
     monitor->stop();

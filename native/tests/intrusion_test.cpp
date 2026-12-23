@@ -3,7 +3,7 @@
 #include "backend/intrusion_routes.hpp"
 #include "intrusion/access_log.hpp"
 #include "intrusion/gateway.hpp"
-#include "intrusion/http_head.hpp"
+#include "common/http_head.hpp"
 #include "intrusion/messages.hpp"
 #include "intrusion/monitor.hpp"
 #include "intrusion/origins.hpp"
@@ -473,6 +473,8 @@ LAPILLI_TEST("the gateway gives both sides the bytes Node gives them") {
         const std::string answer = read_to_end(client);
         gateway.stop();
         filter.stop();
+        // The origin reads on until the connection's end reaches it.
+        for (int i = 0; i < 200 && !origin.closed && !origin.text().empty(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
         const std::string name = text_of(row, "name") + "\n";
         const auto lower = [](std::string text) {
             const auto at = text.find("Content-Length: 0");

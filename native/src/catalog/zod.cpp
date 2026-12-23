@@ -32,7 +32,8 @@ public:
             context.issue("Expected string");
             return Outcome::invalid;
         }
-        const std::string& text = input->get_ref<const std::string&>();
+        const std::string& given = input->get_ref<const std::string&>();
+        const std::string text = rules_.trim ? lapilli::text::js_trim(given) : given;
         const std::size_t length = lapilli::text::js_length(text);
         if ((rules_.min && length < *rules_.min) || (rules_.max && length > *rules_.max)) {
             context.issue("String length out of range");

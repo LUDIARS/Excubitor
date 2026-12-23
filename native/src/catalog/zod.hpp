@@ -51,6 +51,8 @@ struct StringRules {
     std::optional<std::size_t> max = std::nullopt;
     std::optional<std::string> pattern = std::nullopt;
     bool to_upper = false;
+    /** .trim() ahead of the other rules */
+    bool trim = false;
 };
 
 struct NumberRules {

@@ -252,6 +252,25 @@
       ]
     },
     {
+      "file": "native/src/backend/hub_routes.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/backend/intrusion_routes.cpp",
       "standard": "c++23",
       "includes": [
@@ -423,6 +442,25 @@
       ]
     },
     {
+      "file": "native/src/backend/review_routes.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/backend/service_routes.cpp",
       "standard": "c++23",
       "includes": [
@@ -443,6 +481,25 @@
     },
     {
       "file": "native/src/backend/system_routes.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/backend/terminal_routes.cpp",
       "standard": "c++23",
       "includes": [
         "native/src"
@@ -833,6 +890,25 @@
       ]
     },
     {
+      "file": "native/src/common/http_head.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/common/iso_datetime.cpp",
       "standard": "c++23",
       "includes": [
@@ -940,6 +1016,47 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/src/common/reverse_proxy.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "BOOST_ERROR_CODE_HEADER_ONLY",
+        "BOOST_ASIO_NO_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "odeum-boost-1-87-0"
+      ]
+    },
+    {
+      "file": "native/src/common/static_files.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
       ]
     },
     {
@@ -1605,28 +1722,6 @@
     },
     {
       "file": "native/src/intrusion/gateway.cpp",
-      "standard": "c++23",
-      "includes": [
-        "native/src"
-      ],
-      "defines": [
-        "NOMINMAX",
-        "WIN32_LEAN_AND_MEAN",
-        "_WIN32_WINNT=0x0A00",
-        "UNICODE",
-        "_UNICODE",
-        "BOOST_ERROR_CODE_HEADER_ONLY",
-        "BOOST_ASIO_NO_DEPRECATED"
-      ],
-      "packages": [
-        "lp-ddb3a35b0099",
-        "lr-8ca65b83061d",
-        "excubitor-json-3-11-3",
-        "odeum-boost-1-87-0"
-      ]
-    },
-    {
-      "file": "native/src/intrusion/http_head.cpp",
       "standard": "c++23",
       "includes": [
         "native/src"
@@ -4442,6 +4537,69 @@
       ]
     },
     {
+      "file": "native/src/terminal/credentials.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/terminal/profiles.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "BOOST_ERROR_CODE_HEADER_ONLY",
+        "BOOST_ASIO_NO_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "odeum-boost-1-87-0"
+      ]
+    },
+    {
+      "file": "native/src/terminal/ssh.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "BOOST_ERROR_CODE_HEADER_ONLY",
+        "BOOST_ASIO_NO_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "odeum-boost-1-87-0"
+      ]
+    },
+    {
       "file": "native/src/tools/ex_native_main.cpp",
       "standard": "c++23",
       "includes": [
@@ -4485,6 +4643,25 @@
     },
     {
       "file": "native/src/tools/excubitor_supervisor_main.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/tools/excubitor_viewer_main.cpp",
       "standard": "c++23",
       "includes": [
         "native/src"
@@ -4661,6 +4838,104 @@
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/viewer/headers.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/viewer/manifest.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/viewer/rewrite.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/viewer/target.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/viewer/worker.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "BOOST_ERROR_CODE_HEADER_ONLY",
+        "BOOST_ASIO_NO_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "odeum-boost-1-87-0"
       ]
     },
     {
@@ -5740,6 +6015,29 @@
       ]
     },
     {
+      "file": "native/tests/terminal_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
       "file": "native/tests/transport_test.cpp",
       "standard": "c++23",
       "includes": [
@@ -5825,6 +6123,32 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/tests/viewer_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED",
+        "BOOST_ERROR_CODE_HEADER_ONLY",
+        "BOOST_ASIO_NO_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0",
+        "odeum-boost-1-87-0"
       ]
     }
   ]

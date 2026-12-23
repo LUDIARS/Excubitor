@@ -34,6 +34,9 @@ struct LaunchRoutesDeps {
 
 void add_launch_routes(ApiRouter& router, LaunchRoutesDeps deps);
 
+/** readProjectView without the downtime: the project cards as they are now. */
+lapilli::Json project_cards(const CatalogState& catalog, db::SharedDatabase& database);
+
 /** cleanSubdomain: a lower-case hostname label, nullopt when empty. Throws std::runtime_error. */
 std::optional<std::string> clean_subdomain(const std::optional<std::string>& input);
 /** cleanFrontendUrl: an http(s) URL without fragment and trailing '/', nullopt when empty. Throws. */

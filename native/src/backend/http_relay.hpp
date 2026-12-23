@@ -38,6 +38,8 @@ struct LocalRequest {
     std::string remote_address;
     /** The client's own connection was TLS. */
     bool https = false;
+    /** False once the client is gone or the server stops; asked by a handler that waits long. May be empty. */
+    std::function<bool()> connected;
 
     /** The first value of `name` (case-insensitive), as Hono's c.req.header(name). */
     [[nodiscard]] std::optional<std::string> header(std::string_view name) const;

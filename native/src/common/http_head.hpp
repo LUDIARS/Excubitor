@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace excubitor::intrusion {
+namespace excubitor {
 
 using HeaderFields = std::vector<std::pair<std::string, std::string>>;
 
@@ -26,7 +26,11 @@ public:
     /** How often the message had the field. */
     [[nodiscard]] int given(std::string_view name) const;
     void set(const std::string& name, const std::string& value);
+    /** Beside others of that name. */
+    void add(const std::string& name, const std::string& value) { fields_.emplace_back(name, value); }
     void erase(std::string_view name);
+    /** The names in lower case; set-cookie once a cookie. */
+    [[nodiscard]] const HeaderFields& fields() const { return fields_; }
     /** "name: value" lines with their line ends; set-cookie once a cookie. */
     [[nodiscard]] std::string lines() const;
 
@@ -40,4 +44,4 @@ std::string from_latin1(std::string_view bytes);
 /** At least one of the fields with something in it. What it says is not looked at. */
 bool has_any_header(const std::vector<std::string>& names, const HttpHead& head);
 
-} // namespace excubitor::intrusion
+} // namespace excubitor

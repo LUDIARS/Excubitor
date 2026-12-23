@@ -419,7 +419,8 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         const std::string path = target.substr(0, target.find('?'));
         drop_native_headers(request);
         if (options.local) {
-            const LocalRequest local = local_request(connection, request, target, path);
+            LocalRequest local = local_request(connection, request, target, path);
+            local.connected = [this, &connection] { return !stopping && !peer_closed(connection.client); };
             std::optional<LocalResponse> answer;
             try {
                 answer = options.local(local);

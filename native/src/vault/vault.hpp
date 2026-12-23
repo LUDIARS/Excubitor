@@ -80,6 +80,13 @@ public:
     // What changes the Vault. A refused change throws VaultError.
     /** `visibility` is "secret" or "shared"; an entry of the other class keeps its name. */
     void set_entry(const std::string& name, const std::string& value, const std::string& visibility, long long now_ms);
+    struct Imported {
+        std::vector<std::string> imported;
+        std::vector<std::string> unchanged;
+        std::vector<std::string> conflicts;
+    };
+    /** importEntries: adds the secret entries that are not there yet; one that is there keeps its value. */
+    Imported import_entries(const Json& values, long long now_ms);
     /** The class it had; nullopt when there is no such entry. */
     std::optional<std::string> set_visibility(const std::string& name, const std::string& visibility, long long now_ms);
     bool delete_entry(const std::string& name);

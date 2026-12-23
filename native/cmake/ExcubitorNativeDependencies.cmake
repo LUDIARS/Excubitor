@@ -5,6 +5,7 @@
 #     deprecation warnings out of /W4 builds.
 #   - SQLite amalgamation 3.47.2 (stage 2: the excubitor.sqlite tables).
 #   - yaml-cpp 0.8.0 (stage 2: excubitor.catalog.yaml and excubitor.config.yaml).
+#   - libssh2 (stage 5i: the terminal page), its main branch of 2026-12-21: the last release, 1.11.1, is without the security fixes of 2025 and 2026.
 # FETCHCONTENT_SOURCE_DIR_<NAME> points a declaration at a local copy, as FetchContent allows.
 include_guard(GLOBAL)
 include(FetchContent)
@@ -49,3 +50,18 @@ FetchContent_Declare(yaml_cpp
   URL_HASH SHA256=fbe74bbdcee21d656715688706da3c8becfd946d92cd44705cc6098bb23b3a16)
 FetchContent_MakeAvailable(yaml_cpp)
 unset(CMAKE_POLICY_VERSION_MINIMUM)
+
+# --- libssh2 -----------------------------------------------------------------------------------
+set(CRYPTO_BACKEND OpenSSL CACHE STRING "" FORCE)
+set(BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTING OFF)
+set(PICKY_COMPILER OFF CACHE BOOL "" FORCE)
+set(LIBSSH2_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(LIBSSH2_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+FetchContent_Declare(excubitor_libssh2
+  URL https://github.com/libssh2/libssh2/archive/42e3e67ecf648c2f63ee733171ae4bc743d00af2.tar.gz
+  URL_HASH SHA256=469851b29b7b6263fde8974d9cfc0528317e95396e4b7240d60cd656b3463283)
+FetchContent_MakeAvailable(excubitor_libssh2)
+unset(BUILD_TESTING)

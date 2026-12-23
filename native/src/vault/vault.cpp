@@ -314,6 +314,31 @@ void Vault::set_entry(const std::string& name, const std::string& value, const s
     });
 }
 
+Vault::Imported Vault::import_entries(const Json& values, long long now_ms) {
+    Imported result;
+    if (values.empty()) return result;
+    std::vector<std::string> names;
+    for (const auto& [name, value] : values.items()) names.push_back(name);
+    std::sort(names.begin(), names.end(), lapilli::text::JsLess{});
+    for (const auto& name : names) check_name(name);
+    const std::string key = key_->get_or_create();
+    update([&](VaultDoc& doc) {
+        result = {};
+        for (const auto& name : names) {
+            const std::string value = values.at(name).get<std::string>();
+            const auto entry = doc.entries.find(name);
+            if (entry != doc.entries.end()) {
+                (open_value(key, aad(name), entry->at("sealed")) == value ? result.unchanged : result.conflicts).push_back(name);
+                continue;
+            }
+            doc.entries[name] = Json{{"sealed", seal_value(key, aad(name), value)}, {"updated_at", now_ms}, {"visibility", "secret"}};
+            result.imported.push_back(name);
+        }
+        return !result.imported.empty();
+    });
+    return result;
+}
+
 std::optional<std::string> Vault::set_visibility(const std::string& name, const std::string& visibility, long long now_ms) {
     check_name(name);
     std::optional<std::string> previous;

@@ -1457,7 +1457,8 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     app.use('*', serveStatic({ root: './frontend/dist' }));
   }
 
-  const stopViewerPublication = startViewerManifestPublisher(
+  // 段5i: exe が一覧を書くときは、 ここでは書かない (書き手は 1 つだけ)。
+  const stopViewerPublication = nativeOwns('viewer') ? () => {} : startViewerManifestPublisher(
     'data/viewer-manifest.json', () => currentCatalog!, readCorpusPrefs,
     () => logger.warn('Viewer directory publication failed; DMZ lease will expire'),
     async () => {

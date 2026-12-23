@@ -218,6 +218,39 @@ target_link_libraries(excubitor_native_monitor PUBLIC excubitor_native_superviso
 excubitor_configure_target(excubitor_native_monitor)
 
 # Stage 4a: excubitor-backend.exe on 17332, relaying what C++ does not answer yet to the Node backend.
+# The listener that passes requests on: the public entrance (5h) and the viewer worker (5i).
+add_library(excubitor_native_proxy STATIC
+  src/common/http_head.cpp
+  src/common/reverse_proxy.cpp
+  src/common/static_files.cpp)
+target_include_directories(excubitor_native_proxy PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_proxy PUBLIC excubitor_native_common Lapilli::net PRIVATE lapilli_boost OpenSSL::SSL)
+excubitor_configure_target(excubitor_native_proxy)
+
+# Stage 5i: the combined viewer, a program of its own; the management process only writes its list.
+add_library(excubitor_native_viewer STATIC
+  src/viewer/headers.cpp
+  src/viewer/manifest.cpp
+  src/viewer/rewrite.cpp
+  src/viewer/target.cpp
+  src/viewer/worker.cpp)
+target_include_directories(excubitor_native_viewer PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_viewer PUBLIC excubitor_native_proxy excubitor_native_core excubitor_native_process Lapilli::net PRIVATE lapilli_boost)
+excubitor_configure_target(excubitor_native_viewer)
+
+add_executable(excubitor-viewer src/tools/excubitor_viewer_main.cpp)
+target_link_libraries(excubitor-viewer PRIVATE excubitor_native_viewer)
+excubitor_configure_target(excubitor-viewer)
+
+# Stage 5i: SSH for the terminal page.
+add_library(excubitor_native_terminal STATIC
+  src/terminal/credentials.cpp
+  src/terminal/profiles.cpp
+  src/terminal/ssh.cpp)
+target_include_directories(excubitor_native_terminal PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_terminal PUBLIC excubitor_native_common excubitor_native_core PRIVATE excubitor_native_defense libssh2_static lapilli_boost)
+excubitor_configure_target(excubitor_native_terminal)
+
 # Stage 5h: what guards this machine (src/netwatch, src/dnsfilter and the parts that go with them).
 add_library(excubitor_native_defense STATIC
   src/cf_tunnel/cloudflare.cpp
@@ -231,7 +264,6 @@ add_library(excubitor_native_defense STATIC
   src/intrusion/config.cpp
   src/intrusion/detection.cpp
   src/intrusion/gateway.cpp
-  src/intrusion/http_head.cpp
   src/intrusion/messages.cpp
   src/intrusion/monitor.cpp
   src/intrusion/origins.cpp
@@ -259,7 +291,7 @@ add_library(excubitor_native_defense STATIC
   src/security_defense/store.cpp
   src/security_reports/reports.cpp)
 target_include_directories(excubitor_native_defense PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_defense PUBLIC excubitor_native_monitor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net PRIVATE lapilli_boost OpenSSL::SSL)
+target_link_libraries(excubitor_native_defense PUBLIC excubitor_native_proxy excubitor_native_monitor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net PRIVATE lapilli_boost OpenSSL::SSL)
 excubitor_configure_target(excubitor_native_defense)
 
 add_library(excubitor_native_backend STATIC
@@ -274,6 +306,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/health_cache.cpp
   src/backend/guards.cpp
   src/backend/http_relay.cpp
+  src/backend/hub_routes.cpp
   src/backend/intrusion_routes.cpp
   src/backend/launch_routes.cpp
   src/backend/log_routes.cpp
@@ -283,10 +316,12 @@ add_library(excubitor_native_backend STATIC
   src/backend/node_child.cpp
   src/backend/project_view.cpp
   src/backend/retention_loop.cpp
+  src/backend/review_routes.cpp
   src/backend/catalog_state.cpp
   src/backend/catalog_watch.cpp
   src/backend/service_routes.cpp
   src/backend/system_routes.cpp
+  src/backend/terminal_routes.cpp
   src/backend/update_routes.cpp
   src/backend/vault_routes.cpp
   src/bootstrap/bootstrap.cpp
@@ -337,7 +372,7 @@ add_library(excubitor_native_backend STATIC
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_defense excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_defense excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -442,6 +477,10 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_backend_boot PRIVATE excubitor_native_backend)
   excubitor_add_core_test(backend_db)
   target_link_libraries(excubitor_native_test_backend_db PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(viewer)
+  target_link_libraries(excubitor_native_test_viewer PRIVATE excubitor_native_viewer lapilli_boost)
+  excubitor_add_core_test(terminal)
+  target_link_libraries(excubitor_native_test_terminal PRIVATE excubitor_native_backend)
   excubitor_add_core_test(catalog_watch)
   target_link_libraries(excubitor_native_test_catalog_watch PRIVATE excubitor_native_backend)
   target_link_libraries(excubitor_native_test_backend_relay PRIVATE excubitor_native_backend)

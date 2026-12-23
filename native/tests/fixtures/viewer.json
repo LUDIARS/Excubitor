@@ -1,0 +1,2322 @@
+{
+ "services": [
+  {
+   "code": "shop",
+   "name": "Shop",
+   "runtime": "node",
+   "port": 9000,
+   "project_code": "Sh",
+   "component": "web",
+   "viewer": {
+    "enabled": true,
+    "entry_path": "/start?x=1"
+   }
+  },
+  {
+   "code": "shop-api",
+   "name": "Shop API",
+   "runtime": "node",
+   "port": 9001,
+   "frontend_port": 9002,
+   "project_code": "Sh",
+   "component": "web-api",
+   "viewer": {
+    "enabled": true
+   },
+   "ports": [
+    {
+     "port": 9002,
+     "role": "again"
+    },
+    {
+     "port": 9003,
+     "role": "more"
+    }
+   ]
+  },
+  {
+   "code": "based",
+   "name": "Based",
+   "runtime": "node",
+   "port": 9100,
+   "frontend_url": "http://localhost:9100/base/",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "outside",
+   "name": "Outside",
+   "runtime": "node",
+   "port": 9101,
+   "frontend_url": "https://outside.example/base/",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "badurl",
+   "name": "Bad URL",
+   "runtime": "node",
+   "port": 9102,
+   "frontend_url": "no url",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "noport",
+   "name": "No port",
+   "runtime": "node",
+   "component": "web",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "probe",
+   "name": "Probe",
+   "runtime": "node",
+   "port": 9103,
+   "health": {
+    "type": "http",
+    "url": "http://x/"
+   },
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "worker",
+   "name": "Worker",
+   "runtime": "node",
+   "port": 9104,
+   "component": "worker",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "off",
+   "name": "Off",
+   "runtime": "node",
+   "port": 9105,
+   "component": "web",
+   "disabled": true,
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "closed",
+   "name": "Closed",
+   "runtime": "node",
+   "port": 9106,
+   "component": "web"
+  },
+  {
+   "code": "excubitor",
+   "name": "Ex",
+   "runtime": "node",
+   "port": 17332,
+   "component": "web",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "ex-part",
+   "name": "Ex part",
+   "runtime": "node",
+   "port": 9107,
+   "component": "web",
+   "project_code": "EX",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "actio-web",
+   "name": "Actio",
+   "runtime": "node",
+   "port": 9108,
+   "component": "web",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "local",
+   "name": "Local",
+   "runtime": "node",
+   "port": 9109,
+   "component": "web",
+   "viewer": {
+    "enabled": true,
+    "loopback_required": true
+   }
+  },
+  {
+   "code": "glab",
+   "name": "Glab",
+   "runtime": "node",
+   "port": 9110,
+   "component": "web",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "needs-corpus",
+   "name": "Needs",
+   "runtime": "node",
+   "port": 9111,
+   "component": "web",
+   "depends_on": [
+    "corpus"
+   ],
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "env-corpus",
+   "name": "Env",
+   "runtime": "node",
+   "port": 9112,
+   "component": "web",
+   "env": {
+    "CORPUS_URL": "x"
+   },
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "pref-corpus",
+   "name": "Pref",
+   "runtime": "node",
+   "port": 9113,
+   "component": "web",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "app",
+   "name": "App",
+   "runtime": "app",
+   "port": 9114,
+   "component": "web",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "infra",
+   "name": "Infra",
+   "runtime": "node",
+   "port": 9115,
+   "component": "web",
+   "tier": "infra",
+   "viewer": {
+    "enabled": true
+   }
+  },
+  {
+   "code": "odd code",
+   "name": "Odd",
+   "runtime": "node",
+   "port": 9116,
+   "component": "web",
+   "viewer": {
+    "enabled": true
+   }
+  }
+ ],
+ "prefs": {
+  "pref-corpus": true,
+  "shop": false
+ },
+ "entries": [
+  {
+   "code": "shop",
+   "name": "Shop",
+   "href": "/viewer/apps/shop/start?x=1",
+   "excludedReason": null
+  },
+  {
+   "code": "shop-api",
+   "name": "Shop API",
+   "href": "/viewer/apps/shop-api/",
+   "excludedReason": null
+  },
+  {
+   "code": "based",
+   "name": "Based",
+   "href": "/viewer/apps/based/",
+   "excludedReason": null
+  },
+  {
+   "code": "outside",
+   "name": "Outside",
+   "href": "/viewer/apps/outside/",
+   "excludedReason": null
+  },
+  {
+   "code": "probe",
+   "name": "Probe",
+   "href": "/viewer/apps/probe/",
+   "excludedReason": null
+  },
+  {
+   "code": "off",
+   "name": "Off",
+   "href": "/viewer/apps/off/",
+   "excludedReason": "Viewer対象外"
+  },
+  {
+   "code": "closed",
+   "name": "Closed",
+   "href": "/viewer/apps/closed/",
+   "excludedReason": "Viewer対象外"
+  },
+  {
+   "code": "excubitor",
+   "name": "Ex",
+   "href": "/viewer/apps/excubitor/",
+   "excludedReason": "Ex自身はMonitorから操作"
+  },
+  {
+   "code": "ex-part",
+   "name": "Ex part",
+   "href": "/viewer/apps/ex-part/",
+   "excludedReason": "Ex自身はMonitorから操作"
+  },
+  {
+   "code": "actio-web",
+   "name": "Actio",
+   "href": "/viewer/apps/actio-web/",
+   "excludedReason": "ループバック接続が必要"
+  },
+  {
+   "code": "local",
+   "name": "Local",
+   "href": "/viewer/apps/local/",
+   "excludedReason": "ループバック接続が必要"
+  },
+  {
+   "code": "glab",
+   "name": "Glab",
+   "href": "/viewer/apps/glab/",
+   "excludedReason": "Corpus系"
+  },
+  {
+   "code": "needs-corpus",
+   "name": "Needs",
+   "href": "/viewer/apps/needs-corpus/",
+   "excludedReason": "Corpus系"
+  },
+  {
+   "code": "env-corpus",
+   "name": "Env",
+   "href": "/viewer/apps/env-corpus/",
+   "excludedReason": "Corpus系"
+  },
+  {
+   "code": "pref-corpus",
+   "name": "Pref",
+   "href": "/viewer/apps/pref-corpus/",
+   "excludedReason": "Corpus系"
+  }
+ ],
+ "targets": {
+  "shop": {
+   "code": "shop",
+   "prefix": "/viewer/apps/shop",
+   "upstream": "http://127.0.0.1:9000/",
+   "origins": {
+    "http://localhost:9000": "/viewer/apps/shop",
+    "ws://localhost:9000": "/viewer/apps/shop",
+    "http://127.0.0.1:9000": "/viewer/apps/shop",
+    "ws://127.0.0.1:9000": "/viewer/apps/shop",
+    "http://[::1]:9000": "/viewer/apps/shop",
+    "ws://[::1]:9000": "/viewer/apps/shop",
+    "http://localhost:9002": "/viewer/apps/shop-api",
+    "ws://localhost:9002": "/viewer/apps/shop-api",
+    "http://127.0.0.1:9002": "/viewer/apps/shop-api",
+    "ws://127.0.0.1:9002": "/viewer/apps/shop-api",
+    "http://[::1]:9002": "/viewer/apps/shop-api",
+    "ws://[::1]:9002": "/viewer/apps/shop-api"
+   }
+  },
+  "shop-api": {
+   "code": "shop-api",
+   "prefix": "/viewer/apps/shop-api",
+   "upstream": "http://127.0.0.1:9002/",
+   "origins": {
+    "http://localhost:9000": "/viewer/apps/shop",
+    "ws://localhost:9000": "/viewer/apps/shop",
+    "http://127.0.0.1:9000": "/viewer/apps/shop",
+    "ws://127.0.0.1:9000": "/viewer/apps/shop",
+    "http://[::1]:9000": "/viewer/apps/shop",
+    "ws://[::1]:9000": "/viewer/apps/shop",
+    "http://localhost:9002": "/viewer/apps/shop-api",
+    "ws://localhost:9002": "/viewer/apps/shop-api",
+    "http://127.0.0.1:9002": "/viewer/apps/shop-api",
+    "ws://127.0.0.1:9002": "/viewer/apps/shop-api",
+    "http://[::1]:9002": "/viewer/apps/shop-api",
+    "ws://[::1]:9002": "/viewer/apps/shop-api"
+   }
+  },
+  "based": {
+   "code": "based",
+   "prefix": "/viewer/apps/based",
+   "upstream": "http://127.0.0.1:9100/base/",
+   "origins": {
+    "http://localhost:9100": "/viewer/apps/based",
+    "ws://localhost:9100": "/viewer/apps/based",
+    "http://127.0.0.1:9100": "/viewer/apps/based",
+    "ws://127.0.0.1:9100": "/viewer/apps/based",
+    "http://[::1]:9100": "/viewer/apps/based",
+    "ws://[::1]:9100": "/viewer/apps/based"
+   }
+  },
+  "outside": {
+   "code": "outside",
+   "prefix": "/viewer/apps/outside",
+   "upstream": "http://127.0.0.1:9101/",
+   "origins": {
+    "http://localhost:9101": "/viewer/apps/outside",
+    "ws://localhost:9101": "/viewer/apps/outside",
+    "http://127.0.0.1:9101": "/viewer/apps/outside",
+    "ws://127.0.0.1:9101": "/viewer/apps/outside",
+    "http://[::1]:9101": "/viewer/apps/outside",
+    "ws://[::1]:9101": "/viewer/apps/outside"
+   }
+  },
+  "badurl": null,
+  "noport": null,
+  "probe": {
+   "code": "probe",
+   "prefix": "/viewer/apps/probe",
+   "upstream": "http://127.0.0.1:9103/",
+   "origins": {
+    "http://localhost:9103": "/viewer/apps/probe",
+    "ws://localhost:9103": "/viewer/apps/probe",
+    "http://127.0.0.1:9103": "/viewer/apps/probe",
+    "ws://127.0.0.1:9103": "/viewer/apps/probe",
+    "http://[::1]:9103": "/viewer/apps/probe",
+    "ws://[::1]:9103": "/viewer/apps/probe"
+   }
+  },
+  "worker": null,
+  "off": null,
+  "closed": null,
+  "excubitor": null,
+  "ex-part": null,
+  "actio-web": null,
+  "local": null,
+  "glab": null,
+  "needs-corpus": null,
+  "env-corpus": null,
+  "pref-corpus": null,
+  "app": null,
+  "infra": null,
+  "odd code": null
+ },
+ "references": [
+  [
+   "/a",
+   "/viewer/apps/shop/a"
+  ],
+  [
+   "/viewer/x",
+   "/viewer/x"
+  ],
+  [
+   "#top",
+   "#top"
+  ],
+  [
+   "rel/x",
+   "rel/x"
+  ],
+  [
+   "//localhost:9001/a",
+   "//localhost:9001/a"
+  ],
+  [
+   "//LOCALHOST:9000/a?b#c",
+   "/viewer/apps/shop/a?b#c"
+  ],
+  [
+   "http://localhost:9000",
+   "/viewer/apps/shop/"
+  ],
+  [
+   "HTTP://127.0.0.1:9000/x",
+   "/viewer/apps/shop/x"
+  ],
+  [
+   "ws://[::1]:9002/socket?q",
+   "/viewer/apps/shop-api/socket?q"
+  ],
+  [
+   "https://localhost:9000/x",
+   "https://localhost:9000/x"
+  ],
+  [
+   "http://localhost:9003/x",
+   "http://localhost:9003/x"
+  ],
+  [
+   "http://other.example/x",
+   "http://other.example/x"
+  ],
+  [
+   "http://",
+   "http://"
+  ],
+  [
+   "mailto:a@b",
+   "mailto:a@b"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "/",
+   "/viewer/apps/shop/"
+  ]
+ ],
+ "requests": [
+  [
+   "shop",
+   "/viewer/apps/shop/",
+   "/"
+  ],
+  [
+   "shop",
+   "/viewer/apps/shop/a/../b?x=1&y=%20#z",
+   "/b?x=1&y=%20"
+  ],
+  [
+   "shop",
+   "/viewer/apps/shop/%2e%2e/%2e%2e/etc",
+   null
+  ],
+  [
+   "shop",
+   "/viewer/apps/shop/a%2fb",
+   null
+  ],
+  [
+   "shop",
+   "/viewer/apps/shop/a%5Cb",
+   null
+  ],
+  [
+   "shop",
+   "/viewer/apps/shop/a\\b",
+   "/a/b"
+  ],
+  [
+   "shop",
+   "/viewer/apps/shop//evil.example/x",
+   "//evil.example/x"
+  ],
+  [
+   "shop",
+   "/viewer/apps/shopping/",
+   null
+  ],
+  [
+   "shop",
+   "/viewer/apps/shop",
+   null
+  ],
+  [
+   "shop",
+   "/viewer/apps/shop/日本 語?q=日",
+   "/%E6%97%A5%E6%9C%AC%20%E8%AA%9E?q=%E6%97%A5"
+  ],
+  [
+   "based",
+   "/viewer/apps/based/",
+   "/base/"
+  ],
+  [
+   "based",
+   "/viewer/apps/based/base",
+   "/base"
+  ],
+  [
+   "based",
+   "/viewer/apps/based/base/a.js",
+   "/base/a.js"
+  ],
+  [
+   "based",
+   "/viewer/apps/based/based/a.js",
+   "/base/based/a.js"
+  ]
+ ],
+ "styles": [
+  [
+   "a{background:url(/x.png)}",
+   "a{background:url(/viewer/apps/shop/x.png)}"
+  ],
+  [
+   "a{background:URL( \"/x.png\" ) no-repeat, url('http://localhost:9000/y')}",
+   "a{background:url(\"/viewer/apps/shop/x.png\") no-repeat, url('/viewer/apps/shop/y')}"
+  ],
+  [
+   "url(data:image/png;base64,AA==)",
+   "url(data:image/png;base64,AA==)"
+  ],
+  [
+   "url(\"/a b\")",
+   "url(\"/a b\")"
+  ],
+  [
+   "url(/a",
+   "url(/a"
+  ],
+  [
+   "url(\"/a')",
+   "url(\"/a')"
+  ],
+  [
+   "url()",
+   "url()"
+  ],
+  [
+   "url( /a )url(/b)",
+   "url(/viewer/apps/shop/a)url(/viewer/apps/shop/b)"
+  ],
+  [
+   "url(rel.png)",
+   "url(rel.png)"
+  ]
+ ],
+ "modules": [
+  [
+   "import \"/a.js\"; import b from '/b.js'; import * as c from \"/c.js\"; import { from, x as y } from \"/d.js\";",
+   "import \"/viewer/apps/shop/a.js\"; import b from '/viewer/apps/shop/b.js'; import * as c from \"/viewer/apps/shop/c.js\"; import { from, x as y } from \"/d.js\";"
+  ],
+  [
+   "import(\"/lazy.js\").then((m) => m); foo.import(\"/no.js\"); const s = \"import \\\"/no.js\\\"\";",
+   "import(\"/viewer/apps/shop/lazy.js\").then((m) => m); foo.import(\"/no.js\"); const s = \"import \\\"/no.js\\\"\";"
+  ],
+  [
+   "export { a } from \"/a.js\"; export * from '//cdn.example/x.js'; export const from = \"/not.js\"; export default 1;",
+   "export { a } from \"/viewer/apps/shop/a.js\"; export * from '//cdn.example/x.js'; export const from = \"/not.js\"; export default 1;"
+  ],
+  [
+   "// import \"/no.js\"\n/* import \"/no.js\" */ import /* c */ \"/yes.js\"; `import \"/no.js\"`; import meta from \"rel.js\"; import.meta.env",
+   "// import \"/no.js\"\n/* import \"/no.js\" */ import /* c */ \"/viewer/apps/shop/yes.js\"; `import \"/no.js\"`; import meta from \"rel.js\"; import.meta.env"
+  ],
+  [
+   "import x from \"http://localhost:9000/x.js\"; importer(\"/a\"); $import(\"/a\"); import   (  \"/sp.js\"  )",
+   "import x from \"http://localhost:9000/x.js\"; importer(\"/a\"); $import(\"/a\"); import   (  \"/viewer/apps/shop/sp.js\"  )"
+  ],
+  [
+   "export function f() { return \"/x\" }; import \"/unterminated",
+   "export function f() { return \"/x\" }; import \"/unterminated"
+  ]
+ ],
+ "html": [
+  {
+   "page": "<!doctype html><html><head><title>t</title><link rel=\"stylesheet\" href=\"/a.css\"></head><body style=\"background:url(/b.png)\"><img src='/i.png' data-src=\"/d.png\"><a href=\"http://localhost:9001/x\">x</a><form action = \"/go\"></form></body></html>",
+   "policy": {},
+   "text": "<!doctype html><html><head><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><title>t</title><link rel=\"stylesheet\" href=\"/viewer/apps/shop/a.css\"></head><body style=\"background:url(/viewer/apps/shop/b.png)\"><img src='/viewer/apps/shop/i.png' data-src=\"/viewer/apps/shop/d.png\"><a href=\"http://localhost:9001/x\">x</a><form action=\"/viewer/apps/shop/go\"></form></body></html>",
+   "headers": {}
+  },
+  {
+   "page": "<!doctype html><html><head><title>t</title><link rel=\"stylesheet\" href=\"/a.css\"></head><body style=\"background:url(/b.png)\"><img src='/i.png' data-src=\"/d.png\"><a href=\"http://localhost:9001/x\">x</a><form action = \"/go\"></form></body></html>",
+   "policy": {
+    "content-security-policy": "default-src 'self'"
+   },
+   "text": "<!doctype html><html><head><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><title>t</title><link rel=\"stylesheet\" href=\"/viewer/apps/shop/a.css\"></head><body style=\"background:url(/viewer/apps/shop/b.png)\"><img src='/viewer/apps/shop/i.png' data-src=\"/viewer/apps/shop/d.png\"><a href=\"http://localhost:9001/x\">x</a><form action=\"/viewer/apps/shop/go\"></form></body></html>",
+   "headers": {
+    "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<!doctype html><html><head><title>t</title><link rel=\"stylesheet\" href=\"/a.css\"></head><body style=\"background:url(/b.png)\"><img src='/i.png' data-src=\"/d.png\"><a href=\"http://localhost:9001/x\">x</a><form action = \"/go\"></form></body></html>",
+   "policy": {
+    "content-security-policy": "script-src 'none' ; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem 'none' https:;;"
+   },
+   "text": "<!doctype html><html><head><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><title>t</title><link rel=\"stylesheet\" href=\"/viewer/apps/shop/a.css\"></head><body style=\"background:url(/viewer/apps/shop/b.png)\"><img src='/viewer/apps/shop/i.png' data-src=\"/viewer/apps/shop/d.png\"><a href=\"http://localhost:9001/x\">x</a><form action=\"/viewer/apps/shop/go\"></form></body></html>",
+   "headers": {
+    "content-security-policy": "script-src 'nonce-NONCE'; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem https: 'nonce-NONCE'; script-src 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<!doctype html><html><head><title>t</title><link rel=\"stylesheet\" href=\"/a.css\"></head><body style=\"background:url(/b.png)\"><img src='/i.png' data-src=\"/d.png\"><a href=\"http://localhost:9001/x\">x</a><form action = \"/go\"></form></body></html>",
+   "policy": {
+    "content-security-policy": "img-src *"
+   },
+   "text": "<!doctype html><html><head><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><title>t</title><link rel=\"stylesheet\" href=\"/viewer/apps/shop/a.css\"></head><body style=\"background:url(/viewer/apps/shop/b.png)\"><img src='/viewer/apps/shop/i.png' data-src=\"/viewer/apps/shop/d.png\"><a href=\"http://localhost:9001/x\">x</a><form action=\"/viewer/apps/shop/go\"></form></body></html>",
+   "headers": {
+    "content-security-policy": "img-src *"
+   }
+  },
+  {
+   "page": "<p>no head</p><script src=\"/x.js\"></script><script>var a = \"<img src='/keep'>\";</script><script type=\"module\">import \"/m.js\"; const t = \"<b href='/k'>\";</script><script type=\"application/json\">{\"src\":\"/keep\"}</script>",
+   "policy": {},
+   "text": "<script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><p>no head</p><script src=\"/viewer/apps/shop/x.js\"></script><script>var a = \"<img src='/keep'>\";</script><script type=\"module\">import \"/viewer/apps/shop/m.js\"; const t = \"<b href='/k'>\";</script><script type=\"application/json\">{\"src\":\"/keep\"}</script>",
+   "headers": {}
+  },
+  {
+   "page": "<p>no head</p><script src=\"/x.js\"></script><script>var a = \"<img src='/keep'>\";</script><script type=\"module\">import \"/m.js\"; const t = \"<b href='/k'>\";</script><script type=\"application/json\">{\"src\":\"/keep\"}</script>",
+   "policy": {
+    "content-security-policy": "default-src 'self'"
+   },
+   "text": "<script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><p>no head</p><script src=\"/viewer/apps/shop/x.js\"></script><script>var a = \"<img src='/keep'>\";</script><script type=\"module\">import \"/viewer/apps/shop/m.js\"; const t = \"<b href='/k'>\";</script><script type=\"application/json\">{\"src\":\"/keep\"}</script>",
+   "headers": {
+    "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<p>no head</p><script src=\"/x.js\"></script><script>var a = \"<img src='/keep'>\";</script><script type=\"module\">import \"/m.js\"; const t = \"<b href='/k'>\";</script><script type=\"application/json\">{\"src\":\"/keep\"}</script>",
+   "policy": {
+    "content-security-policy": "script-src 'none' ; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem 'none' https:;;"
+   },
+   "text": "<script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><p>no head</p><script src=\"/viewer/apps/shop/x.js\"></script><script>var a = \"<img src='/keep'>\";</script><script type=\"module\">import \"/viewer/apps/shop/m.js\"; const t = \"<b href='/k'>\";</script><script type=\"application/json\">{\"src\":\"/keep\"}</script>",
+   "headers": {
+    "content-security-policy": "script-src 'nonce-NONCE'; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem https: 'nonce-NONCE'; script-src 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<p>no head</p><script src=\"/x.js\"></script><script>var a = \"<img src='/keep'>\";</script><script type=\"module\">import \"/m.js\"; const t = \"<b href='/k'>\";</script><script type=\"application/json\">{\"src\":\"/keep\"}</script>",
+   "policy": {
+    "content-security-policy": "img-src *"
+   },
+   "text": "<script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><p>no head</p><script src=\"/viewer/apps/shop/x.js\"></script><script>var a = \"<img src='/keep'>\";</script><script type=\"module\">import \"/viewer/apps/shop/m.js\"; const t = \"<b href='/k'>\";</script><script type=\"application/json\">{\"src\":\"/keep\"}</script>",
+   "headers": {
+    "content-security-policy": "img-src *"
+   }
+  },
+  {
+   "page": "<head lang=\"ja\"><meta name=\"referrer\" content=\"no-referrer\"><META HTTP-EQUIV=\"Content-Security-Policy\" CONTENT=\"default-src 'none'; img-src *\"><style>a{b:url(/s.png)}</style></head><!-- <img src=\"/comment\"> --><video poster=\"/p.jpg\" src=\"rel.mp4\">",
+   "policy": {},
+   "text": "<head lang=\"ja\"><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><meta name=\"referrer\" content=\"same-origin\"><META HTTP-EQUIV=\"Content-Security-Policy\" CONTENT=\"default-src 'none'; img-src *; script-src 'nonce-NONCE'\"><style>a{b:url(/viewer/apps/shop/s.png)}</style></head><!-- <img src=\"/viewer/apps/shop/comment\"> --><video poster=\"/viewer/apps/shop/p.jpg\" src=\"rel.mp4\">",
+   "headers": {}
+  },
+  {
+   "page": "<head lang=\"ja\"><meta name=\"referrer\" content=\"no-referrer\"><META HTTP-EQUIV=\"Content-Security-Policy\" CONTENT=\"default-src 'none'; img-src *\"><style>a{b:url(/s.png)}</style></head><!-- <img src=\"/comment\"> --><video poster=\"/p.jpg\" src=\"rel.mp4\">",
+   "policy": {
+    "content-security-policy": "default-src 'self'"
+   },
+   "text": "<head lang=\"ja\"><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><meta name=\"referrer\" content=\"same-origin\"><META HTTP-EQUIV=\"Content-Security-Policy\" CONTENT=\"default-src 'none'; img-src *; script-src 'nonce-NONCE'\"><style>a{b:url(/viewer/apps/shop/s.png)}</style></head><!-- <img src=\"/viewer/apps/shop/comment\"> --><video poster=\"/viewer/apps/shop/p.jpg\" src=\"rel.mp4\">",
+   "headers": {
+    "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<head lang=\"ja\"><meta name=\"referrer\" content=\"no-referrer\"><META HTTP-EQUIV=\"Content-Security-Policy\" CONTENT=\"default-src 'none'; img-src *\"><style>a{b:url(/s.png)}</style></head><!-- <img src=\"/comment\"> --><video poster=\"/p.jpg\" src=\"rel.mp4\">",
+   "policy": {
+    "content-security-policy": "script-src 'none' ; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem 'none' https:;;"
+   },
+   "text": "<head lang=\"ja\"><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><meta name=\"referrer\" content=\"same-origin\"><META HTTP-EQUIV=\"Content-Security-Policy\" CONTENT=\"default-src 'none'; img-src *; script-src 'nonce-NONCE'\"><style>a{b:url(/viewer/apps/shop/s.png)}</style></head><!-- <img src=\"/viewer/apps/shop/comment\"> --><video poster=\"/viewer/apps/shop/p.jpg\" src=\"rel.mp4\">",
+   "headers": {
+    "content-security-policy": "script-src 'nonce-NONCE'; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem https: 'nonce-NONCE'; script-src 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<head lang=\"ja\"><meta name=\"referrer\" content=\"no-referrer\"><META HTTP-EQUIV=\"Content-Security-Policy\" CONTENT=\"default-src 'none'; img-src *\"><style>a{b:url(/s.png)}</style></head><!-- <img src=\"/comment\"> --><video poster=\"/p.jpg\" src=\"rel.mp4\">",
+   "policy": {
+    "content-security-policy": "img-src *"
+   },
+   "text": "<head lang=\"ja\"><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><meta name=\"referrer\" content=\"same-origin\"><META HTTP-EQUIV=\"Content-Security-Policy\" CONTENT=\"default-src 'none'; img-src *; script-src 'nonce-NONCE'\"><style>a{b:url(/viewer/apps/shop/s.png)}</style></head><!-- <img src=\"/viewer/apps/shop/comment\"> --><video poster=\"/viewer/apps/shop/p.jpg\" src=\"rel.mp4\">",
+   "headers": {
+    "content-security-policy": "img-src *"
+   }
+  },
+  {
+   "page": "<header><a href=\"/a\">h</a></header><img src=\"/two\nlines\"><img src=/bare><STYLE media=\"x\">b{c:url(\"/t\")}</STYLE ><script>unclosed \"/x\"",
+   "policy": {},
+   "text": "<script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><header><a href=\"/viewer/apps/shop/a\">h</a></header><img src=\"/two\nlines\"><img src=/bare><STYLE media=\"x\">b{c:url(\"/viewer/apps/shop/t\")}</STYLE ><script>unclosed \"/x\"",
+   "headers": {}
+  },
+  {
+   "page": "<header><a href=\"/a\">h</a></header><img src=\"/two\nlines\"><img src=/bare><STYLE media=\"x\">b{c:url(\"/t\")}</STYLE ><script>unclosed \"/x\"",
+   "policy": {
+    "content-security-policy": "default-src 'self'"
+   },
+   "text": "<script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><header><a href=\"/viewer/apps/shop/a\">h</a></header><img src=\"/two\nlines\"><img src=/bare><STYLE media=\"x\">b{c:url(\"/viewer/apps/shop/t\")}</STYLE ><script>unclosed \"/x\"",
+   "headers": {
+    "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<header><a href=\"/a\">h</a></header><img src=\"/two\nlines\"><img src=/bare><STYLE media=\"x\">b{c:url(\"/t\")}</STYLE ><script>unclosed \"/x\"",
+   "policy": {
+    "content-security-policy": "script-src 'none' ; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem 'none' https:;;"
+   },
+   "text": "<script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><header><a href=\"/viewer/apps/shop/a\">h</a></header><img src=\"/two\nlines\"><img src=/bare><STYLE media=\"x\">b{c:url(\"/viewer/apps/shop/t\")}</STYLE ><script>unclosed \"/x\"",
+   "headers": {
+    "content-security-policy": "script-src 'nonce-NONCE'; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem https: 'nonce-NONCE'; script-src 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<header><a href=\"/a\">h</a></header><img src=\"/two\nlines\"><img src=/bare><STYLE media=\"x\">b{c:url(\"/t\")}</STYLE ><script>unclosed \"/x\"",
+   "policy": {
+    "content-security-policy": "img-src *"
+   },
+   "text": "<script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><header><a href=\"/viewer/apps/shop/a\">h</a></header><img src=\"/two\nlines\"><img src=/bare><STYLE media=\"x\">b{c:url(\"/viewer/apps/shop/t\")}</STYLE ><script>unclosed \"/x\"",
+   "headers": {
+    "content-security-policy": "img-src *"
+   }
+  },
+  {
+   "page": "<head><script>x</script ><script type='module' src=\"/a\">import \"/b\"</script></head><a><>< b=\"/c\"><svg><use xlink:href=\"/s.svg#i\"/></svg>",
+   "policy": {},
+   "text": "<head><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><script>x</script ><script type='module' src=\"/viewer/apps/shop/a\">import \"/viewer/apps/shop/b\"</script></head><a><>< b=\"/c\"><svg><use xlink:href=\"/viewer/apps/shop/s.svg#i\"/></svg>",
+   "headers": {}
+  },
+  {
+   "page": "<head><script>x</script ><script type='module' src=\"/a\">import \"/b\"</script></head><a><>< b=\"/c\"><svg><use xlink:href=\"/s.svg#i\"/></svg>",
+   "policy": {
+    "content-security-policy": "default-src 'self'"
+   },
+   "text": "<head><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><script>x</script ><script type='module' src=\"/viewer/apps/shop/a\">import \"/viewer/apps/shop/b\"</script></head><a><>< b=\"/c\"><svg><use xlink:href=\"/viewer/apps/shop/s.svg#i\"/></svg>",
+   "headers": {
+    "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<head><script>x</script ><script type='module' src=\"/a\">import \"/b\"</script></head><a><>< b=\"/c\"><svg><use xlink:href=\"/s.svg#i\"/></svg>",
+   "policy": {
+    "content-security-policy": "script-src 'none' ; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem 'none' https:;;"
+   },
+   "text": "<head><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><script>x</script ><script type='module' src=\"/viewer/apps/shop/a\">import \"/viewer/apps/shop/b\"</script></head><a><>< b=\"/c\"><svg><use xlink:href=\"/viewer/apps/shop/s.svg#i\"/></svg>",
+   "headers": {
+    "content-security-policy": "script-src 'nonce-NONCE'; object-src 'none'",
+    "content-security-policy-report-only": "default-src 'none'; script-src-elem https: 'nonce-NONCE'; script-src 'nonce-NONCE'"
+   }
+  },
+  {
+   "page": "<head><script>x</script ><script type='module' src=\"/a\">import \"/b\"</script></head><a><>< b=\"/c\"><svg><use xlink:href=\"/s.svg#i\"/></svg>",
+   "policy": {
+    "content-security-policy": "img-src *"
+   },
+   "text": "<head><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/storage.js\"></script><script nonce=\"NONCE\" data-excubitor-viewer data-prefix=\"/viewer/apps/shop\" data-origins=\"{&quot;http://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://localhost:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://127.0.0.1:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;ws://[::1]:9000&quot;:&quot;/viewer/apps/shop&quot;,&quot;http://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://localhost:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://127.0.0.1:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;http://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;,&quot;ws://[::1]:9002&quot;:&quot;/viewer/apps/shop-api&quot;}\" src=\"/viewer/runtime.js\"></script><script>x</script ><script type='module' src=\"/viewer/apps/shop/a\">import \"/viewer/apps/shop/b\"</script></head><a><>< b=\"/c\"><svg><use xlink:href=\"/viewer/apps/shop/s.svg#i\"/></svg>",
+   "headers": {
+    "content-security-policy": "img-src *"
+   }
+  }
+ ],
+ "incoming": [
+  {
+   "fields": [
+    [
+     "host",
+     "view.example"
+    ],
+    [
+     "accept",
+     "text/html"
+    ],
+    [
+     "origin",
+     "https://view.example"
+    ],
+    [
+     "connection",
+     "keep-alive, X-Drop"
+    ],
+    [
+     "x-drop",
+     "1"
+    ],
+    [
+     "authorization",
+     "Bearer x"
+    ],
+    [
+     "cf-ray",
+     "1"
+    ],
+    [
+     "x-forwarded-for",
+     "1.2.3.4"
+    ],
+    [
+     "x-real-ip",
+     "1"
+    ],
+    [
+     "x-excubitor-actor",
+     "a"
+    ],
+    [
+     "forwarded",
+     "for=1"
+    ],
+    [
+     "te",
+     "trailers"
+    ],
+    [
+     "accept-encoding",
+     "gzip, br"
+    ],
+    [
+     "cookie",
+     "exv_shop.c2lk=a=b; exv_based.c2lk=other; plain=1; exv_shop.***=x; exv_shop.YmFkIG5hbWU=x; exv_shop.dHdv=2;exv_shop.nothing"
+    ]
+   ],
+   "cookies": true,
+   "sent": [
+    "accept-encoding: identity",
+    "accept: text/html",
+    "cookie: sid=a=b; two=2",
+    "origin: https://view.example",
+    "x-forwarded-prefix: /viewer/apps/shop"
+   ]
+  },
+  {
+   "fields": [
+    [
+     "host",
+     "view.example"
+    ],
+    [
+     "accept",
+     "text/html"
+    ],
+    [
+     "origin",
+     "https://view.example"
+    ],
+    [
+     "connection",
+     "keep-alive, X-Drop"
+    ],
+    [
+     "x-drop",
+     "1"
+    ],
+    [
+     "authorization",
+     "Bearer x"
+    ],
+    [
+     "cf-ray",
+     "1"
+    ],
+    [
+     "x-forwarded-for",
+     "1.2.3.4"
+    ],
+    [
+     "x-real-ip",
+     "1"
+    ],
+    [
+     "x-excubitor-actor",
+     "a"
+    ],
+    [
+     "forwarded",
+     "for=1"
+    ],
+    [
+     "te",
+     "trailers"
+    ],
+    [
+     "accept-encoding",
+     "gzip, br"
+    ],
+    [
+     "cookie",
+     "exv_shop.c2lk=a=b; exv_based.c2lk=other; plain=1; exv_shop.***=x; exv_shop.YmFkIG5hbWU=x; exv_shop.dHdv=2;exv_shop.nothing"
+    ]
+   ],
+   "cookies": false,
+   "sent": [
+    "accept-encoding: identity",
+    "accept: text/html",
+    "origin: https://view.example",
+    "x-forwarded-prefix: /viewer/apps/shop"
+   ]
+  },
+  {
+   "fields": [
+    [
+     "host",
+     "view.example"
+    ],
+    [
+     "cookie",
+     "plain=1"
+    ],
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "content-length",
+     "3"
+    ]
+   ],
+   "cookies": true,
+   "sent": [
+    "accept-encoding: identity",
+    "content-length: 3",
+    "content-type: application/json",
+    "x-forwarded-prefix: /viewer/apps/shop"
+   ]
+  },
+  {
+   "fields": [
+    [
+     "host",
+     "view.example"
+    ],
+    [
+     "cookie",
+     "plain=1"
+    ],
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "content-length",
+     "3"
+    ]
+   ],
+   "cookies": false,
+   "sent": [
+    "accept-encoding: identity",
+    "content-length: 3",
+    "content-type: application/json",
+    "x-forwarded-prefix: /viewer/apps/shop"
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "fields": [
+    [
+     "content-type",
+     "text/html"
+    ],
+    [
+     "location",
+     "/login?x=1"
+    ],
+    [
+     "set-cookie",
+     "sid=a=b; Path=/; HttpOnly; Domain=x.example; SameSite=Lax"
+    ],
+    [
+     "set-cookie",
+     "two=2;path=/api;Secure"
+    ],
+    [
+     "set-cookie",
+     "three=3; Path=rel"
+    ],
+    [
+     "set-cookie",
+     "=none"
+    ],
+    [
+     "set-cookie",
+     "bare"
+    ],
+    [
+     "set-cookie",
+     "four=; Max-Age=0"
+    ],
+    [
+     "clear-site-data",
+     "\"*\""
+    ],
+    [
+     "alt-svc",
+     "h3"
+    ],
+    [
+     "service-worker-allowed",
+     "/"
+    ],
+    [
+     "cache-control",
+     "public"
+    ],
+    [
+     "referrer-policy",
+     "no-referrer"
+    ],
+    [
+     "connection",
+     "x-gone"
+    ],
+    [
+     "x-gone",
+     "1"
+    ],
+    [
+     "x-stays",
+     "1"
+    ],
+    [
+     "keep-alive",
+     "timeout=5"
+    ]
+   ],
+   "given": [
+    "cache-control: no-store",
+    "content-type: text/html",
+    "location: /viewer/apps/shop/login?x=1",
+    "referrer-policy: same-origin",
+    "set-cookie: exv_shop.Zm91cg=; Path=/viewer/apps/shop/; Max-Age=0",
+    "set-cookie: exv_shop.c2lk=a=b; Path=/viewer/apps/shop/; HttpOnly; SameSite=Lax",
+    "set-cookie: exv_shop.dGhyZWU=3; Path=/viewer/apps/shop/;",
+    "set-cookie: exv_shop.dHdv=2; Path=/viewer/apps/shop/api;Secure",
+    "x-stays: 1"
+   ]
+  },
+  {
+   "fields": [
+    [
+     "location",
+     "http://127.0.0.1:9000/x"
+    ],
+    [
+     "content-type",
+     "image/png"
+    ]
+   ],
+   "given": [
+    "cache-control: no-store",
+    "content-type: image/png",
+    "location: /viewer/apps/shop/x",
+    "referrer-policy: same-origin"
+   ]
+  },
+  {
+   "fields": [
+    [
+     "location",
+     "https://login.example/"
+    ]
+   ],
+   "given": [
+    "cache-control: no-store",
+    "location: https://login.example/",
+    "referrer-policy: same-origin"
+   ]
+  }
+ ],
+ "crossing": [
+  {
+   "fields": {},
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "none"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "cross-site"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "referer": "https://view.example/viewer/apps/shop"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "referer": "https://view.example/viewer/apps/shop/a"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "referer": "https://view.example/viewer/apps/shop-api/"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "referer": "https://view.example/viewer/apps/shopping/"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "referer": "https://view.example/viewer/apps/based/"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "referer": "https://view.example/viewer/"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "referer": "https://view.example/viewer/apps/excubitor/x"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "referer": "no url"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate",
+    "referer": "https://view.example/viewer/apps/shop"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate",
+    "referer": "https://view.example/viewer/apps/shop/a"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate",
+    "referer": "https://view.example/viewer/apps/shop-api/"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate",
+    "referer": "https://view.example/viewer/apps/shopping/"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate",
+    "referer": "https://view.example/viewer/apps/based/"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate",
+    "referer": "https://view.example/viewer/"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate",
+    "referer": "https://view.example/viewer/apps/excubitor/x"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate",
+    "referer": "no url"
+   },
+   "cross": true
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "websocket"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "websocket",
+    "referer": "https://view.example/viewer/apps/shop"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "websocket",
+    "referer": "https://view.example/viewer/apps/shop/a"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "websocket",
+    "referer": "https://view.example/viewer/apps/shop-api/"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "websocket",
+    "referer": "https://view.example/viewer/apps/shopping/"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "websocket",
+    "referer": "https://view.example/viewer/apps/based/"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "websocket",
+    "referer": "https://view.example/viewer/"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "websocket",
+    "referer": "https://view.example/viewer/apps/excubitor/x"
+   },
+   "cross": false
+  },
+  {
+   "fields": {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "websocket",
+    "referer": "no url"
+   },
+   "cross": false
+  }
+ ],
+ "manifests": [
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ],
+    "monitor": {
+     "projects": [
+      {
+       "project_code": "P",
+       "project_name": "P",
+       "components": [
+        {
+         "code": "example",
+         "name": "E",
+         "component": null,
+         "runtime": "node",
+         "state": "running",
+         "port": 9000,
+         "git": {
+          "branch": "main",
+          "hash": null,
+          "dirty": false
+         },
+         "package_version": null,
+         "monitor_only": false,
+         "host": null,
+         "last_seen_at": 1,
+         "docker_id": null,
+         "health_ok": true,
+         "health_checked_at": null,
+         "env": {
+          "SECRET": "dropped"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "read": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ],
+    "monitor": {
+     "projects": [
+      {
+       "project_code": "P",
+       "project_name": "P",
+       "components": [
+        {
+         "code": "example",
+         "name": "E",
+         "component": null,
+         "runtime": "node",
+         "state": "running",
+         "port": 9000,
+         "git": {
+          "branch": "main",
+          "hash": null,
+          "dirty": false
+         },
+         "package_version": null,
+         "monitor_only": false,
+         "host": null,
+         "last_seen_at": 1,
+         "docker_id": null,
+         "health_ok": true,
+         "health_checked_at": null
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     },
+     {
+      "code": "excubitor",
+      "name": "Ex",
+      "href": "/viewer/apps/excubitor/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ],
+    "monitor": {
+     "projects": [
+      {
+       "project_code": "P",
+       "project_name": "P",
+       "components": [
+        {
+         "code": "example",
+         "name": "E",
+         "component": null,
+         "runtime": "node",
+         "state": "running",
+         "port": 9000,
+         "git": {
+          "branch": "main",
+          "hash": null,
+          "dirty": false
+         },
+         "package_version": null,
+         "monitor_only": false,
+         "host": null,
+         "last_seen_at": 1,
+         "docker_id": null,
+         "health_ok": true,
+         "health_checked_at": null,
+         "env": {
+          "SECRET": "dropped"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "read": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     },
+     {
+      "code": "excubitor",
+      "name": "Ex",
+      "href": "/viewer/apps/excubitor/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ],
+    "monitor": {
+     "projects": [
+      {
+       "project_code": "P",
+       "project_name": "P",
+       "components": [
+        {
+         "code": "example",
+         "name": "E",
+         "component": null,
+         "runtime": "node",
+         "state": "running",
+         "port": 9000,
+         "git": {
+          "branch": "main",
+          "hash": null,
+          "dirty": false
+         },
+         "package_version": null,
+         "monitor_only": false,
+         "host": null,
+         "last_seen_at": 1,
+         "docker_id": null,
+         "health_ok": true,
+         "health_checked_at": null
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     },
+     {
+      "code": "excubitor",
+      "name": "Ex",
+      "href": "/viewer/apps/excubitor/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 1000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ],
+    "env": {}
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 2,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     },
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": []
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/../../assets/x",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/a b",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": "x"
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://example.com:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "https://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://a@127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/?x",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/base/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/base/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "x",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/api",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "https://localhost:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000/": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://example.com:9000": "/viewer/apps/example"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/other"
+      }
+     }
+    ]
+   },
+   "read": null
+  },
+  {
+   "document": {
+    "version": 1,
+    "expiresAt": 2000,
+    "entries": [
+     {
+      "code": "example",
+      "name": "E",
+      "href": "/viewer/apps/example/",
+      "excludedReason": null
+     }
+    ],
+    "targets": [
+     {
+      "code": "example",
+      "prefix": "/viewer/apps/example",
+      "upstream": "http://127.0.0.1:9000/",
+      "origins": {
+       "http://localhost:9000": "/viewer/apps/example",
+       "ws://[::1]:9000": "/viewer/apps/example"
+      }
+     }
+    ],
+    "monitor": {
+     "projects": [
+      {
+       "project_code": "P",
+       "project_name": "P",
+       "components": [
+        {
+         "code": "example",
+         "name": "E",
+         "component": null,
+         "runtime": "node",
+         "state": null,
+         "port": 9000,
+         "git": {
+          "branch": "main",
+          "hash": null,
+          "dirty": false
+         },
+         "package_version": null,
+         "monitor_only": false,
+         "host": null,
+         "last_seen_at": 1,
+         "docker_id": null,
+         "health_ok": true,
+         "health_checked_at": null,
+         "env": {
+          "SECRET": "dropped"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "read": null
+  },
+  {
+   "document": null,
+   "read": null
+  },
+  {
+   "document": "x",
+   "read": null
+  }
+ ]
+}
