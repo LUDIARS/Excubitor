@@ -77,7 +77,7 @@ struct Site {
             return result;
         };
         deps.run_script = [this](const std::string& script, const std::vector<std::string>& args, const std::string&, const std::vector<std::pair<std::string, std::string>>&) {
-            ran.push_back(script.substr(script.rfind('/') + 1));
+            ran.push_back(script.substr(script.find_last_of("/\\") + 1));
             if (!args.empty() && args.at(0) == "--output") lapilli::fs::write_file(lapilli::fs::from_utf8(args.at(1)), "the data", false);
             return hook;
         };
