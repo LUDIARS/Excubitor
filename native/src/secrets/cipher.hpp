@@ -1,7 +1,6 @@
 // The two ciphers the Node version stores data with (OpenSSL, as node:crypto uses):
 //   - scrypt(password, salt, 32) with Node's defaults (N=16384, r=8, p=1): the config.enc key.
 //   - AES-256-GCM open with AAD: config.enc (no AAD) and every Vault value (AAD = the name).
-// Only opening is ported; the native code never writes these files yet.
 #pragma once
 
 #include <optional>
@@ -20,7 +19,7 @@ std::string scrypt_key(std::string_view password, std::string_view salt);
 std::optional<std::string> aes_256_gcm_open(std::string_view key, std::string_view iv, std::string_view aad,
                                             std::string_view ciphertext, std::string_view tag);
 
-/** The same seal, for tests and fixtures (fixed IV supplied by the caller). */
+/** Seals with the caller's IV, which must never be used twice with one key. */
 std::string aes_256_gcm_seal(std::string_view key, std::string_view iv, std::string_view aad,
                              std::string_view plaintext, std::string& tag_out);
 

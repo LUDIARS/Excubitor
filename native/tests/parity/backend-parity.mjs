@@ -12,7 +12,8 @@
 // are compared with a second Node backend that still has them.
 // Nothing of this machine's Excubitor is read or written.
 import { spawn, execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHmac } from 'node:crypto';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { createRequire } from 'node:module';
 import { createServer as createTcpServer } from 'node:net';
@@ -111,6 +112,23 @@ function firstDifference(a, b, mask, extra = [], path = '$') {
     return null;
   }
   return Object.is(a, b) ? null : `${path}: C++ ${JSON.stringify(a)} / Node ${JSON.stringify(b)}`;
+}
+
+/** `token`: the secret-agent token of a service, "shared" for the common one, or a wrong one as it is. */
+function bearer(token) {
+  const dir = join(home, 'AppData', 'Excubitor');
+  if (token === 'shared') return readFileSync(join(dir, 'secret-agent.token'), 'utf8');
+  if (token.includes('.') || process.platform === 'win32') return token;
+  const key = createHmac('sha256', readFileSync(join(dir, 'master.key'), 'utf8')).update('excubitor/secret-agent/service-token/v1').digest();
+  return `exsa1.${token}.${createHmac('sha256', key).update(token).digest('base64url')}`;
+}
+
+/** call() for a case. `ownPage`: as a page of this very backend asks. */
+function ask(port, item) {
+  const headers = { ...item.headers };
+  if (item.token) headers.authorization = `Bearer ${bearer(item.token)}`;
+  if (item.ownPage) Object.assign(headers, { origin: `http://127.0.0.1:${port}`, 'sec-fetch-site': 'same-origin' });
+  return call(port, { ...item, headers });
 }
 
 const JSON_TYPE = { 'content-type': 'application/json' };
@@ -225,6 +243,96 @@ const cases = [
   { name: 'memory of WSL', path: '/api/v1/memory/series?kind=wsl&key=Ubuntu&window_min=99999' },
   { name: 'memory of one: another instance', path: '/api/v1/memory/series?key=alpha&instance_id=other&window_min=0' },
   { name: 'memory: no key', path: '/api/v1/memory/series' },
+  // 段5f: config.enc and the Vault. The second Node backend has files of its own, so both sides start empty.
+  { name: 'config', path: '/api/v1/config', alone: true, mask: ['storePath'] },
+  { name: 'config: domain root wrong', ...put('/api/v1/config/domain-root', { domain_root: '' }), alone: true },
+  { name: 'config: domain root refused', ...put('/api/v1/config/domain-root', { domain_root: 'https://a.test/x' }), alone: true },
+  { name: 'config: domain root', ...put('/api/v1/config/domain-root', { domain_root: ' Parity.Test ' }), alone: true, mask: ['storePath'] },
+  { name: 'config: notifications', path: '/api/v1/config/notifications', alone: true, mask: ['storePath'] },
+  { name: 'config: discord wrong', ...put('/api/v1/config/notifications/discord', { enabled: 'yes', webhook_url: null, downtime_threshold_sec: 59.5, notify_recovery: 0 }), alone: true },
+  { name: 'config: discord low', ...put('/api/v1/config/notifications/discord', { enabled: false, downtime_threshold_sec: 59 }), alone: true },
+  { name: 'config: discord high', ...put('/api/v1/config/notifications/discord', { enabled: false, downtime_threshold_sec: 86401 }), alone: true },
+  { name: 'config: discord without a webhook', ...put('/api/v1/config/notifications/discord', { enabled: true }), alone: true },
+  { name: 'config: discord of another host', ...put('/api/v1/config/notifications/discord', { enabled: true, webhook_url: 'https://example.test/api/webhooks/1/x' }), alone: true },
+  { name: 'config: discord off', ...put('/api/v1/config/notifications/discord', { enabled: false, webhook_url: ' https://discord.com/api/webhooks/1/parity ', peer_alerts: true }), alone: true, mask: ['storePath'] },
+  { name: 'config: discord test while off', ...post('/api/v1/config/notifications/discord/test', {}), alone: true },
+  { name: 'config: discord cleared', ...put('/api/v1/config/notifications/discord', { enabled: false, clear_webhook: true }), alone: true, mask: ['storePath'] },
+  { name: 'config: package audit', ...put('/api/v1/config/notifications/package-audit/discord', { enabled: false, webhook_url: 'https://ptb.discord.com/api/webhooks/2/parity' }), alone: true, mask: ['storePath'] },
+  { name: 'config: package audit wrong', ...put('/api/v1/config/notifications/package-audit/discord', {}), alone: true },
+  { name: 'config: package audit test while off', ...post('/api/v1/config/notifications/package-audit/discord/test', {}), alone: true },
+  { name: 'config: ergo watch', ...put('/api/v1/config/notifications/ergo-watch/discord', { enabled: true, webhook_url: 'https://discord.com/api/webhooks/3/parity', private_webhook_url: 'https://discord.com/api/webhooks/4/parity' }), alone: true, mask: ['storePath'] },
+  { name: 'config: ergo watch without a webhook', ...put('/api/v1/config/notifications/ergo-watch/discord', { enabled: true, clear_webhook: true }), alone: true },
+  { name: 'config: notifications after', path: '/api/v1/config/notifications', alone: true, mask: ['storePath'] },
+  { name: 'config: cf-tunnel', ...put('/api/v1/config/cf-tunnel', { allowed_hostnames: ['A.test', ' a.test', '*.b.test', ''] }), alone: true, mask: ['storePath'] },
+  { name: 'config: cf-tunnel refused', ...put('/api/v1/config/cf-tunnel', { allowed_hostnames: ['a.test/x'] }), alone: true },
+  { name: 'config: cf-tunnel wrong', ...put('/api/v1/config/cf-tunnel', { allowed_hostnames: ['a', 1, null] }), alone: true },
+  { name: 'config: cf-tunnel after', path: '/api/v1/config/cf-tunnel', alone: true, mask: ['storePath'] },
+  { name: 'config: runtime', ...put('/api/v1/config/services/alpha/runtime-config', { config: { z: 1, clients: [{ id: 'x', v: 1 }, { id: 'y' }], A: null } }), alone: true },
+  { name: 'config: runtime wrong', ...put('/api/v1/config/services/alpha/runtime-config', { config: [] }), alone: true },
+  { name: 'config: runtime missing body', ...put('/api/v1/config/services/alpha/runtime-config', '{'), alone: true },
+  { name: 'config: runtime of a wrong code', ...put('/api/v1/config/services/Alpha/runtime-config', { config: {} }), alone: true },
+  { name: 'config: runtime status', path: '/api/v1/config/services/alpha/runtime-config', alone: true },
+  { name: 'config: runtime status of a wrong code', path: '/api/v1/config/services/9/runtime-config', alone: true },
+  { name: 'config: runtime status of none', path: '/api/v1/config/services/none/runtime-config', alone: true },
+  ...[
+    { key: 'clients', match: { id: 'x' }, set: { v: 2 } }, { key: 'clients', match: { v: null }, remove: true }, { key: 'clients', match: { id: 'none' }, remove: true },
+    { key: 'clients', match: {} }, { key: 'clients', match: { id: 'x' } }, { key: 'clients', match: { id: 'x' }, set: {}, remove: false }, { key: 'z', match: { id: 'x' }, remove: true },
+    { key: '', match: { id: {} }, set: [], remove: 1, odd: 1, more: 2 }, [], null,
+  ].map((body, i) => ({ name: `config: runtime elements ${i}`, ...post('/api/v1/config/services/alpha/runtime-config/elements', body), method: 'PATCH', alone: true })),
+  { name: 'config: runtime elements of none', ...post('/api/v1/config/services/none/runtime-config/elements', { key: 'a', match: { b: 1 }, remove: true }), method: 'PATCH', alone: true },
+  { name: 'vault', path: '/api/v1/vault', alone: true },
+  { name: 'vault: project', ...put('/api/v1/vault/projects/p%201', { name: ' One ' }), alone: true },
+  { name: 'vault: project wrong', ...put('/api/v1/vault/projects/p1', { name: ' ' }), alone: true },
+  { name: 'vault: entry', ...put('/api/v1/vault/entries/B_KEY', { value: '値 1' }), alone: true },
+  { name: 'vault: entry again', ...put('/api/v1/vault/entries/a_key', { value: '' }), alone: true },
+  { name: 'vault: entry of a project', ...put('/api/v1/vault/entries/B_KEY?project=p%201', { value: 'own' }), alone: true },
+  { name: 'vault: entry of no project', ...put('/api/v1/vault/entries/B_KEY?project=none', { value: 'own' }), alone: true },
+  { name: 'vault: entry with a wrong name', ...put('/api/v1/vault/entries/B-KEY', { value: 'x' }), alone: true },
+  { name: 'vault: entry wrong', ...put('/api/v1/vault/entries/B_KEY', { value: 'x', visibility: 'shared' }), alone: true },
+  { name: 'vault: entry too large', ...put('/api/v1/vault/entries/B_KEY', { value: 'あ'.repeat(21_846) }), alone: true },
+  { name: 'vault: shared', ...put('/api/v1/vault/shared/REGION', { value: 'tokyo' }), alone: true },
+  { name: 'vault: shared over a secret', ...put('/api/v1/vault/shared/B_KEY', { value: 'x' }), alone: true },
+  { name: 'vault: secret over a shared', ...put('/api/v1/vault/entries/REGION', { value: 'x' }), alone: true },
+  { name: 'vault: shared list', path: '/api/v1/vault/shared', alone: true, mask: ['updated_at'] },
+  { name: 'vault: shared one', path: '/api/v1/vault/shared/REGION', alone: true, mask: ['updated_at'] },
+  { name: 'vault: shared one is a secret', path: '/api/v1/vault/shared/B_KEY', alone: true },
+  { name: 'vault: shared one with a wrong name', path: '/api/v1/vault/shared/B-KEY', alone: true },
+  { name: 'vault: class from elsewhere', ...put('/api/v1/vault/entries/a_key/visibility', { visibility: 'shared' }), alone: true },
+  { name: 'vault: class', ...put('/api/v1/vault/entries/a_key/visibility', { visibility: 'shared' }), ownPage: true, alone: true },
+  { name: 'vault: class wrong', ...put('/api/v1/vault/entries/a_key/visibility', { visibility: 'open' }), ownPage: true, alone: true },
+  { name: 'vault: class of none', ...put('/api/v1/vault/entries/none/visibility', { visibility: 'secret' }), ownPage: true, alone: true },
+  { name: 'vault: bindings', ...put('/api/v1/vault/bindings/alpha', { names: ['NOT_SET', 'B_KEY', 'a_key', 'B_KEY'] }), alone: true },
+  { name: 'vault: bindings of a number', ...put('/api/v1/vault/bindings/42', { names: ['REGION'] }), alone: true },
+  { name: 'vault: bindings of a wrong service', ...put('/api/v1/vault/bindings/.x', { names: [] }), alone: true },
+  { name: 'vault: bindings wrong', ...put('/api/v1/vault/bindings/alpha', { names: 'B_KEY' }), alone: true },
+  { name: 'vault: overrides', ...put('/api/v1/vault/overrides/beta', { names: ['REGION'] }), alone: true },
+  { name: 'vault: source unknown', ...put('/api/v1/vault/source', { peer_id: 'nobody' }), alone: true },
+  { name: 'vault: source wrong', ...put('/api/v1/vault/source', { peer_id: '' }), alone: true },
+  { name: 'vault: source none', ...put('/api/v1/vault/source', { peer_id: null }), alone: true },
+  { name: 'vault: after', path: '/api/v1/vault', alone: true, mask: ['updated_at'] },
+  { name: 'secret-agent: no token', ...post('/api/v1/secrets/resolve', { service: 'alpha' }), alone: true },
+  { name: 'secret-agent: wrong token', ...post('/api/v1/secrets/resolve', { service: 'alpha' }), token: 'exsa1.alpha.AAAA', alone: true },
+  { name: 'secret-agent: wrong body', ...post('/api/v1/secrets/resolve', { service: '', keys: [1] }), token: 'alpha', alone: true },
+  { name: 'secret-agent: no body', ...post('/api/v1/secrets/resolve', 'x'), token: 'alpha', alone: true },
+  { name: 'secret-agent: a value is missing', ...post('/api/v1/secrets/resolve', { service: 'alpha' }), token: 'alpha', alone: true },
+  { name: 'secret-agent: bindings', ...put('/api/v1/vault/bindings/alpha', { names: ['B_KEY', 'a_key'] }), alone: true },
+  { name: 'secret-agent: values', ...post('/api/v1/secrets/resolve', { service: 'alpha' }), token: 'alpha', alone: true },
+  { name: 'secret-agent: some values', ...post('/api/v1/secrets/resolve', { service: 'alpha', keys: ['a_key'] }), token: 'shared', alone: true },
+  { name: 'secret-agent: not bound', ...post('/api/v1/secrets/resolve', { service: 'alpha', keys: ['REGION'] }), token: 'alpha', alone: true },
+  { name: 'secret-agent: another service', ...post('/api/v1/secrets/resolve', { service: 'beta' }), token: 'alpha', alone: true },
+  { name: 'secret-agent: no binding', ...post('/api/v1/secrets/resolve', { service: 'beta' }), token: 'shared', alone: true },
+  // What C++ wrote, read by the Node child.
+  { name: 'the Node child reads config.enc', path: '/api/v1/config' },
+  { name: 'the Node child reads the notifications', path: '/api/v1/config/notifications' },
+  { name: 'the Node child reads the runtime config', path: '/api/v1/config/services/alpha/runtime-config' },
+  { name: 'the Node child reads the Vault', path: '/api/v1/vault' },
+  { name: 'the Node child opens the values', ...post('/api/v1/secrets/resolve', { service: 'alpha' }), token: 'alpha' },
+  { name: 'the Node child opens the shared values', path: '/api/v1/vault/shared' },
+  { name: 'vault: deleted', path: '/api/v1/vault/entries/B_KEY', method: 'DELETE', headers: JSON_TYPE, alone: true },
+  { name: 'vault: deleted again', path: '/api/v1/vault/entries/B_KEY', method: 'DELETE', headers: JSON_TYPE, alone: true },
+  { name: 'vault: deleted without a type', path: '/api/v1/vault/entries/B_KEY', method: 'DELETE', alone: true },
+  { name: 'vault: shared deleted', path: '/api/v1/vault/shared/REGION', method: 'DELETE', headers: JSON_TYPE, alone: true },
+  { name: 'vault: shared deleted with a wrong name', path: '/api/v1/vault/shared/B-KEY', method: 'DELETE', headers: JSON_TYPE, alone: true },
   { name: 'guard: foreign host', path: '/api/v1/system', headers: { host: 'evil.example' } },
   { name: 'guard: foreign origin', path: '/api/v1/system', headers: { origin: 'https://evil.example' } },
   { name: 'guard: cross-site', path: '/api/v1/system', headers: { 'sec-fetch-site': 'cross-site' } },
@@ -404,7 +512,7 @@ try {
     writeFileSync(join(aloneLogs, 'alpha.out.log'), 'started\r\n[warn] slow\nhalf a li');
     alone = spawn(process.execPath, [join(root, 'dist', 'server.js'), '--safe'], {
       cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...env, EXCUBITOR_PROCESS_LOG_DIR: aloneLogs, EXCUBITOR_LISTEN_PORT: String(alonePort), EXCUBITOR_NATIVE_OWNS: 'retention,catalog-watch,monitor', EXCUBITOR_NATIVE_TOKEN: 'parity' },
+      env: { ...env, EXCUBITOR_CONFIG_PATH: join(base, 'alone-config', 'config.enc'), EXCUBITOR_PROCESS_LOG_DIR: aloneLogs, EXCUBITOR_LISTEN_PORT: String(alonePort), EXCUBITOR_NATIVE_OWNS: 'retention,catalog-watch,monitor', EXCUBITOR_NATIVE_TOKEN: 'parity' },
     });
     alone.stdout.on('data', (chunk) => { aloneOutput += chunk; });
     alone.stderr.on('data', (chunk) => { aloneOutput += chunk; });
@@ -418,8 +526,6 @@ try {
 
   // Both port reports read the machine at their own time: let them settle.
   await call(nodePort, { path: '/api/v1/ports' });
-  // Node makes the master key on its first use; the exe only reads it (段5f).
-  await call(nodePort, post('/api/v1/launch/preflight', { codes: ['alpha'] }));
   await new Promise((done) => setTimeout(done, 1500));
   {
     const Database = createRequire(join(repo, 'package.json'))('better-sqlite3');
@@ -458,8 +564,7 @@ try {
   }
   for (const item of cases) {
     if (values.only && !item.name.includes(values.only)) continue;
-    const native = await call(port, item);
-    const node = await call(item.alone ? alonePort : nodePort, item);
+    const [native, node] = [await ask(port, item), await ask(item.alone ? alonePort : nodePort, item)];
     let diff = native.status !== node.status ? `status C++ ${native.status} / Node ${node.status}` : null;
     diff ??= native.type !== node.type ? `content-type C++ ${native.type} / Node ${node.type}` : null;
     if (!diff) {

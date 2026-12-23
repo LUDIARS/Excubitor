@@ -1,9 +1,10 @@
 // vault.json as src/vault/vault-store.ts reads it (VaultDocSchema + normalizeVaultEntry).
-// Values stay sealed here; vault.cpp opens them. Read-only: the native code never writes it.
+// and writes it. Values stay sealed here; vault.cpp seals and opens them.
 #pragma once
 
 #include <lapilli/json.hpp>
 
+#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -34,6 +35,13 @@ struct VaultDoc {
 
 /** readVault(path): an empty document when the file does not exist. Throws VaultDocError. */
 VaultDoc read_vault(const std::string& path);
+
+/**
+ * Reads vault.json, lets `change` alter it (false: nothing to write) and puts the new file in its place, as
+ * readable JSON. The Node backend writes the same file: when it did so meanwhile, the change is made again on
+ * what it wrote. Throws VaultDocError and what `change` throws.
+ */
+void update_vault(const std::string& path, const std::function<bool(VaultDoc& doc)>& change);
 
 /** Parses and validates the JSON text of vault.json. Throws VaultDocError. */
 VaultDoc parse_vault(std::string_view text);

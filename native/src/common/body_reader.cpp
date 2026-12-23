@@ -105,7 +105,7 @@ Nullable<std::string> BodyReader::nullable_text(const std::string& key, const Te
     return {true, checked_text(key, *value, rule)};
 }
 
-std::optional<double> BodyReader::optional_integer(const std::string& key) {
+std::optional<double> BodyReader::optional_integer(const std::string& key, std::optional<double> min, std::optional<double> max) {
     const Json* value = find(key);
     if (value == nullptr) return std::nullopt;
     if (!value->is_number()) {
@@ -113,12 +113,36 @@ std::optional<double> BodyReader::optional_integer(const std::string& key) {
         return std::nullopt;
     }
     const double number = value->get<double>();
-    if (!lapilli::js_math::js_is_integer(number)) {
-        field_error(key, "Expected integer, received float");
+    const bool whole = lapilli::js_math::js_is_integer(number);
+    const bool low = min && number < *min;
+    const bool high = max && number > *max;
+    if (!whole) field_error(key, "Expected integer, received float");
+    if (low) field_error(key, "Number must be greater than or equal to " + lapilli::json::number_to_js_string(*min));
+    if (high) field_error(key, "Number must be less than or equal to " + lapilli::json::number_to_js_string(*max));
+    return whole && !low && !high ? std::optional(number) : std::nullopt;
+}
+
+Nullable<Json> BodyReader::nullable_record(const std::string& key) {
+    const Json* value = find(key);
+    if (value != nullptr && value->is_null()) return {true, std::nullopt};
+    if (value != nullptr && value->is_object()) return {true, *value};
+    field_error(key, expected("object", value));
+    return {};
+}
+
+std::optional<Json> BodyReader::scalars(const std::string& key) {
+    const Json* value = find(key);
+    if (value == nullptr || !value->is_object()) {
+        field_error(key, expected("object", value));
         return std::nullopt;
     }
-    return number;
+    for (const auto& item : value->items()) {
+        if (item.value().is_structured()) field_error(key, "Invalid input");
+    }
+    return *value;
 }
+
+std::optional<Json> BodyReader::optional_scalars(const std::string& key) { return find(key) == nullptr ? std::nullopt : scalars(key); }
 
 std::optional<std::vector<std::string>> BodyReader::texts(const std::string& key) {
     const Json* value = find(key);

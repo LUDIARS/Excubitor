@@ -45,9 +45,9 @@ const Json& ConfigStore::value() {
     return *value_;
 }
 
-bool ConfigStore::opened_with_legacy_key() {
+ConfigState ConfigStore::state() {
     value();
-    return legacy_;
+    return state_;
 }
 
 void ConfigStore::load() {
@@ -55,6 +55,7 @@ void ConfigStore::load() {
     const std::string path = config_path(env_);
     const auto read = lapilli::fs::read_file(lapilli::fs::from_utf8(path), kMaxConfigBytes);
     if (read.status == lapilli::fs::ReadStatus::missing) return;
+    state_ = ConfigState::unreadable;
     if (read.status != lapilli::fs::ReadStatus::ok) {
         warnings_.push_back("config decrypt failed: " + read.error);
         return;
@@ -73,16 +74,18 @@ void ConfigStore::load() {
         secret = &keys_.current();
     } catch (const std::exception& error) {
         warnings_.push_back(std::string("master key unavailable - config.enc is read-only: ") + error.what());
+        state_ = ConfigState::locked;
         return;
     }
     if (auto opened = open_encrypted_blob(*blob, *secret)) {
         value_ = std::move(*opened);
+        state_ = ConfigState::ok;
         return;
     }
     for (const std::string& legacy : keys_.legacy()) {
         if (auto opened = open_encrypted_blob(*blob, legacy)) {
             value_ = std::move(*opened);
-            legacy_ = true;
+            state_ = ConfigState::legacy;
             return;
         }
     }

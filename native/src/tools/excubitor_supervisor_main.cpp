@@ -10,6 +10,7 @@
 // accepted operations drain, the services and the Excubitor backend keep running.
 #include "common/env.hpp"
 #include "process/breakaway.hpp"
+#include "secrets/master_key.hpp"
 #include "supervisor/local_control_supervisor.hpp"
 #include "supervisor/service_runner_args.hpp"
 #include "supervisor/supervisor_log.hpp"
@@ -104,6 +105,15 @@ int run_supervisor(const std::vector<std::string>& args) {
     std::signal(SIGINT, on_signal);
     std::signal(SIGTERM, on_signal);
 #endif
+
+    try {
+        // The first service that starts already needs its secret-agent token, which is derived from this key.
+        excubitor::secrets::ensure_master_key(excubitor::env::process_reader());
+    } catch (const std::exception& error) {
+        lapilli::Json fields = lapilli::Json::object();
+        fields["err"] = error.what();
+        log.error(kLogger, "the master key cannot be used", fields);
+    }
 
     sv::LocalControlSupervisorOptions options;
     options.root_dir = root;

@@ -45,5 +45,5 @@
 |---|---|---|
 | A | Concordia C++ 版は、今の catalog の env のままでは起動を拒否する (`CONCORDIA_MODE` が無い、`CONCORDIA_GEN5_MODE=solo` と `CONCORDIA_DISCORD_SUBSIDIARY_AUTOSTART` が拒否条件)。catalog は本番の TS 版用で、入れ替えは人の指示待ち | Ex の移行計画の段ではなく catalog の切り替え (#303 の `runtime: native`)。Duet の監視対象の一覧 (要件3) を決めるときに、どちらの Concordia を見るか決める |
 | B | Lictor は Concordia C++ 版に `/v1/sessions` が無いため つながらない | Concordia の移植の残り (Ex の外)。要件8 (unknown を作らない) で、Lictor を「依存先が未対応」と状態に出せるようにする |
-| C | Nexus は Excubitor の catalog に定義が無く、接続トークンと組織キーも Vault に未登録 | catalog の追加と Vault への登録 (Vault の書き込みの C++ 化は段5f)。値の登録は 利用者の作業 |
+| C | Nexus は Excubitor の catalog に定義が無く、接続トークンと組織キーも Vault に未登録 | catalog の追加と Vault への登録 (Vault の書き込みは段5f で C++ へ移した)。値の登録は 利用者の作業 |
 | D | Cernere C++ 版は Linux 専用 (PORTING.md の 12/14 の決定) で、WSL の Ubuntu でビルド・テスト18本・起動まで成功。Excubitor から WSL 内のサービスを起動・監視する道は移行計画に無い | 段5b (監視) と段3c-2 (起動) に「WSL 内のサービス」を足すか決める |

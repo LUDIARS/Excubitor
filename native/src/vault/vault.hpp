@@ -1,13 +1,16 @@
-// Read side of src/vault/vault.ts: the values bound to a service (shared Vault plus at most one
-// project Vault), the site overrides and the source peer. Values are opened with the DEK in
+// src/vault/vault.ts: the encrypted environment variables, which service uses which (the shared Vault plus
+// at most one project Vault), the site overrides and the source peer. Values are opened with the DEK in
 // vault.key(.dpapi); a project document authenticates its values with
 // AAD = JSON.stringify(["project", <id>, <name>]).
 #pragma once
 
 #include "vault/vault_doc.hpp"
 
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -20,7 +23,14 @@ struct ServiceVaultEnv {
     std::vector<std::string> missing;
 };
 
-/** Loads the DEK once and shares it with the project Vaults. Never creates a key. */
+/** A change the Vault refuses; `code` is what the API answers. */
+class VaultError : public std::runtime_error {
+public:
+    VaultError(std::string error_code, const std::string& message) : std::runtime_error(message), code(std::move(error_code)) {}
+    const std::string code;
+};
+
+/** Loads the DEK once and shares it with the project Vaults. */
 class DataKey {
 public:
     explicit DataKey(std::string dir);
@@ -31,6 +41,8 @@ public:
     DataKey& operator=(const DataKey&) = delete;
     /** Throws std::runtime_error when the key is missing, unreadable or not 32 bytes. */
     const std::string& get();
+    /** Makes the key when there is none yet. Throws secrets::KeyStoreError. */
+    const std::string& get_or_create();
 
 private:
     std::string dir_;
@@ -50,6 +62,29 @@ public:
     std::optional<ServiceVaultEnv> override_env_for(const std::string& code);
     std::optional<std::string> source_peer_id();
 
+    /** status(): the names, dates, classes and bindings, never a value. */
+    Json status();
+    /** The shared (not secret) entries with their values, or the one called `name`: [{name, value, updated_at}]. */
+    Json shared_entries(const std::optional<std::string>& name = std::nullopt);
+
+    // What changes the Vault. A refused change throws VaultError.
+    /** `visibility` is "secret" or "shared"; an entry of the other class keeps its name. */
+    void set_entry(const std::string& name, const std::string& value, const std::string& visibility, long long now_ms);
+    /** The class it had; nullopt when there is no such entry. */
+    std::optional<std::string> set_visibility(const std::string& name, const std::string& visibility, long long now_ms);
+    bool delete_entry(const std::string& name);
+    /** False for a secret entry too. */
+    bool delete_shared_entry(const std::string& name);
+    void set_bindings(const std::string& code, const std::vector<std::string>& names);
+    void set_overrides(const std::string& code, const std::vector<std::string>& names);
+    void set_source_peer(const std::optional<std::string>& peer_id);
+
+    void register_project(const std::string& id, const std::string& name);
+    /** The Vault of a registered project. */
+    Vault project_vault(const std::string& id) const;
+    /** A service has at most one project Vault. */
+    void set_project_bindings(const std::string& id, const std::string& code, const std::vector<std::string>& names);
+
 private:
     Vault(std::string dir, std::shared_ptr<DataKey> key, std::string project_id);
 
@@ -57,15 +92,37 @@ private:
     ServiceVaultEnv open(const VaultDoc& doc, const Json& names);
     std::string aad(const std::string& name) const;
     VaultDoc read() const;
+    void update(const std::function<bool(VaultDoc& doc)>& change) const;
+    /** Sets or, without names, removes one name list of `lists`. */
+    void set_names(Json VaultDoc::* lists, const std::string& code, const std::vector<std::string>& names) const;
+    bool is_bound(const std::string& code) const;
     Vault project(const std::string& id) const;
-    std::vector<std::string> project_ids() const;
+    /** [{id, name}]; a project has none. */
+    Json projects() const;
 
     std::string dir_;
     std::shared_ptr<DataKey> key_;
     std::optional<std::string> project_id_;
 };
 
+/** The Vault of this process, one thread at a time. */
+class SharedVault {
+public:
+    explicit SharedVault(std::string dir) : vault_(std::move(dir)) {}
+    template <typename Work>
+    auto with(Work&& work) {
+        std::lock_guard lock(mutex_);
+        return work(vault_);
+    }
+
+private:
+    std::mutex mutex_;
+    Vault vault_;
+};
+
 /** openValue(key, aad, sealed); throws std::runtime_error when it does not authenticate. */
 std::string open_value(const std::string& key, const std::string& aad, const Json& sealed);
+/** sealValue: {iv, tag, ct} with a new IV. */
+Json seal_value(const std::string& key, const std::string& aad, const std::string& value);
 
 } // namespace excubitor::vault

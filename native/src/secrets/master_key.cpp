@@ -43,6 +43,12 @@ std::vector<std::string> MasterKeys::legacy() const {
     return {"excubitor:" + host_name() + ":" + user_name()};
 }
 
+void ensure_master_key(const env::Reader& env) {
+    if (auto override_key = env.get("EXCUBITOR_MASTER_KEY"); override_key && !override_key->empty()) return;
+    std::string key = load_or_create_key(key_location(master_key_dir(env), "master.key"));
+    lapilli::crypto::cleanse(key);
+}
+
 std::string host_name() {
 #ifdef _WIN32
     // libuv's uv_os_gethostname uses GetHostNameW: the DNS host name.

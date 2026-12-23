@@ -38,6 +38,8 @@ struct ApiRequest {
     [[nodiscard]] std::optional<std::string> query_value(std::string_view name) const;
     /** c.req.json().catch(() => ({})): the body as JSON, {} when it is not JSON. */
     [[nodiscard]] lapilli::Json json_or_empty() const;
+    /** c.req.json().catch(() => null) */
+    [[nodiscard]] lapilli::Json json_or_null() const;
     /** ?window_min= as a number of minutes, 1 .. 1440; 120 when it is missing or no number. */
     [[nodiscard]] double window_minutes() const;
     /** x-excubitor-actor, else `fallback`. */
@@ -65,8 +67,11 @@ class ApiRouter {
 public:
     explicit ApiRouter(ApiRouterOptions options);
 
-    /** Adds a route. `method` GET also answers HEAD, "ALL" every method. The first match wins. */
-    void add(const std::string& method, const std::string& pattern, ApiHandler handler);
+    /**
+     * Adds a route. `method` GET also answers HEAD, "ALL" every method. The first match wins. While `mine` says
+     * false the request goes on to the Node backend.
+     */
+    void add(const std::string& method, const std::string& pattern, ApiHandler handler, std::function<bool()> mine = {});
 
     /** The answer, or nullopt when no route takes the request. */
     [[nodiscard]] std::optional<LocalResponse> handle(const LocalRequest& request) const;
@@ -79,6 +84,7 @@ private:
         std::string method;
         std::vector<std::string> segments;
         ApiHandler handler;
+        std::function<bool()> mine;
     };
 
     ApiRouterOptions options_;

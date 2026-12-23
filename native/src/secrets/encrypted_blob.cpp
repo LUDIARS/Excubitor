@@ -51,6 +51,10 @@ std::optional<Json> open_encrypted_blob(const Json& blob, const std::string& mas
     return parsed;
 }
 
+Json seal_encrypted_blob(const Json& value, const std::string& master_secret) {
+    return seal_encrypted_blob(value, master_secret, lapilli::crypto::random_bytes(16), lapilli::crypto::random_bytes(12));
+}
+
 Json seal_encrypted_blob(const Json& value, const std::string& master_secret, const std::string& salt,
                          const std::string& iv) {
     std::string key = scrypt_key(master_secret, salt);

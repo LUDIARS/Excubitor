@@ -1,6 +1,6 @@
 // Read-only port of src/secrets/config-store.ts readConfig(): config.enc decrypted with the master
 // secret (then the legacy one). Every failure reads as an empty config, as in Node, and leaves a
-// warning; the native code never re-encrypts or writes the file.
+// warning. The settings page writes the file through secrets/settings.hpp.
 #pragma once
 
 #include "common/env.hpp"
@@ -22,14 +22,25 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+/** What became of config.enc. */
+enum class ConfigState {
+    missing,
+    ok,
+    /** Opened with the old guessable key: to be written again with the stored one. */
+    legacy,
+    /** No encrypted blob, or none of the keys opens it. */
+    unreadable,
+    /** The master key could not be loaded: the file is fine and must not be replaced. */
+    locked,
+};
+
 class ConfigStore {
 public:
     ConfigStore(const env::Reader& env, MasterKeys& keys);
 
     /** The decrypted document ({} when missing or unreadable). Read once. */
     const Json& value();
-    /** True when the blob only opened with the legacy secret (Node would re-encrypt it). */
-    bool opened_with_legacy_key();
+    ConfigState state();
 
     /** settings.domainRoot, normalized; nullopt when unset or invalid (invalid adds a warning). */
     std::optional<std::string> domain_root_override();
@@ -46,7 +57,7 @@ private:
     const env::Reader& env_;
     MasterKeys& keys_;
     std::optional<Json> value_;
-    bool legacy_ = false;
+    ConfigState state_ = ConfigState::missing;
     std::vector<std::string> warnings_;
 };
 

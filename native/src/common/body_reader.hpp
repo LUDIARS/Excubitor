@@ -41,8 +41,13 @@ public:
     std::optional<std::string> optional_text(const std::string& key, const TextRule& rule = {});
     /** z.string().nullable().optional() */
     Nullable<std::string> nullable_text(const std::string& key, const TextRule& rule = {});
-    /** z.number().int().optional() */
-    std::optional<double> optional_integer(const std::string& key);
+    /** z.number().int().optional(), with .min() and .max() */
+    std::optional<double> optional_integer(const std::string& key, std::optional<double> min = std::nullopt, std::optional<double> max = std::nullopt);
+    /** z.record(z.unknown()).nullable(): `present` is false when the key is missing or wrong. */
+    Nullable<lapilli::Json> nullable_record(const std::string& key);
+    /** z.record(string, number, boolean or null), and .optional() */
+    std::optional<lapilli::Json> scalars(const std::string& key);
+    std::optional<lapilli::Json> optional_scalars(const std::string& key);
     /** z.array(z.string()), and .optional() */
     std::optional<std::vector<std::string>> texts(const std::string& key);
     std::optional<std::vector<std::string>> optional_texts(const std::string& key);

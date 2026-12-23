@@ -21,6 +21,8 @@
 // Stage 5d: the logs (log/log_service, backend/log_routes): the lines of every service, the error rules, the
 // search in past logs and the daily packing into Parquet.
 // Stage 5e: the memory and CPU of the services, WSL and this machine (memory/memory_monitor).
+// Stage 5f: config.enc (secrets/settings, backend/config_routes), the Vault and the secret-agent
+// (vault/vault, backend/vault_routes). This process makes the master key and the agent token before Node starts.
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -32,6 +34,7 @@
 #include "backend/build_version.hpp"
 #include "backend/catalog_state.hpp"
 #include "backend/catalog_watch.hpp"
+#include "backend/config_routes.hpp"
 #include "backend/control_routes.hpp"
 #include "backend/discovery.hpp"
 #include "backend/health_cache.hpp"
@@ -45,6 +48,7 @@
 #include "backend/service_routes.hpp"
 #include "backend/system_routes.hpp"
 #include "backend/update_routes.hpp"
+#include "backend/vault_routes.hpp"
 #include "catalog/root_catalog.hpp"
 #include "catalog/roots.hpp"
 #include "common/env.hpp"
@@ -61,8 +65,10 @@
 #include "process/breakaway.hpp"
 #include "process/process_log.hpp"
 #include "process/topology.hpp"
-#include "secrets/config_store.hpp"
+#include "secrets/agent_token.hpp"
+#include "secrets/config_paths.hpp"
 #include "secrets/master_key.hpp"
+#include "secrets/settings.hpp"
 #include "security/browser_allowlist.hpp"
 #include "security/cf_access_jwt.hpp"
 #include "supervisor/catalog_runtime.hpp"
@@ -70,12 +76,14 @@
 #include "supervisor/service_env.hpp"
 #include "update/checkout.hpp"
 #include "update/steps.hpp"
+#include "vault/vault.hpp"
 
 #include <lapilli/crypto.hpp>
 #include <lapilli/fs.hpp>
 #include <lapilli/http/server.hpp>
 #include <lapilli/json.hpp>
 #include <lapilli/process.hpp>
+#include <lapilli/text.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -164,12 +172,10 @@ long long positive_env(const char* name, long long fallback) {
 }
 
 /** readAdminAccessConfig(): runtime-config `cloudflareAccess` of excubitor; unreadable counts as unset. */
-std::optional<excubitor::security::AccessJwtConfig> read_access_config() {
+std::optional<excubitor::security::AccessJwtConfig> read_access_config(excubitor::secrets::Settings& settings) {
     try {
-        excubitor::secrets::MasterKeys keys(excubitor::env::process_reader());
-        excubitor::secrets::ConfigStore config(excubitor::env::process_reader(), keys);
-        const auto runtime = config.service_runtime_config("excubitor");
-        if (!runtime || !runtime->is_object() || !runtime->contains("cloudflareAccess")) return std::nullopt;
+        const auto runtime = settings.runtime_config("excubitor");
+        if (!runtime || !runtime->contains("cloudflareAccess")) return std::nullopt;
         return excubitor::security::parse_access_jwt_config((*runtime)["cloudflareAccess"]);
     } catch (const std::exception&) {
         return std::nullopt;
@@ -194,11 +200,9 @@ excubitor::security::BrowserAllowlist read_browser_allowlist(bool access_configu
 }
 
 /** getDiscordNotificationConfig(), read again each time (the settings page changes it); unreadable counts as unset. */
-std::optional<excubitor::daily::DiscordConfig> read_discord_config() {
+std::optional<excubitor::daily::DiscordConfig> read_discord_config(excubitor::secrets::Settings& settings) {
     try {
-        excubitor::secrets::MasterKeys keys(excubitor::env::process_reader());
-        excubitor::secrets::ConfigStore config(excubitor::env::process_reader(), keys);
-        return excubitor::daily::discord_config(excubitor::env::get("EXCUBITOR_DISCORD_WEBHOOK_URL"), config.value());
+        return excubitor::daily::discord_config(excubitor::env::get("EXCUBITOR_DISCORD_WEBHOOK_URL"), settings.read());
     } catch (const std::exception&) {
         return std::nullopt;
     }
@@ -250,7 +254,21 @@ int main(int argc, char** argv) {
                            excubitor::process::iso_now);
     be::CatalogState catalog_state;
     be::VersionState versions;
-    const auto access_config = read_access_config();
+    // The keys come first: Node reads them when it starts, and never has to make one of its own.
+    try {
+        excubitor::secrets::ensure_master_key(excubitor::env::process_reader());
+    } catch (const std::exception& error) {
+        log_named("excubitor.config", 50, "the master key cannot be used; config.enc stays as it is", Json{{"err", error.what()}});
+    }
+    excubitor::secrets::Settings settings(excubitor::env::process_reader(), [](int level, const std::string& message, const Json& fields) {
+        log_named("excubitor.config", level, message, fields);
+    });
+    settings.migrate_legacy();
+    const std::string agent_token = excubitor::secrets::load_or_create_agent_token(
+        excubitor::env::process_reader(), [](int level, const std::string& message, const Json& fields) {
+            log_named("excubitor.secrets.agent-token", level, message, fields);
+        });
+    const auto access_config = read_access_config(settings);
     be::ApiRouterOptions router_options;
     router_options.allowlist = read_browser_allowlist(access_config.has_value());
     if (access_config) {
@@ -388,7 +406,7 @@ int main(int argc, char** argv) {
         monitor_options.excubitor_disk_version = [&root](const Json& catalog) {
             return be::runtime_version_of(be::resolve_build_version(catalog, "excubitor", root, excubitor::env::process_reader()));
         };
-        monitor_options.discord = read_discord_config;
+        monitor_options.discord = [&settings] { return read_discord_config(settings); };
         monitor_options.push = [&](const std::string& name, const Json& document) {
             if (name == "health") health.set_monitor_checked_at(excubitor::process::iso_now());
             push_to_node(name, document);
@@ -527,6 +545,27 @@ int main(int argc, char** argv) {
     launch_deps.now_ms = epoch_ms;
     launch_deps.log = log_to("excubitor.launch");
     be::add_launch_routes(router, launch_deps);
+    be::add_config_routes(router, {&settings, launch_deps.reload_catalog, [](const std::string& url, const std::string& content) {
+                                       excubitor::daily::send_discord_webhook(url, content, [](const auto& request) { return lapilli::http::fetch(request); });
+                                   }});
+    excubitor::vault::SharedVault vault(excubitor::secrets::vault_dir(excubitor::env::process_reader()));
+    be::VaultRoutesDeps vault_deps;
+    vault_deps.vault = &vault;
+    vault_deps.allowlist = router_options.allowlist;
+    vault_deps.peer_exists = [&control_db](const std::string& id) {
+        return control_db->with([&id](excubitor::db::Database& database) {
+            return !database.objects("SELECT id FROM remote_peers WHERE id = ?", {id}).empty();
+        });
+    };
+    vault_deps.master_secret = [] { return excubitor::secrets::MasterKeys(excubitor::env::process_reader()).current(); };
+    if (lapilli::text::ascii_lower(lapilli::text::js_trim(excubitor::env::get("EXCUBITOR_SECRET_AGENT_LEGACY_TOKEN").value_or(""))) != "reject") {
+        vault_deps.legacy_token = agent_token;
+    }
+    vault_deps.now_ms = epoch_ms;
+    vault_deps.log = [](const std::string& logger, int level, const std::string& message, const Json& fields) {
+        log_named(logger.c_str(), level, message, fields);
+    };
+    be::add_vault_routes(router, vault_deps);
     const excubitor::update::Checkouts checkouts(excubitor::env::get("EXCUBITOR_ARS_ROOT"));
     const excubitor::update::UpdateSteps update_steps(checkouts, {});
     be::Updates updates({&catalog_state, &checkouts, epoch_ms, positive_env("EXCUBITOR_UPDATE_CACHE_MS", 300000), log_to("excubitor.update")});

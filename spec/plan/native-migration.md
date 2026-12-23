@@ -72,16 +72,16 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5c | 制御と更新の窓口。exe が監督役へ IPC で頼む: `/api/v1/local-control/status`・`/excubitor/control` (停止と再起動は準備だけして、応答が届いてから確定)・`/services/:code/control`・`/emergency`・`/android-status` (`backend/control_routes`、`local_control/service_adapter`)。ランチャー (`backend/launch_routes`・`project_view`): `/launch/plan`・`/profile`・`/preflight`・`/start`・`/stop`、`/services/:code/corpus-pref`・`autostart-pref`・`catalog-info`、`/projects`。preflight と環境変数の組み立ては監督役と同じ部品 (`supervisor/preflight`・`service_env`)。新しいリポの検出 (`/discovery`)。更新 (`native/src/update/`、`backend/update_routes`): `/updates`・`/services/:code/update`・`commits`・`branches`・`/daily-update`。起動時の全リポの git 確認を二重に回さないよう、`EXCUBITOR_NATIVE_OWNS` の `updates` で Node には載せない。zod の `flatten()` の形は `common/body_reader`。Duet 運用の要件 9 は `/api/v1/deploy-status` (下の「段5c で足したもの」)。ergo-watch と package-audit は CLI だけなので 6g |
 | 5d | ログ (`native/src/log/`、`backend/log_routes`): サービスの JSONL (`day_file_tail`) とプロセスログ (`process_log_tail`、読んだ位置は今と同じ `.observer-offsets.json`) を 1 秒ごとに読み、リングバッファ・SSE・エラー検知 (`error_detector`) へ流す。過去のログの検索 (`log_query`) と、1 日 1 回の Parquet への圧縮と保存期間の掃除 (`parquet_compactor`)。ルートは `/services/:code/logs`・`/logs` (SSE)・`…/recent`・`/logs/llm`・`/logs/query`・`/error-tasks`・`/error-rules`。Node には `EXCUBITOR_NATIVE_OWNS` の `logs` で渡して回させない。自動修正 (`/error-tasks/:id/auto-fix`・`investigate`・`/auto-fix/runs` と Concordia への依頼) は 6c まで Node が、表を見て行う。DuckDB は C の共有ライブラリを要るときだけ読み込む (exe のフォルダ → `EXCUBITOR_DUCKDB_LIBRARY` → Node 本体が使う `node_modules/@duckdb/node-bindings-<os>-<arch>`)。段7で `node_modules` を消すときは、`duckdb.dll` を exe の隣に置く |
 | 5e | メモリと CPU (`native/src/memory/`、`backend/memory_routes`): 動いているサービス (プロセスの木・docker stats・`memory.metrics_url`)、WSL、マシン全体を `memory_monitor.interval_sec` ごとに `memory_samples` へ書き、増え続けるメモリと高止まりの CPU をエラーに残す。この PC の資源のアラート (ディスク・メモリ・CPU) も判定し、拠点間 health を持つ Node へ内部ポートの `/api/v1/internal/native/resource-alerts` で渡す (5g まで)。Node には `EXCUBITOR_NATIVE_OWNS` の `memory` で渡して回させない |
-| 5f | 秘密: config store (config.enc) と Vault の書き込み・鍵の作成と付け替え・取得元ピア、secret-agent とトークン、起動ラッパー (secret-launcher) |
-| 5g | 拠点の情報 (`/api/v1/federation/self`)・拠点の一覧 (overview)、拠点メッシュ: ピアの保存と署名、巡回、依頼 (更新・再起動・デプロイ・自己再起動の handoff・git bundle)、拠点間専用リスナー 17335 |
+| 5f | 秘密: master 鍵と secret-agent トークンの作成 (本体の起動時に Node より先、監督役の起動時にも)、config.enc の読み書き (`secrets/settings`)、Vault の書き込み (`vault/vault`)。ルートは `/api/v1/config*` (`backend/config_routes`)、`/api/v1/vault*` と `/api/v1/secrets/resolve` (`backend/vault_routes`)。Node 本体は同じファイルを読み、Vault へはテスト用クラスタなどが書き続けるので、exe は書く直前にファイルが変わっていないことを確かめ、変わっていれば読み直してやり直す。本社から値を受け取る拠点の `/secrets/resolve` は 5g まで Node が答える |
+| 5g | 拠点の情報 (`/api/v1/federation/self`)・拠点の一覧 (overview)、拠点メッシュ: ピアの保存と署名、巡回、依頼 (更新・再起動・デプロイ・自己再起動の handoff・git bundle)、拠点間専用リスナー 17335。Vault の取得元ピア (本社から値を受け取る・控え・上書き) と、`remote_peers` の秘密の鍵の付け替え |
 | 5h | 守り: 通信監視 (tshark)・遮断、DNS フィルタ (UDP/TCP)、侵入検知・security-defense・security-reports、Cloudflare Tunnel と Access |
-| 5i | 残りのルート: hub・reviews・viewer・terminal (libssh2)・revisor-build・notify・ops・android・deploy・bootstrap。起動時の npm install は消す |
+| 5i | 残りのルート: hub・reviews・viewer・terminal (libssh2、古い接続情報の Vault への取り込み)・revisor-build・notify・ops・android・deploy・bootstrap。起動時の npm install は消す |
 | 6a | MCP (stdio と HTTP) |
 | 6b | remote-mcp (OAuth の認可とリソースサーバー、Cloudflare Access JWT) |
 | 6c | auto_fix (Claude Code CLI の起動・調査・Concordia への依頼) |
 | 6d | aws-compute (SigV4、EC2 / ECS) |
 | 6e | colab |
-| 6f | pg-local・garnet-app・pg-test・garnet-test・test-clusters の導入と pg-backup (libpq、塊ごとの AES-256-GCM) |
+| 6f | pg-local・garnet-app・pg-test・garnet-test・test-clusters の導入と pg-backup (libpq、塊ごとの AES-256-GCM)、これらが使う起動ラッパー (secret-launcher) |
 | 6g | release と `npm run` の CLI (agent-token・remote-mcp:ctl など) を `ex-native` のサブコマンドへ |
 | 7 | Node 本体の転送と起動をやめる、`src/` の TS と実行時の依存を消す、導入スクリプト・start-excubitor.bat・CLAUDE.md・README を exe 前提に書き直す |
 
@@ -113,12 +113,17 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - vmmem (WSL の仮想マシン) の使用量は `tasklist` を起動せず、監視が読んだプロセス一覧から取る。
 - 複数のプロセッサグループを持つ Windows でも、全部の論理 CPU を数える。
 
+## 段5f で変えたもの
+
+- どの鍵でも開けない `config.enc` があるとき、新しく書く前に元のファイルを `config.enc.unreadable` として残す (Node 版は上書きする)。master 鍵が読めないだけのときは、Node 版と同じく書かずに断る。
+- 1 つのサービスの runtime config の要素の書き換えは、読んでから書くまでを 1 つの操作にした (同時に来た別の保存を消さない)。
+- 鍵ファイルは「無いときだけ作る」で書くので、監督役と本体が同時に起動しても鍵は 1 つになる。
+
 ## 段2で後に回したもの
 
 - SQLite の表 (service_prefs など): 読む側を段3の監督役と一緒に入れる。
 - catalog の監視 (file watch・polling) と last-known-good の控え: 常駐する段3で入れる。今は 1 回読むだけ。
 - Vault の取得元ピア (拠点が本社から値を受け取る設定): C++ はピアから取らず、取得元ピアがある Vault では環境変数の組み立てを `vault_source_peer_not_supported_by_native` で止める (控えだけで黙って起動しない)。
-- 鍵・config.enc・Vault は読むだけ。鍵の新規作成・書き込み・古い鍵からの付け替えは Node 版が受け持つ (段5f で C++ へ)。
 
 ## 運用の決まり
 

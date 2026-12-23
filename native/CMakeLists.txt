@@ -60,9 +60,10 @@ target_include_directories(excubitor_native_common PUBLIC "${CMAKE_CURRENT_SOURC
 target_link_libraries(excubitor_native_common PUBLIC Lapilli::core Lapilli::crypto)
 excubitor_configure_target(excubitor_native_common)
 
-# Stage 2: catalog, config.enc, Vault, child environment (read side; nothing here writes them).
+# Stage 2: catalog, config.enc, Vault, child environment (settings.cpp writes config.enc, in the backend library).
 add_library(excubitor_native_core STATIC
   src/common/js_object.cpp
+  src/common/private_file.cpp
   src/common/node_base64.cpp
   src/common/node_path.cpp
   src/secrets/cipher.cpp
@@ -72,6 +73,7 @@ add_library(excubitor_native_core STATIC
   src/secrets/encrypted_blob.cpp
   src/secrets/config_store.cpp
   src/secrets/domain_root.cpp
+  src/secrets/agent_token.cpp
   src/secrets/service_agent_token.cpp
   src/vault/vault_doc.cpp
   src/vault/vault.cpp
@@ -201,6 +203,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/api_router.cpp
   src/backend/boot_mode.cpp
   src/backend/build_version.cpp
+  src/backend/config_routes.cpp
   src/backend/control_routes.cpp
   src/backend/discovery.cpp
   src/backend/health_cache.cpp
@@ -216,6 +219,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/service_routes.cpp
   src/backend/system_routes.cpp
   src/backend/update_routes.cpp
+  src/backend/vault_routes.cpp
   src/log/day_file_tail.cpp
   src/log/duckdb.cpp
   src/log/error_detector.cpp
@@ -231,6 +235,7 @@ add_library(excubitor_native_backend STATIC
   src/memory/rules.cpp
   src/memory/store.cpp
   src/memory/wsl.cpp
+  src/secrets/settings.cpp
   src/update/apply.cpp
   src/update/checkout.cpp
   src/update/steps.cpp
@@ -306,6 +311,10 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(log)
   target_link_libraries(excubitor_native_test_log PRIVATE excubitor_native_backend)
   target_compile_definitions(excubitor_native_test_log PRIVATE EXCUBITOR_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+  excubitor_add_core_test(settings)
+  target_link_libraries(excubitor_native_test_settings PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(vault_routes)
+  target_link_libraries(excubitor_native_test_vault_routes PRIVATE excubitor_native_backend)
   excubitor_add_core_test(memory)
   target_link_libraries(excubitor_native_test_memory PRIVATE excubitor_native_backend)
   excubitor_add_core_test(update)

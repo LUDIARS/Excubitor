@@ -25,6 +25,9 @@ private:
     std::optional<std::string> cached_;
 };
 
+/** Makes the master key when there is none (unless EXCUBITOR_MASTER_KEY is set). Throws KeyStoreError. */
+void ensure_master_key(const env::Reader& env);
+
 /** os.hostname() and os.userInfo().username. */
 std::string host_name();
 std::string user_name();

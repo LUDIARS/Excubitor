@@ -45,6 +45,8 @@ Json ApiRequest::json_or_empty() const {
     return value ? std::move(*value) : Json::object();
 }
 
+Json ApiRequest::json_or_null() const { return lapilli::json::try_parse(http.body).value_or(Json(nullptr)); }
+
 double ApiRequest::window_minutes() const {
     const auto given = query_value("window_min");
     const double value = given ? lapilli::js_math::js_to_number(*given) : 120;
@@ -88,8 +90,8 @@ Json redacted_query(const lapilli::url::QueryList& query) {
 
 ApiRouter::ApiRouter(ApiRouterOptions options) : options_(std::move(options)) {}
 
-void ApiRouter::add(const std::string& method, const std::string& pattern, ApiHandler handler) {
-    routes_.push_back({method, lapilli::text::split(std::string_view(pattern).substr(1), '/'), std::move(handler)});
+void ApiRouter::add(const std::string& method, const std::string& pattern, ApiHandler handler, std::function<bool()> mine) {
+    routes_.push_back({method, lapilli::text::split(std::string_view(pattern).substr(1), '/'), std::move(handler), std::move(mine)});
 }
 
 std::optional<LocalResponse> ApiRouter::guard(const LocalRequest& request) const {
@@ -125,7 +127,7 @@ std::optional<LocalResponse> ApiRouter::handle(const LocalRequest& request) cons
             break;
         }
     }
-    if (route == nullptr) return std::nullopt;
+    if (route == nullptr || (route->mine && !route->mine())) return std::nullopt;
     // Node's guard runs before its request logging: a refused request leaves no log line.
     if (auto refused = guard(request)) return refused;
 

@@ -35,12 +35,13 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 5c | `native/5c` | 制御・ランチャー・検出・更新のルート (`backend/control_routes`・`launch_routes`・`discovery`・`update_routes`、`native/src/update/`)。監督役と本体で preflight と環境変数の組み立てを共用。`/api/v1/deploy-status` を足した |
 | 5d | `native/5d` | ログ (`native/src/log/`、`backend/log_routes`)。DuckDB は共有ライブラリを実行時に読む。CI は `npm ci` の後に `native.log` をもう一度走らせて Parquet を確かめる |
 | 5e | `native/5e` | メモリと CPU (`native/src/memory/`、`backend/memory_routes`)。資源のアラートは 5g まで Node へ渡す |
+| 5f | `native/5f` | 秘密 (`native/src/secrets/settings`・`agent_token`、`native/src/vault/` の書き込み、`backend/config_routes`・`vault_routes`)。master 鍵とトークンは exe が Node より先に作る |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段5f (秘密)
+## 次: 段5g (拠点)
 
-計画書の表の順 (5f → 5g → … → 6a〜6g → 7)。ルートを 1 つ移すときの型:
+計画書の表の順 (5g → 5h → … → 6a〜6g → 7)。ルートを 1 つ移すときの型:
 
 1. `native/src/backend/` に `add_…_routes(router, …)` を書き、`excubitor_backend_main.cpp` で足す。足したルートは exe が答え、足していないものは Node へ中継される。
 2. 書き込みや常駐ループを移すときは `native_owned.hpp` と `src/shared/native-owned.ts` に名前を足し、Node 側は `nativeOwns()` を見て回さない。

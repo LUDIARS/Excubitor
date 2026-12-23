@@ -2,9 +2,14 @@
 
 #include "common/node_base64.hpp"
 #include "common/node_path.hpp"
+#include "common/private_file.hpp"
 
+#include <lapilli/crypto.hpp>
 #include <lapilli/fs.hpp>
 #include <lapilli/text.hpp>
+
+#include <chrono>
+#include <thread>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -35,6 +40,32 @@ std::optional<std::string> load_stored_key(const KeyLocation& location) {
     if (location.kind == KeyStoreKind::file) return node_base64::decode(stored);
     // PowerShell's ProtectedData received the raw key bytes (FromBase64String of the input).
     return dpapi_unprotect(node_base64::decode(stored));
+}
+
+bool create_stored_key(const KeyLocation& location, const std::string& key) {
+    const std::string stored = location.kind == KeyStoreKind::file ? key : dpapi_protect(key);
+    try {
+        return create_private_file(location.path, lapilli::crypto::base64_encode(stored));
+    } catch (const std::exception& error) {
+        throw KeyStoreError(std::string("key file not writable: ") + error.what());
+    }
+}
+
+std::string load_or_create_key(const KeyLocation& location) {
+    constexpr std::size_t kKeyBytes = 32;
+    constexpr int kAttempts = 20;
+    for (int attempt = 1;; ++attempt) {
+        try {
+            const auto key = load_stored_key(location);
+            if (key && key->size() == kKeyBytes) return *key;
+            if (key) throw KeyStoreError("key has an unexpected length: " + location.path);
+            (void)create_stored_key(location, lapilli::crypto::random_bytes(kKeyBytes));
+        } catch (const KeyStoreError&) {
+            // Another process may be writing the file at this moment.
+            if (attempt >= kAttempts) throw;
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+    }
 }
 
 std::string dpapi_unprotect(const std::string& blob) {
