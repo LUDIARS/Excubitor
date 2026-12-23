@@ -4,6 +4,7 @@
 
 #include <lapilli/json.hpp>
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -40,6 +41,11 @@ struct Caller {
     std::optional<std::string> audience;
     long long expires_at = 0;
     std::vector<MeshGrant> grants;
+    /**
+     * cr-v1: asks Cernere again with the token the request came with (a queued request does so right before it runs).
+     * Throws when the peer was taken out or the token is no longer good. Never stored.
+     */
+    std::function<Caller()> reauthorize = {};
 
     /** permitsMeshAction: the shared token opens monitoring only. */
     [[nodiscard]] bool permits(const std::string& action, const std::string& resource, long long now_ms) const;

@@ -58,6 +58,16 @@ public:
     /** fetchVaultEnv: the values of a service this node may have. */
     PeerCallResult vault_env(const RemotePeer& peer, const std::string& service) const;
 
+    struct Download {
+        bool ok = false;
+        /** The peer has nothing newer. */
+        bool up_to_date = false;
+        std::optional<int> status;
+        std::optional<std::string> error;
+    };
+    /** downloadBundle: the whole main branch of a repository as a git bundle, into the file `destination`. */
+    Download bundle(const RemotePeer& peer, const std::string& repository, const std::string& destination) const;
+
     /** meshRequestHeaders. Throws MeshError or lapilli::http::FetchError. */
     lapilli::http::Headers request_headers(const RemotePeer& peer, const Call& call) const;
     /** introspectWorkload: what Cernere says about a token now. Throws like request_headers. */

@@ -4,8 +4,12 @@
 #include "federation/mesh_proof.hpp"
 #include "secrets/master_key.hpp"
 
+#include <lapilli/fs.hpp>
 #include <lapilli/text.hpp>
 #include <lapilli/url.hpp>
+
+#include <algorithm>
+#include <fstream>
 
 namespace excubitor::federation {
 namespace {
@@ -106,6 +110,59 @@ PeerCallResult MeshClient::call(const RemotePeer& peer, const Call& call) const 
         if (!result.ok) {
             const auto code = fields::text(result.data, "error");
             result.error = "HTTP " + std::to_string(response.status) + (code ? " " + *code : "");
+        }
+    } catch (const http::FetchError& error) {
+        result = {};
+        result.error = fetch_message(error);
+    } catch (const std::exception& error) {
+        result = {};
+        result.error = error.what();
+    }
+    return result;
+}
+
+MeshClient::Download MeshClient::bundle(const RemotePeer& peer, const std::string& repository, const std::string& destination) const {
+    constexpr std::size_t kMaxErrorBytes = 64 * 1024;
+    constexpr std::size_t kShownError = 300;
+    Call call;
+    call.path = "/api/v1/federation/git/bundle?" + lapilli::url::serialize_query({{"repo", repository}});
+    call.action = "bundle";
+    call.resource = "repository:" + repository;
+    Download result;
+    try {
+        std::ofstream file;
+        std::string refusal;
+        http::ClientRequest request;
+        request.url = peer.base_url + call.path;
+        request.headers = request_headers(peer, call);
+        request.redirect = http::RedirectMode::error;
+        // A large repository comes whole.
+        request.timeout = std::chrono::minutes(10);
+        request.max_body = lapilli::unlimited;
+        request.user_agent = "excubitor";
+        request.on_head = [&](const http::ClientResponse& head) {
+            result.status = head.status;
+            if (!head.ok() || head.status == 204) return;
+            file.open(lapilli::fs::from_utf8(destination), std::ios::binary | std::ios::trunc);
+            if (!file) throw std::runtime_error("cannot write the bundle");
+        };
+        request.on_chunk = [&](std::string_view chunk) {
+            if (file.is_open()) {
+                file.write(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+                if (!file) throw std::runtime_error("cannot write the bundle");
+                return true;
+            }
+            refusal.append(chunk.substr(0, kMaxErrorBytes - std::min(kMaxErrorBytes, refusal.size())));
+            return refusal.size() < kMaxErrorBytes;
+        };
+        const auto response = options_.fetch(request);
+        result.ok = response.ok();
+        result.up_to_date = response.status == 204;
+        if (file.is_open()) {
+            file.close();
+            if (!file) throw std::runtime_error("cannot write the bundle");
+        } else if (!result.ok) {
+            result.error = lapilli::text::js_trim("HTTP " + std::to_string(response.status) + " " + lapilli::text::js_slice(refusal, 0, kShownError));
         }
     } catch (const http::FetchError& error) {
         result = {};

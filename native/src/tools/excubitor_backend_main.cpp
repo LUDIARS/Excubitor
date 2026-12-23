@@ -25,6 +25,8 @@
 // (vault/vault, backend/vault_routes). This process makes the master key and the agent token before Node starts.
 // Stage 5g: the other nodes (federation/mesh_service, mesh_listener, backend/federation_routes): the listener for
 // them on 17335, their health, this node's answer to them, the overview, and the Vault values of a site PC.
+// Stage 5g-2: what this node or another asks to be done (operations/runner, execute, backend/operation_routes):
+// updates, restarts and first installs, one at a time; the end of an update of Excubitor itself.
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -47,6 +49,7 @@
 #include "backend/memory_routes.hpp"
 #include "backend/native_owned.hpp"
 #include "backend/node_child.hpp"
+#include "backend/operation_routes.hpp"
 #include "backend/retention_loop.hpp"
 #include "backend/service_routes.hpp"
 #include "backend/system_routes.hpp"
@@ -70,13 +73,17 @@
 #include "log/log_service.hpp"
 #include "memory/memory_monitor.hpp"
 #include "monitor/monitor.hpp"
+#include "operations/execute.hpp"
+#include "operations/self_recovery.hpp"
 #include "process/breakaway.hpp"
 #include "process/git_head.hpp"
 #include "process/process_log.hpp"
 #include "process/topology.hpp"
+#include "revisor_build/executor.hpp"
 #include "secrets/agent_token.hpp"
 #include "secrets/config_paths.hpp"
 #include "secrets/master_key.hpp"
+#include "secrets/service_agent_token.hpp"
 #include "secrets/settings.hpp"
 #include "security/browser_allowlist.hpp"
 #include "security/cf_access_jwt.hpp"
@@ -98,6 +105,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -639,6 +647,11 @@ int main(int argc, char** argv) {
     mesh_options.send = [](const std::string& url, const std::string& content) {
         excubitor::daily::send_discord_webhook(url, content, [](const auto& request) { return lapilli::http::fetch(request); });
     };
+    std::optional<be::OperationRoutesDeps> operation_deps;
+    mesh_options.operations = [&operation_deps](const fed::Caller& caller, const be::LocalRequest& request) {
+        return operation_deps ? be::answer_peer_operation(*operation_deps, caller, request) : std::nullopt;
+    };
+    const auto boot_hash = mesh_options.self.git_hash;
     mesh_options.native_token = native_token;
     mesh_options.now_ms = epoch_ms;
     mesh_options.log = log_by_name;
@@ -666,6 +679,106 @@ int main(int argc, char** argv) {
     be::Updates updates({&catalog_state, &checkouts, epoch_ms, positive_env("EXCUBITOR_UPDATE_CACHE_MS", 300000), log_to("excubitor.update")});
     be::add_update_routes(router, updates, {&catalog_state, &checkouts, control_db.get(),
                                             {control_db.get(), &update_steps, &control, [] { return excubitor::local_control::random_uuid(); }}});
+
+    // What is asked of this node, one at a time. Its own connection: a step is written while a build runs for minutes.
+    namespace ops = excubitor::operations;
+    std::unique_ptr<excubitor::db::SharedDatabase> operations_db;
+    try {
+        operations_db = std::make_unique<excubitor::db::SharedDatabase>(db_path);
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+    const excubitor::process::ExecCapture run_command = [](const std::string& command, const std::vector<std::string>& arguments, const std::string& cwd,
+                                                           std::chrono::milliseconds timeout, bool shell) {
+        return excubitor::process::exec_capture(command, arguments, cwd, timeout, shell);
+    };
+    const auto new_id = [] { return excubitor::local_control::random_uuid(); };
+    ops::OperationStore operation_store(*operations_db);
+    ops::Permits permits;
+    ops::Approvals approvals;
+    ops::SiteTokens site_tokens;
+    const ops::ReauthorizeDeps reauthorize{&excubitor::env::process_reader(), &mesh_node->peers(), &mesh_node->client(), &mesh.auth(), epoch_ms};
+    ops::ExecuteDeps execute_deps;
+    execute_deps.catalog = [&catalog_state] { return catalog_state.get(); };
+    execute_deps.database = operations_db.get();
+    execute_deps.store = &operation_store;
+    execute_deps.steps = &update_steps;
+    execute_deps.control = &control;
+    execute_deps.exec = run_command;
+    execute_deps.root = root;
+    execute_deps.workspace_root = checkouts.workspace_root();
+    execute_deps.boot_hash = boot_hash;
+    execute_deps.mesh.download = [&mesh_node](const fed::RemotePeer& peer, const std::string& repository, const std::string& destination) {
+        return mesh_node->client().bundle(peer, repository, destination);
+    };
+    execute_deps.mesh.approve = [](const std::string& repository, const std::string& file) {
+        ops::require_approved_bundle(excubitor::env::process_reader(), repository, file);
+    };
+    execute_deps.mesh.exec = run_command;
+    execute_deps.mesh.steps = &update_steps;
+    execute_deps.concordia = {&excubitor::env::process_reader(), &mesh_node->client(), &site_tokens, epoch_ms,
+                              [](const lapilli::http::ClientRequest& request) { return lapilli::http::fetch(request); }};
+    execute_deps.bootstrap.env = &excubitor::env::process_reader();
+    execute_deps.bootstrap.root = root;
+    execute_deps.bootstrap.ars_root = ars_root;
+    execute_deps.bootstrap.load_catalog = [&root] { return excubitor::catalog::load_root_catalog(excubitor::env::process_reader(), root).catalog; };
+    execute_deps.bootstrap.control = &control;
+    execute_deps.bootstrap.exec = run_command;
+    execute_deps.bootstrap.mesh = execute_deps.mesh;
+    execute_deps.bootstrap.run_script = [&node](const std::string& script, const std::vector<std::string>& arguments, const std::string& cwd,
+                                                const std::vector<std::pair<std::string, std::string>>& variables) {
+        return excubitor::bootstrap::run_node_script(node, script, arguments, cwd, variables);
+    };
+    execute_deps.bootstrap.service_token = [](const std::string& code) {
+        return excubitor::secrets::service_agent_token(code, excubitor::secrets::MasterKeys(excubitor::env::process_reader()).current());
+    };
+    excubitor::revisor_build::ExecutorDeps build_deps;
+    build_deps.env = &excubitor::env::process_reader();
+    build_deps.now_ms = epoch_ms;
+    build_deps.log = log_to("excubitor.revisor-build");
+    execute_deps.build = [build_deps](const ops::Job& job, const Json&) { return excubitor::revisor_build::execute_build(job, build_deps); };
+    ops::RecoveryDeps recovery;
+    recovery.catalog = execute_deps.catalog;
+    recovery.store = &operation_store;
+    recovery.control = &control;
+    recovery.root = root;
+    recovery.own_pid = current_pid();
+    recovery.plan = [](const auto& generation) { return ops::plan_supervisor_restart(generation, ops::real_restart_context()); };
+    recovery.restart = [](const ops::RestartCommand& command) { (void)ops::real_restart_context().run(command.command, command.args); };
+    ops::RunnerDeps runner_deps;
+    runner_deps.database = operations_db.get();
+    runner_deps.store = &operation_store;
+    runner_deps.permits = &permits;
+    runner_deps.site_tokens = &site_tokens;
+    runner_deps.execute = [&execute_deps](const ops::Job& job) { return ops::execute(job, execute_deps); };
+    runner_deps.recover_self = [&recovery](ops::Record& operation, const std::string& expected, const std::atomic<bool>& stopping) {
+        ops::recover_self(operation, expected, stopping, recovery);
+    };
+    runner_deps.find_peer = [&mesh_node](const std::string& id) { return mesh_node->peers().get(id); };
+    runner_deps.reauthorize = [&reauthorize](const ops::Record& operation) { return ops::reauthorize_queued(operation, reauthorize); };
+    runner_deps.now_ms = epoch_ms;
+    runner_deps.log = log_to("excubitor.federation.operations");
+    ops::OperationRunner operation_runner(std::move(runner_deps));
+    operation_deps.emplace();
+    operation_deps->env = &excubitor::env::process_reader();
+    operation_deps->catalog = &catalog_state;
+    operation_deps->store = &operation_store;
+    operation_deps->accept = {&excubitor::env::process_reader(), operations_db.get(), &operation_store, &operation_runner, &permits, &site_tokens,
+                              {&update_steps, run_command, root}, new_id, epoch_ms};
+    operation_deps->reauthorize = reauthorize;
+    operation_deps->approvals = &approvals;
+    operation_deps->builds = {&mesh_node->peers(),
+                              [&mesh_node](const fed::RemotePeer& peer, const fed::MeshClient::Call& call) { return mesh_node->client().call(peer, call); },
+                              &approvals, epoch_ms, [&node](const std::string& revisor, const std::string& exchange, const std::string& directory) {
+                                  return excubitor::revisor_build::ingest_with_revisor(node, revisor, exchange, directory);
+                              }};
+    operation_deps->exec = run_command;
+    operation_deps->now_ms = epoch_ms;
+    operation_deps->is_mac = build_deps.is_mac;
+    operation_deps->arch = build_deps.arch;
+    be::add_operation_routes(router, *operation_deps);
     be::Discovery discovery({&catalog_state, ars_root, epoch_ms, positive_env("EXCUBITOR_DISCOVERY_CACHE_MS", 30000), log_to("excubitor.discovery")});
     be::add_discovery_routes(router, discovery);
 
@@ -711,6 +824,7 @@ int main(int argc, char** argv) {
     updates.start();
     discovery.start();
     mesh.start();
+    operation_runner.start(boot_hash);
     mesh_listener->start();
     log_line(30, "Excubitor server listening",
              Json{{"port", port}, {"node_port", static_cast<int>(internal)}, {"node_pid", child.pid()}, {"cwd", root}});
@@ -768,6 +882,8 @@ int main(int argc, char** argv) {
     poll_wake.notify_all();
     poller.join();
     mesh_listener->stop();
+    // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
+    const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
     mesh.stop();
     mesh_node->stop();
     updates.stop();
@@ -779,10 +895,9 @@ int main(int argc, char** argv) {
     retention.stop();
     relay.stop();
     g_child = nullptr;
-    if (g_stopping) {
-        log_line(30, "stopping Excubitor server", Json{{"reason", "signal"}});
-        return 0;
-    }
-    log_line(50, "Node backend exited", Json{{"code", code}});
-    return code;
+    const bool asked = g_stopping;
+    if (asked) log_line(30, "stopping Excubitor server", Json{{"reason", "signal"}});
+    else log_line(50, "Node backend exited", Json{{"code", code}});
+    if (!operations_ended) std::_Exit(asked ? 0 : code);
+    return asked ? 0 : code;
 }

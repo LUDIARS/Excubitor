@@ -59,9 +59,16 @@ public:
     /** requireMutualPeer. `https`: the connection itself was TLS. */
     std::variant<Caller, Refusal> authenticate(const backend::LocalRequest& request, bool https, std::size_t max_body = 64 * 1024);
 
+    /** The headers `peer` answered a reauthorization with, over the signed `target` (its time and nonce are in the headers). */
+    std::variant<Caller, Refusal> authenticate_execution(const backend::LocalRequest& headers, SignedRequest target, const MeshConfig& config,
+                                                         const RemotePeer& peer);
+
 private:
+    /** `expected`: the one peer it must be. */
     std::variant<Caller, Refusal> workload(const backend::LocalRequest& request, const MeshConfig& config, const SignedRequest& parts,
-                                           const std::string& signature, bool https);
+                                           const std::string& signature, bool https, const std::string* expected = nullptr);
+    /** The caller as Cernere and the administrator's file describe it now. Throws. */
+    Caller refreshed(Caller caller, const std::string& token) const;
     std::variant<Caller, Refusal> legacy(const backend::LocalRequest& request, const MeshPolicy& policy, const SignedRequest& parts,
                                          const std::string& signature, const std::string& path);
 

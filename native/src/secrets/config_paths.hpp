@@ -10,6 +10,8 @@
 
 namespace excubitor::secrets {
 
+/** os.homedir() */
+std::string home_dir(const env::Reader& env);
 /** APPDATA ?? XDG_CONFIG_HOME ?? ~/.config, then /Excubitor. */
 std::string excubitor_config_dir(const env::Reader& env);
 /** EXCUBITOR_CONFIG_PATH (non-empty) or <config dir>/config.enc. */

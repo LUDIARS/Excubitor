@@ -15,4 +15,21 @@ std::string supervisor_version_text(long long pid, const std::string& started_at
 void publish_supervisor_version(const std::string& root_dir, long long pid, const std::string& started_at,
                                 const std::optional<std::string>& hash);
 
+/** Which run of the supervisor: a pid alone may come back. */
+struct SupervisorGeneration {
+    long long pid = 0;
+    std::string started_at;
+
+    bool operator==(const SupervisorGeneration&) const = default;
+};
+struct SupervisorVersion {
+    SupervisorGeneration generation;
+    std::optional<std::string> hash;
+};
+
+/** readSupervisorGeneration: from data/local-control-state.json. Throws std::runtime_error. */
+SupervisorGeneration read_supervisor_generation(const std::string& root_dir);
+/** readSupervisorVersion: nullopt when the supervisor never wrote it. Throws std::runtime_error when it makes no sense. */
+std::optional<SupervisorVersion> read_supervisor_version(const std::string& root_dir);
+
 } // namespace excubitor::supervisor

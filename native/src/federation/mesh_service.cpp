@@ -5,6 +5,7 @@
 #include "common/body_reader.hpp"
 #include "common/json_fields.hpp"
 #include "overview/overview.hpp"
+#include "revisor_build/executor.hpp"
 #include "supervisor/launch.hpp"
 
 #include <algorithm>
@@ -34,11 +35,15 @@ LocalResponse error_response(int status, const std::string& error) { return json
 
 /** Routes for peers that the Node backend still answers. */
 bool node_answers(const LocalRequest& request) {
+    return request.path.starts_with(kColabPath) && (request.method == "POST" || request.method == "GET" || request.method == "HEAD");
+}
+
+/** Routes of backend/operation_routes. */
+bool is_operation_route(const LocalRequest& request) {
     const std::string& path = request.path;
-    const bool below_operations = path.starts_with(std::string(kOperationsPath) + "/");
-    if (request.method == "POST") return path == kOperationsPath || path == kReauthorizePath || path == kBuildPath || path.starts_with(kColabPath);
+    if (request.method == "POST") return path == kOperationsPath || path == kReauthorizePath || path == kBuildPath;
     if (request.method != "GET" && request.method != "HEAD") return false;
-    return below_operations || path == kBundlePath || path.starts_with(kColabPath);
+    return path.starts_with(std::string(kOperationsPath) + "/") || path == kBundlePath;
 }
 
 std::unique_ptr<monitor::PeriodicTask> every(std::function<void()> run, std::function<std::chrono::milliseconds()> interval,
@@ -64,7 +69,8 @@ MeshService::MeshService(MeshServiceOptions options)
 
 std::size_t MeshService::body_limit(const std::string& path) {
     constexpr std::size_t kSmall = 4 * 1024;
-    if (path == kBuildPath) return kBuildBodyBytes;
+    // Only a Mac builds for others: elsewhere nobody's build is read just to be refused.
+    if (path == kBuildPath && revisor_build::runs_on_mac()) return kBuildBodyBytes;
     return path == kReauthorizePath || path.starts_with(kColabPath) ? kSmall : kBodyBytes;
 }
 
@@ -221,7 +227,8 @@ std::optional<LocalResponse> MeshService::peer_route(const LocalRequest& request
     const bool node = reading && request.path == kNodePath;
     const bool vault = request.method == "POST" && request.path == kVaultPath;
     const bool relayed = !health && !node && !vault && node_answers(request);
-    if (!health && !node && !vault && !relayed) return std::nullopt;
+    const bool operation = options_.operations && is_operation_route(request);
+    if (!health && !node && !vault && !relayed && !operation) return std::nullopt;
     const auto result = auth_.authenticate(request, request.https, body_limit(request.path));
     if (const auto* refusal = std::get_if<Refusal>(&result)) return error_response(refusal->status, refusal->error);
     const Caller& caller = std::get<Caller>(result);
@@ -233,6 +240,7 @@ std::optional<LocalResponse> MeshService::peer_route(const LocalRequest& request
                                                 {"x-excubitor-native-caller", caller_header(caller)}};
         return onward;
     }
+    if (operation) return options_.operations(caller, request).value_or(error_response(404, "not_found"));
     if (vault) return deliver_vault(caller, request);
     if (!caller.may_monitor(options_.now_ms())) return error_response(403, "forbidden");
     if (node) {

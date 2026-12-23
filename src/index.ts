@@ -666,8 +666,9 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   // 拠点への依頼 (更新 / 再起動 / デプロイ / 反映) を 1 件ずつ実行する。 起動時の版を控えてから
   // recover し、 自己再起動をまたいだ依頼の結果 (起動した版が期待どおりか) を確定する。
   const selfVersion = await captureSelfVersion(selfRepoOf(currentCatalog!).dir);
-  const operationRunner = createOperationRunner({ getCatalog: () => currentCatalog! });
-  operationRunner.recover(selfVersion.hash);
+  // 段5g-2: exe が拠点を持つときは、 依頼も exe が受けて実行する。 二重に実行しないよう、 ここでは作らない。
+  const operationRunner = nativeFederation ? null : createOperationRunner({ getCatalog: () => currentCatalog! });
+  operationRunner?.recover(selfVersion.hash);
   // 拠点間専用リスナー。 EXCUBITOR_FEDERATION_LISTEN を設定した拠点だけ、 Tailscale /
   // Cloudflare Mesh 側のアドレスに bind して他拠点向け API だけを出す (本体 17332 は loopback のまま)。
   // 公開面は 1 つだけ作り、 本体とリスナーで共有する (再送防止の nonce を共有するため)。
@@ -679,13 +680,13 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     : startFederationPayloadCache(() => currentCatalog!, getListenerStatus);
   const overviewCache = nativeFederation ? null : startOverviewCache(() => currentCatalog!);
   const colab = createColabRuntime(currentDb(), () => !isSafeMode());
-  const federationPublicRouter = buildFederationPublicRouter({
+  const federationPublicRouter = operationRunner && buildFederationPublicRouter({
     readHealth: federationPayloadCache.read,
     getCatalog: () => currentCatalog!,
     getListenerStatus,
     runner: operationRunner,
   });
-  if (!nativeFederation) {
+  if (federationPublicRouter) {
     federationListener = startFederationListener({
       publicRouter: federationPublicRouter,
       peerOnlyRouter: colab.meshRouter,
@@ -1013,12 +1014,14 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   app.route('/', buildProcessSnapshotRouter());
 
   // 他拠点連携 (/api/v1/peers/*, /api/v1/federation/* — 認証付きピア集約/操作、 メッシュ集約・担保)
-  app.route('/', buildFederationRouter({
-    getCatalog: () => currentCatalog!,
-    getListenerStatus,
-    runner: operationRunner,
-    publicRouter: federationPublicRouter,
-  }));
+  if (operationRunner && federationPublicRouter) {
+    app.route('/', buildFederationRouter({
+      getCatalog: () => currentCatalog!,
+      getListenerStatus,
+      runner: operationRunner,
+      publicRouter: federationPublicRouter,
+    }));
+  }
   // exe のリスナーから回ってくる分。 17332 に直接来た要求は requireMutualPeer が HTTPS でないので断る。
   if (nativeFederation) app.route('/', colab.meshRouter);
 
@@ -1489,7 +1492,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       try { processSnapshotHandle.stop(); } catch { /* noop */ }
       try { retentionHandle?.stop?.(); } catch { /* noop */ }
       try { peerPollerHandle.stop(); } catch { /* best-effort shutdown */ }
-      try { operationRunner.stop(); } catch { /* best-effort shutdown */ }
+      try { operationRunner?.stop(); } catch { /* best-effort shutdown */ }
       try {
         await federationListener?.close();
       } catch (err) {

@@ -64,6 +64,8 @@ excubitor_configure_target(excubitor_native_common)
 add_library(excubitor_native_core STATIC
   src/common/iso_datetime.cpp
   src/common/js_object.cpp
+  src/common/file_digest.cpp
+  src/common/temp_folder.cpp
   src/common/private_file.cpp
   src/common/node_base64.cpp
   src/common/node_path.cpp
@@ -228,6 +230,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/launch_routes.cpp
   src/backend/log_routes.cpp
   src/backend/memory_routes.cpp
+  src/backend/operation_routes.cpp
   src/backend/node_child.cpp
   src/backend/project_view.cpp
   src/backend/retention_loop.cpp
@@ -237,6 +240,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/system_routes.cpp
   src/backend/update_routes.cpp
   src/backend/vault_routes.cpp
+  src/bootstrap/bootstrap.cpp
   src/federation/alerts.cpp
   src/federation/health_payload.cpp
   src/federation/inbound_auth.cpp
@@ -260,7 +264,23 @@ add_library(excubitor_native_backend STATIC
   src/memory/rules.cpp
   src/memory/store.cpp
   src/memory/wsl.cpp
+  src/operations/accept.cpp
+  src/operations/concordia_site.cpp
+  src/operations/execute.cpp
+  src/operations/git_stash.cpp
+  src/operations/mesh_source.cpp
+  src/operations/permits.cpp
+  src/operations/reauthorize.cpp
+  src/operations/request.cpp
+  src/operations/runner.cpp
+  src/operations/self_recovery.cpp
+  src/operations/store.cpp
+  src/operations/supervisor_restart.cpp
   src/overview/overview.cpp
+  src/revisor_build/build_request.cpp
+  src/revisor_build/dispatch.cpp
+  src/revisor_build/exchange.cpp
+  src/revisor_build/executor.cpp
   src/secrets/settings.cpp
   src/update/apply.cpp
   src/update/checkout.cpp

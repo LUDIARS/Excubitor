@@ -36,6 +36,8 @@ struct MeshServiceOptions {
     std::function<std::optional<daily::DiscordConfig>()> discord;
     /** Throws when Discord did not take it. */
     std::function<void(const std::string& webhook_url, const std::string& content)> send;
+    /** What a known peer may ask to be done (backend/operation_routes); nullopt: not such a route. */
+    std::function<std::optional<backend::LocalResponse>(const Caller& caller, const backend::LocalRequest& request)> operations;
     /** Proves to the Node backend that the caller it is told was checked here. */
     std::string native_token;
     std::function<long long()> now_ms;
@@ -61,6 +63,8 @@ public:
     /** What a body on this path may hold. */
     static std::size_t body_limit(const std::string& path);
     static std::size_t max_body();
+    /** For what is asked again later (operations/reauthorize). */
+    InboundAuth& auth() { return auth_; }
 
     /** localHealthPayload, collected now (for this node's own screens). */
     [[nodiscard]] Json payload() const;

@@ -51,22 +51,34 @@ public:
     /** z.array(z.string()), and .optional() */
     std::optional<std::vector<std::string>> texts(const std::string& key);
     std::optional<std::vector<std::string>> optional_texts(const std::string& key);
+    /** The field as it was given, or null. */
+    const lapilli::Json* given(const std::string& key) const { return find(key); }
+    /** The issues of an object inside this one, whose fields were read by `inner`. */
+    void nested(const std::string& key, const BodyReader& inner);
     /** .strict(): only these keys. */
     void strict(const std::vector<std::string>& keys);
     /** An issue the caller found itself (a regex, a refinement). */
     void field_error(const std::string& key, const std::string& message);
+    /** "Expected <type>, received ..." of the field as given; the object counts as aborted. */
+    void wrong_type_of(const std::string& key, const std::string& type);
+    /** The same of the object as a whole (superRefine). */
+    void form_error(const std::string& message) { form_.push_back(message); }
 
     [[nodiscard]] bool ok() const { return form_.empty() && fields_.empty(); }
+    /** A value of the wrong type: zod runs no refinement of the whole object then. */
+    [[nodiscard]] bool aborted() const { return aborted_; }
     /** parsed.error.flatten() */
     [[nodiscard]] lapilli::Json flatten() const;
 
 private:
     const lapilli::Json* find(const std::string& key) const;
+    void wrong_type(const std::string& key, const std::string& message);
     std::optional<std::string> checked_text(const std::string& key, const lapilli::Json& value, const TextRule& rule);
 
     lapilli::Json body_;
     std::vector<std::string> form_;
     lapilli::Json fields_ = lapilli::Json::object();
+    bool aborted_ = false;
 };
 
 /** getParsedType: "undefined" for null pointers. */

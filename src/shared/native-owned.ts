@@ -12,9 +12,9 @@
  *   logs           the log tails, the error rules, the daily Parquet packing and the log routes (段5d)
  *   memory         the memory and CPU samples, their error tasks and this machine's alerts (段5e); the exe sends
  *                  the alerts to /api/v1/internal/native/resource-alerts
- *   federation     the other nodes (段5g): the peers' health, the overview and the listener for them. What Node still
- *                  answers there (operations, bundles, builds, Colab) arrives with the caller the exe checked
- *                  (x-excubitor-native-caller, federation/native-caller.ts)
+ *   federation     the other nodes (段5g): the peers' health, the overview, the listener for them, and the operations,
+ *                  bundles and builds they and this node ask for. What Node still answers there (Colab) arrives with
+ *                  the caller the exe checked (x-excubitor-native-caller, federation/native-caller.ts)
  */
 import { timingSafeEqual } from 'node:crypto';
 

@@ -33,7 +33,9 @@ std::string zod_type(const Json* value) {
 }
 
 BodyReader::BodyReader(const Json& body) : body_(body) {
-    if (!body_.is_object()) form_.push_back(expected("object", &body_));
+    if (body_.is_object()) return;
+    form_.push_back(expected("object", &body_));
+    aborted_ = true;
 }
 
 const Json* BodyReader::find(const std::string& key) const {
@@ -48,15 +50,30 @@ void BodyReader::field_error(const std::string& key, const std::string& message)
     fields_[key].push_back(message);
 }
 
+void BodyReader::wrong_type(const std::string& key, const std::string& message) {
+    field_error(key, message);
+    aborted_ = true;
+}
+
+void BodyReader::wrong_type_of(const std::string& key, const std::string& type) { wrong_type(key, expected(type, find(key))); }
+
+void BodyReader::nested(const std::string& key, const BodyReader& inner) {
+    for (const auto& field : inner.fields_.items()) {
+        for (const auto& message : field.value()) field_error(key, message.get<std::string>());
+    }
+    for (const auto& message : inner.form_) field_error(key, message);
+    aborted_ = aborted_ || inner.aborted_;
+}
+
 std::optional<std::string> BodyReader::choice(const std::string& key, const std::vector<std::string>& values) {
     const Json* value = find(key);
     if (value == nullptr || !value->is_string()) {
-        field_error(key, expected(joined_values(values, " | "), value));
+        wrong_type(key, expected(joined_values(values, " | "), value));
         return std::nullopt;
     }
     const auto text = value->get<std::string>();
     if (std::find(values.begin(), values.end(), text) == values.end()) {
-        field_error(key, "Invalid enum value. Expected " + joined_values(values, " | ") + ", received '" + text + "'");
+        wrong_type(key, "Invalid enum value. Expected " + joined_values(values, " | ") + ", received '" + text + "'");
         return std::nullopt;
     }
     return text;
@@ -65,7 +82,7 @@ std::optional<std::string> BodyReader::choice(const std::string& key, const std:
 std::optional<bool> BodyReader::boolean(const std::string& key) {
     const Json* value = find(key);
     if (value != nullptr && value->is_boolean()) return value->get<bool>();
-    field_error(key, expected("boolean", value));
+    wrong_type(key, expected("boolean", value));
     return std::nullopt;
 }
 
@@ -75,7 +92,7 @@ std::optional<bool> BodyReader::optional_boolean(const std::string& key) {
 
 std::optional<std::string> BodyReader::checked_text(const std::string& key, const Json& value, const TextRule& rule) {
     if (!value.is_string()) {
-        field_error(key, expected("string", &value));
+        wrong_type(key, expected("string", &value));
         return std::nullopt;
     }
     std::string text = value.get<std::string>();
@@ -89,7 +106,7 @@ std::optional<std::string> BodyReader::checked_text(const std::string& key, cons
 std::optional<std::string> BodyReader::text(const std::string& key, const TextRule& rule) {
     const Json* value = find(key);
     if (value != nullptr) return checked_text(key, *value, rule);
-    field_error(key, "Required");
+    wrong_type(key, "Required");
     return std::nullopt;
 }
 
@@ -109,7 +126,7 @@ std::optional<double> BodyReader::optional_integer(const std::string& key, std::
     const Json* value = find(key);
     if (value == nullptr) return std::nullopt;
     if (!value->is_number()) {
-        field_error(key, expected("number", value));
+        wrong_type(key, expected("number", value));
         return std::nullopt;
     }
     const double number = value->get<double>();
@@ -126,14 +143,14 @@ Nullable<Json> BodyReader::nullable_record(const std::string& key) {
     const Json* value = find(key);
     if (value != nullptr && value->is_null()) return {true, std::nullopt};
     if (value != nullptr && value->is_object()) return {true, *value};
-    field_error(key, expected("object", value));
+    wrong_type(key, expected("object", value));
     return {};
 }
 
 std::optional<Json> BodyReader::scalars(const std::string& key) {
     const Json* value = find(key);
     if (value == nullptr || !value->is_object()) {
-        field_error(key, expected("object", value));
+        wrong_type(key, expected("object", value));
         return std::nullopt;
     }
     for (const auto& item : value->items()) {
@@ -147,13 +164,13 @@ std::optional<Json> BodyReader::optional_scalars(const std::string& key) { retur
 std::optional<std::vector<std::string>> BodyReader::texts(const std::string& key) {
     const Json* value = find(key);
     if (value == nullptr || !value->is_array()) {
-        field_error(key, expected("array", value));
+        wrong_type(key, expected("array", value));
         return std::nullopt;
     }
     std::vector<std::string> out;
     for (const Json& item : *value) {
         if (item.is_string()) out.push_back(item.get<std::string>());
-        else field_error(key, expected("string", &item));
+        else wrong_type(key, expected("string", &item));
     }
     return out;
 }

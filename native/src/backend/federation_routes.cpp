@@ -133,6 +133,11 @@ void add_federation_routes(ApiRouter& router, const FederationRoutesDeps& deps) 
     router.add("GET", "/api/v1/federation/health", for_peers);
     router.add("GET", "/api/v1/federation/node", for_peers);
     router.add("POST", "/api/v1/federation/vault/env", for_peers);
+    router.add("POST", "/api/v1/federation/operations", for_peers);
+    router.add("POST", "/api/v1/federation/operations/:action", for_peers);
+    router.add("GET", "/api/v1/federation/operations/:id", for_peers);
+    router.add("GET", "/api/v1/federation/operations/revisor-build/:id", for_peers);
+    router.add("GET", "/api/v1/federation/git/bundle", for_peers);
     router.add("GET", "/api/v1/federation/self", [deps](const ApiRequest&) { return self(deps); });
     router.add("GET", "/api/v1/federation/mesh", [deps](const ApiRequest&) {
         return json_response(federation::mesh_view(deps.mesh->payload(), deps.mesh->peer_states(), deps.now_ms(), deps.mesh->settings().stale_after_ms));

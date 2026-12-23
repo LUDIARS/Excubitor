@@ -94,7 +94,7 @@ std::variant<Caller, Refusal> InboundAuth::authenticate(const backend::LocalRequ
 }
 
 std::variant<Caller, Refusal> InboundAuth::workload(const backend::LocalRequest& request, const MeshConfig& config, const SignedRequest& parts,
-                                                    const std::string& signature, bool https) {
+                                                    const std::string& signature, bool https, const std::string* expected) {
     constexpr std::size_t kMaxAuthorization = 32'775;
     if (!https) return Refusal{403, "mesh_https_required"};
     const std::string subject = request.header(kSubjectHeader).value_or("");
@@ -104,7 +104,7 @@ std::variant<Caller, Refusal> InboundAuth::workload(const backend::LocalRequest&
         const PeerPolicy* policy = config.peer(entry.id);
         return entry.enabled && policy != nullptr && policy->mode == "cr-v1" && policy->subject == subject;
     });
-    if (peer == peers.end() || audience != config.subject) return Refusal{403, "peer_not_registered"};
+    if (peer == peers.end() || audience != config.subject || (expected != nullptr && peer->id != *expected)) return Refusal{403, "peer_not_registered"};
     if (std::llabs(deps_.now_ms() - parts.timestamp) > kProofWindowMs) return Refusal{401, "stale_request"};
     const std::string authorization = request.header("authorization").value_or("");
     if (!authorization.starts_with("Bearer ") || authorization.size() > kMaxAuthorization) return Refusal{401, "unauthorized"};
@@ -125,7 +125,35 @@ std::variant<Caller, Refusal> InboundAuth::workload(const backend::LocalRequest&
     } catch (const std::exception&) {
         return Refusal{503, "replay_store_unavailable"};
     }
-    return Caller{peer->id, peer->name, "cr-v1", subject, audience, claims.expires_at, std::move(claims.grants)};
+    Caller caller{peer->id, peer->name, "cr-v1", subject, audience, claims.expires_at, std::move(claims.grants)};
+    caller.reauthorize = [this, caller, token] { return refreshed(caller, token); };
+    return caller;
+}
+
+Caller InboundAuth::refreshed(Caller caller, const std::string& token) const {
+    const MeshPolicy policy = read_mesh_policy(*deps_.env);
+    const PeerPolicy* peer = policy.config ? policy.config->peer(caller.peer_id) : nullptr;
+    const std::string subject = caller.subject.value_or("");
+    const std::string audience = caller.audience.value_or("");
+    const auto known = deps_.peers->cached();
+    const bool registered = std::any_of(known.begin(), known.end(), [&](const RemotePeer& entry) { return entry.id == caller.peer_id && entry.enabled; });
+    if (peer == nullptr || peer->mode != "cr-v1" || peer->subject != subject || policy.config->subject != audience || !registered) {
+        throw MeshError("peer_revoked");
+    }
+    const Json current = deps_.client->introspect(*policy.config, token);
+    auto claims = validate_claims(current, audience, subject, deps_.now_ms());
+    caller.expires_at = claims.expires_at;
+    caller.grants = std::move(claims.grants);
+    return caller;
+}
+
+std::variant<Caller, Refusal> InboundAuth::authenticate_execution(const backend::LocalRequest& headers, SignedRequest target, const MeshConfig& config,
+                                                                  const RemotePeer& peer) {
+    const auto timestamp = timestamp_of(headers.header(kTimestampHeader).value_or(""));
+    if (!timestamp) return Refusal{401, "stale_request"};
+    target.timestamp = *timestamp;
+    target.nonce = headers.header(kNonceHeader).value_or("");
+    return workload(headers, config, target, headers.header(kSignatureHeader).value_or(""), peer.base_url.starts_with("https:"), &peer.id);
 }
 
 std::variant<Caller, Refusal> InboundAuth::legacy(const backend::LocalRequest& request, const MeshPolicy& policy, const SignedRequest& parts,
