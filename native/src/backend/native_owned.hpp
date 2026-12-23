@@ -15,11 +15,12 @@
 //   guards         what guards this machine (stage 5h): the traffic watch, the blocks, the DNS filter, the Cloudflare
 //                  broker, the public entrance with its record and daily report, the security reports
 //   viewer         data/viewer-manifest.json, what the viewer worker may show (stage 5i)
+//   mcp            /mcp and this backend's entry in <arsRoot>/.mcp.json (stage 6a)
 #pragma once
 
 namespace excubitor::backend {
 
-inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer";
+inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer,mcp";
 
 /** Paths the exe calls on the Node child's internal port; 17332 never relays them. */
 inline constexpr const char* kNativeInternalPrefix = "/api/v1/internal/native/";

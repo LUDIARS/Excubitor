@@ -559,9 +559,12 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   // のときだけ。 scratch 起動・別ポート起動・SafeMode 起動は一時的/非常用の起動なので、
   // 常用 Excubitor の正規 `.mcp.json` を今回の (非常用) port に書き換えて壊さないよう
   // reconcile をスキップし、 スキップした事実をログに残す (無言で挙動を変えない)。
+  // C++ の exe が /mcp を持つときは exe が自分で整合する (段6a)。
   const mcpPort = backendPort();
   const mcpGate = shouldReconcileMcpJson({ safeMode: detectSafeMode(), port: mcpPort });
-  if (mcpGate.reconcile) {
+  if (nativeOwns('mcp')) {
+    logger.info('.mcp.json is kept by the native backend');
+  } else if (mcpGate.reconcile) {
     try {
       const r = reconcileMcpJson(arsRoot(), mcpPort);
       if (r.changed) logger.info({ path: r.path, reason: r.reason }, '.mcp.json reconciled');
@@ -919,7 +922,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   });
 
   // MCP (Streamable HTTP, stateless)。 セッション毎 stdio プロセス (≈100MB×N) の置き換え。
-  app.route('/', buildMcpHttpRouter(`http://127.0.0.1:${backendPort()}`));
+  if (!nativeOwns('mcp')) app.route('/', buildMcpHttpRouter(`http://127.0.0.1:${backendPort()}`));
   const awsCompute = createAwsComputeRuntime(currentDb(), sharedVault, () => !isSafeMode());
   app.route('/api/v1/aws-compute', awsCompute.router);
   app.route('/api/v1/colab', colab.localRouter);

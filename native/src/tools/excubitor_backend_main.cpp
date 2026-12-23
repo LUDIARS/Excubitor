@@ -50,6 +50,7 @@
 #include "backend/hub_routes.hpp"
 #include "backend/launch_routes.hpp"
 #include "backend/log_routes.hpp"
+#include "backend/mcp_routes.hpp"
 #include "backend/memory_routes.hpp"
 #include "backend/native_owned.hpp"
 #include "backend/node_child.hpp"
@@ -78,6 +79,7 @@
 #include "local_control/client.hpp"
 #include "local_control/service_adapter.hpp"
 #include "log/log_service.hpp"
+#include "mcp/mcp_json.hpp"
 #include "memory/memory_monitor.hpp"
 #include "monitor/monitor.hpp"
 #include "operations/execute.hpp"
@@ -278,6 +280,9 @@ bool parse_args(int argc, char** argv, Args& args) {
     return true;
 }
 
+/** The everyday backend's port. */
+constexpr int kDefaultPort = 17332;
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -287,7 +292,7 @@ int main(int argc, char** argv) {
 
     int port = 0;
     try {
-        port = lapilli::http::resolve_port(excubitor::env::get("EXCUBITOR_PORT"), 17332, "EXCUBITOR_PORT");
+        port = lapilli::http::resolve_port(excubitor::env::get("EXCUBITOR_PORT"), kDefaultPort, "EXCUBITOR_PORT");
     } catch (const std::exception& error) {
         log_line(50, error.what());
         return 1;
@@ -815,6 +820,7 @@ int main(int argc, char** argv) {
         const Json running = versions.runtime();
         return running.is_string() ? running.get<std::string>() : std::string();
     });
+    be::add_mcp_routes(router, {"http://127.0.0.1:" + std::to_string(port), {}, std::chrono::seconds(15)});
     // The viewer's pages are its worker's (excubitor-viewer) alone.
     for (const char* path : {"/viewer", "/viewer/*", "/api/v1/viewer/*"}) {
         router.add("ALL", path, [](const be::ApiRequest&) {
@@ -914,6 +920,22 @@ int main(int argc, char** argv) {
         entrance_failed = true;
         child.terminate();
     });
+    // Only the everyday backend writes the file every session reads its MCP servers from.
+    if (mode.safe || port != kDefaultPort) {
+        log_line(30, ".mcp.json reconcile skipped (非通常起動: 共有 MCP 設定を保護)",
+                 Json{{"port", port}, {"defaultPort", kDefaultPort}, {"reason", mode.safe ? "safe_mode" : "non_default_port"}});
+    } else {
+        try {
+            const auto done = excubitor::mcp::reconcile_mcp_json(ars_root, static_cast<std::uint16_t>(port));
+            if (done.reason == "parse_error") {
+                log_line(40, ".mcp.json parse 失敗 → 整合をスキップ (破壊回避)", Json{{"path", done.path}, {"err", done.error}});
+            } else if (done.changed) {
+                log_line(30, ".mcp.json reconciled", Json{{"path", done.path}, {"reason", done.reason}});
+            }
+        } catch (const std::exception& error) {
+            log_line(40, ".mcp.json reconcile failed (継続)", Json{{"err", error.what()}});
+        }
+    }
     log_line(30, "Excubitor server listening",
              Json{{"port", port}, {"node_port", static_cast<int>(internal)}, {"node_pid", child.pid()}, {"cwd", root}});
 

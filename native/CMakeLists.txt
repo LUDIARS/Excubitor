@@ -294,6 +294,17 @@ target_include_directories(excubitor_native_defense PUBLIC "${CMAKE_CURRENT_SOUR
 target_link_libraries(excubitor_native_defense PUBLIC excubitor_native_proxy excubitor_native_monitor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net PRIVATE lapilli_boost OpenSSL::SSL)
 excubitor_configure_target(excubitor_native_defense)
 
+# Stage 6a: the MCP server, over HTTP in the backend and over stdio in ex-native.
+add_library(excubitor_native_mcp STATIC
+  src/mcp/arguments.cpp
+  src/mcp/mcp_json.cpp
+  src/mcp/protocol.cpp
+  src/mcp/tool_list.cpp
+  src/mcp/tools.cpp)
+target_include_directories(excubitor_native_mcp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_mcp PUBLIC excubitor_native_common Lapilli::net)
+excubitor_configure_target(excubitor_native_mcp)
+
 add_library(excubitor_native_backend STATIC
   src/backend/api_router.cpp
   src/backend/boot_mode.cpp
@@ -310,6 +321,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/intrusion_routes.cpp
   src/backend/launch_routes.cpp
   src/backend/log_routes.cpp
+  src/backend/mcp_routes.cpp
   src/backend/memory_routes.cpp
   src/backend/netwatch_routes.cpp
   src/backend/operation_routes.cpp
@@ -372,7 +384,7 @@ add_library(excubitor_native_backend STATIC
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_defense excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -387,7 +399,7 @@ target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
 excubitor_configure_target(excubitorctl)
 
 add_executable(ex-native src/tools/ex_native_main.cpp)
-target_link_libraries(ex-native PRIVATE excubitor_native_core excubitor_native_process excubitor_sqlite)
+target_link_libraries(ex-native PRIVATE excubitor_native_mcp excubitor_native_core excubitor_native_process excubitor_sqlite)
 excubitor_configure_target(ex-native)
 
 if(EXCUBITOR_NATIVE_TESTS)
@@ -479,6 +491,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_backend_db PRIVATE excubitor_native_backend)
   excubitor_add_core_test(viewer)
   target_link_libraries(excubitor_native_test_viewer PRIVATE excubitor_native_viewer lapilli_boost)
+  excubitor_add_core_test(mcp)
+  target_link_libraries(excubitor_native_test_mcp PRIVATE excubitor_native_backend)
   excubitor_add_core_test(terminal)
   target_link_libraries(excubitor_native_test_terminal PRIVATE excubitor_native_backend)
   excubitor_add_core_test(catalog_watch)

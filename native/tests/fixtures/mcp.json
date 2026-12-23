@@ -1,0 +1,3086 @@
+[
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "initialize",
+   "params": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {},
+    "clientInfo": {
+     "name": "c",
+     "version": "1"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{\"listChanged\":true}},\"serverInfo\":{\"name\":\"excubitor\",\"version\":\"0.2.0\"}},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "initialize",
+   "params": {
+    "protocolVersion": "1999-01-01",
+    "capabilities": {},
+    "clientInfo": {
+     "name": "c",
+     "version": "1"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{\"tools\":{\"listChanged\":true}},\"serverInfo\":{\"name\":\"excubitor\",\"version\":\"0.2.0\"}},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "initialize",
+   "params": {
+    "protocolVersion": 1
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"string\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"protocolVersion\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected string, received number\\\"\\n  },\\n  {\\n    \\\"expected\\\": \\\"object\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"capabilities\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected object, received undefined\\\"\\n  },\\n  {\\n    \\\"expected\\\": \\\"object\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"clientInfo\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected object, received undefined\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": "text id",
+   "method": "ping",
+   "params": {}
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{},\"jsonrpc\":\"2.0\",\"id\":\"text id\"}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/list"
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"tools\":[{\"name\":\"excubitor_site_coverage\",\"description\":\"このツールが接続する拠点の担当サービスと死活を取得、または担当設定を変更する。AWSも通常の拠点として扱う。setはこの拠点だけに適用し、起動停止やデプロイは行わない。遠隔拠点の設定にはその拠点のExへ接続する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"set\"]},\"code\":{\"type\":\"string\",\"minLength\":1,\"description\":\"set時のサービスコード\"},\"covered\":{\"type\":[\"boolean\",\"null\"],\"description\":\"set時にtrue=担当、false=担当外、null=catalog既定\"}},\"required\":[\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_terminal_connections\",\"description\":\"登録済みSSH接続先を一覧表示。認証情報の値は返さない。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_terminal_exec\",\"description\":\"登録済み接続先で非対話コマンドを1回実行。ユーザーが許可した作業だけに使用。各実行は独立したshell。LAN/VPN以外はSSH鍵必須。失敗・時間切れ時は結果不明として自動再送しない。サービスの起動停止は従来のEx操作を使う。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"command\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":16384},\"timeoutMs\":{\"type\":\"integer\",\"minimum\":1000,\"maximum\":120000,\"default\":30000}},\"required\":[\"id\",\"command\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_aws_compute_submit\",\"description\":\"登録済み AWS 実行先とランナーにジョブを投入する。入力は秘密を含まない参照や値に限る。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"target_id\":{\"type\":\"string\",\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"},\"job_id\":{\"type\":\"string\",\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$\"},\"runner\":{\"$ref\":\"#/properties/target_id\"},\"inputs\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}},\"deadline\":{\"type\":\"string\",\"format\":\"date-time\"}},\"required\":[\"target_id\",\"job_id\",\"runner\",\"deadline\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_aws_compute_status\",\"description\":\"AWS 計算ジョブの観測結果と解放状態を取得する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"operation_id\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_aws_compute_cancel\",\"description\":\"AWS 計算ジョブの停止を要求する。解放は後続の状態取得で確認する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"operation_id\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_aws_compute_list\",\"description\":\"AWS 計算ジョブの履歴を取得する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"active\":{\"type\":\"boolean\"},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"offset\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1000000}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_list_services\",\"description\":\"LUDIARS 全サービスの一覧と死活 state (running/stopped/crashed/unknown)、 port、 git を返す。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_service_detail\",\"description\":\"単一サービスの詳細 (state / git / version / port / instance)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード (例: concordia, memoria-server)\"}},\"required\":[\"code\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_recent_logs\",\"description\":\"インメモリリングの直近ログを取得する。 code 指定で 1 サービス、 省略で全サービス横断。 codes で複数指定可。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"単一サービスに絞る場合のコード\"},\"codes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"複数サービスに絞る場合のコード配列 (横断)\"},\"limit\":{\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":5000,\"description\":\"最大行数 (既定 300)\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_query_logs\",\"description\":\"Vestigium JSONL / Parquet の履歴ログを期間指定で検索する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"codes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"絞り込むサービスコード配列 (省略で全サービス)\"},\"from\":{\"type\":\"string\",\"description\":\"開始時刻 (UTC ISO 8601 または epoch milliseconds)\"},\"to\":{\"type\":\"string\",\"description\":\"終了時刻 (UTC ISO 8601 または epoch milliseconds)\"},\"level\":{\"type\":\"string\",\"enum\":[\"trace\",\"debug\",\"info\",\"warn\",\"error\",\"fatal\"]},\"contains\":{\"type\":\"string\",\"maxLength\":1000,\"description\":\"メッセージの部分一致\"},\"limit\":{\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":5000,\"description\":\"最大件数 (既定 300)\"}},\"required\":[\"from\",\"to\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_llm_logs\",\"description\":\"LLM 使用ログを全サービス横断で取得する。通常ログとは別の llm channel に記録されたプロンプト・トークン数・コストを返す。codes で絞り込み可。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"codes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"絞り込むサービスコード配列 (省略で全サービス)\"},\"limit\":{\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":5000,\"description\":\"最大件数 (既定 500)\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_ports\",\"description\":\"ポート占有・衝突レポート (catalog 宣言 port の重複、 LISTEN 占有、 foreign 衝突)。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_error_tasks\",\"description\":\"エラー triage キュー (検知済みエラー)。 state で絞り込み (open/ack/resolved/dismissed/snoozed)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"state\":{\"type\":\"string\",\"description\":\"絞り込む state\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_control_service\",\"description\":\"サービスを start / stop / restart する (再起動含む)。 docker-compose / node / dev-process-md / app に対応。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード\"},\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"restart\"],\"description\":\"操作 (restart で再起動)\"}},\"required\":[\"code\",\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_update_service\",\"description\":\"サービスのリポを pull (更新) する。 git ff-only → 任意で npm install / build → 起動中なら restart。 dirty なリポは中断。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード\"},\"install\":{\"type\":\"boolean\",\"description\":\"package.json があれば npm install する (既定 true)\"},\"restart\":{\"type\":\"boolean\",\"description\":\"起動中なら適用後に restart する (既定 true)。 pull のみなら false\"}},\"required\":[\"code\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_check_updates\",\"description\":\"全サービスのアップデート状態 (ブランチ / behind / ahead / dirty)。 fetch=true で origin を取得 (遅い)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"fetch\":{\"type\":\"boolean\",\"description\":\"origin を fetch してから比較する\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_branch_status\",\"description\":\"単一サービスのブランチ状況 (現在ブランチ / ローカル+リモート一覧 / ahead-behind / dirty)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード\"}},\"required\":[\"code\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_memory_summary\",\"description\":\"メモリ + CPU 監視サマリ。 各サービス / WSL / マシン全体 (host) の RSS・CPU%・リーク判定。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_federation_services\",\"description\":\"他拠点 (リモート Excubitor ピア) を含む全ノードのサービス集約。 local + 各 enabled ピアのサマリ/サービス/host メトリクス (ピア分は巡回キャッシュ)。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_federation_mesh\",\"description\":\"拠点メッシュの集約。 拠点ごとの到達性、 拠点→拠点のつながり (双方向別々)、 サービスごとにどの拠点が担保しているか (duplicate_managed / uncovered / down の指摘付き)。 値は各拠点がキャッシュした死活で、 呼んでも probe は走らない。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_request_operation\",\"description\":\"拠点の Excubitor に依頼する: update (最新の取得だけ) / restart / deploy (取得+install+build+再起動) / reflect (build+版ズレ時だけ再起動) / start / stop。 target は サービスコード か \\\"excubitor\\\" (その拠点の Excubitor 自身。 start/stop 不可)。 peer_id を省くと自拠点への依頼。 依頼は非同期で、 返る operation.id を excubitor_operation_status で追う。 他拠点への依頼は相互登録済みのピアにだけ届く。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"peer_id\":{\"type\":\"string\",\"description\":\"ピア ID (excubitor_list_peers で取得)。 省略時は自拠点\"},\"target\":{\"type\":\"string\",\"description\":\"サービスコード、 または \\\"excubitor\\\"\"},\"action\":{\"type\":\"string\",\"enum\":[\"update\",\"restart\",\"deploy\",\"reflect\",\"start\",\"stop\",\"stash\"],\"description\":\"stash は未コミット変更と未追跡ファイルを Git stash に退避する明示操作。退避後の deploy は別操作。\"}},\"required\":[\"target\",\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_operation_status\",\"description\":\"依頼の状態 (queued / running / restarting / succeeded / failed) と実行した手順。 peer_id を省くと自拠点の依頼。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"description\":\"excubitor_request_operation が返した operation.id\"},\"peer_id\":{\"type\":\"string\",\"description\":\"依頼先のピア ID。 省略時は自拠点\"}},\"required\":[\"operation_id\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_cf_tunnel_routes\",\"description\":\"Cloudflare Tunnel の public hostname ルートを list / add / remove する (CF トークンは Excubitor が保持)。変更は allowlist 掲載 hostname のみ。remove は remove_dns / remove_access で tunnel 向き CNAME と Access アプリも消せる (Tunnel 自体の削除は WebUI のみ)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"add\",\"remove\"],\"description\":\"操作\"},\"tunnel\":{\"type\":\"string\",\"description\":\"tunnel の id か name (アカウントに 1 本だけなら省略可)\"},\"hostname\":{\"type\":\"string\",\"description\":\"add / remove 対象の hostname (add/remove で必須)\"},\"service\":{\"type\":\"string\",\"description\":\"add の転送先 (例 http://127.0.0.1:17400)\"},\"path\":{\"type\":\"string\",\"description\":\"パス条件 (CF ingress の path 正規表現)\"},\"remove_dns\":{\"type\":\"boolean\",\"description\":\"remove 時、hostname の tunnel 向き CNAME も消す\"},\"remove_access\":{\"type\":\"boolean\",\"description\":\"remove 時、hostname の Access アプリも消す\"},\"access_service\":{\"type\":\"string\",\"description\":\"remove_access 時、runtime-config から cloudflareAccess を外すサービスコード\"}},\"required\":[\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_list_peers\",\"description\":\"登録済みの他拠点 Excubitor ピア一覧 (name / base_url / 疎通状態)。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/list",
+   "params": {
+    "cursor": "x"
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"tools\":[{\"name\":\"excubitor_site_coverage\",\"description\":\"このツールが接続する拠点の担当サービスと死活を取得、または担当設定を変更する。AWSも通常の拠点として扱う。setはこの拠点だけに適用し、起動停止やデプロイは行わない。遠隔拠点の設定にはその拠点のExへ接続する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"set\"]},\"code\":{\"type\":\"string\",\"minLength\":1,\"description\":\"set時のサービスコード\"},\"covered\":{\"type\":[\"boolean\",\"null\"],\"description\":\"set時にtrue=担当、false=担当外、null=catalog既定\"}},\"required\":[\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_terminal_connections\",\"description\":\"登録済みSSH接続先を一覧表示。認証情報の値は返さない。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_terminal_exec\",\"description\":\"登録済み接続先で非対話コマンドを1回実行。ユーザーが許可した作業だけに使用。各実行は独立したshell。LAN/VPN以外はSSH鍵必須。失敗・時間切れ時は結果不明として自動再送しない。サービスの起動停止は従来のEx操作を使う。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"command\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":16384},\"timeoutMs\":{\"type\":\"integer\",\"minimum\":1000,\"maximum\":120000,\"default\":30000}},\"required\":[\"id\",\"command\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_aws_compute_submit\",\"description\":\"登録済み AWS 実行先とランナーにジョブを投入する。入力は秘密を含まない参照や値に限る。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"target_id\":{\"type\":\"string\",\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"},\"job_id\":{\"type\":\"string\",\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$\"},\"runner\":{\"$ref\":\"#/properties/target_id\"},\"inputs\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}},\"deadline\":{\"type\":\"string\",\"format\":\"date-time\"}},\"required\":[\"target_id\",\"job_id\",\"runner\",\"deadline\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_aws_compute_status\",\"description\":\"AWS 計算ジョブの観測結果と解放状態を取得する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"operation_id\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_aws_compute_cancel\",\"description\":\"AWS 計算ジョブの停止を要求する。解放は後続の状態取得で確認する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"operation_id\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_aws_compute_list\",\"description\":\"AWS 計算ジョブの履歴を取得する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"active\":{\"type\":\"boolean\"},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"offset\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1000000}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_list_services\",\"description\":\"LUDIARS 全サービスの一覧と死活 state (running/stopped/crashed/unknown)、 port、 git を返す。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_service_detail\",\"description\":\"単一サービスの詳細 (state / git / version / port / instance)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード (例: concordia, memoria-server)\"}},\"required\":[\"code\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_recent_logs\",\"description\":\"インメモリリングの直近ログを取得する。 code 指定で 1 サービス、 省略で全サービス横断。 codes で複数指定可。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"単一サービスに絞る場合のコード\"},\"codes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"複数サービスに絞る場合のコード配列 (横断)\"},\"limit\":{\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":5000,\"description\":\"最大行数 (既定 300)\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_query_logs\",\"description\":\"Vestigium JSONL / Parquet の履歴ログを期間指定で検索する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"codes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"絞り込むサービスコード配列 (省略で全サービス)\"},\"from\":{\"type\":\"string\",\"description\":\"開始時刻 (UTC ISO 8601 または epoch milliseconds)\"},\"to\":{\"type\":\"string\",\"description\":\"終了時刻 (UTC ISO 8601 または epoch milliseconds)\"},\"level\":{\"type\":\"string\",\"enum\":[\"trace\",\"debug\",\"info\",\"warn\",\"error\",\"fatal\"]},\"contains\":{\"type\":\"string\",\"maxLength\":1000,\"description\":\"メッセージの部分一致\"},\"limit\":{\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":5000,\"description\":\"最大件数 (既定 300)\"}},\"required\":[\"from\",\"to\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_llm_logs\",\"description\":\"LLM 使用ログを全サービス横断で取得する。通常ログとは別の llm channel に記録されたプロンプト・トークン数・コストを返す。codes で絞り込み可。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"codes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"絞り込むサービスコード配列 (省略で全サービス)\"},\"limit\":{\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":5000,\"description\":\"最大件数 (既定 500)\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_ports\",\"description\":\"ポート占有・衝突レポート (catalog 宣言 port の重複、 LISTEN 占有、 foreign 衝突)。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_error_tasks\",\"description\":\"エラー triage キュー (検知済みエラー)。 state で絞り込み (open/ack/resolved/dismissed/snoozed)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"state\":{\"type\":\"string\",\"description\":\"絞り込む state\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_control_service\",\"description\":\"サービスを start / stop / restart する (再起動含む)。 docker-compose / node / dev-process-md / app に対応。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード\"},\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"restart\"],\"description\":\"操作 (restart で再起動)\"}},\"required\":[\"code\",\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_update_service\",\"description\":\"サービスのリポを pull (更新) する。 git ff-only → 任意で npm install / build → 起動中なら restart。 dirty なリポは中断。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード\"},\"install\":{\"type\":\"boolean\",\"description\":\"package.json があれば npm install する (既定 true)\"},\"restart\":{\"type\":\"boolean\",\"description\":\"起動中なら適用後に restart する (既定 true)。 pull のみなら false\"}},\"required\":[\"code\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_check_updates\",\"description\":\"全サービスのアップデート状態 (ブランチ / behind / ahead / dirty)。 fetch=true で origin を取得 (遅い)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"fetch\":{\"type\":\"boolean\",\"description\":\"origin を fetch してから比較する\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_branch_status\",\"description\":\"単一サービスのブランチ状況 (現在ブランチ / ローカル+リモート一覧 / ahead-behind / dirty)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード\"}},\"required\":[\"code\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_memory_summary\",\"description\":\"メモリ + CPU 監視サマリ。 各サービス / WSL / マシン全体 (host) の RSS・CPU%・リーク判定。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_federation_services\",\"description\":\"他拠点 (リモート Excubitor ピア) を含む全ノードのサービス集約。 local + 各 enabled ピアのサマリ/サービス/host メトリクス (ピア分は巡回キャッシュ)。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_federation_mesh\",\"description\":\"拠点メッシュの集約。 拠点ごとの到達性、 拠点→拠点のつながり (双方向別々)、 サービスごとにどの拠点が担保しているか (duplicate_managed / uncovered / down の指摘付き)。 値は各拠点がキャッシュした死活で、 呼んでも probe は走らない。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_request_operation\",\"description\":\"拠点の Excubitor に依頼する: update (最新の取得だけ) / restart / deploy (取得+install+build+再起動) / reflect (build+版ズレ時だけ再起動) / start / stop。 target は サービスコード か \\\"excubitor\\\" (その拠点の Excubitor 自身。 start/stop 不可)。 peer_id を省くと自拠点への依頼。 依頼は非同期で、 返る operation.id を excubitor_operation_status で追う。 他拠点への依頼は相互登録済みのピアにだけ届く。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"peer_id\":{\"type\":\"string\",\"description\":\"ピア ID (excubitor_list_peers で取得)。 省略時は自拠点\"},\"target\":{\"type\":\"string\",\"description\":\"サービスコード、 または \\\"excubitor\\\"\"},\"action\":{\"type\":\"string\",\"enum\":[\"update\",\"restart\",\"deploy\",\"reflect\",\"start\",\"stop\",\"stash\"],\"description\":\"stash は未コミット変更と未追跡ファイルを Git stash に退避する明示操作。退避後の deploy は別操作。\"}},\"required\":[\"target\",\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_operation_status\",\"description\":\"依頼の状態 (queued / running / restarting / succeeded / failed) と実行した手順。 peer_id を省くと自拠点の依頼。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"description\":\"excubitor_request_operation が返した operation.id\"},\"peer_id\":{\"type\":\"string\",\"description\":\"依頼先のピア ID。 省略時は自拠点\"}},\"required\":[\"operation_id\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_cf_tunnel_routes\",\"description\":\"Cloudflare Tunnel の public hostname ルートを list / add / remove する (CF トークンは Excubitor が保持)。変更は allowlist 掲載 hostname のみ。remove は remove_dns / remove_access で tunnel 向き CNAME と Access アプリも消せる (Tunnel 自体の削除は WebUI のみ)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"add\",\"remove\"],\"description\":\"操作\"},\"tunnel\":{\"type\":\"string\",\"description\":\"tunnel の id か name (アカウントに 1 本だけなら省略可)\"},\"hostname\":{\"type\":\"string\",\"description\":\"add / remove 対象の hostname (add/remove で必須)\"},\"service\":{\"type\":\"string\",\"description\":\"add の転送先 (例 http://127.0.0.1:17400)\"},\"path\":{\"type\":\"string\",\"description\":\"パス条件 (CF ingress の path 正規表現)\"},\"remove_dns\":{\"type\":\"boolean\",\"description\":\"remove 時、hostname の tunnel 向き CNAME も消す\"},\"remove_access\":{\"type\":\"boolean\",\"description\":\"remove 時、hostname の Access アプリも消す\"},\"access_service\":{\"type\":\"string\",\"description\":\"remove_access 時、runtime-config から cloudflareAccess を外すサービスコード\"}},\"required\":[\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_list_peers\",\"description\":\"登録済みの他拠点 Excubitor ピア一覧 (name / base_url / 疎通状態)。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "resources/list"
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "no/such"
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "method": "notifications/initialized"
+  },
+  "headers": {},
+  "answer": {
+   "status": 202,
+   "type": "text/plain; charset=UTF-8",
+   "body": ""
+  },
+  "calls": []
+ },
+ {
+  "body": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "ping"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "ping"
+   }
+  ],
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}\n\nevent: message\ndata: {\"result\":{},\"jsonrpc\":\"2.0\",\"id\":2}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "c",
+      "version": "1"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "ping"
+   }
+  ],
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request: Only one initialization request is allowed\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": [],
+  "headers": {},
+  "answer": {
+   "status": 202,
+   "type": "text/plain; charset=UTF-8",
+   "body": ""
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "1.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": null,
+   "method": "ping"
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1.5,
+   "method": "ping"
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping",
+   "more": 1
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {}
+  },
+  "headers": {},
+  "answer": {
+   "status": 202,
+   "type": "text/plain; charset=UTF-8",
+   "body": ""
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "error": {
+    "code": 1,
+    "message": "x"
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 202,
+   "type": "text/plain; charset=UTF-8",
+   "body": ""
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": "text",
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": null,
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "accept": "application/json"
+  },
+  "answer": {
+   "status": 406,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Not Acceptable: Client must accept both application/json and text/event-stream\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "content-type": "text/plain"
+  },
+  "answer": {
+   "status": 415,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Unsupported Media Type: Content-Type must be application/json\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "mcp-protocol-version": "2024-11-05"
+  },
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "mcp-protocol-version": "1"
+  },
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Bad Request: Unsupported protocol version: 1 (supported versions: 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, 2024-10-07)\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/list"
+  },
+  "headers": {
+   "origin": "http://evil.example"
+  },
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"tools\":[{\"name\":\"excubitor_site_coverage\",\"description\":\"このツールが接続する拠点の担当サービスと死活を取得、または担当設定を変更する。AWSも通常の拠点として扱う。setはこの拠点だけに適用し、起動停止やデプロイは行わない。遠隔拠点の設定にはその拠点のExへ接続する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"set\"]},\"code\":{\"type\":\"string\",\"minLength\":1,\"description\":\"set時のサービスコード\"},\"covered\":{\"type\":[\"boolean\",\"null\"],\"description\":\"set時にtrue=担当、false=担当外、null=catalog既定\"}},\"required\":[\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_list_services\",\"description\":\"LUDIARS 全サービスの一覧と死活 state (running/stopped/crashed/unknown)、 port、 git を返す。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_service_detail\",\"description\":\"単一サービスの詳細 (state / git / version / port / instance)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード (例: concordia, memoria-server)\"}},\"required\":[\"code\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_recent_logs\",\"description\":\"インメモリリングの直近ログを取得する。 code 指定で 1 サービス、 省略で全サービス横断。 codes で複数指定可。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"単一サービスに絞る場合のコード\"},\"codes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"複数サービスに絞る場合のコード配列 (横断)\"},\"limit\":{\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":5000,\"description\":\"最大行数 (既定 300)\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_query_logs\",\"description\":\"Vestigium JSONL / Parquet の履歴ログを期間指定で検索する。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"codes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"絞り込むサービスコード配列 (省略で全サービス)\"},\"from\":{\"type\":\"string\",\"description\":\"開始時刻 (UTC ISO 8601 または epoch milliseconds)\"},\"to\":{\"type\":\"string\",\"description\":\"終了時刻 (UTC ISO 8601 または epoch milliseconds)\"},\"level\":{\"type\":\"string\",\"enum\":[\"trace\",\"debug\",\"info\",\"warn\",\"error\",\"fatal\"]},\"contains\":{\"type\":\"string\",\"maxLength\":1000,\"description\":\"メッセージの部分一致\"},\"limit\":{\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":5000,\"description\":\"最大件数 (既定 300)\"}},\"required\":[\"from\",\"to\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_llm_logs\",\"description\":\"LLM 使用ログを全サービス横断で取得する。通常ログとは別の llm channel に記録されたプロンプト・トークン数・コストを返す。codes で絞り込み可。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"codes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"絞り込むサービスコード配列 (省略で全サービス)\"},\"limit\":{\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":5000,\"description\":\"最大件数 (既定 500)\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_ports\",\"description\":\"ポート占有・衝突レポート (catalog 宣言 port の重複、 LISTEN 占有、 foreign 衝突)。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_error_tasks\",\"description\":\"エラー triage キュー (検知済みエラー)。 state で絞り込み (open/ack/resolved/dismissed/snoozed)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"state\":{\"type\":\"string\",\"description\":\"絞り込む state\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_control_service\",\"description\":\"サービスを start / stop / restart する (再起動含む)。 docker-compose / node / dev-process-md / app に対応。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード\"},\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"restart\"],\"description\":\"操作 (restart で再起動)\"}},\"required\":[\"code\",\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_update_service\",\"description\":\"サービスのリポを pull (更新) する。 git ff-only → 任意で npm install / build → 起動中なら restart。 dirty なリポは中断。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード\"},\"install\":{\"type\":\"boolean\",\"description\":\"package.json があれば npm install する (既定 true)\"},\"restart\":{\"type\":\"boolean\",\"description\":\"起動中なら適用後に restart する (既定 true)。 pull のみなら false\"}},\"required\":[\"code\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_check_updates\",\"description\":\"全サービスのアップデート状態 (ブランチ / behind / ahead / dirty)。 fetch=true で origin を取得 (遅い)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"fetch\":{\"type\":\"boolean\",\"description\":\"origin を fetch してから比較する\"}},\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_branch_status\",\"description\":\"単一サービスのブランチ状況 (現在ブランチ / ローカル+リモート一覧 / ahead-behind / dirty)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"description\":\"サービスコード\"}},\"required\":[\"code\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_memory_summary\",\"description\":\"メモリ + CPU 監視サマリ。 各サービス / WSL / マシン全体 (host) の RSS・CPU%・リーク判定。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_federation_services\",\"description\":\"他拠点 (リモート Excubitor ピア) を含む全ノードのサービス集約。 local + 各 enabled ピアのサマリ/サービス/host メトリクス (ピア分は巡回キャッシュ)。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_federation_mesh\",\"description\":\"拠点メッシュの集約。 拠点ごとの到達性、 拠点→拠点のつながり (双方向別々)、 サービスごとにどの拠点が担保しているか (duplicate_managed / uncovered / down の指摘付き)。 値は各拠点がキャッシュした死活で、 呼んでも probe は走らない。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_request_operation\",\"description\":\"拠点の Excubitor に依頼する: update (最新の取得だけ) / restart / deploy (取得+install+build+再起動) / reflect (build+版ズレ時だけ再起動) / start / stop。 target は サービスコード か \\\"excubitor\\\" (その拠点の Excubitor 自身。 start/stop 不可)。 peer_id を省くと自拠点への依頼。 依頼は非同期で、 返る operation.id を excubitor_operation_status で追う。 他拠点への依頼は相互登録済みのピアにだけ届く。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"peer_id\":{\"type\":\"string\",\"description\":\"ピア ID (excubitor_list_peers で取得)。 省略時は自拠点\"},\"target\":{\"type\":\"string\",\"description\":\"サービスコード、 または \\\"excubitor\\\"\"},\"action\":{\"type\":\"string\",\"enum\":[\"update\",\"restart\",\"deploy\",\"reflect\",\"start\",\"stop\",\"stash\"],\"description\":\"stash は未コミット変更と未追跡ファイルを Git stash に退避する明示操作。退避後の deploy は別操作。\"}},\"required\":[\"target\",\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_operation_status\",\"description\":\"依頼の状態 (queued / running / restarting / succeeded / failed) と実行した手順。 peer_id を省くと自拠点の依頼。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"description\":\"excubitor_request_operation が返した operation.id\"},\"peer_id\":{\"type\":\"string\",\"description\":\"依頼先のピア ID。 省略時は自拠点\"}},\"required\":[\"operation_id\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_cf_tunnel_routes\",\"description\":\"Cloudflare Tunnel の public hostname ルートを list / add / remove する (CF トークンは Excubitor が保持)。変更は allowlist 掲載 hostname のみ。remove は remove_dns / remove_access で tunnel 向き CNAME と Access アプリも消せる (Tunnel 自体の削除は WebUI のみ)。\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"add\",\"remove\"],\"description\":\"操作\"},\"tunnel\":{\"type\":\"string\",\"description\":\"tunnel の id か name (アカウントに 1 本だけなら省略可)\"},\"hostname\":{\"type\":\"string\",\"description\":\"add / remove 対象の hostname (add/remove で必須)\"},\"service\":{\"type\":\"string\",\"description\":\"add の転送先 (例 http://127.0.0.1:17400)\"},\"path\":{\"type\":\"string\",\"description\":\"パス条件 (CF ingress の path 正規表現)\"},\"remove_dns\":{\"type\":\"boolean\",\"description\":\"remove 時、hostname の tunnel 向き CNAME も消す\"},\"remove_access\":{\"type\":\"boolean\",\"description\":\"remove 時、hostname の Access アプリも消す\"},\"access_service\":{\"type\":\"string\",\"description\":\"remove_access 時、runtime-config から cloudflareAccess を外すサービスコード\"}},\"required\":[\"action\"],\"additionalProperties\":false,\"$schema\":\"http://json-schema.org/draft-07/schema#\"},\"execution\":{\"taskSupport\":\"forbidden\"}},{\"name\":\"excubitor_list_peers\",\"description\":\"登録済みの他拠点 Excubitor ピア一覧 (name / base_url / 疎通状態)。\",\"inputSchema\":{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"properties\":{}},\"execution\":{\"taskSupport\":\"forbidden\"}}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {}
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"string\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"name\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected string, received undefined\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call"
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"object\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected object, received undefined\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "none"
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Tool none not found\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_ports"
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_ports: Invalid input: expected object, received undefined\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_ports",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/ports\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/ports",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_ports",
+    "arguments": {
+     "extra": 1
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/ports\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/ports",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_ports",
+    "arguments": []
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"record\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"arguments\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected record, received array\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_list_services",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/services",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_llm_logs",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/logs/llm\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/logs/llm",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_error_tasks",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/error-tasks\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/error-tasks",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_check_updates",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/updates\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/updates",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_memory_summary",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/memory/summary\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/memory/summary",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_federation_services",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/federation/services\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/federation/services",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_federation_mesh",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/federation/mesh\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/federation/mesh",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_list_peers",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/peers\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/peers",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_recent_logs",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/logs/recent\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/logs/recent",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_terminal_connections",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"path\\\":\\\"/api/v1/terminal/profiles\\\",\\\"list\\\":[1,{\\\"a\\\":null}]}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/terminal/profiles",
+    "actor": null,
+    "terminal": "1",
+    "type": "application/json",
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_list",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"path\\\":\\\"/api/v1/aws-compute/jobs?active=false&limit=50&offset=0\\\",\\\"list\\\":[1,{\\\"a\\\":null}]}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/aws-compute/jobs?active=false&limit=50&offset=0",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_service_detail",
+    "arguments": {
+     "code": "a b/あ"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services/a%20b%2F%E3%81%82\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/services/a%20b%2F%E3%81%82",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_service_detail",
+    "arguments": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_service_detail: Required at code\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_service_detail",
+    "arguments": {
+     "code": 1
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_service_detail: Expected string, received number at code\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_service_detail",
+    "arguments": {
+     "code": "refused"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"error: GET /api/v1/services/refused → 409\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/services/refused",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_service_detail",
+    "arguments": {
+     "code": "text"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"error: Unexpected token 'p', \\\"plain words\\\" is not valid JSON\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/services/text",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_service_detail"
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_service_detail: Required\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_service_detail",
+    "arguments": {
+     "code": null
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_service_detail: Expected string, received null at code\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_recent_logs",
+    "arguments": {
+     "code": true,
+     "codes": "b",
+     "limit": "1"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_recent_logs: Expected string, received boolean at code\\nExpected array, received string at codes\\nExpected number, received string at limit\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_recent_logs",
+    "arguments": {
+     "codes": [
+      "b",
+      1,
+      null
+     ],
+     "limit": -1.5
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_recent_logs: Expected string, received number at codes[1]\\nExpected string, received null at codes[2]\\nExpected integer, received float at limit\\nNumber must be greater than 0 at limit\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_recent_logs",
+    "arguments": {
+     "code": "",
+     "codes": [
+      ""
+     ]
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/logs/recent?codes=\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/logs/recent?codes=",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_control_service",
+    "arguments": {
+     "code": "a",
+     "action": 1
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_control_service: Expected 'start' | 'stop' | 'restart', received number at action\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_site_coverage",
+    "arguments": {
+     "action": "set",
+     "code": "a",
+     "covered": 1
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_site_coverage: Expected boolean, received number at covered\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_terminal_exec",
+    "arguments": {
+     "id": "",
+     "command": "",
+     "timeoutMs": 120001
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_terminal_exec: Invalid uuid at id\\nString must contain at least 1 character(s) at command\\nNumber must be less than or equal to 120000 at timeoutMs\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_terminal_exec",
+    "arguments": {
+     "id": "0f0e0d0c-0b0a-4908-8706-050403020100\n",
+     "command": "あああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_terminal_exec: Invalid uuid at id\\nString must contain at most 16384 character(s) at command\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_submit",
+    "arguments": {
+     "target_id": "main\n",
+     "job_id": "job-1",
+     "runner": "r",
+     "inputs": {
+      "a": 1,
+      "b c": null
+     },
+     "deadline": "2026-02-29T00:00:00Z"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_aws_compute_submit: Invalid at target_id\\nExpected string, received number at inputs.a\\nExpected string, received null at inputs.b c\\nInvalid datetime at deadline\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_submit",
+    "arguments": {
+     "target_id": "main",
+     "job_id": "job-1",
+     "runner": "r",
+     "inputs": [],
+     "deadline": "2024-02-29T23:59Z"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_aws_compute_submit: Expected object, received array at inputs\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_query_logs",
+    "arguments": {
+     "from": "a",
+     "to": "b",
+     "contains": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_query_logs: String must contain at most 1000 character(s) at contains\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": 1,
+    "arguments": "x"
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"string\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"name\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected string, received number\\\"\\n  },\\n  {\\n    \\\"expected\\\": \\\"record\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"arguments\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected record, received string\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_ports",
+    "arguments": {},
+    "task": {}
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"Server does not support task creation (required for tools/call)\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_ports",
+    "arguments": {},
+    "task": 1
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"object\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"task\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected object, received number\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_ports",
+    "arguments": {},
+    "_meta": {
+     "progressToken": "p"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/ports\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/ports",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping",
+   "params": {
+    "_meta": 1
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping",
+   "params": {
+    "_meta": {
+     "progressToken": 1.5
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping",
+   "params": {
+    "_meta": {
+     "progressToken": null
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping",
+   "params": []
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/list",
+   "params": {
+    "cursor": 1
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"string\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"cursor\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected string, received number\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "initialize",
+   "params": {}
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"string\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"protocolVersion\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected string, received undefined\\\"\\n  },\\n  {\\n    \\\"expected\\\": \\\"object\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"capabilities\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected object, received undefined\\\"\\n  },\\n  {\\n    \\\"expected\\\": \\\"object\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"clientInfo\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected object, received undefined\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "initialize"
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"object\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected object, received undefined\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "initialize",
+   "params": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": [],
+    "clientInfo": {
+     "name": 1
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"[\\n  {\\n    \\\"expected\\\": \\\"object\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"capabilities\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected object, received array\\\"\\n  },\\n  {\\n    \\\"expected\\\": \\\"string\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"clientInfo\\\",\\n      \\\"name\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected string, received number\\\"\\n  },\\n  {\\n    \\\"expected\\\": \\\"string\\\",\\n    \\\"code\\\": \\\"invalid_type\\\",\\n    \\\"path\\\": [\\n      \\\"params\\\",\\n      \\\"clientInfo\\\",\\n      \\\"version\\\"\\n    ],\\n    \\\"message\\\": \\\"Invalid input: expected string, received undefined\\\"\\n  }\\n]\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "initialize",
+   "params": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {
+     "x": 1,
+     "sampling": {}
+    },
+    "clientInfo": {
+     "name": "c",
+     "version": "1",
+     "title": "t"
+    }
+   }
+  },
+  "headers": {
+   "mcp-protocol-version": "none"
+  },
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{\"listChanged\":true}},\"serverInfo\":{\"name\":\"excubitor\",\"version\":\"0.2.0\"}},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "logging/setLevel",
+   "params": {
+    "level": "info"
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "completion/complete",
+   "params": {}
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tasks/list"
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "prompts/list"
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "method": "notifications/cancelled",
+   "params": {
+    "requestId": 1
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 202,
+   "type": "text/plain; charset=UTF-8",
+   "body": ""
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "method": "unknown",
+   "params": null
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": [
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "ping"
+   }
+  ],
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 9007199254740992,
+   "method": "ping"
+  },
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON-RPC message\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": "",
+   "method": "ping"
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{},\"jsonrpc\":\"2.0\",\"id\":\"\"}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "accept": "Application/JSON, text/event-stream"
+  },
+  "answer": {
+   "status": 406,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Not Acceptable: Client must accept both application/json and text/event-stream\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "accept": "*/*"
+  },
+  "answer": {
+   "status": 406,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Not Acceptable: Client must accept both application/json and text/event-stream\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "content-type": "Application/JSON ; x"
+  },
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "content-type": "application/json, application/json"
+  },
+  "answer": {
+   "status": 415,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Unsupported Media Type: Content-Type must be application/json\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "content-type": "application/json;a=1, application/json"
+  },
+  "answer": {
+   "status": 415,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Unsupported Media Type: Content-Type must be application/json\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "ping"
+  },
+  "headers": {
+   "content-type": "application/jsonx"
+  },
+  "answer": {
+   "status": 415,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Unsupported Media Type: Content-Type must be application/json\"},\"id\":null}"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_recent_logs",
+    "arguments": {
+     "code": "a",
+     "codes": [
+      "b"
+     ],
+     "limit": 5
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services/a/logs/recent?limit=5\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/services/a/logs/recent?limit=5",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_recent_logs",
+    "arguments": {
+     "codes": [
+      "b",
+      "c d"
+     ],
+     "limit": 5000
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/logs/recent?codes=b%2Cc+d&limit=5000\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/logs/recent?codes=b%2Cc+d&limit=5000",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_recent_logs",
+    "arguments": {
+     "codes": [],
+     "limit": 0
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_recent_logs: Number must be greater than 0 at limit\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_recent_logs",
+    "arguments": {
+     "limit": 5001
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_recent_logs: Number must be less than or equal to 5000 at limit\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_recent_logs",
+    "arguments": {
+     "limit": 1.5
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_recent_logs: Expected integer, received float at limit\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_query_logs",
+    "arguments": {
+     "from": "2026-01-01T00:00:00Z",
+     "to": "5",
+     "codes": [
+      "a"
+     ],
+     "level": "warn",
+     "contains": "x y&z",
+     "limit": 3
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/logs/query?from=2026-01-01T00%3A00%3A00Z&to=5&codes=a&level=warn&contains=x+y%26z&limit=3\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/logs/query?from=2026-01-01T00%3A00%3A00Z&to=5&codes=a&level=warn&contains=x+y%26z&limit=3",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_query_logs",
+    "arguments": {
+     "from": "a",
+     "to": "b",
+     "level": "loud"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_query_logs: Invalid enum value. Expected 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', received 'loud' at level\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_query_logs",
+    "arguments": {
+     "from": "a"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_query_logs: Required at to\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_llm_logs",
+    "arguments": {
+     "codes": [
+      "a"
+     ],
+     "limit": 2
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/logs/llm?codes=a&limit=2\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/logs/llm?codes=a&limit=2",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_error_tasks",
+    "arguments": {
+     "state": "open now"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/error-tasks?state=open%20now\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/error-tasks?state=open%20now",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_control_service",
+    "arguments": {
+     "code": "a",
+     "action": "restart"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services/a/control\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/services/a/control",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"action\":\"restart\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_control_service",
+    "arguments": {
+     "code": "refused",
+     "action": "stop"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services/refused/control\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/services/refused/control",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"action\":\"stop\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_control_service",
+    "arguments": {
+     "code": "text",
+     "action": "stop"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"status\\\": 200,\\n  \\\"body\\\": \\\"plain words\\\"\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/services/text/control",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"action\":\"stop\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_control_service",
+    "arguments": {
+     "code": "a",
+     "action": "kill"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_control_service: Invalid enum value. Expected 'start' | 'stop' | 'restart', received 'kill' at action\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_update_service",
+    "arguments": {
+     "code": "a"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services/a/update\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/services/a/update",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_update_service",
+    "arguments": {
+     "code": "a",
+     "install": false,
+     "restart": true
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services/a/update\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/services/a/update",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"install\":false,\"restart\":true}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_check_updates",
+    "arguments": {
+     "fetch": true
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/updates?fetch=1\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/updates?fetch=1",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_branch_status",
+    "arguments": {
+     "code": "a"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services/a/branches\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/services/a/branches",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_request_operation",
+    "arguments": {
+     "target": "excubitor",
+     "action": "deploy"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/operations\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/operations",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"target\":{\"kind\":\"excubitor\"},\"action\":\"deploy\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_request_operation",
+    "arguments": {
+     "peer_id": "p/1",
+     "target": "a",
+     "action": "stash"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/peers/p%2F1/operations\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/peers/p%2F1/operations",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"target\":{\"kind\":\"service\",\"code\":\"a\"},\"action\":\"stash\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_operation_status",
+    "arguments": {
+     "operation_id": "x y"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/operations/x%20y\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/operations/x%20y",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_operation_status",
+    "arguments": {
+     "operation_id": "x",
+     "peer_id": "p"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/peers/p/operations/x\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/peers/p/operations/x",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "list"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/cf-tunnel/routes\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/cf-tunnel/routes",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "list",
+     "tunnel": "a b"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/cf-tunnel/routes?tunnel=a%20b\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/cf-tunnel/routes?tunnel=a%20b",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "add"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"error: action=add には hostname が必須\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "add",
+     "hostname": "h"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"error: action=add には service が必須\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "add",
+     "hostname": "h",
+     "service": "s",
+     "path": "p",
+     "tunnel": "t"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/cf-tunnel/routes\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/cf-tunnel/routes",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"tunnel\":\"t\",\"hostname\":\"h\",\"service\":\"s\",\"path\":\"p\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "remove",
+     "hostname": "h"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"route\\\": {\\n    \\\"path\\\": \\\"/api/v1/cf-tunnel/routes/remove\\\",\\n    \\\"list\\\": [\\n      1,\\n      {\\n        \\\"a\\\": null\\n      }\\n    ]\\n  }\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/cf-tunnel/routes/remove",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"hostname\":\"h\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "remove",
+     "hostname": "h",
+     "remove_dns": true,
+     "remove_access": true,
+     "access_service": "a"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"route\\\": {\\n    \\\"path\\\": \\\"/api/v1/cf-tunnel/routes/remove\\\",\\n    \\\"list\\\": [\\n      1,\\n      {\\n        \\\"a\\\": null\\n      }\\n    ]\\n  },\\n  \\\"dns\\\": {\\n    \\\"path\\\": \\\"/api/v1/cf-tunnel/dns/remove\\\",\\n    \\\"list\\\": [\\n      1,\\n      {\\n        \\\"a\\\": null\\n      }\\n    ]\\n  },\\n  \\\"access\\\": {\\n    \\\"path\\\": \\\"/api/v1/cf-access/apps/remove\\\",\\n    \\\"list\\\": [\\n      1,\\n      {\\n        \\\"a\\\": null\\n      }\\n    ]\\n  }\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/cf-tunnel/routes/remove",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"hostname\":\"h\"}"
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/cf-tunnel/dns/remove",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"hostname\":\"h\"}"
+   },
+   {
+    "method": "POST",
+    "path": "/api/v1/cf-access/apps/remove",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"hostname\":\"h\",\"service\":\"a\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_site_coverage",
+    "arguments": {
+     "action": "list"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"status\\\": 200,\\n  \\\"data\\\": {\\n    \\\"path\\\": \\\"/api/v1/federation/coverage\\\",\\n    \\\"list\\\": [\\n      1,\\n      {\\n        \\\"a\\\": null\\n      }\\n    ]\\n  }\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/federation/coverage",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_site_coverage",
+    "arguments": {
+     "action": "set",
+     "code": "a"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Site coverage failed: set requires code and covered (true / false / null)\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_site_coverage",
+    "arguments": {
+     "action": "set",
+     "code": "a/b",
+     "covered": null
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"status\\\": 200,\\n  \\\"data\\\": {\\n    \\\"path\\\": \\\"/api/v1/federation/coverage/a%2Fb\\\",\\n    \\\"list\\\": [\\n      1,\\n      {\\n        \\\"a\\\": null\\n      }\\n    ]\\n  }\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "PUT",
+    "path": "/api/v1/federation/coverage/a%2Fb",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"covered\":null}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_site_coverage",
+    "arguments": {
+     "action": "set",
+     "code": "refused",
+     "covered": true
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"status\\\": 409,\\n  \\\"data\\\": {\\n    \\\"path\\\": \\\"/api/v1/federation/coverage/refused\\\",\\n    \\\"list\\\": [\\n      1,\\n      {\\n        \\\"a\\\": null\\n      }\\n    ]\\n  }\\n}\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "PUT",
+    "path": "/api/v1/federation/coverage/refused",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"covered\":true}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_site_coverage",
+    "arguments": {
+     "action": "set",
+     "code": "",
+     "covered": true
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_site_coverage: String must contain at least 1 character(s) at code\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_site_coverage",
+    "arguments": {
+     "action": "set",
+     "code": "text",
+     "covered": false
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Site coverage failed: Unexpected token 'p', \\\"plain words\\\" is not valid JSON\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "PUT",
+    "path": "/api/v1/federation/coverage/text",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"covered\":false}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_terminal_exec",
+    "arguments": {
+     "id": "0f0e0d0c-0b0a-4908-8706-050403020100",
+     "command": "ls"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"path\\\":\\\"/api/v1/terminal/profiles/0f0e0d0c-0b0a-4908-8706-050403020100/exec\\\",\\\"list\\\":[1,{\\\"a\\\":null}]}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/terminal/profiles/0f0e0d0c-0b0a-4908-8706-050403020100/exec",
+    "actor": null,
+    "terminal": "1",
+    "type": "application/json",
+    "body": "{\"command\":\"ls\",\"timeoutMs\":30000}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_terminal_exec",
+    "arguments": {
+     "id": "0f0e0d0c-0b0a-4908-8706-050403020100",
+     "command": "refused",
+     "timeoutMs": 1000
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"path\\\":\\\"/api/v1/terminal/profiles/0f0e0d0c-0b0a-4908-8706-050403020100/exec\\\",\\\"list\\\":[1,{\\\"a\\\":null}]}\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/terminal/profiles/0f0e0d0c-0b0a-4908-8706-050403020100/exec",
+    "actor": null,
+    "terminal": "1",
+    "type": "application/json",
+    "body": "{\"command\":\"refused\",\"timeoutMs\":1000}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_terminal_exec",
+    "arguments": {
+     "id": "x",
+     "command": "ls"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_terminal_exec: Invalid uuid at id\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_terminal_exec",
+    "arguments": {
+     "id": "0f0e0d0c-0b0a-4908-8706-050403020100",
+     "command": "text"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Terminal request failed; remote completion is unknown. Do not retry automatically.\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/terminal/profiles/0f0e0d0c-0b0a-4908-8706-050403020100/exec",
+    "actor": null,
+    "terminal": "1",
+    "type": "application/json",
+    "body": "{\"command\":\"text\",\"timeoutMs\":30000}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_terminal_exec",
+    "arguments": {
+     "id": "0f0e0d0c-0b0a-4908-8706-050403020100",
+     "command": "ls",
+     "timeoutMs": 999
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_terminal_exec: Number must be greater than or equal to 1000 at timeoutMs\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_submit",
+    "arguments": {
+     "target_id": "main",
+     "job_id": "job-1",
+     "runner": "r",
+     "inputs": {
+      "a": "b"
+     },
+     "deadline": "2026-01-01T00:00:00+09:00"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"path\\\":\\\"/api/v1/aws-compute/jobs\\\",\\\"list\\\":[1,{\\\"a\\\":null}]}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/aws-compute/jobs",
+    "actor": null,
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"target_id\":\"main\",\"job_id\":\"job-1\",\"runner\":\"r\",\"inputs\":{\"a\":\"b\"},\"deadline\":\"2026-01-01T00:00:00+09:00\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_submit",
+    "arguments": {
+     "target_id": "Main!",
+     "job_id": "job-1",
+     "runner": "r",
+     "deadline": "2026-01-01T00:00:00Z"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_aws_compute_submit: Invalid at target_id\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_submit",
+    "arguments": {
+     "target_id": "main",
+     "job_id": "job-1",
+     "runner": "r",
+     "deadline": "tomorrow"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_aws_compute_submit: Invalid datetime at deadline\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_status",
+    "arguments": {
+     "operation_id": "0f0e0d0c-0b0a-4908-8706-050403020100"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"path\\\":\\\"/api/v1/aws-compute/jobs/0f0e0d0c-0b0a-4908-8706-050403020100\\\",\\\"list\\\":[1,{\\\"a\\\":null}]}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/aws-compute/jobs/0f0e0d0c-0b0a-4908-8706-050403020100",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_cancel",
+    "arguments": {
+     "operation_id": "0f0e0d0c-0b0a-4908-8706-050403020100"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"path\\\":\\\"/api/v1/aws-compute/jobs/0f0e0d0c-0b0a-4908-8706-050403020100/cancel\\\",\\\"list\\\":[1,{\\\"a\\\":null}]}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/aws-compute/jobs/0f0e0d0c-0b0a-4908-8706-050403020100/cancel",
+    "actor": null,
+    "terminal": null,
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_list",
+    "arguments": {
+     "active": true,
+     "limit": 100,
+     "offset": 5
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"path\\\":\\\"/api/v1/aws-compute/jobs?active=true&limit=100&offset=5\\\",\\\"list\\\":[1,{\\\"a\\\":null}]}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/api/v1/aws-compute/jobs?active=true&limit=100&offset=5",
+    "actor": null,
+    "terminal": null,
+    "type": null,
+    "body": ""
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_aws_compute_list",
+    "arguments": {
+     "limit": 101
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"MCP error -32602: Input validation error: Invalid arguments for tool excubitor_aws_compute_list: Number must be less than or equal to 100 at limit\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": []
+ },
+ {
+  "raw": "{",
+  "headers": {},
+  "answer": {
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error: Invalid JSON\"},\"id\":null}"
+  },
+  "calls": []
+ }
+]

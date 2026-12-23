@@ -7,6 +7,7 @@
 //   ex-native debug identity <pid...>  each pid's creation time as readProcessIdentity() reads it
 //   ex-native debug describe <pid...>  each pid's name and command line (reconcile.ts describeProcess)
 //   ex-native debug schema <file>  applies db/excubitor_schema to the SQLite file (created when missing)
+//   ex-native mcp                  the MCP server over stdio (`npm run mcp`); its tools ask the backend on EXCUBITOR_PORT
 //   ex-native breakaway-launch     the short-lived launcher WMI starts outside the supervisor's job
 //                                  (process/breakaway.hpp; its spec comes from the environment)
 // Run from the Excubitor checkout whose data you want, as for the service. Output is JSON on
@@ -16,6 +17,7 @@
 #include "db/excubitor_schema.hpp"
 #include "db/sqlite.hpp"
 #include "dump/dump.hpp"
+#include "mcp/protocol.hpp"
 #include "process/breakaway.hpp"
 #include "process/describe.hpp"
 #include "process/identity.hpp"
@@ -32,7 +34,10 @@
 #include <cstdio>
 #include <exception>
 #include <filesystem>
+#include <iostream>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -80,7 +85,8 @@ int usage() {
                 "       ex-native debug yaml <file>\n"
                 "       ex-native debug listeners\n"
                 "       ex-native debug identity <pid...>\n"
-                "       ex-native debug describe <pid...>\n",
+                "       ex-native debug describe <pid...>\n"
+                "       ex-native mcp\n",
                 stderr);
     return 2;
 }
@@ -174,6 +180,25 @@ int debug_schema(const std::string& file) {
     return 0;
 }
 
+int serve_mcp() {
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+#endif
+    excubitor::mcp::ToolOptions options;
+    options.base_url = "http://127.0.0.1:" + excubitor::env::get("EXCUBITOR_PORT").value_or("17332");
+    const excubitor::mcp::Tools tools(std::move(options));
+    const auto read_line = []() -> std::optional<std::string> {
+        std::string line;
+        if (!std::getline(std::cin, line)) return std::nullopt;
+        return line;
+    };
+    excubitor::mcp::serve_lines(tools, read_line, [](const std::string& line) {
+        write_out(line);
+        std::fflush(stdout);
+    });
+    return 0;
+}
+
 int run(const std::vector<std::string>& args) {
 #ifdef _WIN32
     _setmode(_fileno(stdout), _O_BINARY);
@@ -183,6 +208,7 @@ int run(const std::vector<std::string>& args) {
         return excubitor::process::run_breakaway_launcher();
     }
     if (args.size() == 1 && args[0] == "version") return version();
+    if (args.size() == 1 && args[0] == "mcp") return serve_mcp();
     if (args.size() >= 2 && args[0] == "dump") return dump(std::vector<std::string>(args.begin() + 1, args.end()));
     if (args.size() == 3 && args[0] == "debug" && args[1] == "yaml") return debug_yaml(args[2]);
     if (args.size() == 2 && args[0] == "debug" && args[1] == "listeners") return debug_listeners();
