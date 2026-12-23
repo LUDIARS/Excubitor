@@ -89,11 +89,13 @@ Part audit_local(const Npm& npm, const AuditOptions& options) {
     return all;
 }
 
+#ifdef _WIN32
 bool is_plain_word(const std::string& text, const char* more) {
     return !text.empty() && std::all_of(text.begin(), text.end(), [more](char c) {
         return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || std::string_view(more).find(c) != std::string_view::npos;
     });
 }
+#endif
 
 /** npm's list alone does not prove that a CLI starts: it is asked itself. */
 std::optional<std::string> installed_version(const Json& target, const AuditOptions& options) {
@@ -104,8 +106,6 @@ std::optional<std::string> installed_version(const Json& target, const AuditOpti
     // npm's global programs are .cmd shims, which run through cmd.exe: only for words that mean nothing to it.
     const bool plain = is_plain_word(command, "_.-") && std::all_of(args.begin(), args.end(), [](const std::string& argument) { return is_plain_word(argument, "_./:@=+-"); });
     if (!result.ok && plain) result = options.exec(command + ".cmd", args, options.cwd, options.timeout, false);
-#else
-    (void)is_plain_word;
 #endif
     return result.ok ? version_in(result.stdout_text + "\n" + result.stderr_text) : std::nullopt;
 }
