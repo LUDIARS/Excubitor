@@ -112,6 +112,9 @@ import { buildBlockRouter } from './netwatch/block-router.js';
 import { startDnsFilter } from './dnsfilter/runtime.js';
 import { buildDnsFilterRouter } from './dnsfilter/router.js';
 import { startProcessSnapshotLoop } from './process-snapshot/loop.js';
+import { publishProcessSnapshot, type ProcessSnapshot } from './process-snapshot/store.js';
+import { publishHealthResults } from './scanner/health-cache.js';
+import type { ServiceHealthResult } from './scanner/health.js';
 import { buildProcessSnapshotRouter } from './process-snapshot/router.js';
 import { buildFederationRouter } from './federation/router.js';
 import { buildDailyUpdateRouter } from './update/daily/router.js';
@@ -593,7 +596,9 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
 
   // Lifecycle ownership and PID reconciliation live in the local supervisor.
   // This process only mirrors observed health into the monitoring database.
-  await syncHealthyServiceStates(currentCatalog);
+  // excubitor-backend.exe (段5b) が監視を受け持つときは、結果を内部ポートで受け取るだけ。
+  const nativeMonitor = nativeOwns('monitor');
+  if (!nativeMonitor) await syncHealthyServiceStates(currentCatalog);
 
   await seedDefaultRules();
   // LogSafeMode: ログ購読/集積系を丸ごと起動しない (詳細は safe-mode.ts)。
@@ -613,9 +618,9 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     : await startErrorDetector();
   const dispatchHandle = startConcordiaDispatchLoop(() => currentCatalog!);
   // 死活確認 (短周期) と棚卸し (長周期) の 2 本。 catalog は live 参照で reload に追随させる。
-  const scannerHandle = startScannerLoop(() => currentCatalog!);
+  const scannerHandle = nativeMonitor ? { stop: () => {} } : startScannerLoop(() => currentCatalog!);
   // WMI/ps の全プロセス走査はこの loop だけが担当し、memory/Concordia はキャッシュを参照する。
-  const processSnapshotHandle = startProcessSnapshotLoop();
+  const processSnapshotHandle = nativeMonitor ? { stop: () => {} } : startProcessSnapshotLoop();
   // メモリ監視ループ (プロセス RSS / docker stats / WSL → 時系列 + leak 検知)。
   // catalog は live 参照で渡し、 file watch 後の memory_monitor 設定変更にも追従させる。
   const memoryHandle = startMemoryLoop(() => currentCatalog!);
@@ -787,6 +792,25 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       if (!nativeTokenMatches(c.req.header('x-excubitor-native-token'))) return c.json({ error: 'forbidden' }, 403);
       const services = await reloadCatalog('native catalog change');
       return c.json({ ok: true, services });
+    });
+  }
+  if (nativeMonitor) {
+    app.post('/api/v1/internal/native/process-snapshot', async (c) => {
+      if (!nativeTokenMatches(c.req.header('x-excubitor-native-token'))) return c.json({ error: 'forbidden' }, 403);
+      const body = await c.req.json() as ProcessSnapshot;
+      publishProcessSnapshot(body.processes, body.sampledAt);
+      return c.json({ ok: true });
+    });
+    app.post('/api/v1/internal/native/health', async (c) => {
+      if (!nativeTokenMatches(c.req.header('x-excubitor-native-token'))) return c.json({ error: 'forbidden' }, 403);
+      const body = await c.req.json() as {
+        startedAt: number;
+        completedAt: number;
+        intervalMs: number;
+        results: Record<string, ServiceHealthResult>;
+      };
+      publishHealthResults({ ...body, results: new Map(Object.entries(body.results)) });
+      return c.json({ ok: true });
     });
   }
 

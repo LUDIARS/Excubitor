@@ -32,6 +32,7 @@ services:
 ```
 
 - `services:` 配下は `src/catalog/loader.ts` の `ServiceSchema` に従う。
+- `watch: { always_on: true|false, importance: high|normal|low }` は監視での扱い。`always_on` を省くと `autostart` と同じ。`false` にすると停止の通知を出さない。
 - top-level は `services:` のみ。 `project_versions` 等の全体設定は持たない。
 - 1 リポが複数の論理サービス (backend / worker 等) を持つなら、 配列に複数エントリを並べる。
 - `${ARS_ROOT}` / `${DOMAIN_ROOT}` プレースホルダが使える (マシン依存の実パス/ドメインを焼かない)。

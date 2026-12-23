@@ -80,15 +80,16 @@ LAPILLI_TEST("health: 503 until Node answers, then 200 with this process's own f
     LAPILLI_CHECK_EQ(answer.body,
                      std::string(R"({"ok":false,"service":"excubitor","version":"unknown","pid":42,"instance_token":"tok",)"
                                  R"("safe_mode":false,"log_safe_mode":true,"started_at":"2026-12-24T00:00:00.000Z","node_pid":null,)"
-                                 R"("node_ready":false,"node_checked_at":null,"error":"node_backend_not_ready"})"));
+                                 R"("node_ready":false,"node_checked_at":null,"monitor_checked_at":null,"error":"node_backend_not_ready"})"));
     cache.set_version("1.4.812");
     cache.record(true, 7);
+    cache.set_monitor_checked_at("T");
     answer = cache.answer();
     LAPILLI_CHECK_EQ(answer.status, 200);
     LAPILLI_CHECK_EQ(answer.body,
                      std::string(R"({"ok":true,"service":"excubitor","version":"1.4.812","pid":42,"instance_token":"tok",)"
                                  R"("safe_mode":false,"log_safe_mode":true,"started_at":"2026-12-24T00:00:00.000Z","node_pid":7,)"
-                                 R"("node_ready":true,"node_checked_at":"2026-12-24T00:00:01.000Z"})"));
+                                 R"("node_ready":true,"node_checked_at":"2026-12-24T00:00:01.000Z","monitor_checked_at":"T"})"));
     cache.record(false, 7);
     cache.record(false, 7);
     LAPILLI_CHECK_EQ(cache.answer().status, 200);
@@ -96,6 +97,7 @@ LAPILLI_TEST("health: 503 until Node answers, then 200 with this process's own f
     cache.record(false, 7);
     LAPILLI_CHECK_EQ(cache.answer().status, 503);
     cache.record(true, 7);
+    cache.set_monitor_checked_at("T");
     LAPILLI_CHECK_EQ(cache.answer().status, 200);
 }
 

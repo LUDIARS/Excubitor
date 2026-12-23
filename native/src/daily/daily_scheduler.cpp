@@ -3,6 +3,7 @@
 #include "daily/daily_repositories.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <regex>
 #include <stdexcept>
 
@@ -99,6 +100,14 @@ std::optional<DiscordConfig> discord_config(const std::optional<std::string>& en
     DiscordConfig config;
     config.webhook_url = normalize_discord_webhook_url(url);
     if (stored.is_object() && stored.contains("enabled") && stored["enabled"].is_boolean()) config.enabled = stored["enabled"].get<bool>();
+    if (stored.is_object()) {
+        if (stored.contains("downtimeThresholdSec") && stored["downtimeThresholdSec"].is_number()) {
+            config.downtime_threshold_sec =
+                static_cast<long long>(std::max(60.0, std::min(86400.0, std::floor(stored["downtimeThresholdSec"].get<double>()))));
+        }
+        if (stored.contains("notifyRecovery") && stored["notifyRecovery"].is_boolean()) config.notify_recovery = stored["notifyRecovery"].get<bool>();
+        if (stored.contains("peerAlerts") && stored["peerAlerts"].is_boolean()) config.peer_alerts = stored["peerAlerts"].get<bool>();
+    }
     return config;
 }
 

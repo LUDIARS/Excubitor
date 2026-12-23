@@ -5,6 +5,9 @@
   "templateRules": [],
   "membership": [
     {
+      "pathPattern": "(^|/)native/src/monitor/"
+    },
+    {
       "pathPattern": "(^|/)src/scanner/"
     },
     {

@@ -6,6 +6,7 @@
 //   node_ready       the child answered /health lately
 //   node_checked_at  when the background poll last looked (ISO), so a reader from outside can tell a
 //                    stuck watcher from a healthy one (duet-ops-requirements.md #10)
+//   monitor_checked_at  when the last whole health round ended (ISO; null before the first one)
 // Until the child has answered once, and after `failure_limit` failed polls in a row, the answer is
 // 503 with ok=false and error=node_backend_not_ready: the routes still in Node do not work then, and
 // the supervisor waits for readiness or counts a failed health check. That ends with stage 7.
@@ -45,6 +46,8 @@ public:
     void set_version(const std::string& version);
     /** One poll's outcome: whether the child answered /health. */
     void record(bool node_answered, long long node_pid);
+    /** A health round ended at this time (ISO). */
+    void set_monitor_checked_at(const std::string& time);
     [[nodiscard]] HealthAnswer answer() const;
 
 private:
@@ -57,6 +60,7 @@ private:
     long long node_pid_ = 0;
     int failures_ = 0;
     std::optional<std::string> checked_at_;
+    std::optional<std::string> monitor_checked_at_;
 };
 
 } // namespace excubitor::backend

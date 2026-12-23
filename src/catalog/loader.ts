@@ -187,6 +187,14 @@ const ServiceSchema = z.object({
    * - 省略時�E scanner は名前一致を試みなぁE(= state は unknown のままになめE、E
    */
   container_names: z.array(z.string()).optional(),
+  /**
+   * 監視での扱い (spec/plan/duet-ops-requirements.md #3)。 always_on: 常に動いているべきか (省略時は autostart)。
+   * false にすると停止の通知を出さない。 importance: 知らせる側が並べる順と絞り込みに使う。
+   */
+  watch: z.object({
+    always_on: z.boolean().optional(),
+    importance: z.enum(['high', 'normal', 'low']).optional(),
+  }).optional(),
   autostart: z.boolean().default(false),
   // Hot-reload/watch/dev-server commands are blocked by default. Opt in per service only when needed.
   allow_hot_reload: z.boolean().default(false),

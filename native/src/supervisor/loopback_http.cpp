@@ -234,6 +234,16 @@ std::optional<LoopbackResponse> parse_http_response(const std::string& raw, std:
     return parse(raw, max_body, true, out, why) == Parse::complete ? std::optional<LoopbackResponse>(out) : std::nullopt;
 }
 
+HttpProgress read_http_response(const std::string& raw, std::size_t max_body, bool at_eof, LoopbackResponse& out,
+                                std::string* why) {
+    switch (parse(raw, max_body, at_eof, out, why)) {
+        case Parse::complete: return HttpProgress::complete;
+        case Parse::incomplete: return HttpProgress::incomplete;
+        case Parse::malformed: break;
+    }
+    return HttpProgress::malformed;
+}
+
 bool loopback_tcp_connect(int port, std::chrono::milliseconds timeout) {
     if (port <= 0 || port > 65535 || !ensure_winsock()) return false;
     const Clock::time_point deadline = Clock::now() + timeout;
@@ -255,7 +265,7 @@ std::optional<LoopbackResponse> loopback_get(int port, const std::string& path, 
 std::optional<LoopbackResponse> loopback_request(int port, const std::string& method, const std::string& path,
                                                  const std::vector<std::pair<std::string, std::string>>& headers,
                                                  std::chrono::milliseconds timeout, LoopbackFailure* failure,
-                                                 std::size_t max_body) {
+                                                 std::size_t max_body, const std::string& body) {
     const auto failed = [failure](const std::string& message) -> std::optional<LoopbackResponse> {
         if (failure != nullptr) failure->message = message;
         return std::nullopt;
@@ -279,8 +289,10 @@ std::optional<LoopbackResponse> loopback_request(int port, const std::string& me
     std::string request = method + " " + path + " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
                           "\r\nAccept: application/json\r\nConnection: close\r\nUser-Agent: excubitor-supervisor\r\n";
     for (const auto& [name, value] : headers) request += name + ": " + value + "\r\n";
-    if (method != "GET" && method != "HEAD") request += "Content-Length: 0\r\n";
+    const bool with_body = method != "GET" && method != "HEAD";
+    if (with_body) request += "Content-Length: " + std::to_string(body.size()) + "\r\n";
     request += "\r\n";
+    if (with_body) request += body;
     std::size_t sent = 0;
     while (sent < request.size()) {
 #ifdef MSG_NOSIGNAL

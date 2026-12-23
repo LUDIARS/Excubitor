@@ -146,6 +146,7 @@ SchemaPtr build_service() {
         {"services", opt(strings())},
         {"depends_on", def(strings(), Json::array())},
         {"container_names", opt(strings())},
+        {"watch", opt(object({{"always_on", opt(boolean())}, {"importance", opt(enumeration({"high", "normal", "low"}))}}))},
         {"autostart", def(boolean(), false)},
         {"allow_hot_reload", def(boolean(), false)},
         {"restart_policy", def(enumeration({"no", "on-failure", "always"}), "no")},

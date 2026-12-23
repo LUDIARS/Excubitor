@@ -13,6 +13,9 @@
 // a last-known-good cache and tells the Node child to reload over its internal port
 // (POST /api/v1/internal/native/catalog-reload with this boot's EXCUBITOR_NATIVE_TOKEN). That path is
 // not relayed from 17332.
+// Stage 5b: the monitor (monitor/monitor) checks the services, writes their states and answers the
+// reading routes about them (backend/service_routes); Node gets the process list and the health results
+// over its internal port.
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -29,18 +32,23 @@
 #include "backend/native_owned.hpp"
 #include "backend/node_child.hpp"
 #include "backend/retention_loop.hpp"
+#include "backend/service_routes.hpp"
 #include "backend/system_routes.hpp"
 #include "catalog/root_catalog.hpp"
 #include "common/env.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/retention.hpp"
 #include "db/sqlite.hpp"
+#include "daily/daily_scheduler.hpp"
+#include "local_control/client.hpp"
+#include "monitor/monitor.hpp"
 #include "process/process_log.hpp"
 #include "process/topology.hpp"
 #include "secrets/config_store.hpp"
 #include "secrets/master_key.hpp"
 #include "security/browser_allowlist.hpp"
 #include "security/cf_access_jwt.hpp"
+#include "supervisor/catalog_runtime.hpp"
 #include "supervisor/loopback_http.hpp"
 
 #include <lapilli/crypto.hpp>
@@ -127,14 +135,6 @@ void log_line(int level, const std::string& message, const Json& fields = Json::
     log_named("excubitor.backend", level, message, fields);
 }
 
-/** crypto.randomUUID(). */
-std::string random_uuid() {
-    std::string hex = lapilli::crypto::random_hex(16);
-    hex[12] = '4';
-    hex[16] = "89ab"[static_cast<unsigned char>(hex[16]) % 4];
-    return hex.substr(0, 8) + "-" + hex.substr(8, 4) + "-" + hex.substr(12, 4) + "-" + hex.substr(16, 4) + "-" + hex.substr(20);
-}
-
 /** readPositiveIntEnv(name, fallback) for a decimal value. */
 long long positive_env(const char* name, long long fallback) {
     const std::string text = excubitor::env::get(name).value_or("");
@@ -171,6 +171,17 @@ excubitor::security::BrowserAllowlist read_browser_allowlist(bool access_configu
         parsed.allowlist = sec::without_public_origins(parsed.allowlist);
     }
     return parsed.allowlist;
+}
+
+/** getDiscordNotificationConfig(), read again each time (the settings page changes it); unreadable counts as unset. */
+std::optional<excubitor::daily::DiscordConfig> read_discord_config() {
+    try {
+        excubitor::secrets::MasterKeys keys(excubitor::env::process_reader());
+        excubitor::secrets::ConfigStore config(excubitor::env::process_reader(), keys);
+        return excubitor::daily::discord_config(excubitor::env::get("EXCUBITOR_DISCORD_WEBHOOK_URL"), config.value());
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
 }
 
 struct Args {
@@ -229,7 +240,7 @@ int main(int argc, char** argv) {
     router_options.log = [](int level, const std::string& message, const Json& fields) {
         log_named("excubitor.http", level, message, fields);
     };
-    router_options.new_id = random_uuid;
+    router_options.new_id = [] { return excubitor::local_control::random_uuid(); };
     router_options.now_ms = epoch_ms;
     router_options.slow_ms = positive_env("EXCUBITOR_SLOW_REQUEST_MS", 5000);
     be::ApiRouter router(router_options);
@@ -270,10 +281,11 @@ int main(int argc, char** argv) {
 
     // Node's openDb: create data/, apply the schema. A failure ends the boot like Node's does.
     std::unique_ptr<excubitor::db::Database> retention_db;
+    std::string db_path;
     try {
         const auto data_dir = std::filesystem::path(lapilli::fs::from_utf8(root)) / "data";
         std::filesystem::create_directories(data_dir);
-        const std::string db_path = lapilli::fs::to_utf8(data_dir / "excubitor.sqlite");
+        db_path = lapilli::fs::to_utf8(data_dir / "excubitor.sqlite");
         {
             excubitor::db::Database database(db_path, true);
             excubitor::db::ensure_excubitor_schema(database);
@@ -310,6 +322,11 @@ int main(int argc, char** argv) {
         std::vector<std::string> topology_warnings;
         (void)excubitor::process::topology_from_catalog(loaded.catalog, excubitor::env::process_reader(), topology_warnings);
         for (const auto& warning : topology_warnings) log_line(40, warning);
+        {
+            // syncCatalog: the services rows the monitor writes to.
+            excubitor::db::Database database(db_path);
+            (void)excubitor::supervisor::sync_catalog(database, loaded.catalog, [] { return excubitor::local_control::random_uuid(); });
+        }
         catalog_state.set(std::move(loaded.catalog));
     };
     try {
@@ -320,9 +337,47 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // The catalog watch: the cache keeps each fragment's last good copy; only the watch thread reads.
-    const std::string native_token = lapilli::crypto::random_hex(32);
+    namespace mon = excubitor::monitor;
     std::atomic<std::uint16_t> internal_port{0};
+    const std::string native_token = lapilli::crypto::random_hex(32);
+    std::unique_ptr<mon::Monitor> monitor;
+    try {
+        mon::MonitorOptions monitor_options;
+        monitor_options.db_path = db_path;
+        monitor_options.root = root;
+        monitor_options.hostname = excubitor::secrets::host_name();
+        monitor_options.env = &excubitor::env::process_reader();
+        monitor_options.catalog = [&catalog_state] { return catalog_state.get(); };
+        monitor_options.now_ms = epoch_ms;
+        monitor_options.new_id = [] { return excubitor::local_control::random_uuid(); };
+        monitor_options.excubitor_disk_version = [&root](const Json& catalog) {
+            return be::runtime_version_of(be::resolve_build_version(catalog, "excubitor", root, excubitor::env::process_reader()));
+        };
+        monitor_options.discord = read_discord_config;
+        monitor_options.push = [&](const std::string& name, const Json& document) {
+            if (name == "health") health.set_monitor_checked_at(excubitor::process::iso_now());
+            const int port_now = internal_port.load();
+            if (port_now == 0) return;
+            (void)excubitor::supervisor::loopback_request(
+                port_now, "POST", std::string(be::kNativeInternalPrefix) + name,
+                {{"x-excubitor-native-token", native_token}, {"Content-Type", "application/json"}}, std::chrono::seconds(10), nullptr,
+                1u << 20, lapilli::json::stringify(document));
+        };
+        monitor_options.log = [](const std::string& logger, int level, const std::string& message, const Json& fields) {
+            log_named(logger.c_str(), level, message, fields);
+        };
+        monitor_options.port_report_ms = positive_env("EXCUBITOR_PORT_REPORT_CACHE_MS", 5000);
+        monitor = std::make_unique<mon::Monitor>(std::move(monitor_options));
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+    catalog_state.on_change([&monitor](const be::CatalogPtr& catalog) { monitor->use_catalog(*catalog); });
+    be::add_service_routes(router, *monitor, catalog_state,
+                           {excubitor::secrets::host_name(), epoch_ms, positive_env("EXCUBITOR_FUNCTION_METRICS_TIMEOUT_MS", 10000)});
+
+    // The catalog watch: the cache keeps each fragment's last good copy; only the watch thread reads.
     be::CatalogWatch catalog_watch({
         [&root] { return excubitor::catalog::root_catalog_files(excubitor::env::process_reader(), root); },
         [](const std::string& path) { return be::file_signature(path); },
@@ -368,6 +423,7 @@ int main(int argc, char** argv) {
     relay.start();
     retention.start();
     catalog_watch.start();
+    monitor->start();
     log_line(30, "Excubitor server listening",
              Json{{"port", port}, {"node_port", static_cast<int>(internal)}, {"node_pid", child.pid()}, {"cwd", root}});
 
@@ -391,6 +447,7 @@ int main(int argc, char** argv) {
                       {"gitHash", build.is_object() ? build["git_hash"] : Json(nullptr)}});
         const std::chrono::milliseconds build_ttl(positive_env("EXCUBITOR_BUILD_VERSION_CACHE_MS", 60000));
         auto build_read = std::chrono::steady_clock::now();
+        bool node_ready = false;
         std::unique_lock lock(poll_mutex);
         while (!poll_done) {
             lock.unlock();
@@ -398,7 +455,11 @@ int main(int argc, char** argv) {
             const auto response = excubitor::supervisor::loopback_get(internal, "/health", std::chrono::milliseconds(1000), &failure);
             std::optional<Json> body;
             if (response && response->ok()) body = lapilli::json::try_parse(response->body, {}, nullptr);
-            health.record(body && body->is_object(), child.pid());
+            const bool answered = body && body->is_object();
+            health.record(answered, child.pid());
+            // A Node backend that just came up has none of the results yet.
+            if (answered && !node_ready) monitor->push_all();
+            node_ready = answered;
             if (std::chrono::steady_clock::now() - build_read >= build_ttl) {
                 (void)resolve_build();
                 build_read = std::chrono::steady_clock::now();
@@ -415,6 +476,7 @@ int main(int argc, char** argv) {
     }
     poll_wake.notify_all();
     poller.join();
+    monitor->stop();
     catalog_watch.stop();
     retention.stop();
     relay.stop();

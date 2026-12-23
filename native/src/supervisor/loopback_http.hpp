@@ -33,13 +33,18 @@ std::optional<LoopbackResponse> loopback_get(int port, const std::string& path, 
                                              LoopbackFailure* failure = nullptr, std::size_t max_body = 1u << 20);
 
 /**
- * The same exchange with another method and extra request headers (no body: Content-Length: 0 for
- * a method other than GET / HEAD). Excubitor-backend.exe tells its Node child things this way.
+ * The same exchange with another method, extra request headers and a body (Content-Length is sent
+ * for every method other than GET / HEAD). Excubitor-backend.exe tells its Node child things this way.
  */
 std::optional<LoopbackResponse> loopback_request(int port, const std::string& method, const std::string& path,
                                                  const std::vector<std::pair<std::string, std::string>>& headers,
                                                  std::chrono::milliseconds timeout, LoopbackFailure* failure = nullptr,
-                                                 std::size_t max_body = 1u << 20);
+                                                 std::size_t max_body = 1u << 20, const std::string& body = {});
+
+enum class HttpProgress { complete, incomplete, malformed };
+/** What the bytes read so far make: `at_eof` once the server closed. For other transports (docker_engine). */
+HttpProgress read_http_response(const std::string& raw, std::size_t max_body, bool at_eof, LoopbackResponse& out,
+                                std::string* why = nullptr);
 
 /** Parses one whole HTTP/1.1 response (the bytes read until the server closed). nullopt when malformed. */
 std::optional<LoopbackResponse> parse_http_response(const std::string& raw, std::size_t max_body, std::string* why = nullptr);

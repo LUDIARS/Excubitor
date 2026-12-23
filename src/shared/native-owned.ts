@@ -5,10 +5,12 @@
  * and Node does everything, as before.
  *   retention      the liveness_history sweep (段5a-1)
  *   catalog-watch  the catalog file watch; the exe calls /api/v1/internal/native/catalog-reload (段5a-2)
+ *   monitor        the process list, the health and inventory rounds and their Discord messages (段5b); the exe
+ *                  sends the results to /api/v1/internal/native/process-snapshot and .../health
  */
 import { timingSafeEqual } from 'node:crypto';
 
-export type NativeOwnedPart = 'retention' | 'catalog-watch';
+export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor';
 
 export function nativeOwns(part: NativeOwnedPart, env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = env.EXCUBITOR_NATIVE_OWNS;

@@ -172,6 +172,22 @@ add_executable(excubitor-supervisor src/tools/excubitor_supervisor_main.cpp)
 target_link_libraries(excubitor-supervisor PRIVATE excubitor_native_supervisor_main)
 excubitor_configure_target(excubitor-supervisor)
 
+# Stage 5b: the watching half (src/scanner/, src/process-snapshot/, src/docker/ in Node).
+add_library(excubitor_native_monitor STATIC
+  src/monitor/docker_engine.cpp
+  src/monitor/downtime.cpp
+  src/monitor/health_probe.cpp
+  src/monitor/health_state.cpp
+  src/monitor/inventory.cpp
+  src/monitor/monitor.cpp
+  src/monitor/periodic.cpp
+  src/monitor/port_report.cpp
+  src/monitor/process_snapshot.cpp
+  src/monitor/process_table.cpp)
+target_include_directories(excubitor_native_monitor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_monitor PUBLIC excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net)
+excubitor_configure_target(excubitor_native_monitor)
+
 # Stage 4a: excubitor-backend.exe on 17332, relaying what C++ does not answer yet to the Node backend.
 add_library(excubitor_native_backend STATIC
   src/backend/api_router.cpp
@@ -183,11 +199,12 @@ add_library(excubitor_native_backend STATIC
   src/backend/retention_loop.cpp
   src/backend/catalog_state.cpp
   src/backend/catalog_watch.cpp
+  src/backend/service_routes.cpp
   src/backend/system_routes.cpp
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost)
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost)
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -249,6 +266,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(daily_scheduler)
   excubitor_add_core_test(native_runtime)
   excubitor_add_core_test(backend_relay)
+  excubitor_add_core_test(monitor)
+  target_link_libraries(excubitor_native_test_monitor PRIVATE excubitor_native_backend)
   excubitor_add_core_test(security)
   target_link_libraries(excubitor_native_test_security PRIVATE excubitor_native_backend)
   excubitor_add_core_test(api_router)

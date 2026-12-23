@@ -2,11 +2,13 @@
 // (comma separated). Node skips each named part (src/shared/native-owned.ts). Grows stage by stage.
 //   retention      the liveness_history sweep (stage 5a-1)
 //   catalog-watch  the catalog file watch; the exe asks Node to reload (stage 5a-2)
+//   monitor        the process list, the health and inventory rounds and their Discord messages
+//                  (stage 5b); the exe hands Node the process list and the health results
 #pragma once
 
 namespace excubitor::backend {
 
-inline constexpr const char* kNativeOwned = "retention,catalog-watch";
+inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor";
 
 /** Paths the exe calls on the Node child's internal port; 17332 never relays them. */
 inline constexpr const char* kNativeInternalPrefix = "/api/v1/internal/native/";

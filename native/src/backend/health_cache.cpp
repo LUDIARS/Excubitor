@@ -27,6 +27,11 @@ void HealthCache::record(bool node_answered, long long node_pid) {
     if (++failures_ >= failure_limit_) ready_ = false;
 }
 
+void HealthCache::set_monitor_checked_at(const std::string& time) {
+    std::lock_guard lock(mutex_);
+    monitor_checked_at_ = time;
+}
+
 HealthAnswer HealthCache::answer() const {
     std::lock_guard lock(mutex_);
     Json body = Json::object();
@@ -41,6 +46,7 @@ HealthAnswer HealthCache::answer() const {
     body["node_pid"] = node_pid_ > 0 ? Json(node_pid_) : Json(nullptr);
     body["node_ready"] = ready_;
     body["node_checked_at"] = checked_at_ ? Json(*checked_at_) : Json(nullptr);
+    body["monitor_checked_at"] = monitor_checked_at_ ? Json(*monitor_checked_at_) : Json(nullptr);
     if (!ready_) body["error"] = "node_backend_not_ready";
     return {ready_ ? 200 : 503, lapilli::json::stringify(body)};
 }

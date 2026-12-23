@@ -82,6 +82,7 @@ std::optional<std::string> resolve_ref(const GitCheckout& checkout, const std::s
 
 struct HeadRead {
     bool readable = false;
+    std::optional<std::string> branch;
     std::optional<std::string> hash;
 };
 
@@ -93,15 +94,17 @@ HeadRead read_git_head(const GitCheckout& checkout) {
     std::smatch match;
     if (!std::regex_match(trimmed, match, kSymbolic)) {
         if (!is_full_hash(trimmed)) return {};
-        return {true, trimmed.substr(0, kShortHashLength)};
+        return {true, "HEAD", trimmed.substr(0, kShortHashLength)};
     }
-    const auto full = resolve_ref(checkout, match[1].str());
-    return {true, full ? std::optional<std::string>(full->substr(0, kShortHashLength)) : std::nullopt};
+    const std::string ref = match[1].str();
+    const auto full = resolve_ref(checkout, ref);
+    return {true, ref.rfind("refs/heads/", 0) == 0 ? ref.substr(11) : ref, full ? std::optional<std::string>(full->substr(0, kShortHashLength)) : std::nullopt};
 }
 
-std::optional<std::string> git_command_hash(const std::string& cwd) {
+/** `git rev-parse <option> HEAD`, trimmed. */
+std::optional<std::string> git_rev_parse(const std::string& option, const std::string& cwd) {
     lapilli::process::Spec spec;
-    spec.argv = {"git", "rev-parse", "--short=12", "HEAD"};
+    spec.argv = {"git", "rev-parse", option, "HEAD"};
     spec.cwd = lapilli::fs::from_utf8(cwd);
     spec.timeout = std::chrono::milliseconds(5000);
     spec.max_stderr = 64u << 10;
@@ -137,12 +140,20 @@ std::optional<GitCheckout> locate_git_checkout(const std::string& cwd) {
     return std::nullopt;
 }
 
+GitHead read_head(const std::optional<GitCheckout>& checkout, const std::string& cwd) {
+    if (checkout) {
+        const HeadRead head = read_git_head(*checkout);
+        if (head.readable) return {head.branch, head.hash};
+    }
+    return {git_rev_parse("--abbrev-ref", cwd), git_rev_parse("--short=12", cwd)};
+}
+
 std::optional<std::string> read_head_hash(const std::string& cwd) {
     if (const auto checkout = locate_git_checkout(cwd)) {
         const HeadRead head = read_git_head(*checkout);
         if (head.readable) return head.hash;
     }
-    return git_command_hash(cwd);
+    return git_rev_parse("--short=12", cwd);
 }
 
 } // namespace excubitor::process

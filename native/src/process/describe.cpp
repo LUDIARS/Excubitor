@@ -39,8 +39,21 @@ std::optional<std::string> snapshot_name(long long pid) {
     return name;
 }
 
+#endif
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+std::optional<std::string> read_small(const std::string& path) {
+    const auto result = lapilli::fs::read_file(lapilli::fs::from_utf8(path), 1u << 20);
+    if (result.status != lapilli::fs::ReadStatus::ok) return std::nullopt;
+    return result.bytes;
+}
+#endif
+
+} // namespace
+
+#ifdef _WIN32
 /** ProcessCommandLineInformation (60): a UNICODE_STRING followed by its buffer. */
-std::string command_line(long long pid) {
+std::string process_command_line(long long pid) {
     using QueryFn = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
     static const auto query = reinterpret_cast<QueryFn>(
         reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationProcess")));
@@ -63,22 +76,12 @@ std::string command_line(long long pid) {
 }
 #endif
 
-#if !defined(_WIN32) && !defined(__APPLE__)
-std::optional<std::string> read_small(const std::string& path) {
-    const auto result = lapilli::fs::read_file(lapilli::fs::from_utf8(path), 1u << 20);
-    if (result.status != lapilli::fs::ReadStatus::ok) return std::nullopt;
-    return result.bytes;
-}
-#endif
-
-} // namespace
-
 std::optional<ProcessDescription> describe_process(long long pid) {
     if (pid <= 0) return std::nullopt;
 #ifdef _WIN32
     auto name = snapshot_name(pid);
     if (!name) return std::nullopt;
-    return ProcessDescription{std::move(name), command_line(pid)};
+    return ProcessDescription{std::move(name), process_command_line(pid)};
 #elif defined(__APPLE__)
     lapilli::process::Spec spec;
     spec.argv = {"ps", "-p", std::to_string(pid), "-o", "comm=,args="};
