@@ -11,6 +11,9 @@
       "pathPattern": "(^|/)src/revisor-build/"
     },
     {
+      "pathPattern": "(^|/)native/src/(operations|revisor_build)/"
+    },
+    {
       "pathPattern": "(^|/)src/federation/[^/]+$"
     },
     {

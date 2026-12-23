@@ -1,8 +1,7 @@
 /**
  * 拠点間リスナーを持つ excubitor-backend.exe が確かめ終えた相手 (段5g)。
  *
- * exe は署名・Cr の確認・再送の拒否まで済ませてから、 まだ Node が答える受け口 (依頼、 git bundle、
- * revisor-build、 Colab) へ要求を回す。 そのとき相手の情報を `x-excubitor-native-caller` (base64url の JSON) に
+ * exe は署名・Cr の確認・再送の拒否まで済ませてから、 まだ Node が答える受け口 (Colab) へ要求を回す。 そのとき相手の情報を `x-excubitor-native-caller` (base64url の JSON) に
  * 入れ、 この起動だけの token を添える。 exe は外から来た `x-excubitor-native-*` を必ず落とすので、 この組は
  * exe からしか届かない。
  *

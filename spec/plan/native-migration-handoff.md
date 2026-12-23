@@ -22,7 +22,7 @@ Excubitor の Node→C++ 移行 ([`native-migration.md`](native-migration.md)) �
 | — | #313 | 監督役の catalog 同期を 1 トランザクションに、変わらない行は書かない (下の「つまずいた所」) |
 | 5a-2 | #315 | `FragmentCache` (fragment ごとの last-known-good、監督役と exe)、exe の catalog 監視 → 内部ポートで Node に再読込 |
 
-exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/native_owned.hpp`) で Node に渡し、Node は `src/shared/native-owned.ts` の `nativeOwns()` を見て回さない。今は `retention,catalog-watch,monitor,updates,logs,memory`。exe から Node への呼び出しは内部ポートの `/api/v1/internal/native/*` (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは 404)。
+exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/native_owned.hpp`) で Node に渡し、Node は `src/shared/native-owned.ts` の `nativeOwns()` を見て回さない。今は `retention,catalog-watch,monitor,updates,logs,memory,federation`。exe から Node への呼び出しは内部ポートの `/api/v1/internal/native/*` (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは 404)。
 
 ## 出したもの (main へは Revisor の審査待ち)
 
@@ -36,13 +36,14 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 5d | `native/5d` | ログ (`native/src/log/`、`backend/log_routes`)。DuckDB は共有ライブラリを実行時に読む。CI は `npm ci` の後に `native.log` をもう一度走らせて Parquet を確かめる |
 | 5e | `native/5e` | メモリと CPU (`native/src/memory/`、`backend/memory_routes`)。資源のアラートは 5g まで Node へ渡す |
 | 5f | `native/5f` | 秘密 (`native/src/secrets/settings`・`agent_token`、`native/src/vault/` の書き込み、`backend/config_routes`・`vault_routes`)。master 鍵とトークンは exe が Node より先に作る |
-| 5g-1 | `native/5g` | 拠点 (`native/src/federation/`・`vault/vault_source`・`overview/`、`backend/federation_routes`)。リスナー 17335 と巡回は exe。依頼・bundle・revisor-build・Colab は exe が相手を確かめ、`x-excubitor-native-caller` を付けて Node へ回す (`src/federation/native-caller.ts`)。2 拠点の突き合わせは `native/tests/parity/mesh-parity.mjs` |
+| 5g-1 | `native/5g` | 拠点 (`native/src/federation/`・`vault/vault_source`・`overview/`、`backend/federation_routes`)。リスナー 17335 と巡回は exe。Colab は exe が相手を確かめ、`x-excubitor-native-caller` を付けて Node へ回す (`src/federation/native-caller.ts`)。2 拠点の突き合わせは `native/tests/parity/mesh-parity.mjs` |
+| 5g-2 | `native/5g-2` | 依頼の実行 (`native/src/operations/`・`bootstrap/`・`revisor_build/`、`backend/operation_routes`)。Node は `federation` を渡されたら依頼の列も拠点のルートも作らない。同じ依頼を exe と Node に流して記録を比べるのは `native/tests/parity/operations-parity.mjs` |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段5g-2 (拠点への依頼の実行)
+## 次: 段5h (守り)
 
-計画書の表の順 (5g-2 → 5h → … → 6a〜6g → 7)。ルートを 1 つ移すときの型:
+計画書の表の順 (5h → 5i → 6a〜6g → 7)。ルートを 1 つ移すときの型:
 
 1. `native/src/backend/` に `add_…_routes(router, …)` を書き、`excubitor_backend_main.cpp` で足す。足したルートは exe が答え、足していないものは Node へ中継される。
 2. 書き込みや常駐ループを移すときは `native_owned.hpp` と `src/shared/native-owned.ts` に名前を足し、Node 側は `nativeOwns()` を見て回さない。

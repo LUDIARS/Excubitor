@@ -382,7 +382,7 @@ const cases = [
   { name: 'mesh: covered of none', ...put('/api/v1/federation/coverage/nope', { covered: true }), alone: true },
   { name: 'mesh: coverage', path: '/api/v1/federation/coverage', alone: true, mask: ['scan', 'health', 'state', 'checked_at'] },
   { name: 'mesh: default again', ...put('/api/v1/federation/coverage/alpha', { covered: null }), alone: true },
-  { name: 'mesh: view', path: '/api/v1/federation/mesh', mask: [...MESH_TIMES, 'started_at', 'listener', 'error', 'scan_completed_at', 'health', 'state', 'summary', 'peers'], alone: true },
+  { name: 'mesh: view', path: '/api/v1/federation/mesh', mask: [...MESH_TIMES, 'started_at', 'listener', 'error', 'scan_completed_at', 'health', 'state', 'summary', 'peers', 'covered_down', 'issues'], alone: true },
   { name: 'mesh: older view', path: '/api/v1/federation/services', mask: ['checked_at', 'error'], alone: true },
   { name: 'mesh: node for a peer', path: '/api/v1/federation/node', signed: 'parity-peer-token', alone: true },
   { name: 'mesh: node, wrong signature', path: '/api/v1/federation/node', signed: 'wrong', alone: true },

@@ -74,7 +74,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5e | メモリと CPU (`native/src/memory/`、`backend/memory_routes`): 動いているサービス (プロセスの木・docker stats・`memory.metrics_url`)、WSL、マシン全体を `memory_monitor.interval_sec` ごとに `memory_samples` へ書き、増え続けるメモリと高止まりの CPU をエラーに残す。この PC の資源のアラート (ディスク・メモリ・CPU) も判定し、拠点間 health を持つ Node へ内部ポートの `/api/v1/internal/native/resource-alerts` で渡す (5g まで)。Node には `EXCUBITOR_NATIVE_OWNS` の `memory` で渡して回させない |
 | 5f | 秘密: master 鍵と secret-agent トークンの作成 (本体の起動時に Node より先、監督役の起動時にも)、config.enc の読み書き (`secrets/settings`)、Vault の書き込み (`vault/vault`)。ルートは `/api/v1/config*` (`backend/config_routes`)、`/api/v1/vault*` と `/api/v1/secrets/resolve` (`backend/vault_routes`)。Node 本体は同じファイルを読み、Vault へはテスト用クラスタなどが書き続けるので、exe は書く直前にファイルが変わっていないことを確かめ、変わっていれば読み直してやり直す。本社から値を受け取る拠点の `/secrets/resolve` は 5g まで Node が答える |
 | 5g-1 | 拠点の情報 (`/api/v1/federation/self`)・概要 (`/api/v1/overview`)、拠点メッシュ (`native/src/federation/`): ピアの保存と鍵の付け替え、相互認証 (Cernere の workload と Ed25519 の証明、移行用の共有鍵は監視だけ)、巡回と通知、担保とメッシュの一覧、拠点間リスナー 17335 (TLS)。Vault の取得元ピア (本社から値を受け取る・控え・上書き) を監督役と本体の両方で使う。Node へは `EXCUBITOR_NATIVE_OWNS` の `federation` で渡す。依頼・git bundle・revisor-build・Colab は exe が相手を確かめてから Node へ回す |
-| 5g-2 | 依頼の実行 (更新・再起動・デプロイ・反映・退避・自己再起動の引き継ぎ)、git bundle の受け渡し、導入 (bootstrap)、期限切れの依頼の再認可、revisor-build |
+| 5g-2 | 依頼の実行 (`native/src/operations/`: 受け付けの検査、1 件ずつの列、更新・デプロイ・反映・退避、自己再起動と監督役・ExView の後始末)、git bundle の受け渡し、導入とデータの移し替え (`native/src/bootstrap/`)、期限切れの依頼の再認可、revisor-build (`native/src/revisor_build/`)。ルートは `backend/operation_routes` (`/api/v1/operations*`・`/api/v1/peers/:id/operations*`・`/api/v1/revisor-builds/*` と、拠点から受ける `/api/v1/federation/operations*`・`/git/bundle`)。Colab だけは 6e まで exe が相手を確かめて Node へ回す |
 | 5h | 守り: 通信監視 (tshark)・遮断、DNS フィルタ (UDP/TCP)、侵入検知・security-defense・security-reports、Cloudflare Tunnel と Access |
 | 5i | 残りのルート: hub・reviews・viewer・terminal (libssh2、古い接続情報の Vault への取り込み)・revisor-build・notify・ops・android・deploy・bootstrap。起動時の npm install は消す |
 | 6a | MCP (stdio と HTTP) |
@@ -128,6 +128,16 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - 外から来た `x-excubitor-native-*` ヘッダーは、17332 でも 17335 でも Node へ渡す前に落とす。exe が確かめた相手 (`x-excubitor-native-caller`) は、この起動の token と一緒でなければ Node は受けない。
 - 本社 Vault の控えを使った・捨てたという Discord の通知は、専用の 1 本の列から送る。起動はそれを待たない。
 - 通知の「資源アラート」で、送れた後に重大度が下がったものは控えも下げる (Node 版と同じ)。古い拠点と新しい拠点は同じ health の形 (schema 2) のまま話せる。
+
+## 段5g-2 で変えたもの
+
+- 依頼の列は exe が持ち、17332 を開く前に前回の続き (中断・自己再起動の判定) を決める。止めるときに依頼が動いていれば 3 秒だけ待ち、残りは次の起動で「中断」と記録する (Node 版と同じ)。
+- 他拠点からの revisor-build は、相手を確かめてから答える (Node 版は Mac 以外で、確かめる前に 503 を返した)。
+- 導入の契約書 (`excubitor.bootstrap*.json`) が壊れているときの文は自前 (Node 版は zod の JSON)。受けるもの・断るものは同じ。
+- 自己再起動の後の確認は、監督役が答える pid を exe 自身の pid と比べる (Node 版は Node 本体の pid)。
+- Revisor の要求の正規化・入力の決まり・環境の突き合わせは Revisor の `src/cloud-build/` と同じものを C++ で持つ。結果の採否は Revisor の CLI (`cloud-build ingest`) に聞く。Revisor の決まりが変わったら、こちらも合わせる。
+- 自己更新・自己デプロイがビルドするのは今までどおり Node 側 (`npm run build`)。exe そのものの入れ替えは段6g の配布で扱う。
+- `scripts/*.mjs` (サービス側の導入スクリプト) と Revisor の CLI は、この PC の Node で動かす。Excubitor の外のプログラムなので段7 の後も残る。
 
 ## 段2で後に回したもの
 

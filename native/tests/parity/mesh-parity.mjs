@@ -5,11 +5,11 @@
 //
 // Two made-up checkouts in the temp directory: "exe" runs excubitor-backend, "node" the Node backend alone. Each
 // knows the other, has an Ed25519 key of its own, and a made-up Cernere here vouches for both. They talk over
-// HTTPS with a certificate made here, as two real sites do: health, operations (which the Node child behind the
-// exe still answers) and Vault values, both ways, and with the other site gone.
+// HTTPS with a certificate made here, as two real sites do: health, operations (with the asking site's git bundle, and
+// one that waits longer than its token lives) and Vault values, both ways, and with the other site gone.
 // Nothing of this machine's Excubitor is read or written. Linux and macOS only (Windows trusts its own store).
 import { execFileSync, spawn } from 'node:child_process';
-import { generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
@@ -34,6 +34,17 @@ const freePort = () => new Promise((done, fail) => {
   server.once('error', fail);
   server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => done(port)); });
 });
+const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=parity', '-c', 'user.email=parity@example.invalid', '-c', 'commit.gpgsign=false', ...args], {
+  cwd, stdio: 'pipe', encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: '2026-01-02T03:04:05Z', GIT_COMMITTER_DATE: '2026-01-02T03:04:05Z' },
+}).trim();
+function commit(dir, files) {
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), text);
+  }
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'change');
+}
 const openssl = (...args) => execFileSync('openssl', args, { cwd: base, stdio: 'pipe' });
 
 function call(port, path, { method = 'GET', headers = {}, body } = {}) {
@@ -76,7 +87,7 @@ function authority(keys) {
       const grant = { action: token.action, resource: token.resource, ...(token.action === 'vault' ? { keys: ['MESH_VALUE'] } : {}) };
       const now = Date.now();
       const claims = {
-        kind: 'workload', sub: `${token.by}/excubitor`, aud: token.audience, iat: new Date(now - 1000).toISOString(), exp: new Date(now + 50_000).toISOString(),
+        kind: 'workload', sub: `${token.by}/excubitor`, aud: token.audience, iat: new Date(now - 1000).toISOString(), exp: new Date(now + (token.resource === 'service:late' ? 2_500 : 50_000)).toISOString(),
         jti: `${now}`, cnf: { public_key: keys[token.by].publicKey }, grants: [grant],
       };
       answer = body.audience === token.audience ? { active: true, claims } : { active: false };
@@ -96,14 +107,35 @@ function site(name, other, { port, meshPort, authorityPort, key }) {
   writeFileSync(join(root, 'excubitor.config.yaml'), 'project_versions:\n  excubitor:\n    major: 1\n    minor: 4\n');
   writeFileSync(join(service, 'excubitor.catalog.yaml'), ['alpha', 'beta'].map((code) =>
     `  - code: ${code}\n    name: ${code}\n    runtime: node\n    repo: LUDIARS/Alpha\n    cwd: \${ARS_ROOT}/Alpha\n    command: node server.js\n    autostart: false\n`).join('').replace(/^/, 'services:\n'));
-  execFileSync('git', ['init', '-q'], { cwd: service });
-  execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/LUDIARS/Alpha.git'], { cwd: service });
-  writeFileSync(join(home, 'mesh.json'), JSON.stringify({
+  git(service, 'init', '-q');
+  git(service, 'remote', 'add', 'origin', 'https://github.com/LUDIARS/Alpha.git');
+  const entry = (code, repo, more = '') => `  - code: ${code}\n    name: ${code}\n    runtime: node\n    repo: LUDIARS/${repo}\n    cwd: \${ARS_ROOT}/${repo}\n    command: node server.js\n    autostart: false\n${more}`;
+  const checkout = (repo, files) => {
+    const dir = join(base, name, repo);
+    mkdirSync(dir, { recursive: true });
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'remote', 'add', 'origin', `https://github.com/LUDIARS/${repo}.git`);
+    commit(dir, files);
+    return dir;
+  };
+  // Both have the same first commit of both; each is one ahead in its own.
+  const shared = Object.fromEntries(['exe', 'node'].map((owner) => [owner, checkout(`Shared-${owner}`, { 'excubitor.catalog.yaml': `services:\n${entry(`shared-${owner}`, `Shared-${owner}`)}` })]));
+  commit(shared[name], { 'new.txt': 'from here' });
+  // Only here: the other site gets it from this one.
+  checkout(`Gift-${name}`, {
+    'excubitor.catalog.yaml': `services:\n${entry(`gift-${name}`, `Gift-${name}`)}`, 'scripts/setup.mjs': '',
+    'excubitor.bootstrap.json': JSON.stringify({ version: 1, service: `gift-${name}`, setup: 'scripts/setup.mjs', data: { export: 'scripts/setup.mjs', import: 'scripts/setup.mjs' } }),
+  });
+  checkout('Queue', { 'excubitor.catalog.yaml': `services:\n${entry('slow', 'Queue', '    build_command: sleep 4\n')}${entry('late', 'Queue')}` });
+  const policy = {
     version: 1,
     local: { subject: `${name}/excubitor`, clientIdEnv: 'PARITY_CLIENT', clientSecretEnv: 'PARITY_SECRET', privateKeyEnv: 'PARITY_KEY' },
     authority: { tokenUrl: `https://127.0.0.1:${authorityPort}/token`, introspectionUrl: `https://127.0.0.1:${authorityPort}/introspect` },
     peers: { [other]: { mode: 'cr-v1', subject: `${other}/excubitor`, audience: `${other}/excubitor` } },
-  }));
+    artifacts: {},
+  };
+  const writePolicy = () => writeFileSync(join(home, 'mesh.json'), JSON.stringify(policy));
+  writePolicy();
   const env = {};
   for (const [variable, value] of Object.entries(process.env)) {
     if (!/^(EXCUBITOR_|EX_|INFISICAL|VAULT|LUDIARS|CLOUDFLARE|DISCORD|AWS_|ARS_|DOMAIN_|.*_PROXY$|.*_proxy$)/.test(variable)) env[variable] = value;
@@ -112,12 +144,14 @@ function site(name, other, { port, meshPort, authorityPort, key }) {
     HOME: home, XDG_CONFIG_HOME: join(home, '.config'), APPDATA: join(home, 'AppData'),
     EXCUBITOR_PORT: String(port), EXCUBITOR_ARS_ROOT: join(base, name), EXCUBITOR_CONFIG_PATH: join(home, 'config.enc'), EXCUBITOR_NODE_NAME: `site ${name}`,
     EXCUBITOR_STARTUP_NPM_CHECK: '0', EXCUBITOR_INSTANCE_TOKEN: 'parity',
+    EXCUBITOR_UPDATE_SOURCE: 'mesh', EXCUBITOR_CONTROL_ENDPOINT: join(base, name, 'control.sock'),
     EXCUBITOR_MESH_SECURITY_FILE: join(home, 'mesh.json'), EXCUBITOR_FEDERATION_LISTEN: `127.0.0.1:${meshPort}`,
     EXCUBITOR_FEDERATION_TLS_CERT_FILE: join(base, 'site.pem'), EXCUBITOR_FEDERATION_TLS_KEY_FILE: join(base, 'site.key'),
     PARITY_CLIENT: name, PARITY_SECRET: `secret-${name}`, PARITY_KEY: key.privateKey,
     NODE_EXTRA_CA_CERTS: join(base, 'ca.pem'), SSL_CERT_FILE: join(base, 'ca.pem'),
   });
-  const running = { name, port, output: '', child: null };
+  const running = { name, port, output: '', child: null, folder: join(base, name) };
+  running.approve = (repo, digest) => { policy.artifacts[repo] = digest; writePolicy(); };
   running.start = (command, args) => {
     running.child = spawn(command, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     for (const stream of [running.child.stdout, running.child.stderr]) stream.on('data', (chunk) => { running.output += chunk; });
@@ -196,6 +230,52 @@ try {
     check(`${way}: values`, (await resolved()).data.secrets, { MESH_VALUE: `値 of ${other.name}` });
     running.resolved = resolved;
   }
+  // What the asked site did, as it says itself: the exe and Node must tell the same story.
+  const stories = {};
+  for (const [running, other] of [[exe, node], [node, exe]]) {
+    const story = stories[other.name] = [];
+    const send = async (code, action, more = {}) => {
+      const { status, data } = await call(running.port, `/api/v1/peers/${other.name}/operations`, { method: 'POST', body: { target: { kind: 'service', code }, action, ...more } });
+      return data.operation ? data.operation.id : { status, data };
+    };
+    const tell = async (id) => {
+      if (typeof id !== 'string') return JSON.stringify(id);
+      for (const until = Date.now() + 30_000; Date.now() < until;) {
+        const { data } = await call(running.port, `/api/v1/peers/${other.name}/operations/${id}`);
+        if (data.operation && !['queued', 'running'].includes(data.operation.status)) return data.operation;
+        await new Promise((done) => setTimeout(done, 200));
+      }
+      throw new Error(`${other.name} did not finish`);
+    };
+    const ask = async (...request) => { story.push(await tell(await send(...request))); return story.at(-1); };
+    const repo = `LUDIARS/Shared-${running.name}`;
+    const unapproved = await ask(`shared-${running.name}`, 'update');
+    other.approve(repo, 'b'.repeat(64));
+    await ask(`shared-${running.name}`, 'update');
+    other.approve(repo, /sha256=([0-9a-f]{64})/.exec(JSON.stringify(unapproved))?.[1]);
+    await ask(`shared-${running.name}`, 'update');
+    check(`${running.name} to ${other.name}: its commit arrived`, git(join(other.folder, `Shared-${running.name}`), 'rev-parse', 'main'), git(join(running.folder, `Shared-${running.name}`), 'rev-parse', 'main'));
+    const gift = `LUDIARS/Gift-${running.name}`;
+    const bundle = join(running.folder, 'gift.bundle');
+    git(join(running.folder, `Gift-${running.name}`), 'bundle', 'create', bundle, 'refs/heads/main');
+    other.approve(gift, createHash('sha256').update(readFileSync(bundle)).digest('hex'));
+    await ask(`gift-${running.name}`, 'bootstrap', { bootstrap: { repository: gift } });
+    check(`${running.name} to ${other.name}: a new checkout`, git(join(other.folder, `Gift-${running.name}`), 'remote', 'get-url', 'origin'), `https://github.com/${gift}.git`);
+    const slow = await send('slow', 'reflect');
+    await ask('late', 'restart');
+    story.push(await tell(slow));
+    await ask('nope', 'restart');
+    await ask('slow', 'stash');
+  }
+  const plain = (name) => stories[name].map((item) => JSON.stringify(item).replaceAll(name, '<me>').replaceAll(name === 'exe' ? 'node' : 'exe', '<other>')
+    .replace(/"id":"[^"]+"/g, '"id":0').replace(/"(created_at|started_at|finished_at)":\d+/g, '"$1":0').replace(/[0-9a-f]{40,64}|[0-9a-f]{7}\.\.[0-9a-f]{7}/g, '<hash>'));
+  const [byExe, byNode] = [plain('exe'), plain('node')];
+  byNode.forEach((wanted, i) => {
+    check(`the same story ${i}`, byExe[i], wanted);
+    if (values.keep) console.log(`      ${wanted}`);
+  });
+  check('the one that waited was asked for again', byExe.filter((item) => item.includes('"late"')).map((item) => /reauthoriz/.test(item)), [false]);
+
   const refused = await call(exe.port, '/api/v1/federation/operations', { method: 'POST', body: {}, headers: { 'x-excubitor-native-token': 'x', 'x-excubitor-native-caller': 'e30' } });
   check('a caller named from outside is nobody', [refused.status, refused.data.error], [401, 'signature_required']);
 
