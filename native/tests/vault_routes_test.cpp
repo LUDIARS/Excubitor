@@ -190,10 +190,11 @@ LAPILLI_TEST("the secret-agent gives a service its own values only") {
                      std::string(R"(404 {"error":"no_mapping","message":"service has no resolved Vault binding"})"));
     test.call("DELETE", "/api/v1/vault/entries/A");
     LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token), std::string(R"(502 {"error":"fetch_failed","message":"service Vault resolution failed"})"));
-    // On a site PC the head office is asked.
+    // On a site PC the head office is asked for a service that has no values here.
     LAPILLI_CHECK_EQ(test.call("PUT", "/api/v1/vault/source", Json{{"peer_id", "head-office"}}), kDone);
-    LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token),
-                     std::string(R"(200 {"secrets":{"A":"demo may use its cache, from head-office"},"project_id":null,"environment":null,"source":"vault"})"));
+    LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token).substr(0, 3), std::string("502"));
+    LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "other"}}, "shared-token"),
+                     std::string(R"(200 {"secrets":{"A":"other, from head-office"},"project_id":null,"environment":null,"source":"vault"})"));
     LAPILLI_CHECK_EQ(test.call("PUT", "/api/v1/vault/source", Json{{"peer_id", nullptr}}), kDone);
     LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token).substr(0, 3), std::string("502"));
 }
