@@ -15,6 +15,7 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <thread>
 
 using namespace excubitor;
@@ -30,10 +31,9 @@ constexpr long long kDay = 86400000;
 void write(const std::string& path, const std::string& text, bool append = false) {
     const auto file = lapilli::fs::from_utf8(path);
     std::filesystem::create_directories(file.parent_path());
-    std::FILE* out = std::fopen(path.c_str(), append ? "ab" : "wb");
-    LAPILLI_CHECK(out != nullptr);
-    std::fwrite(text.data(), 1, text.size(), out);
-    std::fclose(out);
+    std::ofstream out(file, append ? std::ios::binary | std::ios::app : std::ios::binary);
+    out << text;
+    LAPILLI_CHECK(out.good());
 }
 
 std::string record(long long ts, const std::string& msg, const std::string& level = "info", const std::string& channel = "app") {
@@ -384,8 +384,9 @@ LAPILLI_TEST("error tasks and rules are kept through the routes") {
     LAPILLI_CHECK_EQ(f.ask("/api/v1/error-tasks/t", "PATCH", R"({"snooze_until":"soon"})").status, 400);
     LAPILLI_CHECK_EQ(f.text("/api/v1/error-rules", "POST", R"({"name":"n","pattern":"p","service_codes":["a"]})"), R"(200 {"ok":true,"id":"id-1"})");
     LAPILLI_CHECK_EQ(f.ask("/api/v1/error-rules", "POST", R"({"name":"n"})").status, 400);
-    LAPILLI_CHECK_EQ(f.value("SELECT name, pattern, pattern_type, severity, service_codes FROM error_rules"),
-                     R"([{"name":"n","pattern":"p","pattern_type":"regex","severity":"error","service_codes":"[\"a\"]"}])");
+    // Named first: MSVC cannot turn a raw string with a backslash into the text of a failed check.
+    const std::string saved = R"([{"name":"n","pattern":"p","pattern_type":"regex","severity":"error","service_codes":"[\"a\"]"}])";
+    LAPILLI_CHECK_EQ(f.value("SELECT name, pattern, pattern_type, severity, service_codes FROM error_rules"), saved);
     LAPILLI_CHECK(f.text("/api/v1/error-rules").rfind(R"(200 {"rules":[{"id":"id-1",)", 0) == 0);
 }
 
