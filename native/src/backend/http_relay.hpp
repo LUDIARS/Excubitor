@@ -1,5 +1,5 @@
 // Stage 4a: the HTTP/1.1 front of excubitor-backend.exe on 17332. A request the C++ side answers
-// itself (`local`) is answered here; every other request goes unchanged to the Node backend on its
+// itself (`local`, whole or as a stream) is answered here; every other request goes unchanged to the Node backend on its
 // internal loopback port, and the answer comes back as it arrives (SSE and long downloads stream,
 // nothing is buffered whole). Request headers keep Host / Origin / Cookie etc. as they came, so the
 // Node guards see the browser's request; hop-by-hop headers are dropped on both legs.
@@ -23,16 +23,44 @@
 
 namespace excubitor::backend {
 
+using HeaderList = std::vector<std::pair<std::string, std::string>>;
+
 struct LocalRequest {
     std::string method;
+    /** As on the request line ("/a/b?x=1"). */
     std::string target;
+    /** target up to '?'. */
     std::string path;
+    /** After '?', or empty. */
+    std::string query;
+    HeaderList headers;
+    std::string body;
+    std::string remote_address;
+
+    /** The first value of `name` (case-insensitive), as Hono's c.req.header(name). */
+    [[nodiscard]] std::optional<std::string> header(std::string_view name) const;
+};
+
+/** The body of a streamed answer (SSE). The handler runs on the connection's thread and returns to end it. */
+class StreamWriter {
+public:
+    virtual ~StreamWriter() = default;
+    /** Sends one piece now; false once the client is gone or the server stops. */
+    virtual bool write(std::string_view piece) = 0;
+    /** False once the client is gone or the server stops. A handler that waits asks this at least once a second. */
+    [[nodiscard]] virtual bool open() = 0;
 };
 
 struct LocalResponse {
     int status = 200;
-    std::string content_type = "application/json; charset=utf-8";
+    std::string content_type = "application/json";
     std::string body;
+    /** Extra response headers. `Cache-Control: no-store` is sent unless one of them replaces it. */
+    HeaderList headers;
+    /** Set: the head goes out at once and this writes the body (`body` is ignored; HEAD never calls it). */
+    std::function<void(StreamWriter&)> stream;
+    /** Runs after the answer went out whole (true) or could not be sent (false). */
+    std::function<void(bool sent)> after;
 };
 
 struct RelayOptions {

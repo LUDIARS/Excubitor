@@ -16,6 +16,7 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #else
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #endif
@@ -87,12 +88,22 @@ void hard_shutdown(tcp::socket& socket) {
 #endif
 }
 
-template <class Stream>
-void write_simple(Stream& stream, int status, const std::string& content_type, std::string body, unsigned version, bool keep_alive,
-                  bool head) {
-    http::response<http::string_body> response{static_cast<http::status>(status), version};
+template <class Response>
+void set_local_headers(Response& response, const std::string& content_type, const HeaderList& headers) {
     response.set(http::field::content_type, content_type);
     response.set(http::field::cache_control, "no-store");
+    for (const auto& [name, value] : headers) {
+        if (lower(name) == "cache-control") response.set(name, value);
+        else response.insert(name, value);
+    }
+}
+
+/** False when the response could not be sent. */
+template <class Stream>
+bool write_simple(Stream& stream, int status, const std::string& content_type, std::string body, unsigned version, bool keep_alive,
+                  bool head, const HeaderList& headers = {}) {
+    http::response<http::string_body> response{static_cast<http::status>(status), version};
+    set_local_headers(response, content_type, headers);
     response.keep_alive(keep_alive);
     response.body() = std::move(body);
     response.prepare_payload();
@@ -103,7 +114,55 @@ void write_simple(Stream& stream, int status, const std::string& content_type, s
     } else {
         http::write(stream, response, ec);
     }
+    return !ec;
 }
+
+/** True when the peer closed (or broke) the connection; pending bytes stay unread. */
+bool peer_closed(tcp::socket& socket) {
+    beast::error_code ec;
+    beast::error_code ignored;
+    char byte = 0;
+    socket.non_blocking(true, ec);
+    if (ec) return true;
+    const std::size_t got = socket.receive(asio::buffer(&byte, 1), tcp::socket::message_peek, ec);
+    socket.non_blocking(false, ignored);
+    if (ec) return ec != asio::error::would_block && ec != asio::error::try_again;
+    return got == 0;
+}
+
+class SocketStreamWriter final : public StreamWriter {
+public:
+    SocketStreamWriter(tcp::socket& socket, const std::atomic<bool>& stopping, bool chunked)
+        : socket_(socket), stopping_(stopping), chunked_(chunked) {}
+
+    bool write(std::string_view piece) override {
+        if (failed_ || stopping_) return false;
+        if (piece.empty()) return true;  // an empty chunk would end the body
+        beast::error_code ec;
+        const asio::const_buffer data(piece.data(), piece.size());
+        if (chunked_) asio::write(socket_, http::make_chunk(data), ec);
+        else asio::write(socket_, data, ec);
+        failed_ = static_cast<bool>(ec);
+        return !failed_;
+    }
+    bool open() override {
+        if (!failed_ && !stopping_ && peer_closed(socket_)) failed_ = true;
+        return !failed_ && !stopping_;
+    }
+    /** Ends the body; false when it was not delivered whole. */
+    bool finish() {
+        if (failed_ || stopping_) return false;
+        beast::error_code ec;
+        if (chunked_) asio::write(socket_, http::make_chunk_last(), ec);
+        return !ec;
+    }
+
+private:
+    tcp::socket& socket_;
+    const std::atomic<bool>& stopping_;
+    bool chunked_;
+    bool failed_ = false;
+};
 
 std::string json_error(const std::string& error, const std::string& message) {
     std::string out = "{\"error\":\"" + error + "\",\"message\":\"";
@@ -121,6 +180,14 @@ bool is_hop_by_hop_header(std::string_view name) {
     const std::string key = lower(name);
     return key == "connection" || key == "keep-alive" || key == "proxy-connection" || key == "proxy-authenticate" ||
            key == "proxy-authorization" || key == "te" || key == "trailer" || key == "transfer-encoding" || key == "upgrade";
+}
+
+std::optional<std::string> LocalRequest::header(std::string_view name) const {
+    const std::string key = lower(name);
+    for (const auto& [field, value] : headers) {
+        if (lower(field) == key) return value;
+    }
+    return std::nullopt;
 }
 
 struct Connection {
@@ -166,6 +233,12 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         while (!stopping) {
             beast::error_code ec;
             tcp::socket socket{io};
+#ifndef _WIN32
+            // close() does not wake an accept() blocked on another thread here (Linux), so wait with a
+            // deadline and look at `stopping` in between. stop() closes the acceptor after the join.
+            pollfd entry{acceptor.native_handle(), POLLIN, 0};
+            if (::poll(&entry, 1, 200) <= 0) continue;
+#endif
             acceptor.accept(socket, ec);
             if (ec) {
                 if (stopping) return;
@@ -220,30 +293,74 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         }
     }
 
+    static LocalRequest local_request(Connection& connection, const http::request<http::string_body>& request,
+                                      const std::string& target, const std::string& path) {
+        LocalRequest local;
+        local.method = std::string(request.method_string());
+        local.target = target;
+        local.path = path;
+        if (path.size() < target.size()) local.query = target.substr(path.size() + 1);
+        for (const auto& field : request) {
+            local.headers.emplace_back(std::string(field.name_string()), std::string(field.value()));
+        }
+        local.body = request.body();
+        beast::error_code ec;
+        const auto remote = connection.client.remote_endpoint(ec);
+        if (!ec) local.remote_address = remote.address().to_string();
+        return local;
+    }
+
+    /** Sends an answer of the C++ side; false when the connection must close. */
+    bool write_local(Connection& connection, LocalResponse& answer, unsigned version, bool keep_alive, bool head) {
+        bool sent = false;
+        bool keep = keep_alive;
+        if (!answer.stream) {
+            sent = write_simple(connection.client, answer.status, answer.content_type, std::move(answer.body), version, keep_alive, head,
+                                answer.headers);
+        } else {
+            // HTTP/1.0 has no chunks: the body ends with the connection.
+            const bool chunked = version >= 11;
+            keep = keep_alive && chunked;
+            http::response<http::empty_body> response{static_cast<http::status>(answer.status), version};
+            set_local_headers(response, answer.content_type, answer.headers);
+            response.keep_alive(keep);
+            if (chunked) response.chunked(true);
+            http::response_serializer<http::empty_body> serializer{response};
+            beast::error_code ec;
+            http::write_header(connection.client, serializer, ec);
+            if (ec) return false;
+            if (head) {
+                sent = true;
+            } else {
+                SocketStreamWriter writer(connection.client, stopping, chunked);
+                answer.stream(writer);
+                sent = writer.finish();
+            }
+        }
+        if (answer.after) answer.after(sent);
+        return keep && sent;
+    }
+
     /** One request; false when the connection must close. */
     bool handle(Connection& connection, http::request<http::string_body>& request) {
         const bool head = request.method() == http::verb::head;
         const std::string target(request.target());
         const std::string path = target.substr(0, target.find('?'));
         if (options.local) {
-            LocalRequest local{std::string(request.method_string()), target, path};
+            const LocalRequest local = local_request(connection, request, target, path);
             std::optional<LocalResponse> answer;
             try {
                 answer = options.local(local);
             } catch (const std::exception& error) {
-                write_simple(connection.client, 500, "application/json; charset=utf-8", json_error("internal_server_error", error.what()),
+                write_simple(connection.client, 500, "application/json", json_error("internal_server_error", error.what()),
                              request.version(), request.keep_alive(), head);
                 return true;
             }
-            if (answer) {
-                write_simple(connection.client, answer->status, answer->content_type, std::move(answer->body), request.version(),
-                             request.keep_alive(), head);
-                return true;
-            }
+            if (answer) return write_local(connection, *answer, request.version(), request.keep_alive(), head);
         }
         const std::uint16_t port = options.upstream_port ? options.upstream_port() : 0;
         if (port == 0) {
-            write_simple(connection.client, 502, "application/json; charset=utf-8",
+            write_simple(connection.client, 502, "application/json",
                          json_error("node_backend_unavailable", "the Node backend is not running"), request.version(), request.keep_alive(),
                          head);
             return true;
@@ -252,7 +369,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         beast::error_code ec;
         upstream.connect(tcp::endpoint(asio::ip::make_address_v4("127.0.0.1"), port), ec);
         if (ec) {
-            write_simple(connection.client, 502, "application/json; charset=utf-8",
+            write_simple(connection.client, 502, "application/json",
                          json_error("node_backend_unavailable", ec.message()), request.version(), request.keep_alive(), head);
             return true;
         }
@@ -280,7 +397,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         beast::error_code ec;
         http::write(upstream, request, ec);
         if (ec) {
-            write_simple(connection.client, 502, "application/json; charset=utf-8", json_error("node_backend_unavailable", ec.message()),
+            write_simple(connection.client, 502, "application/json", json_error("node_backend_unavailable", ec.message()),
                          client_version, client_keep_alive, head);
             return true;
         }
@@ -291,7 +408,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         if (head) parser.skip(true);
         http::read_header(upstream, upstream_buffer, parser, ec);
         if (ec) {
-            write_simple(connection.client, 502, "application/json; charset=utf-8", json_error("node_backend_unavailable", ec.message()),
+            write_simple(connection.client, 502, "application/json", json_error("node_backend_unavailable", ec.message()),
                          client_version, client_keep_alive, head);
             return true;
         }
@@ -370,8 +487,13 @@ void RelayServer::start() {
 void RelayServer::stop() {
     if (!impl_ || impl_->stopping.exchange(true)) return;
     beast::error_code ec;
-    impl_->acceptor.close(ec);
+#ifdef _WIN32
+    impl_->acceptor.close(ec);  // wakes the blocked accept()
+#endif
     if (impl_->accept_thread.joinable()) impl_->accept_thread.join();
+#ifndef _WIN32
+    impl_->acceptor.close(ec);
+#endif
     std::list<std::shared_ptr<Connection>> all;
     {
         std::lock_guard lock(impl_->mutex);

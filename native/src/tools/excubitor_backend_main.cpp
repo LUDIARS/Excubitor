@@ -1,11 +1,11 @@
 // excubitor-backend: the Excubitor backend on 17332 (src/server.ts), stage 4a.
 //
-//   excubitor-backend [--service] [--node=<path>]
+//   excubitor-backend [--service] [--safe] [--no-logs] [--node=<path>]
 //       runs in the current directory (the Excubitor checkout). Listens on EXCUBITOR_PORT (17332),
-//       starts the Node backend (dist/server.js, `--service` passed on) on a free loopback port given
+//       starts the Node backend (dist/server.js, the mode flags passed on) on a free loopback port given
 //       as EXCUBITOR_LISTEN_PORT, and relays every request it does not answer itself (backend/http_relay).
-//       /health is answered from the cache a background poll of the Node child fills
-//       (backend/health_cache). Node is `--node`, else EXCUBITOR_NODE_PATH, else `node` on PATH.
+//       /health is this process's own answer (backend/health_cache): version, pid, token, boot modes and
+//       start time are its own, and a background poll of the Node child only decides readiness. Node is `--node`, else EXCUBITOR_NODE_PATH, else `node` on PATH.
 //
 // Stage 5a-1: before Node starts, this process applies every table of data/excubitor.sqlite
 // (db/excubitor_schema) and then runs the liveness_history retention sweep (backend/retention_loop).
@@ -13,22 +13,34 @@
 // a last-known-good cache and tells the Node child to reload over its internal port
 // (POST /api/v1/internal/native/catalog-reload with this boot's EXCUBITOR_NATIVE_TOKEN). That path is
 // not relayed from 17332.
+// Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
 // The Node child dies with this process (backend/node_child). When it exits, this process exits with
 // its code, so the supervisor's restart policy covers both. Ctrl+C / Ctrl+Break / console close
 // (SIGINT / SIGTERM elsewhere) end the child and exit 0. Listen failure: exit 1 before Node starts.
+#include "backend/api_router.hpp"
+#include "backend/boot_mode.hpp"
+#include "backend/build_version.hpp"
+#include "backend/catalog_state.hpp"
 #include "backend/catalog_watch.hpp"
 #include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
 #include "backend/native_owned.hpp"
 #include "backend/node_child.hpp"
 #include "backend/retention_loop.hpp"
+#include "backend/system_routes.hpp"
 #include "catalog/root_catalog.hpp"
 #include "common/env.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/retention.hpp"
 #include "db/sqlite.hpp"
+#include "process/process_log.hpp"
+#include "process/topology.hpp"
+#include "secrets/config_store.hpp"
+#include "secrets/master_key.hpp"
+#include "security/browser_allowlist.hpp"
+#include "security/cf_access_jwt.hpp"
 #include "supervisor/loopback_http.hpp"
 
 #include <lapilli/crypto.hpp>
@@ -93,12 +105,16 @@ BOOL WINAPI on_console_event(DWORD event) {
 void on_signal(int) { request_stop(); }
 #endif
 
+long long epoch_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
 /** One pino-shaped line on stdout (data/process-logs/excubitor.out.log under the supervisor). */
-void log_line(int level, const std::string& message, Json fields = Json::object()) {
+void log_named(const char* name, int level, const std::string& message, const Json& fields) {
     Json line = Json::object();
     line["level"] = level;
-    line["time"] = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    line["name"] = "excubitor.backend";
+    line["time"] = epoch_ms();
+    line["name"] = name;
     line["pid"] = current_pid();
     for (auto it = fields.begin(); it != fields.end(); ++it) line[it.key()] = it.value();
     line["msg"] = message;
@@ -107,15 +123,66 @@ void log_line(int level, const std::string& message, Json fields = Json::object(
     std::fflush(stdout);
 }
 
+void log_line(int level, const std::string& message, const Json& fields = Json::object()) {
+    log_named("excubitor.backend", level, message, fields);
+}
+
+/** crypto.randomUUID(). */
+std::string random_uuid() {
+    std::string hex = lapilli::crypto::random_hex(16);
+    hex[12] = '4';
+    hex[16] = "89ab"[static_cast<unsigned char>(hex[16]) % 4];
+    return hex.substr(0, 8) + "-" + hex.substr(8, 4) + "-" + hex.substr(12, 4) + "-" + hex.substr(16, 4) + "-" + hex.substr(20);
+}
+
+/** readPositiveIntEnv(name, fallback) for a decimal value. */
+long long positive_env(const char* name, long long fallback) {
+    const std::string text = excubitor::env::get(name).value_or("");
+    if (text.empty() || text.size() > 15 || text.find_first_not_of("0123456789") != std::string::npos) return fallback;
+    const long long value = std::stoll(text);
+    return value > 0 ? value : fallback;
+}
+
+/** readAdminAccessConfig(): runtime-config `cloudflareAccess` of excubitor; unreadable counts as unset. */
+std::optional<excubitor::security::AccessJwtConfig> read_access_config() {
+    try {
+        excubitor::secrets::MasterKeys keys(excubitor::env::process_reader());
+        excubitor::secrets::ConfigStore config(excubitor::env::process_reader(), keys);
+        const auto runtime = config.service_runtime_config("excubitor");
+        if (!runtime || !runtime->is_object() || !runtime->contains("cloudflareAccess")) return std::nullopt;
+        return excubitor::security::parse_access_jwt_config((*runtime)["cloudflareAccess"]);
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+}
+
+/** readBrowserAllowlist(): the administrator's origins, without the public ones when Access is not set up. */
+excubitor::security::BrowserAllowlist read_browser_allowlist(bool access_configured) {
+    namespace sec = excubitor::security;
+    const auto log = [](int level, const std::string& message, const Json& fields) {
+        log_named("excubitor.security.browser", level, message, fields);
+    };
+    const std::string name = sec::kBrowserAllowlistEnv;
+    auto parsed = sec::parse_browser_allowlist(excubitor::env::get(name).value_or(""));
+    if (!parsed.invalid.empty()) log(40, name + " has invalid entries; they are ignored", Json{{"invalid", parsed.invalid}});
+    if (!parsed.allowlist.access_hosts.empty() && !access_configured) {
+        log(50, name + " lists public hosts but Cloudflare Access (runtime-config cloudflareAccess of excubitor) is not configured; they are disabled",
+            Json{{"hosts", parsed.allowlist.access_hosts}});
+        parsed.allowlist = sec::without_public_origins(parsed.allowlist);
+    }
+    return parsed.allowlist;
+}
+
 struct Args {
-    bool service = false;
+    /** --service / --safe / --no-logs, as given (they go to the Node child too). */
+    std::vector<std::string> modes;
     std::string node;
 };
 
 bool parse_args(int argc, char** argv, Args& args) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
-        if (arg == "--service") args.service = true;
+        if (arg == "--service" || arg == "--safe" || arg == "--no-logs") args.modes.push_back(arg);
         else if (arg.rfind("--node=", 0) == 0) args.node = arg.substr(7);
         else {
             std::fprintf(stderr, "[excubitor-backend] unknown argument: %s\n", arg.c_str());
@@ -147,19 +214,39 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    be::HealthCache health(current_pid(), excubitor::env::get("EXCUBITOR_INSTANCE_TOKEN"));
+    const be::BootMode mode = be::detect_boot_mode(excubitor::env::process_reader(), args.modes);
+    be::HealthCache health({current_pid(), excubitor::env::get("EXCUBITOR_INSTANCE_TOKEN"), mode, excubitor::process::iso_now()},
+                           excubitor::process::iso_now);
+    be::CatalogState catalog_state;
+    be::VersionState versions;
+    const auto access_config = read_access_config();
+    be::ApiRouterOptions router_options;
+    router_options.allowlist = read_browser_allowlist(access_config.has_value());
+    if (access_config) {
+        auto verifier = std::make_shared<excubitor::security::AdminAccessVerifier>(*access_config);
+        router_options.verify_access = [verifier](const std::string& token) { return verifier->verify(token); };
+    }
+    router_options.log = [](int level, const std::string& message, const Json& fields) {
+        log_named("excubitor.http", level, message, fields);
+    };
+    router_options.new_id = random_uuid;
+    router_options.now_ms = epoch_ms;
+    router_options.slow_ms = positive_env("EXCUBITOR_SLOW_REQUEST_MS", 5000);
+    be::ApiRouter router(router_options);
+    be::add_system_routes(router, mode, versions, catalog_state, excubitor::env::process_reader());
+
     std::atomic<std::uint16_t> upstream{0};
     be::RelayOptions options;
     options.port = static_cast<std::uint16_t>(port);
     options.upstream_port = [&upstream] { return upstream.load(); };
-    options.local = [&health](const be::LocalRequest& request) -> std::optional<be::LocalResponse> {
+    options.local = [&health, &router](const be::LocalRequest& request) -> std::optional<be::LocalResponse> {
         if (request.path.rfind(be::kNativeInternalPrefix, 0) == 0) {
             be::LocalResponse response;
             response.status = 404;
             response.body = R"({"error":"not_found"})";
             return response;
         }
-        if (request.path != "/health" || (request.method != "GET" && request.method != "HEAD")) return std::nullopt;
+        if (request.path != "/health" || (request.method != "GET" && request.method != "HEAD")) return router.handle(request);
         const auto answer = health.answer();
         be::LocalResponse response;
         response.status = answer.status;
@@ -215,20 +302,34 @@ int main(int argc, char** argv) {
         },
     });
 
+    // Reads the catalog for the routes and loops here. Throws like load_root_catalog.
+    excubitor::catalog::FragmentCache fragment_cache;
+    const auto read_catalog = [&] {
+        auto loaded = excubitor::catalog::load_root_catalog(excubitor::env::process_reader(), root, &fragment_cache);
+        for (const auto& warning : loaded.warnings) log_line(40, warning);
+        std::vector<std::string> topology_warnings;
+        (void)excubitor::process::topology_from_catalog(loaded.catalog, excubitor::env::process_reader(), topology_warnings);
+        for (const auto& warning : topology_warnings) log_line(40, warning);
+        catalog_state.set(std::move(loaded.catalog));
+    };
+    try {
+        read_catalog();
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+
     // The catalog watch: the cache keeps each fragment's last good copy; only the watch thread reads.
     const std::string native_token = lapilli::crypto::random_hex(32);
     std::atomic<std::uint16_t> internal_port{0};
-    excubitor::catalog::FragmentCache fragment_cache;
     be::CatalogWatch catalog_watch({
         [&root] { return excubitor::catalog::root_catalog_files(excubitor::env::process_reader(), root); },
         [](const std::string& path) { return be::file_signature(path); },
         [&] {
             try {
-                const auto loaded =
-                    excubitor::catalog::load_root_catalog(excubitor::env::process_reader(), root, &fragment_cache);
-                for (const auto& warning : loaded.warnings) log_line(40, warning);
-                log_line(30, "catalog change seen",
-                         Json{{"services", loaded.catalog.contains("services") ? loaded.catalog["services"].size() : std::size_t{0}}});
+                read_catalog();
+                log_line(30, "catalog change seen", Json{{"services", (*catalog_state.get())["services"].size()}});
             } catch (const std::exception& error) {
                 log_line(40, "catalog read failed; the Node backend keeps its last catalog", Json{{"err", error.what()}});
             }
@@ -252,7 +353,7 @@ int main(int argc, char** argv) {
     try {
         internal = be::pick_free_loopback_port();
         std::vector<std::string> node_args{root + "/dist/server.js"};
-        if (args.service) node_args.emplace_back("--service");
+        node_args.insert(node_args.end(), args.modes.begin(), args.modes.end());
         child.start({node, node_args, root,
                      {{"EXCUBITOR_LISTEN_PORT", std::to_string(internal)},
                       {"EXCUBITOR_NATIVE_OWNS", be::kNativeOwned},
@@ -274,6 +375,22 @@ int main(int argc, char** argv) {
     std::condition_variable poll_wake;
     bool poll_done = false;
     std::thread poller([&] {
+        // publishExcubitorRuntimeVersion: resolved once, before the first readiness answer.
+        const auto resolve_build = [&] {
+            const Json build = be::resolve_build_version(*catalog_state.get(), "excubitor", root, excubitor::env::process_reader());
+            versions.set_build(build);
+            return build;
+        };
+        const Json build = resolve_build();
+        const std::string version = be::runtime_version_of(build);
+        versions.set_runtime(version);
+        health.set_version(version);
+        log_line(30, "Excubitor runtime version published",
+                 Json{{"version", version},
+                      {"versionSource", build.is_object() ? build["patch_source"] : Json("unversioned")},
+                      {"gitHash", build.is_object() ? build["git_hash"] : Json(nullptr)}});
+        const std::chrono::milliseconds build_ttl(positive_env("EXCUBITOR_BUILD_VERSION_CACHE_MS", 60000));
+        auto build_read = std::chrono::steady_clock::now();
         std::unique_lock lock(poll_mutex);
         while (!poll_done) {
             lock.unlock();
@@ -281,7 +398,11 @@ int main(int argc, char** argv) {
             const auto response = excubitor::supervisor::loopback_get(internal, "/health", std::chrono::milliseconds(1000), &failure);
             std::optional<Json> body;
             if (response && response->ok()) body = lapilli::json::try_parse(response->body, {}, nullptr);
-            health.record(body, child.pid());
+            health.record(body && body->is_object(), child.pid());
+            if (std::chrono::steady_clock::now() - build_read >= build_ttl) {
+                (void)resolve_build();
+                build_read = std::chrono::steady_clock::now();
+            }
             lock.lock();
             poll_wake.wait_for(lock, std::chrono::seconds(1), [&] { return poll_done; });
         }

@@ -1,10 +1,9 @@
 // Stage 4a: excubitor-backend.exe's parts. The relay in front of the Node backend (requests and
 // bodies pass unchanged with Host kept, hop-by-hop headers dropped, keep-alive, a streamed SSE answer
-// arrives before the upstream finishes, 502 without an upstream, 431), /health from the cache, and
-// the Node child (exit code, environment overrides).
+// arrives before the upstream finishes, 502 without an upstream, 431) and the Node child (exit code,
+// environment overrides).
 #include "lapilli/test/check.hpp"
 
-#include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
 #include "backend/node_child.hpp"
 #include "common/env.hpp"
@@ -207,26 +206,6 @@ LAPILLI_TEST("relay: hop-by-hop names") {
     LAPILLI_CHECK(be::is_hop_by_hop_header("connection"));
     LAPILLI_CHECK(!be::is_hop_by_hop_header("Host"));
     LAPILLI_CHECK(!be::is_hop_by_hop_header("Cookie"));
-}
-
-LAPILLI_TEST("health cache: 503 until Node answers, then its body with this pid and token; 503 after three failures") {
-    be::HealthCache cache(42, std::string("tok"));
-    auto answer = cache.answer();
-    LAPILLI_CHECK_EQ(answer.status, 503);
-    LAPILLI_CHECK_EQ(lapilli::json::parse(answer.body)["error"], Json("node_backend_not_ready"));
-    cache.record(Json{{"ok", true}, {"service", "excubitor"}, {"pid", 7}, {"instance_token", "tok"}, {"version", "1.4"}}, 7);
-    answer = cache.answer();
-    LAPILLI_CHECK_EQ(answer.status, 200);
-    const Json body = lapilli::json::parse(answer.body);
-    LAPILLI_CHECK_EQ(body["pid"], Json(42));
-    LAPILLI_CHECK_EQ(body["node_pid"], Json(7));
-    LAPILLI_CHECK_EQ(body["instance_token"], Json("tok"));
-    LAPILLI_CHECK_EQ(body["version"], Json("1.4"));
-    cache.record(std::nullopt, 7);
-    cache.record(std::nullopt, 7);
-    LAPILLI_CHECK_EQ(cache.answer().status, 200);
-    cache.record(std::nullopt, 7);
-    LAPILLI_CHECK_EQ(cache.answer().status, 503);
 }
 
 LAPILLI_TEST("node child: exit code and environment overrides") {

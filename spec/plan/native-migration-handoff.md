@@ -1,4 +1,4 @@
-# C++ 移行の引き継ぎ (2026-12-15)
+# C++ 移行の引き継ぎ (2026-12-24)
 
 Excubitor の Node→C++ 移行 ([`native-migration.md`](native-migration.md)) を引き継ぐための資料。
 計画書が正本で、ここには「どこまで済んだか・PC で何が動いているか・続け方・つまずいた所」だけを書く。
@@ -24,16 +24,24 @@ Excubitor の Node→C++ 移行 ([`native-migration.md`](native-migration.md)) �
 
 exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/native_owned.hpp`) で Node に渡し、Node は `src/shared/native-owned.ts` の `nativeOwns()` を見て回さない。今は `retention,catalog-watch`。exe から Node への呼び出しは内部ポートの `/api/v1/internal/native/*` (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは 404)。
 
-## 次: 段5a-3
+## 出したもの (main へは Revisor の審査待ち)
 
-計画書の表の 5a-3: safe mode・log safe mode の判定と `/health` を exe だけで答える、拠点の情報。
+段ごとの枝を前の枝の上に重ねている。GitHub Actions の `native` は `native/**` への push で Windows と Linux の両方を動かす。
 
-- safe mode / log safe mode の判定: `src/safe-mode.ts` (`detectSafeMode` / `detectLogSafeMode`、env と引数)。
-- `/health` の Node 側: `src/index.ts` の `app.get('/health', ...)`。返すのは ok・service・version (`selfReportedVersion()`、`src/process/service-version.ts`)・pid・instance_token・safe_mode・log_safe_mode・started_at。今は exe の `backend/health_cache` が Node の答えをキャッシュして pid・token・node_pid を差し替えている。exe だけで答えるなら、版の解決 (`native/src/process/service_version.cpp` が既にある) と safe mode の判定を C++ に持ち、Node の死活は別の項目 (node_pid・node_ready) に分ける。`Health の絶対ルール` (CLAUDE.md) を守る: 要求時に DB・外部・プロセス起動をしない。
-- 拠点の情報: `/api/v1/federation/self` (`src/federation/mesh-routes.ts` の `buildSelfRoutes`) の node 名 (`localNodeName()`、`EXCUBITOR_NODE_NAME` か hostname)・token_command・listener・mesh_auth。listener は 5g (17335) で移すので、5a-3 では node 名と token_command までにして、残りは Node へ中継のままでよい。
-- 終わったら `native_owned.hpp` と `native-owned.ts` に名前を足し、計画書の表に印を付ける。
+| 段 | 枝 | 中身 |
+|---|---|---|
+| 5a-3・5a-4 | `native/5a-3` | 起動モードと版の判定、/health を exe 自身の値で答える。exe が答える API の受け口とブラウザの守り、`/api/v1/system`・`/api/v1/topology`、`backend-parity.mjs`、Linux で `backend_relay` のテストが終わらない件と `service_start` の 2 件の修正 |
 
-その後は計画書の順 (5b 監視 → 5c 制御と更新の窓口 → … → 6a〜6g → 7)。
+計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
+
+## 次: 段5b (監視)
+
+計画書の表の順 (5b → 5c → … → 6a〜6g → 7)。ルートを 1 つ移すときの型:
+
+1. `native/src/backend/` に `add_…_routes(router, …)` を書き、`excubitor_backend_main.cpp` で足す。足したルートは exe が答え、足していないものは Node へ中継される。
+2. 書き込みや常駐ループを移すときは `native_owned.hpp` と `src/shared/native-owned.ts` に名前を足し、Node 側は `nativeOwns()` を見て回さない。
+3. `native/tests/` に単体テスト、`backend-parity.mjs` の `cases` に突き合わせを足す。
+4. `Health の絶対ルール` (CLAUDE.md) を守る: /health と一覧の要求時に DB の走査・外部通信・プロセス起動をしない。
 
 ## PC (MELPOT) で今動いているもの
 
@@ -61,7 +69,7 @@ node D:/LUDIARS/Revisor/src/cli.mjs pr show <番号>
 
 - PR の本文は「## 実装内容」「## 受け入れ条件」で、最後に `🤖 Generated with [Claude Code](https://claude.com/claude-code)`。コミットの末尾は `Co-Authored-By:` 行。
 - Revisor は作業ツリーにコミットしていない変更があると受け付けない。
-- 新しいフォルダは `spec/domains/*.domain.json` に載っていないと Revisor が止める (`native/src/backend/` は http-api に追加済み)。
+- 新しいフォルダは `spec/domains/*.domain.json` に載っていないと Revisor が止める (`native/src/backend/` と `native/src/security/` は http-api に追加済み)。
 - Boost を include する単位は `sync-praesidium.mjs` が `odeum-boost-1-87-0` を足す。
 - テストの偽の Discord webhook は token を 10 文字未満にする (漏えい検査に引っかかる)。
 - CMakeLists.txt は CRLF。書き換えは改行を保つ。

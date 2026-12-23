@@ -1,13 +1,21 @@
-// Stage 4a: /health of excubitor-backend.exe. Answered from memory only (SPEC-EX-HEALTH-CACHE-ONLY):
-// a background poll of the Node child's /health fills the cache, and the request path only reads it.
-// The answer is the Node body with this process's pid and instance token, so the supervisor's
-// identity check (pid + token) names the exe it started; `node_pid` tells the child apart.
+// /health of excubitor-backend.exe, answered from memory only (SPEC-EX-HEALTH-CACHE-ONLY). Stage 5a-3:
+// every field is this process's own (version, pid, instance token, boot modes, start time); the Node
+// child only decides readiness. The fields of the Node backend's /health come first in its order,
+// then the exe's own:
+//   node_pid         the Node child (null before it started)
+//   node_ready       the child answered /health lately
+//   node_checked_at  when the background poll last looked (ISO), so a reader from outside can tell a
+//                    stuck watcher from a healthy one (duet-ops-requirements.md #10)
 // Until the child has answered once, and after `failure_limit` failed polls in a row, the answer is
-// 503 so the supervisor waits for readiness or counts a failed health check.
+// 503 with ok=false and error=node_backend_not_ready: the routes still in Node do not work then, and
+// the supervisor waits for readiness or counts a failed health check. That ends with stage 7.
 #pragma once
+
+#include "backend/boot_mode.hpp"
 
 #include <lapilli/json.hpp>
 
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -19,22 +27,36 @@ struct HealthAnswer {
     std::string body;
 };
 
+/** What does not change while the process runs. */
+struct HealthIdentity {
+    long long pid = 0;
+    std::optional<std::string> instance_token;
+    BootMode mode;
+    /** Date#toISOString() of the start. */
+    std::string started_at;
+};
+
 class HealthCache {
 public:
-    HealthCache(long long self_pid, std::optional<std::string> instance_token, int failure_limit = 3);
+    /** `now_iso` stamps each poll. */
+    HealthCache(HealthIdentity identity, std::function<std::string()> now_iso, int failure_limit = 3);
 
-    /** One poll's outcome: the child's /health JSON body, or nullopt when it did not answer 2xx JSON. */
-    void record(const std::optional<lapilli::Json>& node_body, long long node_pid);
+    /** The runtime version, once resolved ("unknown" before, as selfReportedVersion() answers). */
+    void set_version(const std::string& version);
+    /** One poll's outcome: whether the child answered /health. */
+    void record(bool node_answered, long long node_pid);
     [[nodiscard]] HealthAnswer answer() const;
 
 private:
-    long long self_pid_;
-    std::optional<std::string> token_;
+    HealthIdentity identity_;
+    std::function<std::string()> now_iso_;
     int failure_limit_;
     mutable std::mutex mutex_;
-    std::optional<lapilli::Json> body_;
+    std::string version_ = "unknown";
+    bool ready_ = false;
     long long node_pid_ = 0;
     int failures_ = 0;
+    std::optional<std::string> checked_at_;
 };
 
 } // namespace excubitor::backend

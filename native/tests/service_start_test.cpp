@@ -54,6 +54,8 @@ std::string throws_message(const std::function<void()>& action) {
 
 } // namespace
 
+#ifdef _WIN32
+// The Windows rules use the platform's own path module (common/node_path), so they run on Windows only.
 LAPILLI_TEST("resolve_executable follows PATH and PATHEXT and sends .cmd through the shell") {
     const auto options = resolve_options({{"PATH", "C:\\tools;\"C:\\Program Files\\nodejs\""}, {"PATHEXT", ".EXE;.CMD"}},
                                          {"C:\\tools\\git.exe", "C:\\Program Files\\nodejs\\pnpm.cmd"});
@@ -80,6 +82,15 @@ LAPILLI_TEST("resolve_executable replaces the npm shim with node.exe and the bun
     LAPILLI_CHECK_EQ(npm.command, std::string("C:\\nodejs\\node.exe"));
     LAPILLI_CHECK(!npm.shell);
     LAPILLI_CHECK(npm.prefix_args == std::vector<std::string>{"C:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js"});
+}
+#endif
+
+LAPILLI_TEST("resolve_executable takes the command as it is outside Windows") {
+    pr::ResolveOptions options;
+    options.windows = false;
+    const auto git = pr::resolve_executable("git", options);
+    LAPILLI_CHECK_EQ(git.command, std::string("git"));
+    LAPILLI_CHECK(!git.shell);
 }
 
 LAPILLI_TEST("split_command keeps quoted parts together and strips the quotes") {

@@ -174,13 +174,20 @@ excubitor_configure_target(excubitor-supervisor)
 
 # Stage 4a: excubitor-backend.exe on 17332, relaying what C++ does not answer yet to the Node backend.
 add_library(excubitor_native_backend STATIC
+  src/backend/api_router.cpp
+  src/backend/boot_mode.cpp
+  src/backend/build_version.cpp
   src/backend/health_cache.cpp
   src/backend/http_relay.cpp
   src/backend/node_child.cpp
   src/backend/retention_loop.cpp
-  src/backend/catalog_watch.cpp)
+  src/backend/catalog_state.cpp
+  src/backend/catalog_watch.cpp
+  src/backend/system_routes.cpp
+  src/security/browser_allowlist.cpp
+  src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost)
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost)
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -242,6 +249,12 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(daily_scheduler)
   excubitor_add_core_test(native_runtime)
   excubitor_add_core_test(backend_relay)
+  excubitor_add_core_test(security)
+  target_link_libraries(excubitor_native_test_security PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(api_router)
+  target_link_libraries(excubitor_native_test_api_router PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(backend_boot)
+  target_link_libraries(excubitor_native_test_backend_boot PRIVATE excubitor_native_backend)
   excubitor_add_core_test(backend_db)
   target_link_libraries(excubitor_native_test_backend_db PRIVATE excubitor_native_backend)
   excubitor_add_core_test(catalog_watch)

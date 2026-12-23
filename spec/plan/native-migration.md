@@ -21,8 +21,8 @@ Node 版は段7まで消さず、各段は Revisor のローカル PR に分け�
 | 1 excubitorctl | `native/src/local_control/` と `excubitorctl` | 全コマンドで Node 版と出力が一致 (operation_id を除く) | `native/tests/parity/ctl-parity.mjs` の 61 件が一致。稼働中の監督役への `status` も一致 |
 | 2 共通部品 | catalog・excubitor.config.yaml・SQLite の表・config.enc・vault.json・DPAPI・`exsa1` トークン・子の環境変数。`ex-native dump catalog` / `dump env <code>` | PC 上の全 catalog で正規化 JSON が一致、全サービスの環境変数の名前と値のハッシュが一致、今の config.enc と vault を読める | catalog・config.enc・Vault・子の環境変数は `native/tests/parity/common-parity.mjs` で PC の実データと一致 (2026-12-13: yaml 35 ファイル・catalog・環境変数 95 サービス、キーの順番まで)。SQLite の表は段3で使う分と一緒に別 PR。下の「段2で後に回したもの」 |
 | 3 監督役 | `excubitor-supervisor.exe` (IPC サーバー、起動・引き取り・再起動方針・健康監視) | 黒箱テスト、監督役だけを落としても子は再起動ゼロで引き取る、PC で 24 時間常用 | PR を 4 つに分ける (下の「段3の分け方」)。3a は単体テストと `native/tests/parity/supervisor-ipc-parity.mjs` (Node の LocalControlServer と同じ入力 72 件で応答が一致)、Node 版と C++ 版の excubitorctl も C++ のサーバーと話せる |
-| 4 本体の前段 | `excubitor-backend.exe` が 17332 を受け、移していないルートは内部ポートの Node 本体へ転送する | 全ルートが転送で今と同じに動き、監督役が exe を本体として管理する | 未着手 (下の「段4以降の分け方」) |
-| 5 本体の群 | API と常駐ループを群ごとに C++ へ移す | 群ごとに Node 版と応答が一致 (ダンプ)、単体テスト | 未着手 |
+| 4 本体の前段 | `excubitor-backend.exe` が 17332 を受け、移していないルートは内部ポートの Node 本体へ転送する | 全ルートが転送で今と同じに動き、監督役が exe を本体として管理する | 済み (4a/4b、2026-12-14 から PC で常用) |
+| 5 本体の群 | API と常駐ループを群ごとに C++ へ移す | 群ごとに Node 版と応答が一致 (`native/tests/parity/backend-parity.mjs`)、単体テスト | 進行中 (5a-1〜5a-4 済み、下の表) |
 | 6 Node に残す予定だったもの | MCP・remote-mcp・auto_fix・aws-compute・colab・DB と KVS の導入・pg-backup・release・CLI | 同上 | 未着手 |
 | 7 Node の退役 | Node 本体の転送をやめ、`src/` の TS・`package.json` の実行時の依存・Node 前提の手順を消す | Node が無い PC で全機能が動く | 未着手 |
 
@@ -66,13 +66,14 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 4b | 監督役が `excubitor-backend.exe` を本体として管理する (instance token・pid・/health の照合は今と同じ)。Node の `dist/server.js` を直接起動する道は 4b で切り替え、戻すのは設定 1 つ |
 | 5a-1 | 表と掃除: backend が作る表すべてを exe が Node より先に作る (`db/excubitor_schema`、Node の文そのまま、`schema-parity.mjs` で一致、`BEGIN IMMEDIATE`)。liveness_history の保存期間の掃除を exe が受け持ち、Node へは `EXCUBITOR_NATIVE_OWNS=retention` で渡して Node 側は回さない |
 | 5a-2 | catalog の監視と last-known-good: fragment ごとの控え (`FragmentCache`、読めない・壊れた・ルートが読めないときは前の内容と信頼を使う) を監督役と exe で使う。exe が見張り (大きさと更新時刻を 2 秒ごと、ファイルの増減を 15 秒ごと) 、変わったら内部ポートで Node 本体に読み直させる。Node は `catalog-watch` を受け持たれたら自分で見張らない |
-| 5a-3 | safe mode・log safe mode の判定と /health を exe だけで答える、拠点の情報 (`/api/v1/federation/self` の node 部分) |
+| 5a-3 | safe mode・log safe mode の判定 (`backend/boot_mode`、引数 `--safe`・`--no-logs`・`--service` は Node へも渡す) と版の解決 (`backend/build_version`) を exe が持ち、/health を exe 自身の値だけで答える。Node の死活は `node_pid`・`node_ready`・`node_checked_at` に分ける。段7までは Node が答えないと 503 のまま (監督役が固まった Node ごと起動し直せるように)。拠点の情報 (`/api/v1/federation/self`) は listener と mesh_auth が 17335 のものなので 5g でまとめて移す |
+| 5a-4 | exe が答える API の受け口 (`backend/api_router`: 道筋と引数、ブラウザの守り、要求の記録、例外は 500) と、その守り (`security/`: 許可する origin・host、Cloudflare Access の JWT)。最初のルートは `/api/v1/system` と `/api/v1/topology`。突き合わせは `native/tests/parity/backend-parity.mjs` (使い捨ての checkout で exe と Node の両方のポートへ同じ要求を送る) |
 | 5b | 監視: 死活と棚卸しのループ (HTTP/TCP/プロセス/port、git の直読み、docker)、health キャッシュ、プロセス一覧、ポート衝突、Docker Engine API、停止時間、overview キャッシュ、版の照合 |
 | 5c | 制御と更新の窓口: サービスの一覧・設定 (prefs)・制御の転送、launch、discovery、update・ブランチ・毎日の更新のルート |
 | 5d | ログ: file-tail・プロセスログの tail・リングバッファ・エラー検知・SSE・検索・parquet への圧縮 (DuckDB) |
 | 5e | メモリと CPU: プロセスツリー・docker stats・WSL・マシン全体、時系列とリーク検知 |
 | 5f | 秘密: config store (config.enc) と Vault の書き込み・鍵の作成と付け替え・取得元ピア、secret-agent とトークン、起動ラッパー (secret-launcher) |
-| 5g | 拠点メッシュ: ピアの保存と署名、巡回、依頼 (更新・再起動・デプロイ・自己再起動の handoff・git bundle)、拠点間専用リスナー 17335 |
+| 5g | 拠点の情報 (`/api/v1/federation/self`)・拠点の一覧 (overview)、拠点メッシュ: ピアの保存と署名、巡回、依頼 (更新・再起動・デプロイ・自己再起動の handoff・git bundle)、拠点間専用リスナー 17335 |
 | 5h | 守り: 通信監視 (tshark)・遮断、DNS フィルタ (UDP/TCP)、侵入検知・security-defense・security-reports、Cloudflare Tunnel と Access |
 | 5i | 残りのルート: hub・reviews・viewer・terminal (libssh2)・revisor-build・notify・ops・android・deploy・bootstrap。起動時の npm install は消す |
 | 6a | MCP (stdio と HTTP) |

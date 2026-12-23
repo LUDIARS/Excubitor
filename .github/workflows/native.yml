@@ -5,7 +5,8 @@ name: native
 
 on:
   push:
-    branches: [main]
+    # native/** : the stage branches of the C++ port, which go to Revisor as local PRs (no GitHub PR).
+    branches: [main, 'native/**']
     paths: ['native/**', 'src/local-control/**', 'lib/lapilli', '.github/workflows/native.yml']
   pull_request:
     paths: ['native/**', 'src/local-control/**', 'lib/lapilli', '.github/workflows/native.yml']
@@ -21,7 +22,11 @@ jobs:
         shell: pwsh
         run: |
           choco install openssl --no-progress -y
-          "OPENSSL_ROOT_DIR=C:\Program Files\OpenSSL-Win64" | Out-File -FilePath $env:GITHUB_ENV -Append
+          # The installer's folder changed between versions (OpenSSL-Win64, then OpenSSL).
+          $root = @('C:\Program Files\OpenSSL', 'C:\Program Files\OpenSSL-Win64') |
+            Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') } | Select-Object -First 1
+          if (-not $root) { throw 'the OpenSSL developer files were not found' }
+          "OPENSSL_ROOT_DIR=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Configure
         run: cmake -S native -B build-native -A x64
       - name: Build
