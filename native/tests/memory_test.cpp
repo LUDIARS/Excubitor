@@ -191,10 +191,12 @@ LAPILLI_TEST("one round samples every running service and this machine") {
     f.docker = std::map<std::string, monitor::DockerStat>{{"box-1", {"box-1", "c", 2048, 4096, 50, 1.5}}};
     f.metrics = lapilli::json::parse(R"({"memory":{"heapUsed":7,"heapTotal":9,"rss":"no"}})");
     f.monitor->run_round();
-    LAPILLI_CHECK_EQ(f.value("SELECT target_key, service_instance_id, source, rss_bytes, heap_used_bytes, cpu_pct, pid, detail FROM memory_samples WHERE target_kind = 'service' ORDER BY id"),
-                     R"json([{"target_key":"web","service_instance_id":"i-web","source":"process","rss_bytes":1500,"heap_used_bytes":null,"cpu_pct":null,"pid":10,"detail":"{\"procCount\":2}"},)json"
-                     R"json({"target_key":"web","service_instance_id":"i-web","source":"metrics","rss_bytes":null,"heap_used_bytes":7,"cpu_pct":null,"pid":null,"detail":null},)json"
-                     R"json({"target_key":"box","service_instance_id":"i-box","source":"docker","rss_bytes":2048,"heap_used_bytes":null,"cpu_pct":1.5,"pid":null,"detail":"{\"container\":\"box-1\",\"limitBytes\":4096,\"percent\":50}"}])json");
+    // Named first: MSVC cannot turn a raw string with a backslash into the text of a failed check.
+    const std::string samples =
+        R"json([{"target_key":"web","service_instance_id":"i-web","source":"process","rss_bytes":1500,"heap_used_bytes":null,"cpu_pct":null,"pid":10,"detail":"{\"procCount\":2}"},)json"
+        R"json({"target_key":"web","service_instance_id":"i-web","source":"metrics","rss_bytes":null,"heap_used_bytes":7,"cpu_pct":null,"pid":null,"detail":null},)json"
+        R"json({"target_key":"box","service_instance_id":"i-box","source":"docker","rss_bytes":2048,"heap_used_bytes":null,"cpu_pct":1.5,"pid":null,"detail":"{\"container\":\"box-1\",\"limitBytes\":4096,\"percent\":50}"}])json";
+    LAPILLI_CHECK_EQ(f.value("SELECT target_key, service_instance_id, source, rss_bytes, heap_used_bytes, cpu_pct, pid, detail FROM memory_samples WHERE target_kind = 'service' ORDER BY id"), samples);
     LAPILLI_CHECK_EQ(f.value("SELECT COUNT(*) AS n FROM memory_samples WHERE target_kind = 'host' AND rss_bytes > 0"), R"([{"n":1}])");
     LAPILLI_CHECK_EQ(f.pushed.size(), std::size_t{1});
     LAPILLI_CHECK_EQ(f.pushed[0]["evaluated_at"].get<long long>(), kNow);
