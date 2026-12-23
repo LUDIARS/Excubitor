@@ -3693,6 +3693,120 @@
       ]
     },
     {
+      "file": "native/src/remote_mcp/app.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/remote_mcp/config.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/remote_mcp/pending.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/remote_mcp/policy.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/remote_mcp/token_store.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/remote_mcp/tools.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/revisor_build/build_request.cpp",
       "standard": "c++23",
       "includes": [
@@ -4738,6 +4852,25 @@
     },
     {
       "file": "native/src/tools/excubitor_backend_main.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/tools/excubitor_remote_mcp_main.cpp",
       "standard": "c++23",
       "includes": [
         "native/src"
@@ -5877,6 +6010,29 @@
     },
     {
       "file": "native/tests/reconcile_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/tests/remote_mcp_test.cpp",
       "standard": "c++23",
       "includes": [
         "native/src",

@@ -24,17 +24,6 @@ using std::chrono::milliseconds;
 
 constexpr std::size_t kMostAnswer = 64u << 20;
 
-Json result(const std::string& text, bool error = false) {
-    Json item = Json::object();
-    item["type"] = "text";
-    item["text"] = text;
-    Json out = Json::object();
-    out["content"] = Json::array();
-    out["content"].push_back(std::move(item));
-    if (error) out["isError"] = true;
-    return out;
-}
-
 /** response.json(). Throws with JSON.parse's words. */
 Json body_json(const ClientResponse& response) {
     lapilli::json::JsonLimits limits;
@@ -63,9 +52,9 @@ public:
         }
         if (tool.starts_with("aws_compute_")) return aws_compute(tool);
         try {
-            return result(lapilli::json::stringify(answer_of(tool), 2));
+            return text_result(lapilli::json::stringify(answer_of(tool), 2));
         } catch (const std::exception& error) {
-            return result(std::string("error: ") + error.what(), true);
+            return text_result(std::string("error: ") + error.what(), true);
         }
     }
 
@@ -221,12 +210,12 @@ private:
             Json out = Json::object();
             out["status"] = response.status;
             out["data"] = body_json(response);
-            return result(lapilli::json::stringify(out, 2), !response.ok());
+            return text_result(lapilli::json::stringify(out, 2), !response.ok());
         } catch (const lapilli::http::FetchError& error) {
             const bool late = error.kind() == lapilli::http::FetchErrorKind::timeout;
-            return result(std::string("Site coverage failed: ") + (late ? "The operation was aborted due to timeout" : "fetch failed"), true);
+            return text_result(std::string("Site coverage failed: ") + (late ? "The operation was aborted due to timeout" : "fetch failed"), true);
         } catch (const std::exception& error) {
-            return result(std::string("Site coverage failed: ") + error.what(), true);
+            return text_result(std::string("Site coverage failed: ") + error.what(), true);
         }
     }
 
@@ -234,9 +223,9 @@ private:
         try {
             const ClientResponse response = options_.fetch(request(body == nullptr ? "GET" : "POST", "/api/v1/terminal" + path, body,
                                                                    {{"content-type", "application/json"}, {"x-excubitor-terminal", "1"}}, std::chrono::seconds(130)));
-            return result(lapilli::json::stringify(body_json(response)), !response.ok());
+            return text_result(lapilli::json::stringify(body_json(response)), !response.ok());
         } catch (const std::exception&) {
-            return result("Terminal request failed; remote completion is unknown. Do not retry automatically.", true);
+            return text_result("Terminal request failed; remote completion is unknown. Do not retry automatically.", true);
         }
     }
 
@@ -263,9 +252,9 @@ private:
             ClientRequest wanted = request(body ? "POST" : "GET", "/api/v1/aws-compute/jobs" + path, body ? &*body : nullptr, std::move(headers), std::chrono::seconds(10));
             wanted.redirect = lapilli::http::RedirectMode::error;
             const ClientResponse response = options_.fetch(wanted);
-            return result(lapilli::json::stringify(body_json(response)), !response.ok());
+            return text_result(lapilli::json::stringify(body_json(response)), !response.ok());
         } catch (const std::exception&) {
-            return result("AWS 計算ジョブ API に接続できません", true);
+            return text_result("AWS 計算ジョブ API に接続できません", true);
         }
     }
 };
@@ -282,6 +271,13 @@ bool Tools::offered(const std::string& name) const {
     return true;
 }
 
+Json Tools::info() const {
+    Json out = Json::object();
+    out["name"] = "excubitor";
+    out["version"] = "0.2.0";
+    return out;
+}
+
 Json Tools::list() const {
     Json out = Json::array();
     for (const Json& tool : tool_definitions()) {
@@ -295,11 +291,9 @@ Json Tools::call(const std::string& name, const Json* arguments, const std::atom
     for (const Json& one : tool_definitions()) {
         if (one["name"] == name && offered(name)) tool = &one;
     }
-    if (tool == nullptr) return result("MCP error -32602: Tool " + name + " not found", true);
+    if (tool == nullptr) return no_such_tool(name);
     CheckedArguments checked = check_arguments((*tool)["inputSchema"], arguments);
-    if (!checked.problems.empty()) {
-        return result("MCP error -32602: Input validation error: Invalid arguments for tool " + name + ": " + checked.message(), true);
-    }
+    if (!checked.problems.empty()) return bad_arguments(name, checked.message());
     return Call(options_, name, std::move(checked.values), cancel).run();
 }
 

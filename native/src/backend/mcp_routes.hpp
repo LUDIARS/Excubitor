@@ -3,11 +3,13 @@
 #pragma once
 
 #include "backend/api_router.hpp"
+#include "mcp/protocol.hpp"
 
 #include <lapilli/http/client.hpp>
 
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace excubitor::backend {
@@ -20,6 +22,16 @@ struct McpRoutesDeps {
     /** A comment line goes out this often while a tool works, so that nothing on the way gives up. */
     std::chrono::milliseconds keep_alive{15000};
 };
+
+/**
+ * StreamableHTTPServerTransport without sessions: the answer to one POST. `tools_for_request` is only asked once the message is sound; it
+ * must not be null.
+ */
+LocalResponse answer_mcp_post(const LocalRequest& request, const std::function<std::shared_ptr<const mcp::ToolHost>()>& tools_for_request,
+                              std::chrono::milliseconds keep_alive);
+
+/** A JSON-RPC error that belongs to no request. */
+LocalResponse mcp_error(int status, int code, const std::string& message, HeaderList headers = {});
 
 void add_mcp_routes(ApiRouter& router, McpRoutesDeps deps);
 

@@ -3,7 +3,7 @@
 #include "backend/mcp_routes.hpp"
 #include "mcp/arguments.hpp"
 #include "mcp/mcp_json.hpp"
-#include "mcp/protocol.hpp"
+#include "mcp/tools.hpp"
 #include "support/test_support.hpp"
 
 #include <lapilli/fs.hpp>

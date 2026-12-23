@@ -1,7 +1,7 @@
 #include "backend/mcp_routes.hpp"
 
 #include "backend/terminal_routes.hpp"
-#include "mcp/protocol.hpp"
+#include "mcp/tools.hpp"
 
 #include <lapilli/text.hpp>
 
@@ -16,19 +16,10 @@ namespace {
 
 using lapilli::Json;
 
-LocalResponse refused(int status, int code, const std::string& message) {
-    Json error = Json::object();
-    error["code"] = code;
-    error["message"] = message;
-    Json body = Json::object();
-    body["jsonrpc"] = "2.0";
-    body["error"] = std::move(error);
-    body["id"] = nullptr;
-    return json_response(body, status);
-}
+LocalResponse refused(int status, int code, const std::string& message) { return mcp_error(status, code, message); }
 
 /** Answers the requests one after another, each as one event. */
-void answer_all(const mcp::Tools& tools, const std::vector<Json>& messages, std::chrono::milliseconds keep_alive, StreamWriter& writer) {
+void answer_all(const mcp::ToolHost& tools, const std::vector<Json>& messages, std::chrono::milliseconds keep_alive, StreamWriter& writer) {
     for (const Json& message : messages) {
         if (mcp::message_kind(message) != mcp::MessageKind::request) continue;
         std::atomic<bool> gone{false};
@@ -46,7 +37,23 @@ void answer_all(const mcp::Tools& tools, const std::vector<Json>& messages, std:
     }
 }
 
-LocalResponse post(const McpRoutesDeps& deps, const LocalRequest& request) {
+} // namespace
+
+LocalResponse mcp_error(int status, int code, const std::string& message, HeaderList headers) {
+    Json error = Json::object();
+    error["code"] = code;
+    error["message"] = message;
+    Json body = Json::object();
+    body["jsonrpc"] = "2.0";
+    body["error"] = std::move(error);
+    body["id"] = nullptr;
+    LocalResponse response = json_response(body, status);
+    response.headers = std::move(headers);
+    return response;
+}
+
+LocalResponse answer_mcp_post(const LocalRequest& request, const std::function<std::shared_ptr<const mcp::ToolHost>()>& tools_for_request,
+                              std::chrono::milliseconds keep_alive) {
     const std::string accept = request.header("accept").value_or("");
     if (accept.find("application/json") == std::string::npos || accept.find("text/event-stream") == std::string::npos) {
         return refused(406, -32000, "Not Acceptable: Client must accept both application/json and text/event-stream");
@@ -81,20 +88,13 @@ LocalResponse post(const McpRoutesDeps& deps, const LocalRequest& request) {
         response.content_type = "text/plain; charset=UTF-8";
         return response;
     }
-    mcp::ToolOptions options;
-    options.base_url = deps.base_url;
-    options.terminal = is_local_terminal_request(request);
-    options.aws_compute = is_local_http_request(request);
-    options.fetch = deps.fetch;
     response.content_type = "text/event-stream";
     response.headers = {{"Cache-Control", "no-cache, no-transform"}, {"X-Accel-Buffering", "no"}};
-    response.stream = [tools = mcp::Tools(std::move(options)), messages = std::move(messages), keep_alive = deps.keep_alive](StreamWriter& writer) {
-        answer_all(tools, messages, keep_alive, writer);
+    response.stream = [tools = tools_for_request(), messages = std::move(messages), keep_alive](StreamWriter& writer) {
+        answer_all(*tools, messages, keep_alive, writer);
     };
     return response;
 }
-
-} // namespace
 
 bool is_json_media_type(const std::string& header) {
     const std::size_t end = header.find(';');
@@ -125,7 +125,17 @@ bool is_local_http_request(const LocalRequest& request) {
 }
 
 void add_mcp_routes(ApiRouter& router, McpRoutesDeps deps) {
-    router.add("POST", "/mcp", [deps = std::move(deps)](const ApiRequest& request) { return post(deps, request.http); });
+    router.add("POST", "/mcp", [deps = std::move(deps)](const ApiRequest& request) {
+        const auto tools = [&deps, &request] {
+            mcp::ToolOptions options;
+            options.base_url = deps.base_url;
+            options.terminal = is_local_terminal_request(request.http);
+            options.aws_compute = is_local_http_request(request.http);
+            options.fetch = deps.fetch;
+            return std::make_shared<const mcp::Tools>(std::move(options));
+        };
+        return answer_mcp_post(request.http, tools, deps.keep_alive);
+    });
     const auto not_allowed = [](const ApiRequest&) { return refused(405, -32000, "Method not allowed (stateless MCP: POST のみ)"); };
     router.add("GET", "/mcp", not_allowed);
     router.add("DELETE", "/mcp", not_allowed);

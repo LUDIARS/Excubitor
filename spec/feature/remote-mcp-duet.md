@@ -391,6 +391,10 @@ MFA は本人の設定に依る (§10-6)。
 refresh の再使用)、scope、許可リスト、確認 token の束縛、Origin 拒否、停止スイッチ、prompt が監査に
 出ないこと。下流と Access 検証は fake。
 
+C++ 版 (段6b、`native/src/remote_mcp/`) は同じ設定・同じ DB・同じ OAuth で動く。違いは道具だけ: `ex_overview` と `ex_recent_problems` を足し、
+`ex_stop_service` を出さず、設定で許していない道具を一覧に出さない (`spec/plan/native-migration.md` の「段6b で変えたもの」)。
+停止スイッチは `excubitor-remote-mcp disable`、全失効は `excubitor-remote-mcp revoke-all`。
+
 ## 13. 公開と Duet 登録の手順 (未実施)
 
 本書の作成・実装では、次のどれも行っていない。順番に人が行う。

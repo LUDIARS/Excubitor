@@ -140,19 +140,34 @@ Json with_error(const Json& id, int code, const std::string& message) {
     return out;
 }
 
-Json initialize_result(const std::string& wanted) {
+Json initialize_result(const ToolHost& tools, const std::string& wanted) {
     Json out = Json::object();
     out["protocolVersion"] = speaks_version(wanted) ? wanted : std::string(kVersions.front());
     out["capabilities"] = Json::object();
     out["capabilities"]["tools"] = Json::object();
     out["capabilities"]["tools"]["listChanged"] = true;
-    out["serverInfo"] = Json::object();
-    out["serverInfo"]["name"] = "excubitor";
-    out["serverInfo"]["version"] = "0.2.0";
+    out["serverInfo"] = tools.info();
     return out;
 }
 
 } // namespace
+
+Json text_result(const std::string& text, bool error) {
+    Json item = Json::object();
+    item["type"] = "text";
+    item["text"] = text;
+    Json out = Json::object();
+    out["content"] = Json::array();
+    out["content"].push_back(std::move(item));
+    if (error) out["isError"] = true;
+    return out;
+}
+
+Json no_such_tool(const std::string& name) { return text_result("MCP error -32602: Tool " + name + " not found", true); }
+
+Json bad_arguments(const std::string& name, const std::string& problems) {
+    return text_result("MCP error -32602: Input validation error: Invalid arguments for tool " + name + ": " + problems, true);
+}
 
 MessageKind message_kind(const Json& message) {
     if (!message.is_object()) return MessageKind::invalid;
@@ -195,7 +210,7 @@ std::string spoken_versions() {
     return all;
 }
 
-Json answer_request(const Tools& tools, const Json& request, const std::atomic<bool>* cancel) {
+Json answer_request(const ToolHost& tools, const Json& request, const std::atomic<bool>* cancel) {
     const Json& id = request["id"];
     const std::string method = request["method"].get<std::string>();
     const Json* params = member(request, "params");
@@ -204,7 +219,7 @@ Json answer_request(const Tools& tools, const Json& request, const std::atomic<b
         if (method == "initialize") {
             const ParamProblems problems = check_initialize(params);
             if (!problems.none()) return with_error(id, kInternalError, problems.text());
-            return with_result(id, initialize_result((*params)["protocolVersion"].get<std::string>()));
+            return with_result(id, initialize_result(tools, (*params)["protocolVersion"].get<std::string>()));
         }
         if (method == "tools/list") {
             ParamProblems problems;
@@ -228,7 +243,7 @@ Json answer_request(const Tools& tools, const Json& request, const std::atomic<b
     return with_error(id, kMethodNotFound, "Method not found");
 }
 
-void serve_lines(const Tools& tools, const std::function<std::optional<std::string>()>& read_line, const std::function<void(const std::string&)>& write) {
+void serve_lines(const ToolHost& tools, const std::function<std::optional<std::string>()>& read_line, const std::function<void(const std::string&)>& write) {
     struct Running {
         std::future<void> done;
         /** Set by notifications/cancelled: the answer is dropped. */
@@ -257,7 +272,7 @@ void serve_lines(const Tools& tools, const std::function<std::optional<std::stri
         running.erase(id);
         const auto dropped = std::make_shared<std::atomic<bool>>(false);
         const auto work = [&tools, &writing, &write, dropped, request = Json(*message)] {
-            const std::string answer = lapilli::json::stringify(answer_request(tools, request)) + "\n";
+            const std::string answer = lapilli::json::stringify(answer_request(tools, request, nullptr)) + "\n";
             if (*dropped) return;
             const std::lock_guard lock(writing);
             write(answer);

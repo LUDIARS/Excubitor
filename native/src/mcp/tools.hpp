@@ -2,6 +2,8 @@
 // a tool does and what it may do stays with the routes.
 #pragma once
 
+#include "mcp/protocol.hpp"
+
 #include <lapilli/http/client.hpp>
 #include <lapilli/json.hpp>
 
@@ -10,8 +12,6 @@
 #include <string>
 
 namespace excubitor::mcp {
-
-using lapilli::Json;
 
 struct ToolOptions {
     /** "http://127.0.0.1:17332" */
@@ -23,18 +23,14 @@ struct ToolOptions {
     std::function<lapilli::http::ClientResponse(const lapilli::http::ClientRequest&)> fetch;
 };
 
-class Tools {
+class Tools final : public ToolHost {
 public:
     explicit Tools(ToolOptions options);
 
-    /** tools/list's array. */
-    [[nodiscard]] Json list() const;
-
-    /**
-     * tools/call's result: {content: [{type, text}], isError?}. `arguments` is nullptr when the call has none. Never throws; an
-     * unknown tool or bad arguments are an error result too. Setting `cancel` ends the request to the API.
-     */
-    [[nodiscard]] Json call(const std::string& name, const Json* arguments, const std::atomic<bool>* cancel = nullptr) const;
+    [[nodiscard]] Json info() const override;
+    [[nodiscard]] Json list() const override;
+    /** Never throws. Setting `cancel` ends the request to the API. */
+    [[nodiscard]] Json call(const std::string& name, const Json* arguments, const std::atomic<bool>* cancel) const override;
 
 private:
     [[nodiscard]] bool offered(const std::string& name) const;

@@ -394,6 +394,22 @@ add_executable(excubitor-backend src/tools/excubitor_backend_main.cpp)
 target_link_libraries(excubitor-backend PRIVATE excubitor_native_backend excubitor_native_supervisor)
 excubitor_configure_target(excubitor-backend)
 
+# Stage 6b: the MCP server Duet reaches from outside, a program of its own like the viewer.
+add_library(excubitor_native_remote_mcp STATIC
+  src/remote_mcp/app.cpp
+  src/remote_mcp/config.cpp
+  src/remote_mcp/pending.cpp
+  src/remote_mcp/policy.cpp
+  src/remote_mcp/token_store.cpp
+  src/remote_mcp/tools.cpp)
+target_include_directories(excubitor_native_remote_mcp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_remote_mcp PUBLIC excubitor_native_backend excubitor_native_mcp)
+excubitor_configure_target(excubitor_native_remote_mcp)
+
+add_executable(excubitor-remote-mcp src/tools/excubitor_remote_mcp_main.cpp)
+target_link_libraries(excubitor-remote-mcp PRIVATE excubitor_native_remote_mcp)
+excubitor_configure_target(excubitor-remote-mcp)
+
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
 target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
 excubitor_configure_target(excubitorctl)
@@ -493,6 +509,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_viewer PRIVATE excubitor_native_viewer lapilli_boost)
   excubitor_add_core_test(mcp)
   target_link_libraries(excubitor_native_test_mcp PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(remote_mcp)
+  target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
   excubitor_add_core_test(terminal)
   target_link_libraries(excubitor_native_test_terminal PRIVATE excubitor_native_backend)
   excubitor_add_core_test(catalog_watch)

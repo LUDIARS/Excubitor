@@ -58,6 +58,8 @@ public:
                                  std::function<std::int64_t()> now_ms = nullptr);
 
     [[nodiscard]] bool verify(const std::string& token);
+    /** verify() with the reason or the subject. */
+    [[nodiscard]] AccessJwtResult check(const std::string& token);
 
 private:
     PublicKey key(const std::string& kid);

@@ -18,6 +18,9 @@
     },
     {
       "pathPattern": "(^|/)src/mcp/[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)src/remote[-_]mcp/"
     }
   ],
   "cardTemplate": "Summarise the \"mcp-server\" domain: Stdio MCP server exposing the running backend's logs/liveness/ports/memory plus control/update/branch/federation operations.",

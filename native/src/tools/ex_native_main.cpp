@@ -17,7 +17,7 @@
 #include "db/excubitor_schema.hpp"
 #include "db/sqlite.hpp"
 #include "dump/dump.hpp"
-#include "mcp/protocol.hpp"
+#include "mcp/tools.hpp"
 #include "process/breakaway.hpp"
 #include "process/describe.hpp"
 #include "process/identity.hpp"

@@ -15,6 +15,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 | `excubitor_native_defense` | 段5h | この PC の守り: 通信監視と遮断 (`netwatch/`)、DNS フィルタ (`dnsfilter/`)、公開の入口 (`intrusion/`: 検知・切り離し・記録・中継)、毎日の防御の見張り (`security_defense/`)、安全の報告 (`security_reports/`)、Cloudflare の仲介 (`cf_tunnel/`)。組み上げとルートは `backend/guards` |
 | `excubitor-viewer`・`excubitor_native_viewer` | 段5i | 統合ビューのワーカー (`dist/viewer/worker.js` の代わり)。`viewer/`: 見せるサービスの選び方、一覧の読み書き、ページ・スタイル・モジュールの書き換え、ヘッダーと cookie、中継。中継の土台は `excubitor_native_proxy` (`common/reverse_proxy`、公開の入口と共用) |
 | `excubitor_native_mcp` | 段6a | MCP サーバー (`mcp/`): JSON-RPC、道具の一覧と引数の検査、`.mcp.json` の整合。`/mcp` は `backend/mcp_routes`、stdio は `ex-native mcp` |
+| `excubitor-remote-mcp`・`excubitor_native_remote_mcp` | 段6b | Duet (claude.ai) 向けの MCP の窓口 (`dist/remote-mcp/main.js` と `ctl.js` の代わり)。`remote_mcp/`: 設定、OAuth の state (SQLite)、本人確認、許可リスト、道具 |
 | `excubitor_native_terminal` | 段5i | SSH の画面 (`terminal/`): 接続先の控え、専用の Vault の資格情報、libssh2 で 1 回ずつのコマンド |
 | `excubitor_native_core` | 段2 | catalog (js-yaml 4.3.2・zod 3.25 の再現)、config.enc・master 鍵・DPAPI、Vault、topology・版・子の環境変数の組み立て。段5f から鍵の作成と Vault の書き込みも (config.enc の書き込みは `excubitor_native_backend` の `secrets/settings`) |
 
@@ -79,6 +80,9 @@ node native/tests/parity/pages-parity.mjs [--native <excubitor-backend>] [--view
 # 段6a: MCP SDK の本物のクライアントで exe と Node 本体につなぎ、HTTP と stdio の両方で道具の一覧と結果を比べる
 node native/tests/parity/mcp-parity.mjs [--native <excubitor-backend>] [--keep] [--only <名前の一部>]
 
+# 段6b: 同じ設定の Duet 向けの窓口 2 つを、偽の Excubitor と MCP SDK のクライアントで比べる (要 npm run build)
+node native/tests/parity/remote-mcp-parity.mjs [--native <excubitor-remote-mcp>]
+
 # 復号テスト用の暗号化ファイル (固定のテスト鍵) を作り直す
 npm run native:crypto-fixtures
 ```
@@ -137,4 +141,5 @@ npm run native:crypto-fixtures
 - 守り (段5h): 公開の入口は 17332 が開いた後に裏で立ち上がり、その間の状態は `starting`。入口が自分で返す答えは `content-length: 0` で接続を閉じる。違いの一覧は計画書の「段5h で変えたもの」。
 - 残りの画面 (段5i): SSH は PuTTY 形式の鍵を読まず、SHA-1 の `ssh-rsa` だけのサーバーにはつながらない。起動時の `npm install` はしない。違いの一覧は計画書の「段5i で変えたもの」。
 - MCP (段6a): クライアントが切れたら道具の要求も切る。違いの一覧は計画書の「段6a で変えたもの」。
+- Duet 向けの窓口 (段6b): 読むだけの道具を 2 つ足し、停止の道具を出さない。違いの一覧は計画書の「段6b で変えたもの」。
 - メモリ (段5e): サービスの CPU はプロセス一覧を読んだ時刻の差で出し、同じ一覧を 2 回見た周は不明にする (Node は 0%)。vmmem は `tasklist` ではなくプロセス一覧から取る。

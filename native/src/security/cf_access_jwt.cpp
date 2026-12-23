@@ -213,10 +213,12 @@ PublicKey AdminAccessVerifier::key(const std::string& kid) {
     return found == keys_.end() ? nullptr : found->second;
 }
 
-bool AdminAccessVerifier::verify(const std::string& token) {
+bool AdminAccessVerifier::verify(const std::string& token) { return check(token).ok; }
+
+AccessJwtResult AdminAccessVerifier::check(const std::string& token) {
     const auto kid = access_jwt_key_id(token);
-    if (!kid) return false;
-    return verify_access_jwt(token, config_, key(*kid), now_ms_() / 1000).ok;
+    if (!kid) return refused("malformed");
+    return verify_access_jwt(token, config_, key(*kid), now_ms_() / 1000);
 }
 
 } // namespace excubitor::security
