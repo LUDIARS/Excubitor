@@ -73,7 +73,8 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5d | ログ (`native/src/log/`、`backend/log_routes`): サービスの JSONL (`day_file_tail`) とプロセスログ (`process_log_tail`、読んだ位置は今と同じ `.observer-offsets.json`) を 1 秒ごとに読み、リングバッファ・SSE・エラー検知 (`error_detector`) へ流す。過去のログの検索 (`log_query`) と、1 日 1 回の Parquet への圧縮と保存期間の掃除 (`parquet_compactor`)。ルートは `/services/:code/logs`・`/logs` (SSE)・`…/recent`・`/logs/llm`・`/logs/query`・`/error-tasks`・`/error-rules`。Node には `EXCUBITOR_NATIVE_OWNS` の `logs` で渡して回させない。自動修正 (`/error-tasks/:id/auto-fix`・`investigate`・`/auto-fix/runs` と Concordia への依頼) は 6c まで Node が、表を見て行う。DuckDB は C の共有ライブラリを要るときだけ読み込む (exe のフォルダ → `EXCUBITOR_DUCKDB_LIBRARY` → Node 本体が使う `node_modules/@duckdb/node-bindings-<os>-<arch>`)。段7で `node_modules` を消すときは、`duckdb.dll` を exe の隣に置く |
 | 5e | メモリと CPU (`native/src/memory/`、`backend/memory_routes`): 動いているサービス (プロセスの木・docker stats・`memory.metrics_url`)、WSL、マシン全体を `memory_monitor.interval_sec` ごとに `memory_samples` へ書き、増え続けるメモリと高止まりの CPU をエラーに残す。この PC の資源のアラート (ディスク・メモリ・CPU) も判定し、拠点間 health を持つ Node へ内部ポートの `/api/v1/internal/native/resource-alerts` で渡す (5g まで)。Node には `EXCUBITOR_NATIVE_OWNS` の `memory` で渡して回させない |
 | 5f | 秘密: master 鍵と secret-agent トークンの作成 (本体の起動時に Node より先、監督役の起動時にも)、config.enc の読み書き (`secrets/settings`)、Vault の書き込み (`vault/vault`)。ルートは `/api/v1/config*` (`backend/config_routes`)、`/api/v1/vault*` と `/api/v1/secrets/resolve` (`backend/vault_routes`)。Node 本体は同じファイルを読み、Vault へはテスト用クラスタなどが書き続けるので、exe は書く直前にファイルが変わっていないことを確かめ、変わっていれば読み直してやり直す。本社から値を受け取る拠点の `/secrets/resolve` は 5g まで Node が答える |
-| 5g | 拠点の情報 (`/api/v1/federation/self`)・拠点の一覧 (overview)、拠点メッシュ: ピアの保存と署名、巡回、依頼 (更新・再起動・デプロイ・自己再起動の handoff・git bundle)、拠点間専用リスナー 17335。Vault の取得元ピア (本社から値を受け取る・控え・上書き) と、`remote_peers` の秘密の鍵の付け替え |
+| 5g-1 | 拠点の情報 (`/api/v1/federation/self`)・概要 (`/api/v1/overview`)、拠点メッシュ (`native/src/federation/`): ピアの保存と鍵の付け替え、相互認証 (Cernere の workload と Ed25519 の証明、移行用の共有鍵は監視だけ)、巡回と通知、担保とメッシュの一覧、拠点間リスナー 17335 (TLS)。Vault の取得元ピア (本社から値を受け取る・控え・上書き) を監督役と本体の両方で使う。Node へは `EXCUBITOR_NATIVE_OWNS` の `federation` で渡す。依頼・git bundle・revisor-build・Colab は exe が相手を確かめてから Node へ回す |
+| 5g-2 | 依頼の実行 (更新・再起動・デプロイ・反映・退避・自己再起動の引き継ぎ)、git bundle の受け渡し、導入 (bootstrap)、期限切れの依頼の再認可、revisor-build |
 | 5h | 守り: 通信監視 (tshark)・遮断、DNS フィルタ (UDP/TCP)、侵入検知・security-defense・security-reports、Cloudflare Tunnel と Access |
 | 5i | 残りのルート: hub・reviews・viewer・terminal (libssh2、古い接続情報の Vault への取り込み)・revisor-build・notify・ops・android・deploy・bootstrap。起動時の npm install は消す |
 | 6a | MCP (stdio と HTTP) |
@@ -119,11 +120,20 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - 1 つのサービスの runtime config の要素の書き換えは、読んでから書くまでを 1 つの操作にした (同時に来た別の保存を消さない)。
 - 鍵ファイルは「無いときだけ作る」で書くので、監督役と本体が同時に起動しても鍵は 1 つになる。
 
+## 段5g-1 で変えたもの
+
+- 拠点情報の `platform.node_version` は、exe の隣で動いている Node の版 (`node --version`)。段7 で Node が無くなったら `none` などの決まった文字にする (古い拠点は文字列を必須にしている)。
+- 他拠点への HTTPS は OS の証明書ストアを使う。Node だけに効く `NODE_EXTRA_CA_CERTS` は読まない (Linux は `SSL_CERT_FILE`、Windows は「信頼されたルート証明機関」)。
+- 拠点間リスナーは、道ごとの本文の上限 (ふつう 64 KiB、再認可と Colab 4 KiB、revisor-build だけ約 87 MiB) を、本文を読み始める前に見る。同時に受ける接続は 64 まで。
+- 外から来た `x-excubitor-native-*` ヘッダーは、17332 でも 17335 でも Node へ渡す前に落とす。exe が確かめた相手 (`x-excubitor-native-caller`) は、この起動の token と一緒でなければ Node は受けない。
+- 本社 Vault の控えを使った・捨てたという Discord の通知は、専用の 1 本の列から送る。起動はそれを待たない。
+- 通知の「資源アラート」で、送れた後に重大度が下がったものは控えも下げる (Node 版と同じ)。古い拠点と新しい拠点は同じ health の形 (schema 2) のまま話せる。
+
 ## 段2で後に回したもの
 
 - SQLite の表 (service_prefs など): 読む側を段3の監督役と一緒に入れる。
 - catalog の監視 (file watch・polling) と last-known-good の控え: 常駐する段3で入れる。今は 1 回読むだけ。
-- Vault の取得元ピア (拠点が本社から値を受け取る設定): C++ はピアから取らず、取得元ピアがある Vault では環境変数の組み立てを `vault_source_peer_not_supported_by_native` で止める (控えだけで黙って起動しない)。
+- Vault の取得元ピア (拠点が本社から値を受け取る設定): 段5g-1 で入れた。
 
 ## 運用の決まり
 

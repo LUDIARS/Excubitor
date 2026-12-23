@@ -23,6 +23,8 @@
 // Stage 5e: the memory and CPU of the services, WSL and this machine (memory/memory_monitor).
 // Stage 5f: config.enc (secrets/settings, backend/config_routes), the Vault and the secret-agent
 // (vault/vault, backend/vault_routes). This process makes the master key and the agent token before Node starts.
+// Stage 5g: the other nodes (federation/mesh_service, mesh_listener, backend/federation_routes): the listener for
+// them on 17335, their health, this node's answer to them, the overview, and the Vault values of a site PC.
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
