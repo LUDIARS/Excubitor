@@ -8,11 +8,14 @@
 //   ex-native debug describe <pid...>  each pid's name and command line (reconcile.ts describeProcess)
 //   ex-native debug schema <file>  applies db/excubitor_schema to the SQLite file (created when missing)
 //   ex-native mcp                  the MCP server over stdio (`npm run mcp`); its tools ask the backend on EXCUBITOR_PORT
+//   ex-native local-postgres | garnet-app | test-clusters ...   the operator's commands (`npm run local-postgres` and so on)
+//   ex-native service <code>       what the catalog entries pg-local, garnet-app, garnet-test and pg-test run
 //   ex-native breakaway-launch     the short-lived launcher WMI starts outside the supervisor's job
 //                                  (process/breakaway.hpp; its spec comes from the environment)
 // Run from the Excubitor checkout whose data you want, as for the service. Output is JSON on
 // stdout ("\n" line ends); warnings go to stderr.
 #include "catalog/yaml_js.hpp"
+#include "cli/cluster_commands.hpp"
 #include "common/env.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/sqlite.hpp"
@@ -86,7 +89,11 @@ int usage() {
                 "       ex-native debug listeners\n"
                 "       ex-native debug identity <pid...>\n"
                 "       ex-native debug describe <pid...>\n"
-                "       ex-native mcp\n",
+                "       ex-native mcp\n"
+                "       ex-native local-postgres install|initialize|provision|roles|status|service\n"
+                "       ex-native garnet-app install|users|status\n"
+                "       ex-native test-clusters credentials|status\n"
+                "       ex-native service pg-local|garnet-app|garnet-test|pg-test\n",
                 stderr);
     return 2;
 }
@@ -209,6 +216,8 @@ int run(const std::vector<std::string>& args) {
     }
     if (args.size() == 1 && args[0] == "version") return version();
     if (args.size() == 1 && args[0] == "mcp") return serve_mcp();
+    if (args.size() == 2 && args[0] == "service") return excubitor::cli::run_cluster_service(args[1]);
+    if (const auto code = excubitor::cli::run_cluster_command(args)) return *code;
     if (args.size() >= 2 && args[0] == "dump") return dump(std::vector<std::string>(args.begin() + 1, args.end()));
     if (args.size() == 3 && args[0] == "debug" && args[1] == "yaml") return debug_yaml(args[2]);
     if (args.size() == 2 && args[0] == "debug" && args[1] == "listeners") return debug_listeners();

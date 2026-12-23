@@ -33,6 +33,7 @@
 // to Concordia (auto_fix/concordia_dispatch).
 // Stage 6d: the computing jobs on AWS (aws_compute/worker, backend/aws_compute_routes).
 // Stage 6e: the Colab job of this site, for the head office (colab/runner, backend/colab_routes).
+// Stage 6f: the databases this PC runs itself (local_postgres, garnet, test_clusters, backend/cluster_routes).
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -44,6 +45,7 @@
 #include "backend/api_router.hpp"
 #include "backend/auto_fix_routes.hpp"
 #include "backend/aws_compute_routes.hpp"
+#include "backend/cluster_routes.hpp"
 #include "backend/colab_routes.hpp"
 #include "backend/boot_mode.hpp"
 #include "backend/build_version.hpp"
@@ -662,6 +664,17 @@ int main(int argc, char** argv) {
     vault_deps.now_ms = epoch_ms;
     vault_deps.log = log_by_name;
     be::add_vault_routes(router, vault_deps);
+    be::ClusterRoutesDeps cluster_deps;
+    cluster_deps.vault = &vault;
+    cluster_deps.port = [&catalog_state](const std::string& code) -> std::optional<int> {
+        const auto catalog = catalog_state.get();
+        const Json* service = be::find_service(*catalog, code);
+        const auto port = service == nullptr ? std::nullopt : excubitor::fields::number(*service, "port");
+        return port ? std::optional(static_cast<int>(*port)) : std::nullopt;
+    };
+    cluster_deps.now_ms = epoch_ms;
+    cluster_deps.log = log_by_name;
+    be::add_cluster_routes(router, cluster_deps);
     be::TerminalRoutesDeps terminal_deps;
     terminal_deps.vault_dir = excubitor::secrets::vault_dir(excubitor::env::process_reader());
     terminal_deps.environment = &vault;

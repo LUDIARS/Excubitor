@@ -121,6 +121,7 @@ add_library(excubitor_native_process STATIC
   src/process/port_guard.cpp
   src/process/startup_env.cpp
   src/process/line_child.cpp
+  src/process/piped_child.cpp
   src/process/process_log.cpp
   src/process/shell_run.cpp
   src/process/exec_capture.cpp
@@ -295,6 +296,29 @@ target_link_libraries(excubitor_native_defense PUBLIC excubitor_native_proxy exc
 excubitor_configure_target(excubitor_native_defense)
 
 # Stage 6a: the MCP server, over HTTP in the backend and over stdio in ex-native.
+# Stage 6f: the databases this PC runs itself (Postgres, Garnet), what starts a program with secrets, and their commands.
+add_library(excubitor_native_clusters STATIC
+  src/cli/cluster_commands.cpp
+  src/garnet/server.cpp
+  src/garnet/setup.cpp
+  src/garnet/users.cpp
+  src/local_postgres/archive.cpp
+  src/local_postgres/cluster.cpp
+  src/local_postgres/credentials.cpp
+  src/local_postgres/roles.cpp
+  src/local_postgres/runners.cpp
+  src/local_postgres/setup.cpp
+  src/local_postgres/windows_service.cpp
+  src/secret_launcher/launch.cpp
+  src/secret_launcher/private_dir.cpp
+  src/secret_launcher/redactor.cpp
+  src/secret_launcher/secret_file.cpp
+  src/test_clusters/pg_test.cpp
+  src/test_clusters/setup.cpp)
+target_include_directories(excubitor_native_clusters PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_clusters PUBLIC excubitor_native_core excubitor_native_process excubitor_native_common Lapilli::net lapilli_boost OpenSSL::Crypto)
+excubitor_configure_target(excubitor_native_clusters)
+
 add_library(excubitor_native_mcp STATIC
   src/mcp/arguments.cpp
   src/mcp/mcp_json.cpp
@@ -316,6 +340,7 @@ add_library(excubitor_native_backend STATIC
   src/aws_compute/target_schema.cpp
   src/aws_compute/worker.cpp
   src/backend/aws_compute_routes.cpp
+  src/backend/cluster_routes.cpp
   src/backend/colab_routes.cpp
   src/colab/cli.cpp
   src/colab/files.cpp
@@ -404,7 +429,7 @@ add_library(excubitor_native_backend STATIC
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::one_shot Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_clusters excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::one_shot Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -435,7 +460,7 @@ target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
 excubitor_configure_target(excubitorctl)
 
 add_executable(ex-native src/tools/ex_native_main.cpp)
-target_link_libraries(ex-native PRIVATE excubitor_native_mcp excubitor_native_core excubitor_native_process excubitor_sqlite)
+target_link_libraries(ex-native PRIVATE excubitor_native_clusters excubitor_native_mcp excubitor_native_core excubitor_native_process excubitor_sqlite)
 excubitor_configure_target(ex-native)
 
 if(EXCUBITOR_NATIVE_TESTS)
@@ -535,6 +560,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_aws_compute PRIVATE excubitor_native_backend)
   excubitor_add_core_test(colab)
   target_link_libraries(excubitor_native_test_colab PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(clusters)
+  target_link_libraries(excubitor_native_test_clusters PRIVATE excubitor_native_backend)
   excubitor_add_core_test(remote_mcp)
   target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
   excubitor_add_core_test(terminal)

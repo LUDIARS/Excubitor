@@ -1,7 +1,8 @@
-// A long-running child read line by line while it runs (src/netwatch/tshark-process.ts). lapilli::process::run waits
-// for a child's end instead. Its last lines on stderr are kept for the reason of its end. The child ends with
-// this object, and on Windows also with this process (Job Object).
+// A long-running child read line by line while it runs (src/netwatch/tshark-process.ts). Its last lines on stderr are kept for the
+// reason of its end. The child ends with this object, as process/piped_child does it.
 #pragma once
+
+#include "process/piped_child.hpp"
 
 #include <functional>
 #include <memory>
@@ -11,12 +12,7 @@
 
 namespace excubitor::process {
 
-struct LineChildExit {
-    /** Unset when a signal ended it. */
-    std::optional<int> code;
-    /** "SIGTERM"; empty without one. */
-    std::string signal;
-};
+using LineChildExit = ChildExit;
 
 struct LineChildOptions {
     /** A path, or a name looked up on PATH. */
