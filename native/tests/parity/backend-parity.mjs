@@ -12,14 +12,14 @@
 // are compared with a second Node backend that still has them.
 // Nothing of this machine's Excubitor is read or written.
 import { spawn, execFileSync } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { createRequire } from 'node:module';
 import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -123,9 +123,21 @@ function bearer(token) {
   return `exsa1.${token}.${createHmac('sha256', key).update(token).digest('base64url')}`;
 }
 
+/** What a registered peer adds to a request while the mesh runs on the shared token (`signed`: the peer's own token). */
+function peerHeaders(item) {
+  const [node, ts, nonce] = ['parity', String(Date.now()), randomBytes(16).toString('hex')];
+  const text = [item.method ?? 'GET', item.path, ts, nonce, createHash('sha256').update(item.body ?? '').digest('hex')].join('\n');
+  return {
+    authorization: `Bearer ${readFileSync(join(home, 'AppData', 'Excubitor', 'mesh.token'), 'utf8')}`,
+    'x-excubitor-node': node, 'x-excubitor-ts': ts, 'x-excubitor-nonce': nonce,
+    'x-excubitor-signature': createHmac('sha256', item.signed).update(text).digest('hex'),
+  };
+}
+
 /** call() for a case. `ownPage`: as a page of this very backend asks. */
-function ask(port, item) {
-  const headers = { ...item.headers };
+async function ask(port, item) {
+  if (item.wait) await new Promise((done) => setTimeout(done, item.wait));
+  const headers = { ...item.headers, ...(item.signed ? peerHeaders(item) : {}) };
   if (item.token) headers.authorization = `Bearer ${bearer(item.token)}`;
   if (item.ownPage) Object.assign(headers, { origin: `http://127.0.0.1:${port}`, 'sec-fetch-site': 'same-origin' });
   return call(port, { ...item, headers });
@@ -135,6 +147,25 @@ const JSON_TYPE = { 'content-type': 'application/json' };
 
 const post = (path, body, more = {}) => ({ path, method: 'POST', headers: JSON_TYPE, body: typeof body === 'string' ? body : JSON.stringify(body), ...more });
 const put = (path, body, more = {}) => ({ ...post(path, body, more), method: 'PUT' });
+
+const MESH_TIMES = ['generated_at', 'checked_at', 'last_ok_at', 'latency_ms'];
+
+/** The health answer of the made-up peer "site". */
+const siteHealth = {
+  schema: 2, node: 'site-node', generated_at: 1767312010000, scan: { started_at: 1, completed_at: 1767312009000, duration_ms: 1, interval_ms: 60_000 },
+  summary: { service: 'excubitor', services_total: 2, up: 1, down: 1, unknown: 0, open_errors: 0 }, host: { cpu_pct: 1.5, disks: [{ path: '/' }] },
+  services: [['alpha', 'managed', 'up'], ['only-there', 'observed', 'down']].map(([code, kind, state]) => ({
+    code, name: `${code} there`, project_code: null, repository: 'LUDIARS/Alpha', kind, covered: true, source: 'catalog', state: 'running', port: 1, git_branch: null, startup: null,
+    health: { state, reason: 'http', detail: null, checked_at: 5, reported_version: '1.0' }, unknown_field: 1,
+  })),
+  links: [{ node: 'parity', status: 'up', latency_ms: 3, checked_at: 1, last_ok_at: 1, error: null }],
+  node_info: {
+    node: 'site-node', excubitor: { version: '1', git_branch: null, git_hash: null, started_at: 1 },
+    platform: { os: 'linux', release: 'r', arch: 'x64', hostname: 'h', node_version: 'v' }, listener: { enabled: true, listening: [], error: null },
+    peers: { registered: 1, enabled: 1 }, services: { catalog_total: 2, covered: 2, managed: 1 }, update_source: 'mesh',
+  },
+  operations: [],
+};
 
 /** name, request, mask. Requests run in order, first to C++ and then to Node. */
 const cases = [
@@ -333,12 +364,50 @@ const cases = [
   { name: 'vault: deleted without a type', path: '/api/v1/vault/entries/B_KEY', method: 'DELETE', alone: true },
   { name: 'vault: shared deleted', path: '/api/v1/vault/shared/REGION', method: 'DELETE', headers: JSON_TYPE, alone: true },
   { name: 'vault: shared deleted with a wrong name', path: '/api/v1/vault/shared/B-KEY', method: 'DELETE', headers: JSON_TYPE, alone: true },
+  // 段5g: the other nodes. The web server above plays one, "site"; the Node child still has these routes of its own.
+  { name: 'mesh: peers', path: '/api/v1/peers', mask: ['last_ok_at', 'updated_at'] },
+  { name: 'mesh: peers of the second backend', path: '/api/v1/peers', alone: true, mask: ['last_ok_at', 'updated_at'] },
+  { name: 'mesh: test', ...post('/api/v1/peers/site/test', {}), mask: ['latency_ms'] },
+  { name: 'mesh: test in the second backend', ...post('/api/v1/peers/site/test', {}), alone: true, mask: ['latency_ms'] },
+  { name: 'mesh: test of a silent peer', ...post('/api/v1/peers/silent/test', {}), mask: ['error'] },
+  { name: 'mesh: test of an old peer', ...post('/api/v1/peers/old/test', {}), mask: ['latency_ms'] },
+  { name: 'mesh: test of none', ...post('/api/v1/peers/none/test', {}) },
+  { name: 'mesh: new peer wrong', ...post('/api/v1/peers', { name: '', base_url: 'x', token: 5, enabled: 'yes' }) },
+  { name: 'mesh: new peer', ...post('/api/v1/peers', { name: 'zz new', base_url: 'http://127.0.0.1:1//', token: 'abcdefgh', cf_access_id: 'i', cf_access_secret: 'secret-1' }), mask: ['id', 'created_at', 'updated_at'] },
+  { name: 'mesh: peer changed', ...post('/api/v1/peers/old', { name: 'old one', enabled: false, cf_access_secret: '' }), method: 'PATCH', mask: ['updated_at'] },
+  { name: 'mesh: peer changed wrong', ...post('/api/v1/peers/old', { name: '' }), method: 'PATCH' },
+  { name: 'mesh: peer changed of none', ...post('/api/v1/peers/none', {}), method: 'PATCH' },
+  { name: 'mesh: peer deleted of none', path: '/api/v1/peers/none', method: 'DELETE', headers: JSON_TYPE },
+  { name: 'mesh: self', path: '/api/v1/federation/self', mask: ['listener', 'mesh_base_urls'] },
+  { name: 'mesh: covered', ...put('/api/v1/federation/coverage/alpha', { covered: false }) },
+  { name: 'mesh: covered wrong', ...put('/api/v1/federation/coverage/alpha', { covered: 1 }) },
+  { name: 'mesh: covered of none', ...put('/api/v1/federation/coverage/nope', { covered: true }) },
+  { name: 'mesh: coverage', path: '/api/v1/federation/coverage' },
+  { name: 'mesh: default again', ...put('/api/v1/federation/coverage/alpha', { covered: null }) },
+  { name: 'mesh: view', path: '/api/v1/federation/mesh', mask: [...MESH_TIMES, 'started_at', 'listener', 'error'] },
+  { name: 'mesh: older view', path: '/api/v1/federation/services', mask: ['checked_at', 'error'] },
+  { name: 'mesh: node for a peer', path: '/api/v1/federation/node', signed: 'parity-peer-token', alone: true },
+  { name: 'mesh: node, wrong signature', path: '/api/v1/federation/node', signed: 'wrong', alone: true },
+  { name: 'mesh: node, unsigned', path: '/api/v1/federation/node', alone: true },
+  { name: 'mesh: node, unknown way in', path: '/api/v1/federation/node', signed: 'parity-peer-token', headers: { 'x-excubitor-auth': 'odd' }, alone: true },
+  { name: 'mesh: node, workload without a policy', path: '/api/v1/federation/node', signed: 'parity-peer-token', headers: { 'x-excubitor-auth': 'cr-v1' }, alone: true },
+  { name: 'mesh: values by the shared token', ...post('/api/v1/federation/vault/env', { service: 'alpha' }), signed: 'parity-peer-token', alone: true },
+  { name: 'mesh: operation by the shared token', ...post('/api/v1/federation/operations', {}), signed: 'parity-peer-token', alone: true },
+  // The second Node backend has no health round of its own: only what comes from the catalog and the peer is compared.
+  { name: 'mesh: health for a peer', path: '/api/v1/federation/health', signed: 'parity-peer-token', alone: true, wait: 10_500, contract: true,
+    mask: [...MESH_TIMES, 'scan', 'health', 'started_at', 'listener', 'error', 'links', 'alerts', 'peers'] },
+  { name: 'overview', path: '/api/v1/overview', alone: true, mask: ['generated_at', 'state', 'observed', 'checked_at', 'version', 'versions', 'stale', 'connected'] },
   { name: 'guard: foreign host', path: '/api/v1/system', headers: { host: 'evil.example' } },
   { name: 'guard: foreign origin', path: '/api/v1/system', headers: { origin: 'https://evil.example' } },
   { name: 'guard: cross-site', path: '/api/v1/system', headers: { 'sec-fetch-site': 'cross-site' } },
 ];
 
 const web = createServer((req, res) => {
+  if (req.url.endsWith('/api/v1/federation/health')) {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify(req.url.startsWith('/old') ? { ...siteHealth, schema: 1 } : siteHealth));
+    return;
+  }
   if (req.url === '/bad') { res.statusCode = 503; res.end('no'); return; }
   res.setHeader('content-type', 'application/json');
   res.end(JSON.stringify({ ok: true, service: 'alpha', version: '1.2.3' }));
@@ -482,6 +551,10 @@ try {
     EXCUBITOR_PORT: String(port), EXCUBITOR_ARS_ROOT: ars, EXCUBITOR_CONFIG_PATH: join(home, 'config.enc'),
     EXCUBITOR_STARTUP_NPM_CHECK: '0', EXCUBITOR_INSTANCE_TOKEN: 'parity-token',
   });
+  // The mesh as before Cernere: peers may look, nothing more.
+  mkdirSync(join(home, 'AppData', 'Excubitor'), { recursive: true });
+  writeFileSync(join(home, 'AppData', 'Excubitor', 'mesh-legacy-monitor.json'),
+    JSON.stringify({ version: 1, mode: 'legacy-monitor', enabled_at: '2026-01-01T00:00:00.000Z', reason: 'parity' }));
   child = spawn(resolve(values.native), ['--safe', '--node=' + process.execPath], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });
@@ -533,6 +606,12 @@ try {
     db.prepare(`INSERT INTO error_tasks (id, service_instance_id, severity, summary, log_excerpt, first_seen_at, last_seen_at)
       SELECT 'parity-1', si.id, 'error', 'sum', 'text', 1, 2 FROM service_instances si JOIN services s ON s.id = si.service_id WHERE s.code = 'alpha'`).run();
     db.prepare("INSERT INTO error_tasks (id, severity, summary, first_seen_at, last_seen_at) VALUES ('parity-2', 'warn', 'other', 1, 1)").run();
+    const peer = db.prepare('INSERT INTO remote_peers (id, name, base_url, token, created_at) VALUES (?, ?, ?, ?, 7)');
+    peer.run('site', 'site', `http://127.0.0.1:${webPort}`, 'parity-peer-token');
+    peer.run('silent', 'silent', `http://127.0.0.1:${closedPort}`, 'other-token');
+    peer.run('old', 'old', `http://127.0.0.1:${webPort}/old`, 'old-token');
+    db.prepare(`INSERT INTO federation_operations (id, requested_by, target_kind, target_code, action, source, status, steps, created_at)
+      VALUES ('op-1', 'site', 'service', 'alpha', 'restart', 'origin', 'failed', '[{"step":"restart","ok":false,"detail":"x"}]', 5)`).run();
     // An hour and a half of samples: more points than a sparkline has.
     const add = db.prepare(`INSERT INTO memory_samples (target_kind, target_key, service_instance_id, source, sampled_at, rss_bytes, heap_used_bytes, cpu_pct, pid, detail)
       VALUES (@kind, @key, @instance, @source, @at, @rss, @heap, @cpu, @pid, @detail)`);
@@ -562,6 +641,7 @@ try {
       console.log(`${same ? 'ok' : 'NG'}  ${name}  [${native.status}]${same ? '' : `\n      C++ ${JSON.stringify(native)}\n      Node ${JSON.stringify(node)}`}`);
     }
   }
+  const { NodeHealthPayloadSchema } = await import(pathToFileURL(join(repo, 'dist', 'federation', 'health-types.js')).href);
   for (const item of cases) {
     if (values.only && !item.name.includes(values.only)) continue;
     const [native, node] = [await ask(port, item), await ask(item.alone ? alonePort : nodePort, item)];
@@ -573,6 +653,10 @@ try {
       try { a = JSON.parse(native.body); b = JSON.parse(node.body); } catch { /* not JSON */ }
       diff = a !== null && b !== null ? firstDifference(a, b, item.mask ?? [], item.extra ?? [])
         : native.body === node.body ? null : `body C++ ${native.body.slice(0, 200)} / Node ${node.body.slice(0, 200)}`;
+    }
+    if (!diff && item.contract) {
+      const parsed = NodeHealthPayloadSchema.safeParse(JSON.parse(native.body));
+      if (!parsed.success) diff = `contract: ${JSON.stringify(parsed.error.issues[0])}`;
     }
     if (diff) failed += 1;
     console.log(`${diff ? 'NG' : 'ok'}  ${item.name}  [${native.status}]${diff ? `\n      ${diff}` : ''}`);

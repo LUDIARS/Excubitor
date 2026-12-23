@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { sealSecret, openSecret, openSecretDetailed } from './secret-box.js';
 import { createOpenedSecretCache } from './opened-secret-cache.js';
+import { nativeOwns } from '../shared/native-owned.js';
 
 /** 定期の listPeers() が毎回 scrypt で開き直さないよう、保存値ごとに開いた結果を覚える (SPEC-EX-PEER-SECRET-CACHE)。 */
 const peerSecrets = createOpenedSecretCache(openSecret);
@@ -84,7 +85,10 @@ function rowToPeer(r: Record<string, unknown>): RemotePeer {
 
 let authenticationPeers: RemotePeer[] = [];
 /** Health authentication reads memory; mutations refresh this before returning. */
-export function cachedAuthenticationPeers(): RemotePeer[] { return authenticationPeers; }
+export function cachedAuthenticationPeers(): RemotePeer[] {
+  // excubitor-backend.exe changes the peers itself then, and no loop here refreshes the copy (段5g).
+  return nativeOwns('federation') ? listPeers() : authenticationPeers;
+}
 
 export function listPeers(): RemotePeer[] {
   const rows = db().all(sql`SELECT * FROM remote_peers ORDER BY name ASC`) as Array<Record<string, unknown>>;

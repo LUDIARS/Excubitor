@@ -9,11 +9,14 @@
 //   logs           the log tails, the error rules, the daily Parquet packing and the log routes (stage 5d)
 //   memory         the memory and CPU samples, their error tasks and this machine's alerts (stage 5e); the exe
 //                  hands Node the alerts
+//   federation     the other nodes (stage 5g): who they are, their health, the overview and the listener for them. What
+//                  Node still answers on that listener (operations, bundles, builds, Colab) comes to it with the caller
+//                  the exe checked, in x-excubitor-native-caller
 #pragma once
 
 namespace excubitor::backend {
 
-inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory";
+inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation";
 
 /** Paths the exe calls on the Node child's internal port; 17332 never relays them. */
 inline constexpr const char* kNativeInternalPrefix = "/api/v1/internal/native/";

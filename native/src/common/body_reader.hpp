@@ -13,8 +13,8 @@ namespace excubitor::fields {
 
 struct TextRule {
     bool trim = false;
-    std::optional<std::size_t> min;
-    std::optional<std::size_t> max;
+    std::optional<std::size_t> min = std::nullopt;
+    std::optional<std::size_t> max = std::nullopt;
 };
 
 /** A `.nullable().optional()` field. */

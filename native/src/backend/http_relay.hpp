@@ -36,6 +36,8 @@ struct LocalRequest {
     HeaderList headers;
     std::string body;
     std::string remote_address;
+    /** The client's own connection was TLS. */
+    bool https = false;
 
     /** The first value of `name` (case-insensitive), as Hono's c.req.header(name). */
     [[nodiscard]] std::optional<std::string> header(std::string_view name) const;
@@ -61,18 +63,30 @@ struct LocalResponse {
     std::function<void(StreamWriter&)> stream;
     /** Runs after the answer went out whole (true) or could not be sent (false). */
     std::function<void(bool sent)> after;
+    /** Set: no answer of its own; the request goes on to the Node backend with these headers in place of its own of that name. */
+    std::optional<HeaderList> relay_with;
 };
 
+/** A server certificate and its key. */
+class TlsIdentity;
+/** From two PEM files. Throws std::runtime_error when they cannot be read or do not belong together. */
+std::shared_ptr<TlsIdentity> load_tls_identity(const std::string& certificate_file, const std::string& key_file);
+
 struct RelayOptions {
+    /** An address, or a name for one. */
     std::string host = "127.0.0.1";
     std::uint16_t port = 0;
     /** The Node backend's port (read per request: 0 = not running yet, the answer is 502). */
     std::function<std::uint16_t()> upstream_port;
     /** Requests answered by C++ (nullopt = relay). */
     std::function<std::optional<LocalResponse>(const LocalRequest&)> local;
+    /** Set: clients speak HTTPS. */
+    std::shared_ptr<TlsIdentity> tls;
     std::size_t max_connections = 256;
     std::size_t header_bytes = 64 * 1024;
     std::size_t body_bytes = 64 * 1024 * 1024;
+    /** Less than body_bytes for some paths; unset, the same for all. */
+    std::function<std::size_t(const std::string& path)> body_limit;
     std::chrono::milliseconds read_timeout{65000};
 };
 

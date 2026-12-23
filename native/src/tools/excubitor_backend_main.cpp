@@ -37,6 +37,7 @@
 #include "backend/config_routes.hpp"
 #include "backend/control_routes.hpp"
 #include "backend/discovery.hpp"
+#include "backend/federation_routes.hpp"
 #include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
 #include "backend/launch_routes.hpp"
@@ -52,17 +53,23 @@
 #include "catalog/root_catalog.hpp"
 #include "catalog/roots.hpp"
 #include "common/env.hpp"
+#include "common/json_fields.hpp"
 #include "common/node_path.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/retention.hpp"
 #include "db/sqlite.hpp"
 #include "daily/daily_scheduler.hpp"
+#include "federation/mesh_listener.hpp"
+#include "federation/mesh_node.hpp"
+#include "federation/mesh_policy.hpp"
+#include "federation/mesh_service.hpp"
 #include "local_control/client.hpp"
 #include "local_control/service_adapter.hpp"
 #include "log/log_service.hpp"
 #include "memory/memory_monitor.hpp"
 #include "monitor/monitor.hpp"
 #include "process/breakaway.hpp"
+#include "process/git_head.hpp"
 #include "process/process_log.hpp"
 #include "process/topology.hpp"
 #include "secrets/agent_token.hpp"
@@ -163,6 +170,11 @@ void log_line(int level, const std::string& message, const Json& fields = Json::
     log_named("excubitor.backend", level, message, fields);
 }
 
+/** log_named for the parts that name their logger themselves. */
+void log_by_name(const std::string& logger, int level, const std::string& message, const Json& fields) {
+    log_named(logger.c_str(), level, message, fields);
+}
+
 /** readPositiveIntEnv(name, fallback) for a decimal value. */
 long long positive_env(const char* name, long long fallback) {
     const std::string text = excubitor::env::get(name).value_or("");
@@ -206,6 +218,25 @@ std::optional<excubitor::daily::DiscordConfig> read_discord_config(excubitor::se
     } catch (const std::exception&) {
         return std::nullopt;
     }
+}
+
+/** What this node tells the others about the running Excubitor: the commit it started from, not a later one on disk. */
+excubitor::federation::SelfInfo self_info(const Json& catalog, const std::string& root, const std::string& node) {
+    excubitor::federation::SelfInfo self;
+    self.node = excubitor::federation::local_node_name(excubitor::env::process_reader());
+    const Json* own = be::find_service(catalog, "excubitor");
+    const std::string dir = own == nullptr ? root : excubitor::fields::text(*own, "cwd").value_or(root);
+    const auto head = excubitor::process::read_head(excubitor::process::locate_git_checkout(dir), dir);
+    self.git_branch = head.branch;
+    self.git_hash = head.hash;
+    self.started_at = epoch_ms();
+    lapilli::process::Spec ask;
+    ask.argv = {node, "--version"};
+    ask.timeout = std::chrono::seconds(10);
+    const auto version = lapilli::process::run(ask);
+    const std::string text = lapilli::text::js_trim(version.out);
+    self.platform = excubitor::federation::platform_info(excubitor::secrets::host_name(), text.empty() ? "unknown" : text);
+    return self;
 }
 
 struct Args {
@@ -548,24 +579,86 @@ int main(int argc, char** argv) {
     be::add_config_routes(router, {&settings, launch_deps.reload_catalog, [](const std::string& url, const std::string& content) {
                                        excubitor::daily::send_discord_webhook(url, content, [](const auto& request) { return lapilli::http::fetch(request); });
                                    }});
+    // The other nodes: their own connection, since their questions come from the listener's threads.
+    namespace fed = excubitor::federation;
+    std::unique_ptr<excubitor::db::SharedDatabase> mesh_db;
+    std::unique_ptr<fed::MeshNode> mesh_node;
+    try {
+        mesh_db = std::make_unique<excubitor::db::SharedDatabase>(db_path);
+        mesh_node = std::make_unique<fed::MeshNode>(excubitor::env::process_reader(), *mesh_db, log_by_name);
+        (void)mesh_node->mesh_token();
+        const auto resealed = mesh_node->peers().reseal_legacy();
+        if (resealed.resealed + resealed.failed > 0) {
+            log_line(30, "peer secrets resealed with the stored master key", Json{{"resealed", resealed.resealed}, {"failed", resealed.failed}});
+        }
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+    service_env.set_vault_source(mesh_node->vault_source());
+
     excubitor::vault::SharedVault vault(excubitor::secrets::vault_dir(excubitor::env::process_reader()));
     be::VaultRoutesDeps vault_deps;
     vault_deps.vault = &vault;
-    vault_deps.allowlist = router_options.allowlist;
-    vault_deps.peer_exists = [&control_db](const std::string& id) {
-        return control_db->with([&id](excubitor::db::Database& database) {
-            return !database.objects("SELECT id FROM remote_peers WHERE id = ?", {id}).empty();
-        });
+    vault_deps.vault_source = mesh_node->vault_source();
+    vault_deps.cache_allowed = [&catalog_state](const std::string& code) {
+        const auto catalog = catalog_state.get();
+        const Json* service = be::find_service(*catalog, code);
+        return service == nullptr || excubitor::fields::boolean(*service, "vault_cache_fallback").value_or(true);
     };
+    vault_deps.allowlist = router_options.allowlist;
+    vault_deps.peer_exists = [&mesh_node](const std::string& id) { return mesh_node->peers().get(id).has_value(); };
     vault_deps.master_secret = [] { return excubitor::secrets::MasterKeys(excubitor::env::process_reader()).current(); };
     if (lapilli::text::ascii_lower(lapilli::text::js_trim(excubitor::env::get("EXCUBITOR_SECRET_AGENT_LEGACY_TOKEN").value_or(""))) != "reject") {
         vault_deps.legacy_token = agent_token;
     }
     vault_deps.now_ms = epoch_ms;
-    vault_deps.log = [](const std::string& logger, int level, const std::string& message, const Json& fields) {
-        log_named(logger.c_str(), level, message, fields);
-    };
+    vault_deps.log = log_by_name;
     be::add_vault_routes(router, vault_deps);
+
+    std::unique_ptr<fed::MeshListener> mesh_listener;
+    const auto listener_status = [&mesh_listener] { return mesh_listener ? mesh_listener->status() : fed::ListenerStatus{}; };
+    fed::MeshServiceOptions mesh_options;
+    mesh_options.env = &excubitor::env::process_reader();
+    mesh_options.node = mesh_node.get();
+    mesh_options.database = mesh_db.get();
+    mesh_options.catalog = &catalog_state;
+    mesh_options.vault = &vault;
+    mesh_options.self = self_info(*catalog_state.get(), root, node);
+    mesh_options.version = [&versions] {
+        const Json runtime = versions.runtime();
+        return runtime.is_string() ? runtime.get<std::string>() : std::string("unknown");
+    };
+    mesh_options.health = [&monitor] { return monitor->health(); };
+    mesh_options.alerts = [&memory] { return memory->resource_alerts()["alerts"]; };
+    mesh_options.listener = listener_status;
+    mesh_options.discord = [&settings] { return read_discord_config(settings); };
+    mesh_options.send = [](const std::string& url, const std::string& content) {
+        excubitor::daily::send_discord_webhook(url, content, [](const auto& request) { return lapilli::http::fetch(request); });
+    };
+    mesh_options.native_token = native_token;
+    mesh_options.now_ms = epoch_ms;
+    mesh_options.log = log_by_name;
+    fed::MeshService mesh(std::move(mesh_options));
+    fed::MeshListenerOptions listener_options;
+    listener_options.env = &excubitor::env::process_reader();
+    listener_options.default_port = fed::mesh_port_of(*catalog_state.get());
+    listener_options.handle = [&mesh](const be::LocalRequest& request) {
+        auto answer = mesh.peer_route(request);
+        return answer ? std::move(*answer) : be::json_response(Json{{"error", "not_found"}}, 404);
+    };
+    listener_options.upstream_port = [&internal_port] { return internal_port.load(); };
+    listener_options.body_limit = fed::MeshService::body_limit;
+    listener_options.body_bytes = fed::MeshService::max_body();
+    listener_options.log = log_to("excubitor.federation.listener");
+    mesh_listener = std::make_unique<fed::MeshListener>(std::move(listener_options));
+    be::add_federation_routes(router, {&excubitor::env::process_reader(), &mesh, &mesh_node->peers(), mesh_db.get(), &catalog_state,
+                                       fed::local_node_name(excubitor::env::process_reader()), listener_status,
+                                       [] { return excubitor::local_control::random_uuid(); }, epoch_ms, log_to("excubitor.federation")});
+    if (const Json auth = fed::describe_mesh_auth(excubitor::env::process_reader()); auth["warning"].is_string()) {
+        log_line(40, auth["warning"].get<std::string>(), Json{{"mesh_auth", auth}});
+    }
     const excubitor::update::Checkouts checkouts(excubitor::env::get("EXCUBITOR_ARS_ROOT"));
     const excubitor::update::UpdateSteps update_steps(checkouts, {});
     be::Updates updates({&catalog_state, &checkouts, epoch_ms, positive_env("EXCUBITOR_UPDATE_CACHE_MS", 300000), log_to("excubitor.update")});
@@ -615,6 +708,8 @@ int main(int argc, char** argv) {
     }
     updates.start();
     discovery.start();
+    mesh.start();
+    mesh_listener->start();
     log_line(30, "Excubitor server listening",
              Json{{"port", port}, {"node_port", static_cast<int>(internal)}, {"node_pid", child.pid()}, {"cwd", root}});
 
@@ -670,6 +765,9 @@ int main(int argc, char** argv) {
     }
     poll_wake.notify_all();
     poller.join();
+    mesh_listener->stop();
+    mesh.stop();
+    mesh_node->stop();
     updates.stop();
     discovery.stop();
     logs.stop();

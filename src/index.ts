@@ -660,7 +660,9 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     ? { stop: () => {} }
     : startRetentionLoop(() => currentCatalog!);
   // 拠点間ヘルス: 有効な各ピアの health (相手がキャッシュしている値) を周期的に取りに行く。
-  const peerPollerHandle = startPeerPoller({ getCatalog: () => currentCatalog! });
+  // 段5g: exe が拠点間リスナー・巡回・概要を持つときは、 ここでは始めない。
+  const nativeFederation = nativeOwns('federation');
+  const peerPollerHandle = nativeFederation ? { stop: () => {} } : startPeerPoller({ getCatalog: () => currentCatalog! });
   // 拠点への依頼 (更新 / 再起動 / デプロイ / 反映) を 1 件ずつ実行する。 起動時の版を控えてから
   // recover し、 自己再起動をまたいだ依頼の結果 (起動した版が期待どおりか) を確定する。
   const selfVersion = await captureSelfVersion(selfRepoOf(currentCatalog!).dir);
@@ -672,8 +674,10 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   let federationListener: FederationListenerHandle | null = null;
   const getListenerStatus = (): FederationListenerStatus =>
     federationListener?.status() ?? { enabled: false, listening: [], error: null };
-  const federationPayloadCache = startFederationPayloadCache(() => currentCatalog!, getListenerStatus);
-  const overviewCache = startOverviewCache(() => currentCatalog!);
+  const federationPayloadCache = nativeFederation
+    ? { read: () => null, stop: () => {} }
+    : startFederationPayloadCache(() => currentCatalog!, getListenerStatus);
+  const overviewCache = nativeFederation ? null : startOverviewCache(() => currentCatalog!);
   const colab = createColabRuntime(currentDb(), () => !isSafeMode());
   const federationPublicRouter = buildFederationPublicRouter({
     readHealth: federationPayloadCache.read,
@@ -681,13 +685,15 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     getListenerStatus,
     runner: operationRunner,
   });
-  federationListener = startFederationListener({
-    publicRouter: federationPublicRouter,
-    peerOnlyRouter: colab.meshRouter,
-    catalog: currentCatalog!,
-  });
+  if (!nativeFederation) {
+    federationListener = startFederationListener({
+      publicRouter: federationPublicRouter,
+      peerOnlyRouter: colab.meshRouter,
+      catalog: currentCatalog!,
+    });
+  }
   const meshAuth = describeMeshAuth(readMeshAuthPolicy);
-  if (meshAuth.warning) logger.warn({ mesh_auth: meshAuth }, meshAuth.warning);
+  if (meshAuth.warning && !nativeFederation) logger.warn({ mesh_auth: meshAuth }, meshAuth.warning);
   const parquetHandle = nodeLogs
     ? startParquetCompactionLoop(() => currentCatalog!)
     : { stop: logSafeModeNoop };
@@ -915,7 +921,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   app.route('/api/v1/aws-compute', awsCompute.router);
   app.route('/api/v1/colab', colab.localRouter);
 
-  app.route('/', overviewCache.router);
+  if (overviewCache) app.route('/', overviewCache.router);
   app.route('/', buildReviewsRouter());
   app.route('/', buildSecurityReportsRouter(code => Boolean(findService(code))));
 
@@ -1013,6 +1019,8 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     runner: operationRunner,
     publicRouter: federationPublicRouter,
   }));
+  // exe のリスナーから回ってくる分。 17332 に直接来た要求は requireMutualPeer が HTTPS でないので断る。
+  if (nativeFederation) app.route('/', colab.meshRouter);
 
   // Cloudflare Tunnel ルート管理 (/api/v1/cf-tunnel/* — allowlist 付きの狭い CF ブローカー)
   app.route('/', buildCfTunnelRouter());
@@ -1460,7 +1468,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       try { await intrusionRuntime.stop(); }
       catch { logger.error('intrusion shutdown failed; crash marker remains closed on restart'); }
       stopViewerPublication();
-      overviewCache.stop();
+      overviewCache?.stop();
       federationPayloadCache.stop();
       // 監視・スキャン系のみ停止する。 spawn したサービスは detached なので
       // ここでは kill しない (= Excubitor 再起動でサービスを道連れにしない)。

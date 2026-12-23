@@ -24,6 +24,10 @@ struct Fixture {
     Fixture() {
         be::VaultRoutesDeps deps;
         deps.vault = &vault;
+        deps.cache_allowed = [](const std::string& service) { return service == "demo"; };
+        deps.vault_source = [](vault::SharedVault&, const std::string& code, bool cache_allowed, const std::string& peer) {
+            return Json{{"A", code + (cache_allowed ? " may use its cache, " : ", ") + "from " + peer}};
+        };
         deps.peer_exists = [](const std::string& id) { return id == "head-office"; };
         deps.master_secret = [] { return std::string("master"); };
         deps.legacy_token = "shared-token";
@@ -186,9 +190,10 @@ LAPILLI_TEST("the secret-agent gives a service its own values only") {
                      std::string(R"(404 {"error":"no_mapping","message":"service has no resolved Vault binding"})"));
     test.call("DELETE", "/api/v1/vault/entries/A");
     LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token), std::string(R"(502 {"error":"fetch_failed","message":"service Vault resolution failed"})"));
-    // On a site PC the Node backend asks the head office.
+    // On a site PC the head office is asked.
     LAPILLI_CHECK_EQ(test.call("PUT", "/api/v1/vault/source", Json{{"peer_id", "head-office"}}), kDone);
-    LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token), std::string("relayed"));
+    LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token),
+                     std::string(R"(200 {"secrets":{"A":"demo may use its cache, from head-office"},"project_id":null,"environment":null,"source":"vault"})"));
     LAPILLI_CHECK_EQ(test.call("PUT", "/api/v1/vault/source", Json{{"peer_id", nullptr}}), kDone);
     LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token).substr(0, 3), std::string("502"));
 }

@@ -2,6 +2,7 @@
 
 #include <boost/asio/connect.hpp>
 #include <boost/asio/ip/tcp.hpp>
+#include <boost/asio/ssl.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 
@@ -27,6 +28,21 @@ namespace asio = boost::asio;
 namespace beast = boost::beast;
 namespace http = boost::beast::http;
 using tcp = asio::ip::tcp;
+
+class TlsIdentity {
+public:
+    asio::ssl::context context{asio::ssl::context::tls_server};
+};
+
+std::shared_ptr<TlsIdentity> load_tls_identity(const std::string& certificate_file, const std::string& key_file) {
+    auto identity = std::make_shared<TlsIdentity>();
+    beast::error_code ec;
+    identity->context.set_options(asio::ssl::context::default_workarounds | asio::ssl::context::no_tlsv1 | asio::ssl::context::no_tlsv1_1, ec);
+    if (!ec) identity->context.use_certificate_chain_file(certificate_file, ec);
+    if (!ec) identity->context.use_private_key_file(key_file, asio::ssl::context::pem, ec);
+    if (ec || SSL_CTX_check_private_key(identity->context.native_handle()) != 1) throw std::runtime_error("unusable TLS certificate or key");
+    return identity;
+}
 
 namespace {
 
@@ -68,6 +84,17 @@ void strip_hop_by_hop(Fields& fields) {
     for (const auto& name : drop) fields.erase(name);
 }
 
+/** What only this process says to the Node backend (its token, the caller it checked) never comes from outside. */
+template <class Fields>
+void drop_native_headers(Fields& fields) {
+    std::vector<std::string> drop;
+    for (const auto& field : fields) {
+        std::string name = lower(std::string_view(field.name_string().data(), field.name_string().size()));
+        if (name.starts_with("x-excubitor-native-")) drop.push_back(std::move(name));
+    }
+    for (const auto& name : drop) fields.erase(name);
+}
+
 void set_receive_timeout(tcp::socket& socket, std::chrono::milliseconds timeout) {
 #ifdef _WIN32
     const DWORD value = static_cast<DWORD>(timeout.count());
@@ -97,6 +124,39 @@ void set_local_headers(Response& response, const std::string& content_type, cons
         else response.insert(name, value);
     }
 }
+
+/** One client's connection, plain or TLS, as Beast reads and writes it. */
+class ClientStream {
+public:
+    explicit ClientStream(tcp::socket& socket) : socket_(socket) {}
+    /** False when the client does not finish the handshake. */
+    bool handshake(TlsIdentity& identity) {
+        tls_ = std::make_unique<asio::ssl::stream<tcp::socket&>>(socket_, identity.context);
+        beast::error_code ec;
+        tls_->handshake(asio::ssl::stream_base::server, ec);
+        return !ec;
+    }
+    template <class Buffers>
+    std::size_t read_some(const Buffers& buffers, beast::error_code& ec) {
+        return tls_ ? tls_->read_some(buffers, ec) : socket_.read_some(buffers, ec);
+    }
+    template <class Buffers>
+    std::size_t read_some(const Buffers& buffers) {
+        return tls_ ? tls_->read_some(buffers) : socket_.read_some(buffers);
+    }
+    template <class Buffers>
+    std::size_t write_some(const Buffers& buffers, beast::error_code& ec) {
+        return tls_ ? tls_->write_some(buffers, ec) : socket_.write_some(buffers, ec);
+    }
+    template <class Buffers>
+    std::size_t write_some(const Buffers& buffers) {
+        return tls_ ? tls_->write_some(buffers) : socket_.write_some(buffers);
+    }
+
+private:
+    tcp::socket& socket_;
+    std::unique_ptr<asio::ssl::stream<tcp::socket&>> tls_;
+};
 
 /** False when the response could not be sent. */
 template <class Stream>
@@ -132,16 +192,16 @@ bool peer_closed(tcp::socket& socket) {
 
 class SocketStreamWriter final : public StreamWriter {
 public:
-    SocketStreamWriter(tcp::socket& socket, const std::atomic<bool>& stopping, bool chunked)
-        : socket_(socket), stopping_(stopping), chunked_(chunked) {}
+    SocketStreamWriter(tcp::socket& socket, ClientStream& stream, const std::atomic<bool>& stopping, bool chunked)
+        : socket_(socket), stream_(stream), stopping_(stopping), chunked_(chunked) {}
 
     bool write(std::string_view piece) override {
         if (failed_ || stopping_) return false;
         if (piece.empty()) return true;  // an empty chunk would end the body
         beast::error_code ec;
         const asio::const_buffer data(piece.data(), piece.size());
-        if (chunked_) asio::write(socket_, http::make_chunk(data), ec);
-        else asio::write(socket_, data, ec);
+        if (chunked_) asio::write(stream_, http::make_chunk(data), ec);
+        else asio::write(stream_, data, ec);
         failed_ = static_cast<bool>(ec);
         return !failed_;
     }
@@ -153,12 +213,13 @@ public:
     bool finish() {
         if (failed_ || stopping_) return false;
         beast::error_code ec;
-        if (chunked_) asio::write(socket_, http::make_chunk_last(), ec);
+        if (chunked_) asio::write(stream_, http::make_chunk_last(), ec);
         return !ec;
     }
 
 private:
     tcp::socket& socket_;
+    ClientStream& stream_;
     const std::atomic<bool>& stopping_;
     bool chunked_;
     bool failed_ = false;
@@ -192,6 +253,7 @@ std::optional<std::string> LocalRequest::header(std::string_view name) const {
 
 struct Connection {
     tcp::socket client;
+    ClientStream stream{client};
     std::mutex upstream_mutex;
     tcp::socket* upstream = nullptr;
     std::thread thread;
@@ -265,25 +327,33 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
 
     void serve(Connection& connection) {
         set_receive_timeout(connection.client, options.read_timeout);
+        if (options.tls && !connection.stream.handshake(*options.tls)) return;
         beast::flat_buffer buffer;
         while (!stopping) {
             http::request_parser<http::string_body> parser;
             parser.header_limit(static_cast<std::uint32_t>(options.header_bytes));
             parser.body_limit(options.body_bytes);
             beast::error_code ec;
-            http::read(connection.client, buffer, parser, ec);
+            http::read_header(connection.stream, buffer, parser, ec);
+            if (!ec && options.body_limit) {
+                const std::string target(parser.get().target());
+                const std::size_t limit = options.body_limit(target.substr(0, target.find('?')));
+                parser.body_limit(limit);
+                if (parser.content_length().value_or(0) > limit) ec = http::error::body_limit;
+            }
+            if (!ec) http::read(connection.stream, buffer, parser, ec);
             if (ec == http::error::header_limit) {
-                write_simple(connection.client, 431, "text/plain; charset=utf-8", "Request Header Fields Too Large", 11, false, false);
+                write_simple(connection.stream, 431, "text/plain; charset=utf-8", "Request Header Fields Too Large", 11, false, false);
                 return;
             }
             if (ec == http::error::body_limit) {
-                write_simple(connection.client, 413, "text/plain; charset=utf-8", "Payload Too Large", 11, false, false);
+                write_simple(connection.stream, 413, "text/plain; charset=utf-8", "Payload Too Large", 11, false, false);
                 return;
             }
             if (ec) {
                 if (ec != http::error::end_of_stream && ec != asio::error::eof && ec != asio::error::connection_reset &&
                     buffer.size() > 0) {
-                    write_simple(connection.client, 400, "text/plain; charset=utf-8", "Bad Request", 11, false, false);
+                    write_simple(connection.stream, 400, "text/plain; charset=utf-8", "Bad Request", 11, false, false);
                 }
                 return;
             }
@@ -293,9 +363,10 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         }
     }
 
-    static LocalRequest local_request(Connection& connection, const http::request<http::string_body>& request,
-                                      const std::string& target, const std::string& path) {
+    LocalRequest local_request(Connection& connection, const http::request<http::string_body>& request,
+                               const std::string& target, const std::string& path) const {
         LocalRequest local;
+        local.https = options.tls != nullptr;
         local.method = std::string(request.method_string());
         local.target = target;
         local.path = path;
@@ -315,7 +386,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         bool sent = false;
         bool keep = keep_alive;
         if (!answer.stream) {
-            sent = write_simple(connection.client, answer.status, answer.content_type, std::move(answer.body), version, keep_alive, head,
+            sent = write_simple(connection.stream, answer.status, answer.content_type, std::move(answer.body), version, keep_alive, head,
                                 answer.headers);
         } else {
             // HTTP/1.0 has no chunks: the body ends with the connection.
@@ -327,12 +398,12 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
             if (chunked) response.chunked(true);
             http::response_serializer<http::empty_body> serializer{response};
             beast::error_code ec;
-            http::write_header(connection.client, serializer, ec);
+            http::write_header(connection.stream, serializer, ec);
             if (ec) return false;
             if (head) {
                 sent = true;
             } else {
-                SocketStreamWriter writer(connection.client, stopping, chunked);
+                SocketStreamWriter writer(connection.client, connection.stream, stopping, chunked);
                 answer.stream(writer);
                 sent = writer.finish();
             }
@@ -346,21 +417,26 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         const bool head = request.method() == http::verb::head;
         const std::string target(request.target());
         const std::string path = target.substr(0, target.find('?'));
+        drop_native_headers(request);
         if (options.local) {
             const LocalRequest local = local_request(connection, request, target, path);
             std::optional<LocalResponse> answer;
             try {
                 answer = options.local(local);
             } catch (const std::exception& error) {
-                write_simple(connection.client, 500, "application/json", json_error("internal_server_error", error.what()),
+                write_simple(connection.stream, 500, "application/json", json_error("internal_server_error", error.what()),
                              request.version(), request.keep_alive(), head);
                 return true;
             }
-            if (answer) return write_local(connection, *answer, request.version(), request.keep_alive(), head);
+            if (answer && answer->relay_with) {
+                for (const auto& [name, value] : *answer->relay_with) request.set(name, value);
+            } else if (answer) {
+                return write_local(connection, *answer, request.version(), request.keep_alive(), head);
+            }
         }
         const std::uint16_t port = options.upstream_port ? options.upstream_port() : 0;
         if (port == 0) {
-            write_simple(connection.client, 502, "application/json",
+            write_simple(connection.stream, 502, "application/json",
                          json_error("node_backend_unavailable", "the Node backend is not running"), request.version(), request.keep_alive(),
                          head);
             return true;
@@ -369,7 +445,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         beast::error_code ec;
         upstream.connect(tcp::endpoint(asio::ip::make_address_v4("127.0.0.1"), port), ec);
         if (ec) {
-            write_simple(connection.client, 502, "application/json",
+            write_simple(connection.stream, 502, "application/json",
                          json_error("node_backend_unavailable", ec.message()), request.version(), request.keep_alive(), head);
             return true;
         }
@@ -397,7 +473,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         beast::error_code ec;
         http::write(upstream, request, ec);
         if (ec) {
-            write_simple(connection.client, 502, "application/json", json_error("node_backend_unavailable", ec.message()),
+            write_simple(connection.stream, 502, "application/json", json_error("node_backend_unavailable", ec.message()),
                          client_version, client_keep_alive, head);
             return true;
         }
@@ -408,7 +484,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         if (head) parser.skip(true);
         http::read_header(upstream, upstream_buffer, parser, ec);
         if (ec) {
-            write_simple(connection.client, 502, "application/json", json_error("node_backend_unavailable", ec.message()),
+            write_simple(connection.stream, 502, "application/json", json_error("node_backend_unavailable", ec.message()),
                          client_version, client_keep_alive, head);
             return true;
         }
@@ -442,7 +518,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
                 response.body().size = 0;
                 response.body().more = false;
             }
-            http::write(connection.client, serializer, ec);
+            http::write(connection.stream, serializer, ec);
             if (ec == http::error::need_buffer) ec = {};
             if (ec) return false;
         } while (!serializer.is_done() && !stopping);
@@ -456,9 +532,13 @@ RelayServer::~RelayServer() { stop(); }
 
 std::uint16_t RelayServer::listen() {
     beast::error_code ec;
-    const auto address = asio::ip::make_address(impl_->options.host, ec);
-    if (ec) throw std::runtime_error("invalid listen host: " + impl_->options.host);
-    const tcp::endpoint endpoint(address, impl_->options.port);
+    tcp::endpoint endpoint(asio::ip::make_address(impl_->options.host, ec), impl_->options.port);
+    if (ec) {
+        tcp::resolver resolver(impl_->io);
+        const auto found = resolver.resolve(impl_->options.host, std::to_string(impl_->options.port), tcp::resolver::passive, ec);
+        if (ec || found.empty()) throw std::runtime_error("invalid listen host: " + impl_->options.host);
+        endpoint = found.begin()->endpoint();
+    }
     impl_->acceptor.open(endpoint.protocol(), ec);
     if (!ec) {
 #ifdef _WIN32

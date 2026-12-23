@@ -222,6 +222,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/config_routes.cpp
   src/backend/control_routes.cpp
   src/backend/discovery.cpp
+  src/backend/federation_routes.cpp
   src/backend/health_cache.cpp
   src/backend/http_relay.cpp
   src/backend/launch_routes.cpp
@@ -236,6 +237,14 @@ add_library(excubitor_native_backend STATIC
   src/backend/system_routes.cpp
   src/backend/update_routes.cpp
   src/backend/vault_routes.cpp
+  src/federation/alerts.cpp
+  src/federation/health_payload.cpp
+  src/federation/inbound_auth.cpp
+  src/federation/listen_config.cpp
+  src/federation/mesh_listener.cpp
+  src/federation/mesh_service.cpp
+  src/federation/mesh_view.cpp
+  src/federation/peer_states.cpp
   src/log/day_file_tail.cpp
   src/log/duckdb.cpp
   src/log/error_detector.cpp
@@ -251,6 +260,7 @@ add_library(excubitor_native_backend STATIC
   src/memory/rules.cpp
   src/memory/store.cpp
   src/memory/wsl.cpp
+  src/overview/overview.cpp
   src/secrets/settings.cpp
   src/update/apply.cpp
   src/update/checkout.cpp
@@ -258,7 +268,7 @@ add_library(excubitor_native_backend STATIC
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost ${CMAKE_DL_LIBS})
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -333,6 +343,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_vault_routes PRIVATE excubitor_native_backend)
   excubitor_add_core_test(mesh)
   target_link_libraries(excubitor_native_test_mesh PRIVATE excubitor_native_mesh)
+  excubitor_add_core_test(mesh_service)
+  target_link_libraries(excubitor_native_test_mesh_service PRIVATE excubitor_native_backend)
   excubitor_add_core_test(memory)
   target_link_libraries(excubitor_native_test_memory PRIVATE excubitor_native_backend)
   excubitor_add_core_test(update)
