@@ -1,7 +1,10 @@
 #include "backend/api_router.hpp"
 
+#include <lapilli/js_math.hpp>
 #include <lapilli/text.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <exception>
 
 namespace excubitor::backend {
@@ -40,6 +43,12 @@ std::optional<std::string> ApiRequest::query_value(std::string_view name) const 
 Json ApiRequest::json_or_empty() const {
     auto value = lapilli::json::try_parse(http.body);
     return value ? std::move(*value) : Json::object();
+}
+
+double ApiRequest::window_minutes() const {
+    const auto given = query_value("window_min");
+    const double value = given ? lapilli::js_math::js_to_number(*given) : 120;
+    return std::clamp(std::isfinite(value) ? value : 120, 1.0, 1440.0);
 }
 
 std::string ApiRequest::actor(const std::string& fallback) const { return http.header("x-excubitor-actor").value_or(fallback); }

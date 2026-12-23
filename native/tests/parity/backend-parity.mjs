@@ -219,6 +219,12 @@ const cases = [
   { name: 'error tasks: none', path: '/api/v1/error-tasks?state=odd' },
   { name: 'error rules', path: '/api/v1/error-rules' },
   { name: 'error rule: new', ...post('/api/v1/error-rules', { name: 'zz parity', pattern: 'x+', service_codes: ['alpha'] }), mask: ['id'] },
+  { name: 'memory', path: '/api/v1/memory/summary' },
+  { name: 'memory of one', path: '/api/v1/memory/series?key=alpha&source=process&window_min=30' },
+  { name: 'memory of one: every source', path: '/api/v1/memory/series?key=alpha' },
+  { name: 'memory of WSL', path: '/api/v1/memory/series?kind=wsl&key=Ubuntu&window_min=99999' },
+  { name: 'memory of one: another instance', path: '/api/v1/memory/series?key=alpha&instance_id=other&window_min=0' },
+  { name: 'memory: no key', path: '/api/v1/memory/series' },
   { name: 'guard: foreign host', path: '/api/v1/system', headers: { host: 'evil.example' } },
   { name: 'guard: foreign origin', path: '/api/v1/system', headers: { origin: 'https://evil.example' } },
   { name: 'guard: cross-site', path: '/api/v1/system', headers: { 'sec-fetch-site': 'cross-site' } },
@@ -421,6 +427,21 @@ try {
     db.prepare(`INSERT INTO error_tasks (id, service_instance_id, severity, summary, log_excerpt, first_seen_at, last_seen_at)
       SELECT 'parity-1', si.id, 'error', 'sum', 'text', 1, 2 FROM service_instances si JOIN services s ON s.id = si.service_id WHERE s.code = 'alpha'`).run();
     db.prepare("INSERT INTO error_tasks (id, severity, summary, first_seen_at, last_seen_at) VALUES ('parity-2', 'warn', 'other', 1, 1)").run();
+    // An hour and a half of samples: more points than a sparkline has.
+    const add = db.prepare(`INSERT INTO memory_samples (target_kind, target_key, service_instance_id, source, sampled_at, rss_bytes, heap_used_bytes, cpu_pct, pid, detail)
+      VALUES (@kind, @key, @instance, @source, @at, @rss, @heap, @cpu, @pid, @detail)`);
+    const instance = db.prepare("SELECT si.id FROM service_instances si JOIN services s ON s.id = si.service_id WHERE s.code = 'alpha'").pluck().get();
+    const start = Date.now() - 100 * 60_000;
+    db.transaction(() => {
+      for (let i = 0; i < 100; i += 1) {
+        const at = start + i * 60_000;
+        const row = { at, heap: null, cpu: null, pid: null, detail: null, instance: null };
+        add.run({ ...row, kind: 'service', key: 'alpha', instance, source: 'process', rss: 1e8 + i * 1_234_567, cpu: i / 7, pid: 5, detail: '{"procCount":2}' });
+        if (i % 9 === 0) add.run({ ...row, kind: 'service', key: 'alpha', instance, source: 'metrics', rss: null, heap: 5e7 + i });
+        add.run({ ...row, kind: 'wsl', key: 'Ubuntu', source: 'wsl', rss: 2e9 + (i % 5) * 1e8, cpu: i % 3 ? 3.3 : null, detail: 'broken' });
+      }
+      add.run({ at: start, kind: 'service', key: 'gone', instance: null, source: 'docker', rss: 5, heap: null, cpu: null, pid: null, detail: null });
+    })();
     db.close();
   }
   if (alone) {

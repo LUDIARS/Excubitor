@@ -71,7 +71,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5b | 監視 (`native/src/monitor/`): プロセス一覧 (60 秒ごと)、死活確認 (HTTP・TCP・コマンド・プロセス・port、native の所有権の照合、停止と復旧の Discord 通知)、棚卸し (Docker Engine API、git の直読み、ディスク上の版)、ポートの占有、停止時間。ルートは `/api/v1/services`・`/services/:code`・`/liveness`・`/function-metrics`・`/ports`・`/processes/snapshot`。exe は catalog を読むたびに services 表も合わせる。Node には `EXCUBITOR_NATIVE_OWNS` の `monitor` で渡して自分では回させず、プロセス一覧と死活の結果を内部ポートの `/api/v1/internal/native/process-snapshot`・`/health` で渡す (Node に残る overview・拠点間 health・memory・netwatch が使う)。overview のキャッシュは起動セットと拠点の一覧を使うので 5g へ。Duet 運用の要件のうち 3〜6・8 を足した (下の「段5b で足したもの」) |
 | 5c | 制御と更新の窓口。exe が監督役へ IPC で頼む: `/api/v1/local-control/status`・`/excubitor/control` (停止と再起動は準備だけして、応答が届いてから確定)・`/services/:code/control`・`/emergency`・`/android-status` (`backend/control_routes`、`local_control/service_adapter`)。ランチャー (`backend/launch_routes`・`project_view`): `/launch/plan`・`/profile`・`/preflight`・`/start`・`/stop`、`/services/:code/corpus-pref`・`autostart-pref`・`catalog-info`、`/projects`。preflight と環境変数の組み立ては監督役と同じ部品 (`supervisor/preflight`・`service_env`)。新しいリポの検出 (`/discovery`)。更新 (`native/src/update/`、`backend/update_routes`): `/updates`・`/services/:code/update`・`commits`・`branches`・`/daily-update`。起動時の全リポの git 確認を二重に回さないよう、`EXCUBITOR_NATIVE_OWNS` の `updates` で Node には載せない。zod の `flatten()` の形は `common/body_reader`。Duet 運用の要件 9 は `/api/v1/deploy-status` (下の「段5c で足したもの」)。ergo-watch と package-audit は CLI だけなので 6g |
 | 5d | ログ (`native/src/log/`、`backend/log_routes`): サービスの JSONL (`day_file_tail`) とプロセスログ (`process_log_tail`、読んだ位置は今と同じ `.observer-offsets.json`) を 1 秒ごとに読み、リングバッファ・SSE・エラー検知 (`error_detector`) へ流す。過去のログの検索 (`log_query`) と、1 日 1 回の Parquet への圧縮と保存期間の掃除 (`parquet_compactor`)。ルートは `/services/:code/logs`・`/logs` (SSE)・`…/recent`・`/logs/llm`・`/logs/query`・`/error-tasks`・`/error-rules`。Node には `EXCUBITOR_NATIVE_OWNS` の `logs` で渡して回させない。自動修正 (`/error-tasks/:id/auto-fix`・`investigate`・`/auto-fix/runs` と Concordia への依頼) は 6c まで Node が、表を見て行う。DuckDB は C の共有ライブラリを要るときだけ読み込む (exe のフォルダ → `EXCUBITOR_DUCKDB_LIBRARY` → Node 本体が使う `node_modules/@duckdb/node-bindings-<os>-<arch>`)。段7で `node_modules` を消すときは、`duckdb.dll` を exe の隣に置く |
-| 5e | メモリと CPU: プロセスツリー・docker stats・WSL・マシン全体、時系列とリーク検知 |
+| 5e | メモリと CPU (`native/src/memory/`、`backend/memory_routes`): 動いているサービス (プロセスの木・docker stats・`memory.metrics_url`)、WSL、マシン全体を `memory_monitor.interval_sec` ごとに `memory_samples` へ書き、増え続けるメモリと高止まりの CPU をエラーに残す。この PC の資源のアラート (ディスク・メモリ・CPU) も判定し、拠点間 health を持つ Node へ内部ポートの `/api/v1/internal/native/resource-alerts` で渡す (5g まで)。Node には `EXCUBITOR_NATIVE_OWNS` の `memory` で渡して回させない |
 | 5f | 秘密: config store (config.enc) と Vault の書き込み・鍵の作成と付け替え・取得元ピア、secret-agent とトークン、起動ラッパー (secret-launcher) |
 | 5g | 拠点の情報 (`/api/v1/federation/self`)・拠点の一覧 (overview)、拠点メッシュ: ピアの保存と署名、巡回、依頼 (更新・再起動・デプロイ・自己再起動の handoff・git bundle)、拠点間専用リスナー 17335 |
 | 5h | 守り: 通信監視 (tshark)・遮断、DNS フィルタ (UDP/TCP)、侵入検知・security-defense・security-reports、Cloudflare Tunnel と Access |
@@ -106,6 +106,12 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - エラールールの正規表現は Boost.Regex の Perl 文法で読む。読めない式は Node 版と同じく記録して飛ばす。
 - SSE の読み手が遅いときは、待たせる行を 10000 行までにして古い方から捨てる (Node 版は際限なくためる)。
 - Anatomia の停止を Concordia へ頼むのは、Node 側の 30 秒ごとの見回りが拾う (行が入った瞬間ではない)。
+
+## 段5e で変えたもの
+
+- サービスの CPU 使用率は、プロセス一覧を読んだ時刻どうしの差で出す。Node 版は採取の時刻で割るので、同じ一覧を 2 回見た周に 0% と記録していた。同じ一覧なら「不明」にする。
+- vmmem (WSL の仮想マシン) の使用量は `tasklist` を起動せず、監視が読んだプロセス一覧から取る。
+- 複数のプロセッサグループを持つ Windows でも、全部の論理 CPU を数える。
 
 ## 段2で後に回したもの
 

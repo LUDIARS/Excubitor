@@ -10,10 +10,12 @@
  *   updates        the update state of every checkout and the scan for new repositories (段5c): the exe answers
  *                  /api/v1/updates and /api/v1/discovery, so Node does not run git for them
  *   logs           the log tails, the error rules, the daily Parquet packing and the log routes (段5d)
+ *   memory         the memory and CPU samples, their error tasks and this machine's alerts (段5e); the exe sends
+ *                  the alerts to /api/v1/internal/native/resource-alerts
  */
 import { timingSafeEqual } from 'node:crypto';
 
-export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs';
+export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs' | 'memory';
 
 export function nativeOwns(part: NativeOwnedPart, env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = env.EXCUBITOR_NATIVE_OWNS;

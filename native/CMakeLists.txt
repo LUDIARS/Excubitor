@@ -207,6 +207,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/http_relay.cpp
   src/backend/launch_routes.cpp
   src/backend/log_routes.cpp
+  src/backend/memory_routes.cpp
   src/backend/node_child.cpp
   src/backend/project_view.cpp
   src/backend/retention_loop.cpp
@@ -225,6 +226,11 @@ add_library(excubitor_native_backend STATIC
   src/log/parquet_compactor.cpp
   src/log/process_log_tail.cpp
   src/log/vestigium.cpp
+  src/memory/machine.cpp
+  src/memory/memory_monitor.cpp
+  src/memory/rules.cpp
+  src/memory/store.cpp
+  src/memory/wsl.cpp
   src/update/apply.cpp
   src/update/checkout.cpp
   src/update/steps.cpp
@@ -300,6 +306,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(log)
   target_link_libraries(excubitor_native_test_log PRIVATE excubitor_native_backend)
   target_compile_definitions(excubitor_native_test_log PRIVATE EXCUBITOR_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+  excubitor_add_core_test(memory)
+  target_link_libraries(excubitor_native_test_memory PRIVATE excubitor_native_backend)
   excubitor_add_core_test(update)
   target_link_libraries(excubitor_native_test_update PRIVATE excubitor_native_backend)
   excubitor_add_core_test(security)

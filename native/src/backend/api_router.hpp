@@ -38,6 +38,8 @@ struct ApiRequest {
     [[nodiscard]] std::optional<std::string> query_value(std::string_view name) const;
     /** c.req.json().catch(() => ({})): the body as JSON, {} when it is not JSON. */
     [[nodiscard]] lapilli::Json json_or_empty() const;
+    /** ?window_min= as a number of minutes, 1 .. 1440; 120 when it is missing or no number. */
+    [[nodiscard]] double window_minutes() const;
     /** x-excubitor-actor, else `fallback`. */
     [[nodiscard]] std::string actor(const std::string& fallback = "anonymous") const;
 };

@@ -29,6 +29,12 @@ export function currentResourceAlerts(): { alerts: ActiveResourceAlert[]; evalua
   return { alerts: active, evaluated_at: evaluatedAt };
 }
 
+/** excubitor-backend.exe (段5e) が判定した結果を受け取る。 */
+export function publishResourceAlerts(value: { alerts: ActiveResourceAlert[]; evaluated_at: number | null }): void {
+  active = value.alerts;
+  evaluatedAt = value.evaluated_at;
+}
+
 export function resourceAlertRules(catalog: Catalog): ResourceAlertRules {
   const config = catalog.memory_monitor.resource_alert;
   const cpu = catalog.memory_monitor.cpu_alert;

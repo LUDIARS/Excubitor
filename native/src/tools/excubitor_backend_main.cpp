@@ -20,6 +20,7 @@
 // new repositories (backend/discovery) are answered here; the supervisor does the starting and stopping.
 // Stage 5d: the logs (log/log_service, backend/log_routes): the lines of every service, the error rules, the
 // search in past logs and the daily packing into Parquet.
+// Stage 5e: the memory and CPU of the services, WSL and this machine (memory/memory_monitor).
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -37,6 +38,7 @@
 #include "backend/http_relay.hpp"
 #include "backend/launch_routes.hpp"
 #include "backend/log_routes.hpp"
+#include "backend/memory_routes.hpp"
 #include "backend/native_owned.hpp"
 #include "backend/node_child.hpp"
 #include "backend/retention_loop.hpp"
@@ -54,6 +56,7 @@
 #include "local_control/client.hpp"
 #include "local_control/service_adapter.hpp"
 #include "log/log_service.hpp"
+#include "memory/memory_monitor.hpp"
 #include "monitor/monitor.hpp"
 #include "process/breakaway.hpp"
 #include "process/process_log.hpp"
@@ -364,6 +367,14 @@ int main(int argc, char** argv) {
     namespace mon = excubitor::monitor;
     std::atomic<std::uint16_t> internal_port{0};
     const std::string native_token = lapilli::crypto::random_hex(32);
+    const auto push_to_node = [&](const std::string& name, const Json& document) {
+        const int port_now = internal_port.load();
+        if (port_now == 0) return;
+        (void)excubitor::supervisor::loopback_request(
+            port_now, "POST", std::string(be::kNativeInternalPrefix) + name,
+            {{"x-excubitor-native-token", native_token}, {"Content-Type", "application/json"}}, std::chrono::seconds(10), nullptr,
+            1u << 20, lapilli::json::stringify(document));
+    };
     std::unique_ptr<mon::Monitor> monitor;
     try {
         mon::MonitorOptions monitor_options;
@@ -380,12 +391,7 @@ int main(int argc, char** argv) {
         monitor_options.discord = read_discord_config;
         monitor_options.push = [&](const std::string& name, const Json& document) {
             if (name == "health") health.set_monitor_checked_at(excubitor::process::iso_now());
-            const int port_now = internal_port.load();
-            if (port_now == 0) return;
-            (void)excubitor::supervisor::loopback_request(
-                port_now, "POST", std::string(be::kNativeInternalPrefix) + name,
-                {{"x-excubitor-native-token", native_token}, {"Content-Type", "application/json"}}, std::chrono::seconds(10), nullptr,
-                1u << 20, lapilli::json::stringify(document));
+            push_to_node(name, document);
         };
         monitor_options.log = [](const std::string& logger, int level, const std::string& message, const Json& fields) {
             log_named(logger.c_str(), level, message, fields);
@@ -398,6 +404,33 @@ int main(int argc, char** argv) {
         return 1;
     }
     catalog_state.on_change([&monitor](const be::CatalogPtr& catalog) { monitor->use_catalog(*catalog); });
+
+    namespace mem = excubitor::memory;
+    std::unique_ptr<mem::MemoryMonitor> memory;
+    try {
+        mem::MemoryMonitorOptions memory_options;
+        memory_options.db_path = db_path;
+        memory_options.default_disks = {excubitor::catalog::ars_root(excubitor::env::process_reader(), root), root};
+        memory_options.catalog = [&catalog_state] { return catalog_state.get(); };
+        memory_options.processes = [&monitor] { return monitor->processes().fresh(); };
+        memory_options.docker_stats = [&monitor] { return mon::sample_docker_stats(monitor->docker_endpoint()); };
+        memory_options.metrics = mem::fetch_metrics;
+#ifdef _WIN32
+        memory_options.wsl = mem::run_wsl;
+#endif
+        memory_options.now_ms = epoch_ms;
+        memory_options.new_id = [] { return excubitor::local_control::random_uuid(); };
+        memory_options.push = [&push_to_node](const Json& document) { push_to_node("resource-alerts", document); };
+        memory_options.log = [](const std::string& logger, int level, const std::string& message, const Json& fields) {
+            log_named(logger.c_str(), level, message, fields);
+        };
+        memory = std::make_unique<mem::MemoryMonitor>(std::move(memory_options));
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+    be::add_memory_routes(router, catalog_state, monitor->read_database(), epoch_ms);
 
     // The logs: their own connection, since a burst of error lines writes a row for each.
     std::unique_ptr<excubitor::db::SharedDatabase> log_db;
@@ -534,6 +567,7 @@ int main(int argc, char** argv) {
     retention.start();
     catalog_watch.start();
     monitor->start();
+    memory->start();
     try {
         logs.start();
     } catch (const std::exception& error) {
@@ -576,7 +610,10 @@ int main(int argc, char** argv) {
             const bool answered = body && body->is_object();
             health.record(answered, child.pid());
             // A Node backend that just came up has none of the results yet.
-            if (answered && !node_ready) monitor->push_all();
+            if (answered && !node_ready) {
+                monitor->push_all();
+                memory->push();
+            }
             node_ready = answered;
             if (std::chrono::steady_clock::now() - build_read >= build_ttl) {
                 (void)resolve_build();
@@ -597,6 +634,7 @@ int main(int argc, char** argv) {
     updates.stop();
     discovery.stop();
     logs.stop();
+    memory->stop();
     monitor->stop();
     catalog_watch.stop();
     retention.stop();

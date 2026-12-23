@@ -104,6 +104,7 @@ import {
 import { buildReleaseRouter } from './release/router.js';
 import { startMemoryLoop } from './memory/loop.js';
 import { buildMemoryRouter } from './memory/router.js';
+import { publishResourceAlerts } from './memory/resource-alerts.js';
 import { startNetwatch } from './netwatch/runtime.js';
 import { loadRunningInstances } from './memory/collector.js';
 import { buildNetwatchRouter } from './netwatch/router.js';
@@ -626,7 +627,8 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   const processSnapshotHandle = nativeMonitor ? { stop: () => {} } : startProcessSnapshotLoop();
   // メモリ監視ループ (プロセス RSS / docker stats / WSL → 時系列 + leak 検知)。
   // catalog は live 参照で渡し、 file watch 後の memory_monitor 設定変更にも追従させる。
-  const memoryHandle = startMemoryLoop(() => currentCatalog!);
+  const nativeMemory = nativeOwns('memory');
+  const memoryHandle = nativeMemory ? { stop: () => {} } : startMemoryLoop(() => currentCatalog!);
   // 通信監視 (tshark で通信先を集め国外をマーク、 Tela 用一覧を書き出す)。 env
   // EXCUBITOR_NETWATCH_INTERFACE を設定した拠点だけ tshark を起動する。 spec/feature/network-watch.md
   const netwatchHandle = startNetwatch({
@@ -813,6 +815,14 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
         results: Record<string, ServiceHealthResult>;
       };
       publishHealthResults({ ...body, results: new Map(Object.entries(body.results)) });
+      return c.json({ ok: true });
+    });
+  }
+
+  if (nativeMemory) {
+    app.post('/api/v1/internal/native/resource-alerts', async (c) => {
+      if (!nativeTokenMatches(c.req.header('x-excubitor-native-token'))) return c.json({ error: 'forbidden' }, 403);
+      publishResourceAlerts(await c.req.json() as Parameters<typeof publishResourceAlerts>[0]);
       return c.json({ ok: true });
     });
   }

@@ -280,16 +280,7 @@ void add_service_routes(ApiRouter& router, monitor::Monitor& monitor, const Cata
     });
     router.add("GET", "/api/v1/services/:code/liveness", [&monitor, options](const ApiRequest& request) {
         const std::string code = request.param("code");
-        double window = 120;
-        if (const auto given = request.query_value("window_min")) {
-            const std::string text = lapilli::text::js_trim(*given);
-            char* end = nullptr;
-            const double value = std::strtod(text.c_str(), &end);
-            // An unreadable number keeps the default (Node answers null and no rows).
-            if (text.empty()) window = 0;
-            else if (end == text.c_str() + text.size() && std::isfinite(value)) window = value;
-        }
-        window = std::clamp(window, 1.0, 1440.0);
+        const double window = request.window_minutes();
         const auto since = static_cast<std::int64_t>(static_cast<double>(options.now_ms()) - window * 60000);
         const auto rows = monitor.read_database().with([&](db::Database& db) {
             return db.all(R"SQL(

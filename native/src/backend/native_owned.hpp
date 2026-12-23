@@ -7,11 +7,13 @@
 //   updates        the update state of every checkout and the scan for new repositories (stage 5c): the exe
 //                  answers their routes, so Node neither mounts them nor runs git for them
 //   logs           the log tails, the error rules, the daily Parquet packing and the log routes (stage 5d)
+//   memory         the memory and CPU samples, their error tasks and this machine's alerts (stage 5e); the exe
+//                  hands Node the alerts
 #pragma once
 
 namespace excubitor::backend {
 
-inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs";
+inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory";
 
 /** Paths the exe calls on the Node child's internal port; 17332 never relays them. */
 inline constexpr const char* kNativeInternalPrefix = "/api/v1/internal/native/";
