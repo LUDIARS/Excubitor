@@ -172,9 +172,10 @@ LAPILLI_TEST("Discord settings: kept, cleared and refused") {
     auto input = discord(kWebhook);
     input.peer_alerts = true;
     input.downtime_threshold_sec = 120;
-    LAPILLI_CHECK_EQ(lapilli::json::stringify(test.settings->save_discord(input)),
-                     R"({"configured":true,"enabled":true,"source":"config","downtime_threshold_sec":120,"notify_recovery":true,"peer_alerts":true,"storePath":")" +
-                         test.dir.file("config/config.enc") + "\"}");
+    // Named first: MSVC cannot turn a raw string next to a backslash into the text of a failed check.
+    const std::string saved = R"({"configured":true,"enabled":true,"source":"config","downtime_threshold_sec":120,"notify_recovery":true,"peer_alerts":true,"storePath":")" +
+                              test.dir.file("config/config.enc") + "\"}";
+    LAPILLI_CHECK_EQ(lapilli::json::stringify(test.settings->save_discord(input)), saved);
     LAPILLI_CHECK_EQ(test.settings->save_discord(discord(nullptr))["peer_alerts"], Json(true));
     LAPILLI_CHECK_EQ(*test.settings->discord_webhook(), std::string(kWebhook));
     auto clear = discord(nullptr, false);
