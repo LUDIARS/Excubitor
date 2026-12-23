@@ -3,12 +3,16 @@
 //   GET  /api/v1/local-postgres, POST .../initialize, POST .../roles {rotate?}
 //   GET  /api/v1/garnet-app, POST .../users {rotate?}
 //   GET  /api/v1/test-clusters, POST .../credentials {rotate?}
+// and pg-local's backups (src/pg-backup/router.ts):
+//   GET  /api/v1/pg-backup, POST .../key {rotate?}, .../prune, .../drill {generation?, database?}, .../restore {database, generation?},
+//        .../restore/:id/step {step}, .../restore/:id/publish, .../restore/:id/discard
 // Names of Vault entries and whether they are set, never a value. One operation of a kind at a time.
 #pragma once
 
 #include "backend/api_router.hpp"
 #include "garnet/setup.hpp"
 #include "local_postgres/setup.hpp"
+#include "pg_backup/admin.hpp"
 #include "test_clusters/setup.hpp"
 
 #include <functional>
@@ -42,5 +46,6 @@ struct ClusterRoutesDeps {
     NamedLog log;
 };
 void add_cluster_routes(ApiRouter& router, const ClusterRoutesDeps& deps);
+void add_pg_backup_routes(ApiRouter& router, pg_backup::Admin& admin, const NamedLog& log);
 
 } // namespace excubitor::backend

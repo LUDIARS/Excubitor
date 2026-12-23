@@ -18,11 +18,12 @@
 //   auto-fix       the crashes of Anatomia handed to Concordia (stage 6c); the runs of Claude Code start only from routes
 //   aws-compute    the computing jobs on AWS, their loop and their routes (stage 6d)
 //   colab          the Colab job of this site and its routes, here and for the head office (stage 6e)
+//   pg-backup      the hourly prune of pg-local's backups (stage 6f)
 #pragma once
 
 namespace excubitor::backend {
 
-inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer,mcp,auto-fix,aws-compute,colab";
+inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer,mcp,auto-fix,aws-compute,colab,pg-backup";
 
 /** Paths the exe calls on the Node child's internal port; 17332 never relays them. */
 inline constexpr const char* kNativeInternalPrefix = "/api/v1/internal/native/";

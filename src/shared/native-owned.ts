@@ -25,7 +25,7 @@
  */
 import { timingSafeEqual } from 'node:crypto';
 
-export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs' | 'memory' | 'federation' | 'guards' | 'viewer' | 'mcp' | 'auto-fix' | 'aws-compute' | 'colab';
+export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates' | 'logs' | 'memory' | 'federation' | 'guards' | 'viewer' | 'mcp' | 'auto-fix' | 'aws-compute' | 'colab' | 'pg-backup';
 
 export function nativeOwns(part: NativeOwnedPart, env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = env.EXCUBITOR_NATIVE_OWNS;

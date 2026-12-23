@@ -8,8 +8,8 @@
 //   ex-native debug describe <pid...>  each pid's name and command line (reconcile.ts describeProcess)
 //   ex-native debug schema <file>  applies db/excubitor_schema to the SQLite file (created when missing)
 //   ex-native mcp                  the MCP server over stdio (`npm run mcp`); its tools ask the backend on EXCUBITOR_PORT
-//   ex-native local-postgres | garnet-app | test-clusters ...   the operator's commands (`npm run local-postgres` and so on)
-//   ex-native service <code>       what the catalog entries pg-local, garnet-app, garnet-test and pg-test run
+//   ex-native local-postgres | garnet-app | test-clusters | pg-backup ...   the operator's commands (`npm run local-postgres` and so on)
+//   ex-native service <code>       what the catalog entries pg-local, garnet-app, garnet-test, pg-test and pg-backup run
 //   ex-native breakaway-launch     the short-lived launcher WMI starts outside the supervisor's job
 //                                  (process/breakaway.hpp; its spec comes from the environment)
 // Run from the Excubitor checkout whose data you want, as for the service. Output is JSON on
@@ -93,7 +93,8 @@ int usage() {
                 "       ex-native local-postgres install|initialize|provision|roles|status|service\n"
                 "       ex-native garnet-app install|users|status\n"
                 "       ex-native test-clusters credentials|status\n"
-                "       ex-native service pg-local|garnet-app|garnet-test|pg-test\n",
+                "       ex-native pg-backup key|status|prune|drill|restore|step|publish|discard\n"
+                "       ex-native service pg-local|garnet-app|garnet-test|pg-test|pg-backup\n",
                 stderr);
     return 2;
 }

@@ -65,6 +65,7 @@ add_library(excubitor_native_core STATIC
   src/common/iso_datetime.cpp
   src/common/js_object.cpp
   src/common/file_digest.cpp
+  src/common/shared_library.cpp
   src/common/temp_folder.cpp
   src/common/private_file.cpp
   src/common/node_base64.cpp
@@ -309,6 +310,13 @@ add_library(excubitor_native_clusters STATIC
   src/local_postgres/runners.cpp
   src/local_postgres/setup.cpp
   src/local_postgres/windows_service.cpp
+  src/pg_backup/admin.cpp
+  src/pg_backup/format.cpp
+  src/pg_backup/job.cpp
+  src/pg_backup/policy.cpp
+  src/pg_backup/postgres.cpp
+  src/pg_backup/store.cpp
+  src/pg_backup/transfer.cpp
   src/secret_launcher/launch.cpp
   src/secret_launcher/private_dir.cpp
   src/secret_launcher/redactor.cpp

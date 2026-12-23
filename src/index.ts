@@ -981,7 +981,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     jobEnv: () => findService(PG_BACKUP_CODE)?.env ?? {},
   });
   app.route('/', buildPgBackupRouter(() => pgBackup));
-  startPeriodicTask({
+  if (!nativeOwns('pg-backup')) startPeriodicTask({
     run: async () => { await pgBackup.prune(); },
     intervalMs: () => 60 * 60 * 1000,
     initialDelayMs: 2 * 60 * 1000,

@@ -33,7 +33,7 @@
 // to Concordia (auto_fix/concordia_dispatch).
 // Stage 6d: the computing jobs on AWS (aws_compute/worker, backend/aws_compute_routes).
 // Stage 6e: the Colab job of this site, for the head office (colab/runner, backend/colab_routes).
-// Stage 6f: the databases this PC runs itself (local_postgres, garnet, test_clusters, backend/cluster_routes).
+// Stage 6f: the databases this PC runs itself (local_postgres, garnet, test_clusters, pg_backup, backend/cluster_routes).
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -675,6 +675,26 @@ int main(int argc, char** argv) {
     cluster_deps.now_ms = epoch_ms;
     cluster_deps.log = log_by_name;
     be::add_cluster_routes(router, cluster_deps);
+    excubitor::pg_backup::AdminDeps backup_deps;
+    backup_deps.vault = &vault;
+    backup_deps.port = [port = cluster_deps.port] { return port(excubitor::local_postgres::kCode); };
+    backup_deps.job_env = [&catalog_state] {
+        const auto catalog = catalog_state.get();
+        const Json* service = be::find_service(*catalog, excubitor::pg_backup::kCode);
+        const Json* env = service == nullptr ? nullptr : excubitor::fields::member(*service, "env");
+        return env == nullptr ? Json(Json::object()) : *env;
+    };
+    backup_deps.now_ms = epoch_ms;
+    backup_deps.tools = excubitor::pg_backup::real_tools({backup_deps.paths.bin_dir});
+    excubitor::pg_backup::Admin pg_backup(std::move(backup_deps));
+    be::add_pg_backup_routes(router, pg_backup, log_by_name);
+    // The copies go by their age also while the nightly job is stopped.
+    excubitor::monitor::PeriodicTask pg_backup_prune({
+        [&pg_backup] { (void)pg_backup.prune(); },
+        [] { return std::chrono::milliseconds(std::chrono::hours(1)); },
+        [](const std::string& error) { log_line(40, "pg-backup prune failed", Json{{"err", error}}); },
+        std::chrono::minutes(2),
+    });
     be::TerminalRoutesDeps terminal_deps;
     terminal_deps.vault_dir = excubitor::secrets::vault_dir(excubitor::env::process_reader());
     terminal_deps.environment = &vault;
@@ -1003,6 +1023,7 @@ int main(int argc, char** argv) {
     discovery.start();
     viewer_publisher.start();
     crash_dispatch.start();
+    pg_backup_prune.start();
     aws_compute.start();
     colab->start();
     mesh.start();
@@ -1088,6 +1109,7 @@ int main(int argc, char** argv) {
     repairs_over = true;
     guards->stop();
     crash_dispatch.stop();
+    pg_backup_prune.stop();
     aws_over = true;
     aws_compute.stop();
     mesh_listener->stop();

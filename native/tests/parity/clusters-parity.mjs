@@ -1,38 +1,18 @@
-// The databases of this PC (stage 6f): excubitor-backend + ex-native against Node, with a real PostgreSQL of the machine it runs on.
+// The databases of this PC (stage 6f): excubitor-backend + ex-native against Node, with a real PostgreSQL (support/postgres.mjs says which and
+// how) and a small stand-in for Garnet.
 //   npm run build; node native/tests/parity/clusters-parity.mjs [--keep] [--only word]
-// PARITY_PG_BIN: the folder of postgres (/usr/lib/postgresql/16/bin). Linux only, not as root (postgres refuses it). Excubitor's pinned PostgreSQL 18 is a Windows build: here programs with its names call the local
-// ones and leave out what an older version does not know (the builtin locale provider, log_connections = ''). Garnet is a small stand-in.
-import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
-import { JSON_TYPE, call, compare, freePort, pause, repo, run, values } from './support/two-sites.mjs';
+import { catalogEntry, cli, closeAll, dataOf as data, installPostgres, program, query, service, startPostgres, stopPostgres, urlOf, vaultValues } from './support/postgres.mjs';
+import { JSON_TYPE, call, compare, freePort, repo, run } from './support/two-sites.mjs';
 
-const pg = process.env.PARITY_PG_BIN ?? '/usr/lib/postgresql/16/bin';
-const exe = values.native.replace(/excubitor-backend(\.exe)?$/, 'ex-native$1');
-const { Vault } = await import(join(repo, 'dist/vault/vault.js'));
-const { POSTGRES_RELEASE } = await import(join(repo, 'dist/local-postgres/release.js')).then((module) => ({ POSTGRES_RELEASE: Object.values(module).find((value) => value?.version) }));
 const garnetRelease = await import(join(repo, 'dist/garnet-app/release.js'));
 const { INSTALL_MARKER } = garnetRelease;
 const releases = Object.values(garnetRelease).filter((value) => value?.required);
 
-const program = (path, text) => { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, text); chmodSync(path, 0o755); };
-const shell = (text) => `#!/bin/bash\n${text}\n`;
 function installPrograms(site) {
-  const bin = join(site.base, 'pg-local', 'bin', POSTGRES_RELEASE.version, 'pgsql', 'bin');
-  site.bin = bin;
-  clusters.push(join(site.base, 'pg-local', 'data'), join(site.base, 'pg-test', 'data'));
-  const log = join(site.base, 'sql.log');
-  site.sqlLog = log;
-  program(join(bin, 'initdb.exe'), shell(`echo "initdb $*" >> ${log}\nargs=()\nfor a in "$@"; do case "$a" in --locale-provider=*|--builtin-locale=*|--no-instructions) ;; *) args+=("$a");; esac; done\nexec ${pg}/initdb "\${args[@]}"`));
-  program(join(bin, 'psql.exe'), shell(`args=(); file=''\nwhile [ $# -gt 0 ]; do if [ "$1" = -f ]; then file="$2"; shift 2; else args+=("$1"); shift; fi; done
-echo "psql \${args[*]}" >> ${log}; stat -c 'files %a' "$file" "$PGPASSFILE" >> ${log}; cat "$file" >> ${log}
-sed "s/ LOCALE_PROVIDER builtin BUILTIN_LOCALE ''C.UTF-8'' LOCALE ''C''//" "$file" | ${pg}/psql "\${args[@]}" -f -`));
-  program(join(bin, 'postgres.exe'), shell(`data=''; prev=''; for a in "$@"; do [ "$prev" = -D ] && data="$a"; prev="$a"; done
-echo "postgres $*" >> ${log}
-sed "s/^log_connections = ''/log_connections = off/" "$data/ludiars.conf" > "$data/ludiars.run"; sed -i "s/ludiars.conf/ludiars.run/" "$data/postgresql.conf"
-exec ${pg}/postgres "$@" -c unix_socket_directories=`));
-  program(join(bin, 'pg_ctl.exe'), shell(`echo "pg_ctl $*" >> ${log}\nexec ${pg}/pg_ctl "$@"`));
+  installPostgres(site);
   const garnet = join(site.base, 'garnet-app', 'bin');
   for (const release of releases) {
     for (const file of release.required) program(join(garnet, release.id, file), 'x');
@@ -48,46 +28,22 @@ console.log('stand-in started');
 require('node:net').createServer((socket) => { socket.on('data', (data) => { if (String(data) === 'end') process.exit(3); }); }).listen(Number(of('--port')), '127.0.0.1');`);
 }
 
-/** The Vault's values, read by Node's code from either installation. */
-const vaultValues = async (site, names) => new Vault({ dir: site.vault }).valuesOf(names);
 /** Without what was made at random. */
 const masked = (text) => text.replace(/SCRAM-SHA-256\$4096:[^']+/g, '<verifier>').replace(/:\/\/([^:]+):[^@]+@/g, '://$1:<password>@').replace(/"[0-9a-f]{64}"|#[0-9a-f]{64}|\b[0-9a-f]{64}\b/g, '<hash>');
 
-const cli = (site, args, more = {}) => new Promise((done) => {
-  const [file, first] = site.name === 'native' ? [exe, args.slice(0, 1)] : [process.execPath, [join(repo, 'dist', args[0], 'cli.js')]];
-  const child = spawn(file, [...first, ...args.slice(1)], { cwd: site.root, env: { ...site.env, ...more }, stdio: ['ignore', 'pipe', 'pipe'] });
-  let text = '';
-  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { text += chunk; });
-  child.once('exit', (code) => done(`${code}\n${text}`));
-});
-const services = [];
-const RUN = { 'garnet-app': 'garnet-app/run.js', 'garnet-test': 'garnet-test/run.js', 'pg-test': 'pg-test/run.js', 'pg-local': 'local-postgres/run-service.js' };
-/** What a catalog entry would run, with what Excubitor would give it. */
-function service(site, code, more) {
-  const [file, args] = site.name === 'native' ? [exe, ['service', code]] : [process.execPath, [join(repo, 'dist', RUN[code])]];
-  const child = spawn(file, args, { cwd: site.root, env: { ...site.env, ...more }, stdio: ['ignore', 'pipe', 'pipe'] });
-  services.push(child);
-  const one = { child, text: '', ended: new Promise((done) => child.once('exit', (code, signal) => done(`${code} ${signal}`))) };
-  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { one.text += chunk; });
-  one.says = async (word) => { for (let i = 0; i < 300 && !one.text.includes(word); i += 1) { if (child.exitCode !== null) break; await pause(100); } return one.text; };
-  return one;
-}
-const query = (site, url, sql) => { try { return execFileSync(`${pg}/psql`, [url, '-X', '-A', '-t', '-w', '-v', 'ON_ERROR_STOP=1', '-c', sql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, PGCONNECT_TIMEOUT: '5' } }).trim(); } catch (error) { return `failed: ${String(error.stderr).split('\n')[0]}`; } };
 const ATTRIBUTES = "SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolcanlogin, rolreplication, rolbypassrls, rolinherit, ARRAY(SELECT b.rolname FROM pg_auth_members m JOIN pg_roles b ON b.oid = m.roleid WHERE m.member = r.oid ORDER BY 1) FROM pg_roles r WHERE rolname !~ '^pg_' ORDER BY 1";
 const DATABASES = "SELECT datname, pg_get_userbyid(datdba), datacl FROM pg_database ORDER BY 1";
 const post = (path, body) => (site) => call(site.port, { method: 'POST', path: `/api/v1/${path}`, headers: JSON_TYPE, body: typeof body === 'string' ? body : JSON.stringify(body) });
 const get = (path) => (site) => call(site.port, { path: `/api/v1/${path}` });
 
-const clusters = [];
 await run('clusters', async (sites) => {
   for (const site of sites) {
     const ports = { local: await freePort(), garnet: await freePort(), test: await freePort(), kvs: await freePort() };
     site.ports = ports;
     site.port = await freePort();
-    const entry = (code, port) => `  - code: ${code}\n    name: ${code}\n    runtime: node\n    repo: LUDIARS/Excubitor\n    cwd: \${ARS_ROOT}/Excubitor\n    command: node dist/x.js\n    port: ${port}\n    autostart: false\n`;
     site.vault = join(site.base, 'home', 'vault');
     await site.build({
-      services: entry('pg-local', ports.local) + entry('garnet-app', ports.garnet) + entry('pg-test', ports.test) + entry('garnet-test', ports.kvs) + entry('concordia', 1) + entry('revisor', 2),
+      services: catalogEntry('pg-local', ports.local) + catalogEntry('garnet-app', ports.garnet) + catalogEntry('pg-test', ports.test) + catalogEntry('garnet-test', ports.kvs) + catalogEntry('concordia', 1) + catalogEntry('revisor', 2),
       env: { EXCUBITOR_PG_LOCAL_ROOT: join(site.base, 'pg-local'), EXCUBITOR_GARNET_APP_ROOT: join(site.base, 'garnet-app'), EXCUBITOR_PG_TEST_ROOT: join(site.base, 'pg-test'), EXCUBITOR_GARNET_TEST_ROOT: join(site.base, 'garnet-test'), EXCUBITOR_VAULT_DIR: site.vault },
       words: Object.entries(ports).map(([name, port]) => [port, `<${name}>`]),
     });
@@ -107,21 +63,15 @@ await run('clusters', async (sites) => {
     await compare(`credentials with ${name}`, post('test-clusters/credentials', name === 'empty' ? { rotate: ['nobody'] } : body));
   }
   await compare('initialize', post('local-postgres/initialize', {}));
-  const data = (site) => join(site.base, 'pg-local', 'data');
   const files = (folder) => (site) => ['ludiars.conf', 'pg_hba.conf', 'postgresql.conf'].map((file) => readFileSync(join(folder(site), file), 'utf8')).join('\n---\n');
   await compare('the settings files', files(data));
   await compare('initialize again', post('local-postgres/initialize', {}));
   await compare('the settings files again', files(data));
   await compare('roles while it is not running', post('local-postgres/roles', {}));
-  for (const site of sites) {
-    execFileSync(join(site.bin, 'pg_ctl.exe'), ['start', '-D', data(site), '-w', '-t', '60', '-p', join(site.bin, 'postgres.exe')], { stdio: 'ignore' });
-  }
+  for (const site of sites) startPostgres(site);
   await compare('the command: roles', (site) => cli(site, ['local-postgres', 'roles']));
   await compare('roles again', post('local-postgres/roles', {}));
-  const admin = async (site, role = 'postgres', database = 'postgres') => {
-    const name = `PG_LOCAL_${role.toUpperCase()}_PASSWORD`;
-    return `postgres://${role}:${(await vaultValues(site, [name]))[name]}@127.0.0.1:${site.ports.local}/${database}`;
-  };
+  const admin = (site, role, database) => urlOf(site, site.ports.local, role, database);
   await compare('role attributes', async (site) => query(site, await admin(site), ATTRIBUTES));
   await compare('databases and who may use them', async (site) => query(site, await admin(site), DATABASES));
   await compare('default privileges', async (site) => query(site, await admin(site, 'postgres', 'concordia'), 'SELECT * FROM pg_default_acl; SELECT nspname, nspacl FROM pg_namespace ORDER BY 1'));
@@ -189,12 +139,9 @@ await run('clusters', async (sites) => {
   });
   await compare('pg-test ends when its server does', async (site) => {
     const one = running.get(site.name);
-    execFileSync(`${pg}/pg_ctl`, ['stop', '-D', testData(site), '-m', 'fast', '-w'], { stdio: 'ignore' });
+    stopPostgres(testData(site), 'fast');
     return `${await one.ended} ${one.text.split('\n').filter((line) => line.startsWith('[')).join('\n')}`;
   });
   await compare('what the programs were given', (site) => masked(readFileSync(site.sqlLog, 'utf8')).replace(/(pwfile|script)-?[^ ]*/g, '$1').replace(/--pwfile=[^ ]+/g, '--pwfile'));
   await compare('no secret folder is left', (site) => readdirSync(join(site.base), { recursive: true }).filter((name) => /secret|launch/.test(name) && !/node_modules|dist/.test(name)).join('\n'));
-}, () => {
-  for (const child of services) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-  for (const folder of clusters) if (existsSync(join(folder, 'postmaster.pid'))) execFileSync(`${pg}/pg_ctl`, ['stop', '-D', folder, '-m', 'immediate', '-w'], { stdio: 'ignore' });
-});
+}, closeAll);

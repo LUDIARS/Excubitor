@@ -5,6 +5,7 @@
 #pragma once
 
 #include "common/env.hpp"
+#include "common/shared_library.hpp"
 
 #include <lapilli/json.hpp>
 
@@ -39,7 +40,7 @@ public:
     [[nodiscard]] const Api& api() const { return *api_; }
 
 private:
-    void* handle_ = nullptr;
+    std::unique_ptr<SharedLibrary> library_;
     std::unique_ptr<Api> api_;
 };
 

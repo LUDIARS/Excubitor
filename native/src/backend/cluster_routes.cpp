@@ -4,17 +4,24 @@
 #include "common/json_fields.hpp"
 #include "garnet/users.hpp"
 #include "local_postgres/roles.hpp"
+#include "pg_backup/policy.hpp"
+
+#include <regex>
 
 namespace excubitor::backend {
 namespace {
 
 using lapilli::Json;
 
-/** {rotate?: some of `names`}; nullopt: something else. */
-std::optional<std::vector<std::string>> rotated(const ApiRequest& request, const std::vector<std::string>& names) {
-    const auto schema = zod::object({{"rotate", zod::optional(zod::array(zod::enumeration(names), std::nullopt, names.size()))}}, true);
+/** The body with exactly these fields; nullopt: something else. */
+std::optional<Json> body_of(const ApiRequest& request, std::vector<std::pair<std::string, zod::SchemaPtr>> wanted) {
     zod::Context context;
-    const auto body = zod::safe_parse(*schema, request.json_or_empty(), context);
+    return zod::safe_parse(*zod::object(std::move(wanted), true), request.json_or_empty(), context);
+}
+
+/** {rotate?: some of `names`} */
+std::optional<std::vector<std::string>> rotated(const ApiRequest& request, const std::vector<std::string>& names) {
+    const auto body = body_of(request, {{"rotate", zod::optional(zod::array(zod::enumeration(names), std::nullopt, names.size()))}});
     if (!body) return std::nullopt;
     std::vector<std::string> given;
     for (const Json& name : fields::list(*body, "rotate")) given.push_back(name.get<std::string>());
@@ -89,6 +96,48 @@ void add_cluster_routes(ApiRouter& router, const ClusterRoutesDeps& deps) {
     router.add("POST", "/api/v1/test-clusters/credentials", [tests, tests_turn, cluster_names](const ApiRequest& request) {
         const auto rotate = rotated(request, cluster_names);
         return rotate ? tests_turn->run("credentials", [&] { return tests->apply_credentials(*rotate); }) : invalid_body();
+    });
+}
+
+void add_pg_backup_routes(ApiRouter& router, pg_backup::Admin& admin, const NamedLog& log) {
+    const auto turn = std::make_shared<OneAtATime>("pg-backup", log);
+    const auto text = [](const Json& body, const char* key) { return fields::text_or_empty(body, key); };
+    std::vector<std::string> names;
+    for (const auto& database : pg_backup::databases()) names.push_back(database.name);
+    const auto matching = [](const char* pattern) {
+        zod::StringRules rules;
+        rules.pattern = pattern;
+        return zod::string(rules);
+    };
+    const auto database = zod::enumeration(names);
+    const auto stamp = zod::optional(matching("^\\d{8}T\\d{6}Z$"));
+
+    router.add("GET", "/api/v1/pg-backup", [&admin](const ApiRequest&) { return json_response(admin.status()); });
+    router.add("POST", "/api/v1/pg-backup/key", [&admin, turn](const ApiRequest& request) {
+        const auto body = body_of(request, {{"rotate", zod::optional(zod::boolean())}});
+        return body ? turn->run("key", [&] { return admin.apply_key(fields::is_true(*body, "rotate")); }, false) : invalid_body();
+    });
+    router.add("POST", "/api/v1/pg-backup/prune", [&admin, turn](const ApiRequest&) { return turn->run("prune", [&] { return admin.prune(); }, false); });
+    router.add("POST", "/api/v1/pg-backup/drill", [&admin, turn, text, database, stamp](const ApiRequest& request) {
+        const auto body = body_of(request, {{"generation", stamp}, {"database", zod::optional(database)}});
+        return body ? turn->run("drill", [&] { return admin.drill(text(*body, "generation"), text(*body, "database")); }, false) : invalid_body();
+    });
+    router.add("POST", "/api/v1/pg-backup/restore", [&admin, turn, text, database, stamp](const ApiRequest& request) {
+        const auto body = body_of(request, {{"database", database}, {"generation", stamp}});
+        return body ? turn->run("restore", [&] { return admin.restore(text(*body, "database"), text(*body, "generation")); }, false) : invalid_body();
+    });
+    router.add("POST", "/api/v1/pg-backup/restore/:id/:action", [&admin, turn, text, step = matching("^[a-z0-9-]{1,64}$")](const ApiRequest& request) {
+        static const std::regex kId("[a-z_]+_restore_[0-9]{14}");
+        const std::string id = request.param("id");
+        const std::string action = request.param("action");
+        if (!std::regex_match(id, kId)) return json_response(Json{{"error", "invalid_id"}}, 400);
+        if (action == "step") {
+            const auto body = body_of(request, {{"step", step}});
+            return body ? turn->run("step", [&] { return admin.mark_step(id, text(*body, "step")); }, false) : invalid_body();
+        }
+        if (action == "publish") return turn->run("publish", [&] { return admin.publish(id); }, false);
+        if (action == "discard") return turn->run("discard", [&] { return admin.discard(id); }, false);
+        return json_response(Json{{"error", "not_found"}}, 404);
     });
 }
 

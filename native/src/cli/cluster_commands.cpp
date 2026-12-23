@@ -7,6 +7,9 @@
 #include "local_postgres/archive.hpp"
 #include "local_postgres/setup.hpp"
 #include "local_postgres/windows_service.hpp"
+#include "pg_backup/format.hpp"
+#include "pg_backup/job.hpp"
+#include "pg_backup/policy.hpp"
 #include "secret_launcher/launch.hpp"
 #include "secret_launcher/private_dir.hpp"
 #include "test_clusters/pg_test.hpp"
@@ -16,6 +19,9 @@
 #include <lapilli/js_math.hpp>
 #include <lapilli/json.hpp>
 #include <lapilli/text.hpp>
+#include <lapilli/url.hpp>
+
+#include <algorithm>
 
 #include <atomic>
 #include <chrono>
@@ -138,6 +144,33 @@ void test_clusters_command(const Args& args) {
     throw std::runtime_error("usage: test-clusters credentials|status");
 }
 
+void pg_backup_command(const Args& args) {
+    const std::string command = args.size() > 1 ? args[1] : "";
+    const std::string id = args.size() > 2 ? args[2] : "";
+    const auto chosen = [&args](std::initializer_list<const char*> names) {
+        Json body = Json::object();
+        for (const char* name : names) {
+            if (const auto value = option(args, name)) body[name] = *value;
+        }
+        return body;
+    };
+    const auto of_restore = [&id](const std::string& action) { return "pg-backup/restore/" + lapilli::url::encode_uri_component(id) + "/" + action; };
+    if (command == "key") return ask_backend("POST", "pg-backup/key", Json{{"rotate", std::find(args.begin(), args.end(), "--rotate") != args.end()}});
+    if (command == "status") return ask_backend("GET", "pg-backup");
+    if (command == "prune") return ask_backend("POST", "pg-backup/prune", Json::object());
+    if (command == "drill") return ask_backend("POST", "pg-backup/drill", chosen({"generation", "database"}));
+    if (command == "restore") return ask_backend("POST", "pg-backup/restore", chosen({"database", "generation"}));
+    if (command == "step") {
+        if (args.size() < 4) throw std::runtime_error("usage: step <restore-id> <step>");
+        return ask_backend("POST", of_restore("step"), Json{{"step", args[3]}});
+    }
+    if (command == "publish" || command == "discard") {
+        if (id.empty()) throw std::runtime_error("usage: " + command + " <restore-id>");
+        return ask_backend("POST", of_restore(command), Json::object());
+    }
+    throw std::runtime_error("usage: pg-backup key|status|prune|drill|restore|step|publish|discard");
+}
+
 std::atomic<bool> g_stop{false};
 
 /** The catalog's port as Excubitor passes it. */
@@ -202,6 +235,24 @@ void follow_pg_local() {
     }
 }
 
+/** The catalog has no timed start, so this goes on and looks every five minutes. */
+void serve_pg_backup() {
+    pg_backup::JobDeps deps;
+    deps.settings = pg_backup::job_settings(env::process_reader());
+    deps.paths = pg_backup::paths(env::process_reader());
+    deps.tools = pg_backup::real_tools({deps.paths.bin_dir});
+    deps.now_ms = [] { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); };
+    deps.log = [](const std::string& line) { say(pg_backup::kCode, line); };
+    const std::string id = pg_backup::key_id(deps.settings.key);
+    const std::string days = std::to_string(deps.settings.retention_days);
+    pg_backup::Job job(std::move(deps));
+    say(pg_backup::kCode, "waiting; generations are kept " + days + " days (key " + id + ")");
+    for (int second = 0; !g_stop; ++second) {
+        if (second % 300 == 0) job.tick();
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+}
+
 int guarded(const std::string& name, const std::function<void()>& work) {
     try {
         work();
@@ -219,6 +270,7 @@ std::optional<int> run_cluster_command(const std::vector<std::string>& args) {
     if (args[0] == "local-postgres") return guarded(local_postgres::kCode, [&args] { local_postgres_command(args); });
     if (args[0] == "garnet-app") return guarded(args[0], [&args] { garnet_command(args); });
     if (args[0] == "test-clusters") return guarded(args[0], [&args] { test_clusters_command(args); });
+    if (args[0] == pg_backup::kCode) return guarded(args[0], [&args] { pg_backup_command(args); });
     return std::nullopt;
 }
 
@@ -230,6 +282,7 @@ int run_cluster_service(const std::string& code) {
         if (code == garnet::app().code) return serve_garnet(garnet::app());
         if (code == garnet::test().code) return serve_garnet(garnet::test());
         if (code == test_clusters::kPgTestCode) return serve_pg_test();
+        if (code == pg_backup::kCode) return serve_pg_backup();
         throw std::runtime_error("unknown service");
     });
     return g_stop ? 1 : result;
