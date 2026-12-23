@@ -1,0 +1,15 @@
+{
+  "name": "compute",
+  "description": "Computing jobs this site hands to others and brings back: finite jobs on AWS (its targets, the signed requests, the job loop with its cost and time limits) and the Colab runner of a site (one job at a time, a journal that survives a restart, release of the session).",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    { "pathPattern": "(^|/)src/(?:aws[-_]compute|colab)/" }
+  ],
+  "cardTemplate": "Summarise the compute domain: the targets and their limits, how a job is submitted, watched, collected and released on AWS and on Colab, what is written down so that a restart goes on, and which requests come from the head office.",
+  "specRefs": [
+    "spec/feature/aws-compute.md",
+    "spec/feature/colab-site-runner.md"
+  ],
+  "rationale": "Both hand finite work to a machine that costs money while it runs, and share the rule that a job is written down before it starts and released whatever its outcome."
+}
