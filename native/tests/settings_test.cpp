@@ -158,7 +158,7 @@ LAPILLI_TEST("a file of the old guessable key is written again with the stored o
     Fixture test;
     secrets::ensure_master_key(test.env);
     const std::string old = secrets::MasterKeys(test.env).legacy().at(0);
-    test.dir.write("config/config.enc", lapilli::json::stringify(secrets::seal_encrypted_blob(Json{{"settings", {{"domainRoot", ".old.test"}}}}, old)));
+    test.dir.write("config/config.enc", lapilli::json::stringify(secrets::seal_encrypted_blob(lapilli::json::parse(R"({"settings":{"domainRoot":".old.test"}})"), old)));
     test.settings->migrate_legacy();
     LAPILLI_CHECK(!secrets::open_encrypted_blob(lapilli::json::parse(test.file()), old));
     LAPILLI_CHECK(secrets::open_encrypted_blob(lapilli::json::parse(test.file()), secrets::MasterKeys(test.env).current()).has_value());
