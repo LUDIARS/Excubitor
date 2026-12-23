@@ -1,5 +1,6 @@
 #include "secret_launcher/private_dir.hpp"
 
+#include "common/errno_name.hpp"
 #include "common/node_path.hpp"
 #include "common/private_file.hpp"
 
@@ -11,6 +12,7 @@
 #include <regex>
 #include <stdexcept>
 #include <type_traits>
+#include <vector>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -32,34 +34,47 @@ struct LocalMemory {
 template <typename T>
 using Local = std::unique_ptr<std::remove_pointer_t<T>, LocalMemory>;
 
-/**
- * Whether the folder's own access list holds one entry, which allows this user. The SIDs are compared
- * themselves: written out, some have a short name (the built-in administrator is "LA").
- */
-bool allows_only(const std::string& dir, const std::string& sid) {
-    PSID user = nullptr;
-    if (!ConvertStringSidToSidW(env::widen(sid).c_str(), &user)) return false;
-    const Local<PSID> user_owner(user);
+/** What is wrong with the folder's own access list: it has to hold one entry, which allows this user. "" when nothing is. */
+std::string access_problem(std::wstring path, PSID user) {
     PACL list = nullptr;
     PSECURITY_DESCRIPTOR descriptor = nullptr;
-    const auto path = lapilli::fs::from_utf8(dir).make_preferred();
-    const DWORD failed = GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &list, nullptr, &descriptor);
-    if (failed != ERROR_SUCCESS) return false;
+    const DWORD failed = GetNamedSecurityInfoW(path.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &list, nullptr, &descriptor);
+    if (failed != ERROR_SUCCESS) return errors::win32_error_name(failed);
     const Local<PSECURITY_DESCRIPTOR> descriptor_owner(descriptor);
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD revision = 0;
-    if (!GetSecurityDescriptorControl(descriptor, &control, &revision) || (control & SE_DACL_PROTECTED) == 0) return false;
+    if (!GetSecurityDescriptorControl(descriptor, &control, &revision) || (control & SE_DACL_PROTECTED) == 0) return "it inherits entries";
     void* entry = nullptr;
-    if (list == nullptr || list->AceCount != 1 || !GetAce(list, 0, &entry)) return false;
+    if (list == nullptr) return "it has no list";
+    if (list->AceCount != 1 || !GetAce(list, 0, &entry)) return std::to_string(list->AceCount) + " entries";
     auto* const allowed = static_cast<ACCESS_ALLOWED_ACE*>(entry);
-    return allowed->Header.AceType == ACCESS_ALLOWED_ACE_TYPE && EqualSid(&allowed->SidStart, user);
+    if (allowed->Header.AceType != ACCESS_ALLOWED_ACE_TYPE) return "its entry allows nothing";
+    return EqualSid(&allowed->SidStart, user) ? "" : "its entry is for somebody else";
 }
 
+/** No inherited entries, and everything for this user only, also for files made later. Returns the error. */
+DWORD give_to_user_only(std::wstring path, PSID user) {
+    std::vector<DWORD> storage((sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(user)) / sizeof(DWORD) + 1);
+    auto* const list = reinterpret_cast<PACL>(storage.data());
+    if (!InitializeAcl(list, static_cast<DWORD>(storage.size() * sizeof(DWORD)), ACL_REVISION) ||
+        !AddAccessAllowedAceEx(list, ACL_REVISION, OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE, FILE_ALL_ACCESS, user)) {
+        return GetLastError();
+    }
+    return SetNamedSecurityInfoW(path.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, list, nullptr);
+}
+
+/**
+ * The SIDs are compared themselves: in the text of an access list some have a short name (the built-in
+ * administrator is "LA"), which a comparison of texts takes for somebody else.
+ */
 void restrict_to_user(const std::string& dir) {
-    const std::string sid = current_user_sid();
-    // No inherited entries, and everything for this user only, also for files made later.
-    (void)run_system_tool("icacls.exe", {dir, "/inheritance:r", "/grant:r", "*" + sid + ":(OI)(CI)F", "/q"});
-    if (!allows_only(dir, sid)) throw std::runtime_error("secret directory ACL is not limited to the launching user");
+    PSID user = nullptr;
+    if (!ConvertStringSidToSidW(env::widen(current_user_sid()).c_str(), &user)) throw std::runtime_error("could not read the current user SID");
+    const Local<PSID> user_owner(user);
+    const std::wstring path = lapilli::fs::from_utf8(dir).make_preferred().wstring();
+    const DWORD failed = give_to_user_only(path, user);
+    const std::string problem = failed != ERROR_SUCCESS ? errors::win32_error_name(failed) : access_problem(path, user);
+    if (!problem.empty()) throw std::runtime_error("secret directory ACL is not limited to the launching user (" + problem + ")");
 }
 
 #else
