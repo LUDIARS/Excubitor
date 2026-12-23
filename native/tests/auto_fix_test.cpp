@@ -7,8 +7,10 @@
 
 #include <lapilli/test/check.hpp>
 
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 using namespace excubitor;
 using namespace excubitor::auto_fix;
@@ -290,8 +292,9 @@ LAPILLI_TEST("one run of a kind at a time, and only where it is switched on") {
     Runs test;
     std::string second;
     std::string other;
+    bool entered = false;
     test.while_running = [&] {
-        test.while_running = [] {};
+        if (std::exchange(entered, true)) return;
         second = refusal([&] { (void)test.runner.fix(problem_of(kWeb)); });
         other = refusal([&] { (void)test.runner.investigate(problem_of(kWeb)); });
     };
