@@ -69,6 +69,8 @@ public:
     /** overrideEnvFor(code). */
     std::optional<ServiceVaultEnv> override_env_for(const std::string& code);
     std::optional<std::string> source_peer_id();
+    /** valuesOf(names): the stored ones of these, bound to a service or not. */
+    Json values_of(const std::vector<std::string>& names);
 
     /** status(): the names, dates, classes and bindings, never a value. */
     Json status();

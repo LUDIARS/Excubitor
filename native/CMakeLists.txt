@@ -220,6 +220,8 @@ excubitor_configure_target(excubitor_native_monitor)
 # Stage 4a: excubitor-backend.exe on 17332, relaying what C++ does not answer yet to the Node backend.
 # Stage 5h: what guards this machine (src/netwatch, src/dnsfilter and the parts that go with them).
 add_library(excubitor_native_defense STATIC
+  src/cf_tunnel/cloudflare.cpp
+  src/cf_tunnel/plans.cpp
   src/dnsfilter/dns_filter.cpp
   src/dnsfilter/message.cpp
   src/dnsfilter/rules.cpp
@@ -243,6 +245,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/api_router.cpp
   src/backend/boot_mode.cpp
   src/backend/build_version.cpp
+  src/backend/cf_tunnel_routes.cpp
   src/backend/config_routes.cpp
   src/backend/control_routes.cpp
   src/backend/discovery.cpp
@@ -394,6 +397,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_bootstrap PRIVATE excubitor_native_backend)
   excubitor_add_core_test(revisor_build)
   target_link_libraries(excubitor_native_test_revisor_build PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(cf_tunnel)
+  target_link_libraries(excubitor_native_test_cf_tunnel PRIVATE excubitor_native_backend)
   excubitor_add_core_test(netwatch)
   target_link_libraries(excubitor_native_test_netwatch PRIVATE excubitor_native_defense)
   excubitor_add_core_test(dns_filter)

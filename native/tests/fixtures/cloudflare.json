@@ -1,0 +1,2734 @@
+{
+ "base": {
+  "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false": [
+   {
+    "id": "t1",
+    "name": "home",
+    "status": "down"
+   }
+  ],
+  "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations": {
+   "config": {
+    "ingress": [
+     {
+      "hostname": "app.example.com",
+      "service": "http://localhost:1",
+      "path": "/api",
+      "originRequest": {
+       "access": {
+        "required": true,
+        "teamName": "t",
+        "audTag": [
+         "x"
+        ]
+       }
+      }
+     },
+     {
+      "hostname": "other.example.com",
+      "service": "http://localhost:2"
+     },
+     {
+      "service": "http_status:404"
+     }
+    ],
+    "warp-routing": {
+     "enabled": false
+    }
+   }
+  },
+  "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations": {
+   "config": null
+  },
+  "DELETE /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1": {
+   "id": "t1"
+  },
+  "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+   {
+    "id": "z1",
+    "name": "Example.com"
+   }
+  ],
+  "GET /zones?name=sub.example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [],
+  "GET /zones/z1/dns_records?name=app.example.com": [],
+  "POST /zones/z1/dns_records": {
+   "id": "r1",
+   "type": "CNAME",
+   "name": "app.example.com",
+   "content": "t1.cfargotunnel.com",
+   "proxied": true
+  },
+  "DELETE /zones/z1/dns_records/r1": {
+   "id": "r1"
+  },
+  "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies": [
+   {
+    "id": "p1",
+    "name": "Friends",
+    "decision": "allow"
+   },
+   {
+    "id": "p2",
+    "name": "No",
+    "decision": "deny"
+   },
+   {
+    "id": "p3"
+   }
+  ],
+  "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1": {
+   "id": "p1",
+   "name": "Friends",
+   "decision": "allow",
+   "reusable": true,
+   "include": [
+    {
+     "email": {
+      "email": "One@example.com"
+     }
+    }
+   ],
+   "require": [
+    {
+     "login_method": {
+      "id": "idp1"
+     }
+    }
+   ],
+   "exclude": []
+  },
+  "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1": {},
+  "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers": [
+   {
+    "id": "idp1",
+    "name": "Google",
+    "type": "google",
+    "config": {
+     "client_secret": "s"
+    }
+   },
+   {
+    "id": "idp2"
+   }
+  ],
+  "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/organizations": {
+   "auth_domain": "Team.cloudflareaccess.com"
+  },
+  "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps": [
+   {
+    "id": "app1",
+    "name": "App",
+    "domain": "app.example.com",
+    "aud": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "type": "self_hosted"
+   },
+   {
+    "id": "app2",
+    "name": "Path",
+    "domain": "deep.sub.example.com/oauth",
+    "aud": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "type": "self_hosted"
+   }
+  ],
+  "POST /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps": {
+   "id": "app9",
+   "aud": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  },
+  "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1": {
+   "id": "app1",
+   "uid": "u",
+   "aud": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+   "created_at": "x",
+   "updated_at": "y",
+   "name": "App",
+   "domain": "app.example.com",
+   "type": "self_hosted",
+   "session_duration": "24h",
+   "policies": [
+    {
+     "id": "p1",
+     "precedence": 1,
+     "name": "Friends",
+     "include": []
+    },
+    {
+     "id": "p2"
+    },
+    "odd"
+   ],
+   "read_service_tokens_from_header": "X-Old"
+  },
+  "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1": {},
+  "DELETE /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1": {}
+ },
+ "cases": [
+  {
+   "name": "routes",
+   "method": "GET",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "tunnel": {
+     "id": "t1",
+     "name": "home"
+    },
+    "allowed_hostnames": [
+     "app.example.com",
+     "deep.sub.example.com"
+    ],
+    "routes": [
+     {
+      "hostname": "app.example.com",
+      "path": "/api",
+      "service": "http://localhost:1",
+      "mutable": true,
+      "access_required": true
+     },
+     {
+      "hostname": "other.example.com",
+      "path": null,
+      "service": "http://localhost:2",
+      "mutable": false,
+      "access_required": false
+     },
+     {
+      "hostname": null,
+      "path": null,
+      "service": "http_status:404",
+      "mutable": false,
+      "access_required": false
+     }
+    ]
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "routes by name",
+   "method": "GET",
+   "path": "/api/v1/cf-tunnel/routes?tunnel=home",
+   "body": "",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "tunnel": {
+     "id": "t1",
+     "name": "home"
+    },
+    "allowed_hostnames": [
+     "app.example.com",
+     "deep.sub.example.com"
+    ],
+    "routes": [
+     {
+      "hostname": "app.example.com",
+      "path": "/api",
+      "service": "http://localhost:1",
+      "mutable": true,
+      "access_required": true
+     },
+     {
+      "hostname": "other.example.com",
+      "path": null,
+      "service": "http://localhost:2",
+      "mutable": false,
+      "access_required": false
+     },
+     {
+      "hostname": null,
+      "path": null,
+      "service": "http_status:404",
+      "mutable": false,
+      "access_required": false
+     }
+    ]
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "routes of an unknown tunnel",
+   "method": "GET",
+   "path": "/api/v1/cf-tunnel/routes?tunnel=else",
+   "body": "",
+   "answers": {},
+   "status": 502,
+   "answer": {
+    "error": "cf_tunnel_list_failed",
+    "message": "tunnel \"else\" が見つからない (アカウント内 1 件と不一致)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "routes with two tunnels",
+   "method": "GET",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false": [
+     {
+      "id": "t1",
+      "name": "home"
+     },
+     {
+      "id": "t2",
+      "name": "x"
+     }
+    ]
+   },
+   "status": 502,
+   "answer": {
+    "error": "cf_tunnel_list_failed",
+    "message": "tunnel を指定してください (tunnel=<id|name>)。アカウント内の tunnel は 2 件"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "routes refused by Cloudflare",
+   "method": "GET",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false": {
+     "status": 403,
+     "text": "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"Authentication error\"},{}]}"
+    }
+   },
+   "status": 502,
+   "answer": {
+    "error": "cf_tunnel_list_failed",
+    "message": "Cloudflare API GET /accounts/<id>/cfd_tunnel?is_deleted=false → 403 10000: Authentication error; ?: unknown"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "routes without JSON",
+   "method": "GET",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false": {
+     "status": 502,
+     "text": "<html>"
+    }
+   },
+   "status": 502,
+   "answer": {
+    "error": "cf_tunnel_list_failed",
+    "message": "Cloudflare API GET /accounts/<id>/cfd_tunnel?is_deleted=false → HTTP 502 (非 JSON 応答)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "routes without details",
+   "method": "GET",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false": {
+     "status": 500,
+     "text": "{\"success\":false}"
+    }
+   },
+   "status": 502,
+   "answer": {
+    "error": "cf_tunnel_list_failed",
+    "message": "Cloudflare API GET /accounts/<id>/cfd_tunnel?is_deleted=false → 500 (詳細なし)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "no configuration",
+   "method": "GET",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations": {
+     "config": null
+    }
+   },
+   "status": 200,
+   "answer": {
+    "tunnel": {
+     "id": "t1",
+     "name": "home"
+    },
+    "allowed_hostnames": [
+     "app.example.com",
+     "deep.sub.example.com"
+    ],
+    "routes": []
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "add",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "{\"hostname\":\" App.example.com\",\"service\":\" http://localhost:3 \"}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "tunnel": {
+     "id": "t1",
+     "name": "home"
+    },
+    "require_access": false,
+    "routes": [
+     {
+      "hostname": "app.example.com",
+      "path": "/api",
+      "service": "http://localhost:1",
+      "mutable": true,
+      "access_required": true
+     },
+     {
+      "hostname": "other.example.com",
+      "path": null,
+      "service": "http://localhost:2",
+      "mutable": false,
+      "access_required": false
+     },
+     {
+      "hostname": "App.example.com",
+      "path": null,
+      "service": "http://localhost:3",
+      "mutable": true,
+      "access_required": false
+     },
+     {
+      "hostname": null,
+      "path": null,
+      "service": "http_status:404",
+      "mutable": false,
+      "access_required": false
+     }
+    ]
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": {
+      "config": {
+       "ingress": [
+        {
+         "hostname": "app.example.com",
+         "service": "http://localhost:1",
+         "path": "/api",
+         "originRequest": {
+          "access": {
+           "required": true,
+           "teamName": "t",
+           "audTag": [
+            "x"
+           ]
+          }
+         }
+        },
+        {
+         "hostname": "other.example.com",
+         "service": "http://localhost:2"
+        },
+        {
+         "hostname": "App.example.com",
+         "service": "http://localhost:3"
+        },
+        {
+         "service": "http_status:404"
+        }
+       ],
+       "warp-routing": {
+        "enabled": false
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "add with a path and Access",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "{\"hostname\":\"app.example.com\",\"service\":\"http://localhost:3\",\"path\":\"/x\",\"require_access\":true}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "tunnel": {
+     "id": "t1",
+     "name": "home"
+    },
+    "require_access": true,
+    "routes": [
+     {
+      "hostname": "app.example.com",
+      "path": "/api",
+      "service": "http://localhost:1",
+      "mutable": true,
+      "access_required": true
+     },
+     {
+      "hostname": "other.example.com",
+      "path": null,
+      "service": "http://localhost:2",
+      "mutable": false,
+      "access_required": false
+     },
+     {
+      "hostname": "app.example.com",
+      "path": "/x",
+      "service": "http://localhost:3",
+      "mutable": true,
+      "access_required": true
+     },
+     {
+      "hostname": null,
+      "path": null,
+      "service": "http_status:404",
+      "mutable": false,
+      "access_required": false
+     }
+    ]
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/organizations",
+     "body": null
+    },
+    {
+     "call": "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": {
+      "config": {
+       "ingress": [
+        {
+         "hostname": "app.example.com",
+         "service": "http://localhost:1",
+         "path": "/api",
+         "originRequest": {
+          "access": {
+           "required": true,
+           "teamName": "t",
+           "audTag": [
+            "x"
+           ]
+          }
+         }
+        },
+        {
+         "hostname": "other.example.com",
+         "service": "http://localhost:2"
+        },
+        {
+         "hostname": "app.example.com",
+         "service": "http://localhost:3",
+         "path": "/x",
+         "originRequest": {
+          "access": {
+           "required": true,
+           "teamName": "team",
+           "audTag": [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+           ]
+          }
+         }
+        },
+        {
+         "service": "http_status:404"
+        }
+       ],
+       "warp-routing": {
+        "enabled": false
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "add with Access but no application",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "{\"hostname\":\"deep.sub.example.com\",\"service\":\"http://localhost:3\",\"require_access\":true}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_add_failed",
+    "message": "hostname \"deep.sub.example.com\" の Access アプリが無い。先に POST /api/v1/cf-access/apps で作る"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "add twice",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "{\"hostname\":\"app.example.com\",\"service\":\"http://localhost:3\",\"path\":\" /api \"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_add_failed",
+    "message": "同じ hostname+path のルールが既に存在する: app.example.com  /api "
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "add outside the list",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "{\"hostname\":\"other.example.com\",\"service\":\"http://localhost:3\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_add_failed",
+    "message": "hostname \"other.example.com\" は allowlist (EXCUBITOR_CF_TUNNEL_ALLOWED_HOSTNAMES か設定 UI の CF Tunnel) に無いため変更できない"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "add without a last rule",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "{\"hostname\":\"app.example.com\",\"service\":\"x\"}",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations": {
+     "config": {
+      "ingress": [
+       {
+        "service": "a"
+       },
+       {
+        "hostname": "b",
+        "service": "c"
+       }
+      ]
+     }
+    }
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_add_failed",
+    "message": "catch-all ルール (hostname 無しの最終エントリ) が見つからない。config が想定外のため変更を中止"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "add without a service",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "bad_request",
+    "message": "hostname と service は必須"
+   },
+   "calls": []
+  },
+  {
+   "name": "add a blank service",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "{\"hostname\":\"app.example.com\",\"service\":\" \"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_add_failed",
+    "message": "service が空"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "add without JSON",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "no",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "bad_request",
+    "message": "hostname と service は必須"
+   },
+   "calls": []
+  },
+  {
+   "name": "add, and Cloudflare tells the new state",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes",
+   "body": "{\"hostname\":\"app.example.com\",\"service\":\"x\"}",
+   "answers": {
+    "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations": {
+     "config": {
+      "ingress": [
+       {
+        "service": "only"
+       }
+      ]
+     }
+    }
+   },
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "tunnel": {
+     "id": "t1",
+     "name": "home"
+    },
+    "require_access": false,
+    "routes": [
+     {
+      "hostname": null,
+      "path": null,
+      "service": "only",
+      "mutable": false,
+      "access_required": false
+     }
+    ]
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": {
+      "config": {
+       "ingress": [
+        {
+         "hostname": "app.example.com",
+         "service": "http://localhost:1",
+         "path": "/api",
+         "originRequest": {
+          "access": {
+           "required": true,
+           "teamName": "t",
+           "audTag": [
+            "x"
+           ]
+          }
+         }
+        },
+        {
+         "hostname": "other.example.com",
+         "service": "http://localhost:2"
+        },
+        {
+         "hostname": "app.example.com",
+         "service": "x"
+        },
+        {
+         "service": "http_status:404"
+        }
+       ],
+       "warp-routing": {
+        "enabled": false
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes/remove",
+   "body": "{\"hostname\":\"APP.example.com\",\"path\":\"/api\"}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "tunnel": {
+     "id": "t1",
+     "name": "home"
+    },
+    "routes": [
+     {
+      "hostname": "other.example.com",
+      "path": null,
+      "service": "http://localhost:2",
+      "mutable": false,
+      "access_required": false
+     },
+     {
+      "hostname": null,
+      "path": null,
+      "service": "http_status:404",
+      "mutable": false,
+      "access_required": false
+     }
+    ]
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": {
+      "config": {
+       "ingress": [
+        {
+         "hostname": "other.example.com",
+         "service": "http://localhost:2"
+        },
+        {
+         "service": "http_status:404"
+        }
+       ],
+       "warp-routing": {
+        "enabled": false
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove another path",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes/remove",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_remove_failed",
+    "message": "一致するルールが無い: app.example.com (path なし)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "remove nothing",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/routes/remove",
+   "body": "{}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "bad_request",
+    "message": "hostname は必須"
+   },
+   "calls": []
+  },
+  {
+   "name": "dns",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns",
+   "body": "{\"hostname\":\"App.example.com\"}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "hostname": "app.example.com",
+    "zone": "Example.com",
+    "created": true
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "body": null
+    },
+    {
+     "call": "GET /zones/z1/dns_records?name=app.example.com",
+     "body": null
+    },
+    {
+     "call": "POST /zones/z1/dns_records",
+     "body": {
+      "type": "CNAME",
+      "name": "app.example.com",
+      "content": "t1.cfargotunnel.com",
+      "proxied": true,
+      "comment": "Excubitor cf-tunnel broker"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dns is there",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {
+    "GET /zones/z1/dns_records?name=app.example.com": [
+     {
+      "id": "r1",
+      "type": "CNAME",
+      "name": "app.example.com",
+      "content": "T1.cfargotunnel.com",
+      "proxied": true
+     }
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "hostname": "app.example.com",
+    "zone": "Example.com",
+    "created": false
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "body": null
+    },
+    {
+     "call": "GET /zones/z1/dns_records?name=app.example.com",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "dns is not proxied",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {
+    "GET /zones/z1/dns_records?name=app.example.com": [
+     {
+      "id": "r1",
+      "type": "CNAME",
+      "name": "app.example.com",
+      "content": "T1.cfargotunnel.com",
+      "proxied": false
+     }
+    ]
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_dns_failed",
+    "message": "同じ向き先の CNAME があるが proxied ではない (手で確認する)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "body": null
+    },
+    {
+     "call": "GET /zones/z1/dns_records?name=app.example.com",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "dns points elsewhere",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {
+    "GET /zones/z1/dns_records?name=app.example.com": [
+     {
+      "id": "r1",
+      "type": "CNAME",
+      "name": "app.example.com",
+      "content": "x",
+      "proxied": true
+     },
+     {
+      "id": "r1",
+      "type": "A",
+      "name": "app.example.com",
+      "content": "T1.cfargotunnel.com",
+      "proxied": true
+     }
+    ]
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_dns_failed",
+    "message": "hostname に別のレコードがある (CNAME, A)。上書きしないので手で確認する"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "body": null
+    },
+    {
+     "call": "GET /zones/z1/dns_records?name=app.example.com",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "dns without a route",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns",
+   "body": "{\"hostname\":\"deep.sub.example.com\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_dns_failed",
+    "message": "tunnel に \"deep.sub.example.com\" の route が無い。先に POST /api/v1/cf-tunnel/routes で足す"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "dns outside the list",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns",
+   "body": "{\"hostname\":\"x.example.com\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_dns_failed",
+    "message": "hostname \"x.example.com\" は allowlist (EXCUBITOR_CF_TUNNEL_ALLOWED_HOSTNAMES か設定 UI の CF Tunnel) に無いため変更できない"
+   },
+   "calls": []
+  },
+  {
+   "name": "dns removed",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns/remove",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {
+    "GET /zones/z1/dns_records?name=app.example.com": [
+     {
+      "id": "r1",
+      "type": "TXT",
+      "name": "app.example.com",
+      "content": "T1.cfargotunnel.com",
+      "proxied": true
+     },
+     {
+      "id": "r1",
+      "type": "CNAME",
+      "name": "app.example.com",
+      "content": "T1.cfargotunnel.com",
+      "proxied": true
+     }
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "hostname": "app.example.com",
+    "zone": "Example.com",
+    "removed": true
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "body": null
+    },
+    {
+     "call": "GET /zones/z1/dns_records?name=app.example.com",
+     "body": null
+    },
+    {
+     "call": "DELETE /zones/z1/dns_records/r1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "dns was not there",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns/remove",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "hostname": "app.example.com",
+    "zone": "Example.com",
+    "removed": false
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "body": null
+    },
+    {
+     "call": "GET /zones/z1/dns_records?name=app.example.com",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "dns of something else",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns/remove",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {
+    "GET /zones/z1/dns_records?name=app.example.com": [
+     {
+      "id": "r1",
+      "type": "CNAME",
+      "name": "app.example.com",
+      "content": "x",
+      "proxied": true
+     }
+    ]
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_dns_remove_failed",
+    "message": "hostname のレコード (CNAME) はこの tunnel を向いていない。消さないので手で確認する"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "body": null
+    },
+    {
+     "call": "GET /zones/z1/dns_records?name=app.example.com",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "dns without a zone",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/dns/remove",
+   "body": "{\"hostname\":\"deep.sub.example.com\"}",
+   "answers": {
+    "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_dns_remove_failed",
+    "message": "\"deep.sub.example.com\" を含む zone がアカウントに無い"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /zones?name=sub.example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "body": null
+    },
+    {
+     "call": "GET /zones?name=example.com&account.id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "tunnel removed",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/tunnels/remove",
+   "body": "{\"tunnel\":\"t1\",\"confirm\":\" home \"}",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations": {
+     "config": {
+      "ingress": [
+       {
+        "service": "x"
+       }
+      ]
+     }
+    }
+   },
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "removed": true,
+    "tunnel": {
+     "id": "t1",
+     "name": "home"
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    },
+    {
+     "call": "DELETE /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "tunnel with routes",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/tunnels/remove",
+   "body": "{\"tunnel\":\"t1\",\"confirm\":\"home\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_remove_tunnel_failed",
+    "message": "tunnel にルートが 2 件残っている。先にルートを消す (app.example.com, other.example.com)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "tunnel without its name",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/tunnels/remove",
+   "body": "{\"tunnel\":\"home\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_remove_tunnel_failed",
+    "message": "確認のため confirm に tunnel 名をそのまま入れる"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "tunnel in use",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/tunnels/remove",
+   "body": "{\"tunnel\":\"home\",\"confirm\":\"home\"}",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations": {
+     "config": {}
+    },
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false": [
+     {
+      "id": "t1",
+      "name": "home",
+      "status": "healthy"
+     }
+    ]
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_tunnel_remove_tunnel_failed",
+    "message": "cloudflared が接続中 (status=healthy)。先に cloudflared を止める"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel?is_deleted=false",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cfd_tunnel/t1/configurations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "tunnel not named",
+   "method": "POST",
+   "path": "/api/v1/cf-tunnel/tunnels/remove",
+   "body": "{\"confirm\":\"home\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "bad_request",
+    "message": "tunnel (id か name) と confirm は必須"
+   },
+   "calls": []
+  },
+  {
+   "name": "policies",
+   "method": "GET",
+   "path": "/api/v1/cf-access/policies",
+   "body": "",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "policies": [
+     {
+      "id": "p1",
+      "name": "Friends",
+      "decision": "allow"
+     },
+     {
+      "id": "p2",
+      "name": "No",
+      "decision": "deny"
+     },
+     {
+      "id": "p3",
+      "name": "",
+      "decision": "unknown"
+     }
+    ]
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "identity providers",
+   "method": "GET",
+   "path": "/api/v1/cf-access/identity-providers",
+   "body": "",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "identity_providers": [
+     {
+      "id": "idp1",
+      "name": "Google",
+      "type": "google"
+     },
+     {
+      "id": "idp2",
+      "name": "",
+      "type": "unknown"
+     }
+    ]
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "policy",
+   "method": "GET",
+   "path": "/api/v1/cf-access/policies/p1",
+   "body": "",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "policy": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "allow",
+     "emails": [
+      "one@example.com"
+     ],
+     "loginMethods": [
+      {
+       "id": "idp1",
+       "name": "Google",
+       "type": "google"
+      }
+     ],
+     "otherRules": []
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "policy with other rules",
+   "method": "GET",
+   "path": "/api/v1/cf-access/policies/p1",
+   "body": "",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1": {
+     "id": "p1",
+     "include": [
+      {
+       "group": {
+        "id": "g"
+       }
+      },
+      {
+       "everyone": {}
+      }
+     ],
+     "require": [
+      {
+       "geo": {}
+      },
+      {
+       "login_method": {
+        "id": "gone"
+       }
+      }
+     ],
+     "exclude": [
+      {
+       "email": {
+        "email": "a@b.c"
+       }
+      }
+     ]
+    }
+   },
+   "status": 200,
+   "answer": {
+    "policy": {
+     "id": "p1",
+     "name": "",
+     "decision": "unknown",
+     "emails": [],
+     "loginMethods": [
+      {
+       "id": "gone",
+       "name": null,
+       "type": null
+      }
+     ],
+     "otherRules": [
+      "exclude.email",
+      "include.everyone",
+      "include.group",
+      "require.geo"
+     ]
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members as they are",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\"ONE@example.com\",\" one@example.com \"],\"login_method_ids\":[\"idp1\"],\"apply\":true}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "applied": false,
+    "changed": false,
+    "before": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "allow",
+     "emails": [
+      "one@example.com"
+     ],
+     "loginMethods": [
+      {
+       "id": "idp1",
+       "name": "Google",
+       "type": "google"
+      }
+     ],
+     "otherRules": []
+    },
+    "after": {
+     "emails": [
+      "one@example.com"
+     ],
+     "loginMethodIds": [
+      "idp1"
+     ]
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members planned",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\"two@example.com\"]}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "applied": false,
+    "changed": true,
+    "before": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "allow",
+     "emails": [
+      "one@example.com"
+     ],
+     "loginMethods": [
+      {
+       "id": "idp1",
+       "name": "Google",
+       "type": "google"
+      }
+     ],
+     "otherRules": []
+    },
+    "after": {
+     "emails": [
+      "two@example.com"
+     ],
+     "loginMethodIds": []
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members applied",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\"two@example.com\",\"one@example.com\"],\"login_method_ids\":[\"idp2\",\"idp1\"],\"apply\":true}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "applied": true,
+    "changed": true,
+    "before": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "allow",
+     "emails": [
+      "one@example.com"
+     ],
+     "loginMethods": [
+      {
+       "id": "idp1",
+       "name": "Google",
+       "type": "google"
+      }
+     ],
+     "otherRules": []
+    },
+    "after": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "allow",
+     "emails": [
+      "one@example.com"
+     ],
+     "loginMethods": [
+      {
+       "id": "idp1",
+       "name": "Google",
+       "type": "google"
+      }
+     ],
+     "otherRules": []
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    },
+    {
+     "call": "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": {
+      "name": "Friends",
+      "decision": "allow",
+      "include": [
+       {
+        "email": {
+         "email": "two@example.com"
+        }
+       },
+       {
+        "email": {
+         "email": "one@example.com"
+        }
+       }
+      ],
+      "require": [
+       {
+        "login_method": {
+         "id": "idp2"
+        }
+       },
+       {
+        "login_method": {
+         "id": "idp1"
+        }
+       }
+      ],
+      "exclude": []
+     }
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members over other rules",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\"one@example.com\"]}",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "allow",
+     "reusable": true,
+     "include": [
+      {
+       "email": {
+        "email": "One@example.com"
+       }
+      }
+     ],
+     "require": [
+      {
+       "login_method": {
+        "id": "idp1"
+       }
+      }
+     ],
+     "exclude": [
+      {
+       "geo": {
+        "country_code": "X"
+       }
+      }
+     ]
+    }
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_access_policy_members_failed",
+    "message": "ポリシーにメール・ログイン方法以外の条件がある (exclude.geo)。消してよければ replace_other_rules を付ける"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members replacing other rules",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\"one@example.com\"],\"login_method_ids\":[\"idp1\"],\"replace_other_rules\":true,\"apply\":true}",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "allow",
+     "reusable": true,
+     "include": [
+      {
+       "email": {
+        "email": "One@example.com"
+       }
+      }
+     ],
+     "require": [
+      {
+       "login_method": {
+        "id": "idp1"
+       }
+      }
+     ],
+     "exclude": [
+      {
+       "geo": {
+        "country_code": "X"
+       }
+      }
+     ]
+    }
+   },
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "applied": true,
+    "changed": true,
+    "before": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "allow",
+     "emails": [
+      "one@example.com"
+     ],
+     "loginMethods": [
+      {
+       "id": "idp1",
+       "name": "Google",
+       "type": "google"
+      }
+     ],
+     "otherRules": [
+      "exclude.geo"
+     ]
+    },
+    "after": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "allow",
+     "emails": [
+      "one@example.com"
+     ],
+     "loginMethods": [
+      {
+       "id": "idp1",
+       "name": "Google",
+       "type": "google"
+      }
+     ],
+     "otherRules": [
+      "exclude.geo"
+     ]
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    },
+    {
+     "call": "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": {
+      "name": "Friends",
+      "decision": "allow",
+      "include": [
+       {
+        "email": {
+         "email": "one@example.com"
+        }
+       }
+      ],
+      "require": [
+       {
+        "login_method": {
+         "id": "idp1"
+        }
+       }
+      ],
+      "exclude": []
+     }
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members of a deny policy",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\"one@example.com\"]}",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1": {
+     "id": "p1",
+     "name": "Friends",
+     "decision": "deny",
+     "reusable": true,
+     "include": [
+      {
+       "email": {
+        "email": "One@example.com"
+       }
+      }
+     ],
+     "require": [
+      {
+       "login_method": {
+        "id": "idp1"
+       }
+      }
+     ],
+     "exclude": []
+    }
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_access_policy_members_failed",
+    "message": "ポリシー \"Friends\" は Allow ではない (decision=deny)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "no members",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\" \"]}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_policy_members_failed",
+    "message": "emails が空 (誰も通れなくなる)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members that are none",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\"a b@c.d\",\"x@y\",\"ok@example.com\"]}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_policy_members_failed",
+    "message": "メールアドレスの形式が不正: a b@c.d, x@y"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members by an unknown way",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\"a@example.com\"],\"login_method_ids\":[\"idp9\"]}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_policy_members_failed",
+    "message": "登録されていないログイン方法: idp9"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members without a list",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":\"a@example.com\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_policy_members_failed",
+    "message": "emails は文字列の配列"
+   },
+   "calls": []
+  },
+  {
+   "name": "too many members",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "{\"emails\":[\"u0@example.com\",\"u1@example.com\",\"u2@example.com\",\"u3@example.com\",\"u4@example.com\",\"u5@example.com\",\"u6@example.com\",\"u7@example.com\",\"u8@example.com\",\"u9@example.com\",\"u10@example.com\",\"u11@example.com\",\"u12@example.com\",\"u13@example.com\",\"u14@example.com\",\"u15@example.com\",\"u16@example.com\",\"u17@example.com\",\"u18@example.com\",\"u19@example.com\",\"u20@example.com\",\"u21@example.com\",\"u22@example.com\",\"u23@example.com\",\"u24@example.com\",\"u25@example.com\",\"u26@example.com\",\"u27@example.com\",\"u28@example.com\",\"u29@example.com\",\"u30@example.com\",\"u31@example.com\",\"u32@example.com\",\"u33@example.com\",\"u34@example.com\",\"u35@example.com\",\"u36@example.com\",\"u37@example.com\",\"u38@example.com\",\"u39@example.com\",\"u40@example.com\",\"u41@example.com\",\"u42@example.com\",\"u43@example.com\",\"u44@example.com\",\"u45@example.com\",\"u46@example.com\",\"u47@example.com\",\"u48@example.com\",\"u49@example.com\",\"u50@example.com\"]}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_policy_members_failed",
+    "message": "emails は 50 件まで"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies/p1",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/identity_providers",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "members without JSON",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/policies/p1/members",
+   "body": "",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "bad_request",
+    "message": "JSON body が必要"
+   },
+   "calls": []
+  },
+  {
+   "name": "application found",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps",
+   "body": "{\"hostname\":\"app.example.com\",\"name\":\"App\",\"policy_id\":\"p1\",\"service\":\"web\"}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "app": {
+     "id": "app1",
+     "name": "App",
+     "domain": "app.example.com",
+     "created": false
+    },
+    "team_domain": "team.cloudflareaccess.com",
+    "service": "web",
+    "runtime_config": {
+     "configured": true,
+     "keys": [
+      "cloudflareAccess"
+     ]
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/organizations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "application made for a path",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps",
+   "body": "{\"hostname\":\"app.example.com\",\"name\":\" My App \",\"policy_id\":\" p1 \",\"service\":\"web\",\"path\":\"/oauth/authorize\"}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "app": {
+     "id": "app9",
+     "name": "My App",
+     "domain": "app.example.com/oauth/authorize",
+     "created": true
+    },
+    "team_domain": "team.cloudflareaccess.com",
+    "service": "web",
+    "runtime_config": {
+     "configured": true,
+     "keys": [
+      "cloudflareAccess"
+     ]
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies",
+     "body": null
+    },
+    {
+     "call": "POST /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": {
+      "name": "My App",
+      "domain": "app.example.com/oauth/authorize",
+      "type": "self_hosted",
+      "session_duration": "24h",
+      "app_launcher_visible": true,
+      "policies": [
+       {
+        "id": "p1",
+        "precedence": 1
+       }
+      ]
+     }
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/organizations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "application with a deny policy",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps",
+   "body": "{\"hostname\":\"app.example.com\",\"name\":\"App\",\"policy_id\":\"p2\",\"service\":\"web\",\"path\":\"/x\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_app_failed",
+    "message": "ポリシー \"No\" は Allow ではない (decision=deny)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "application without a policy",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps",
+   "body": "{\"hostname\":\"app.example.com\",\"name\":\"App\",\"policy_id\":\"p9\",\"service\":\"web\",\"path\":\"/x\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_app_failed",
+    "message": "再利用ポリシー p9 が見つからない"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/policies",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "application with a bad path",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps",
+   "body": "{\"hostname\":\"app.example.com\",\"name\":\"App\",\"policy_id\":\"p1\",\"service\":\"web\",\"path\":\"/a/../b\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_app_failed",
+    "message": "Access の path \"/a/../b\" は \"/\" で始まる literal のみ"
+   },
+   "calls": []
+  },
+  {
+   "name": "application with a bad name",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps",
+   "body": "{\"hostname\":\"app.example.com\",\"name\":\"<b>\",\"policy_id\":\"p1\",\"service\":\"web\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_app_failed",
+    "message": "name は英数字で始まる 64 文字以内 (英数字・空白・._-)"
+   },
+   "calls": []
+  },
+  {
+   "name": "application without a team",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps",
+   "body": "{\"hostname\":\"app.example.com\",\"name\":\"App\",\"policy_id\":\"p1\",\"service\":\"web\"}",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/organizations": {}
+   },
+   "status": 502,
+   "answer": {
+    "error": "cf_access_app_failed",
+    "message": "Access の team / AUD を取得できないか形式が不正"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/organizations",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "application incomplete",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps",
+   "body": "{\"hostname\":\"app.example.com\",\"name\":\"App\",\"service\":\"web\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "bad_request",
+    "message": "hostname / name / policy_id / service は必須"
+   },
+   "calls": []
+  },
+  {
+   "name": "application removed",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps/remove",
+   "body": "{\"hostname\":\"app.example.com\",\"service\":\"web\"}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "removed": {
+     "id": "app1",
+     "name": "App",
+     "domain": "app.example.com"
+    },
+    "runtime_config": {
+     "configured": false,
+     "keys": []
+    }
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "DELETE /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "application removed alone",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps/remove",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "removed": {
+     "id": "app1",
+     "name": "App",
+     "domain": "app.example.com"
+    },
+    "runtime_config": null
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "DELETE /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "application not there",
+   "method": "POST",
+   "path": "/api/v1/cf-access/apps/remove",
+   "body": "{\"hostname\":\"app.example.com\",\"path\":\"/none\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_app_remove_failed",
+    "message": "\"app.example.com/none\" と domain が一致する Access アプリが無い"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "token header",
+   "method": "GET",
+   "path": "/api/v1/cf-access/apps/token-header?hostname=App.example.com",
+   "body": "",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "app": {
+     "id": "app1",
+     "name": "App",
+     "domain": "app.example.com"
+    },
+    "read_service_tokens_from_header": "X-Old"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "token header of a path",
+   "method": "GET",
+   "path": "/api/v1/cf-access/apps/token-header?hostname=deep.sub.example.com",
+   "body": "",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_token_header_failed",
+    "message": "\"deep.sub.example.com\" にはパス付きドメインの Access アプリしか無い (ホスト全体のアプリだけを扱う)"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "token header outside the list",
+   "method": "GET",
+   "path": "/api/v1/cf-access/apps/token-header?hostname=X.example.com",
+   "body": "",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_token_header_failed",
+    "message": "hostname \"x.example.com\" は allowlist (EXCUBITOR_CF_TUNNEL_ALLOWED_HOSTNAMES か設定 UI の CF Tunnel) に無いため扱えない"
+   },
+   "calls": []
+  },
+  {
+   "name": "token header of nothing",
+   "method": "GET",
+   "path": "/api/v1/cf-access/apps/token-header",
+   "body": "",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "bad_request",
+    "message": "hostname は必須"
+   },
+   "calls": []
+  },
+  {
+   "name": "token header of two",
+   "method": "GET",
+   "path": "/api/v1/cf-access/apps/token-header?hostname=app.example.com",
+   "body": "",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps": [
+     {
+      "id": "1",
+      "domain": "app.example.com",
+      "type": "self_hosted"
+     },
+     {
+      "id": "2",
+      "domain": "app.example.com",
+      "type": "self_hosted"
+     }
+    ]
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_access_token_header_failed",
+    "message": "\"app.example.com\" と domain が一致する self-hosted アプリが 2 件あり、どれか決められない"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "token header of none",
+   "method": "GET",
+   "path": "/api/v1/cf-access/apps/token-header?hostname=app.example.com",
+   "body": "",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps": []
+   },
+   "status": 400,
+   "answer": {
+    "error": "cf_access_token_header_failed",
+    "message": "\"app.example.com\" と domain が一致する self-hosted の Access アプリが無い"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "token header planned",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/apps/token-header",
+   "body": "{\"hostname\":\"app.example.com\",\"header\":\"X-New\"}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "plan": true,
+    "applied": false,
+    "app": {
+     "id": "app1",
+     "name": "App",
+     "domain": "app.example.com"
+    },
+    "before": "X-Old",
+    "after": "X-New",
+    "changed": true
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "token header set",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/apps/token-header",
+   "body": "{\"hostname\":\"app.example.com\",\"header\":\"X-New\",\"apply\":true}",
+   "answers": {
+    "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1": {
+     "sequence": [
+      {
+       "id": "app1",
+       "uid": "u",
+       "aud": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+       "created_at": "x",
+       "updated_at": "y",
+       "name": "App",
+       "domain": "app.example.com",
+       "type": "self_hosted",
+       "session_duration": "24h",
+       "policies": [
+        {
+         "id": "p1",
+         "precedence": 1,
+         "name": "Friends",
+         "include": []
+        },
+        {
+         "id": "p2"
+        },
+        "odd"
+       ],
+       "read_service_tokens_from_header": "X-Old"
+      },
+      {
+       "id": "app1",
+       "uid": "u",
+       "aud": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+       "created_at": "x",
+       "updated_at": "y",
+       "name": "App",
+       "domain": "app.example.com",
+       "type": "self_hosted",
+       "session_duration": "24h",
+       "policies": [
+        {
+         "id": "p1",
+         "precedence": 1,
+         "name": "Friends",
+         "include": []
+        },
+        {
+         "id": "p2"
+        },
+        "odd"
+       ],
+       "read_service_tokens_from_header": "X-New"
+      }
+     ]
+    }
+   },
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "plan": false,
+    "applied": true,
+    "app": {
+     "id": "app1",
+     "name": "App",
+     "domain": "app.example.com"
+    },
+    "before": "X-Old",
+    "after": "X-New",
+    "changed": true
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": null
+    },
+    {
+     "call": "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": {
+      "name": "App",
+      "domain": "app.example.com",
+      "type": "self_hosted",
+      "session_duration": "24h",
+      "policies": [
+       {
+        "id": "p1",
+        "precedence": 1
+       },
+       {
+        "id": "p2"
+       },
+       "odd"
+      ],
+      "read_service_tokens_from_header": "X-New"
+     }
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "token header not taken",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/apps/token-header",
+   "body": "{\"hostname\":\"app.example.com\",\"header\":null,\"apply\":true}",
+   "answers": {},
+   "status": 502,
+   "answer": {
+    "error": "cf_access_token_header_failed",
+    "message": "更新後に読み直した read_service_tokens_from_header が要求と一致しない (戻すときは header=\"X-Old\")"
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": null
+    },
+    {
+     "call": "PUT /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": {
+      "name": "App",
+      "domain": "app.example.com",
+      "type": "self_hosted",
+      "session_duration": "24h",
+      "policies": [
+       {
+        "id": "p1",
+        "precedence": 1
+       },
+       {
+        "id": "p2"
+       },
+       "odd"
+      ]
+     }
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "token header as it is",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/apps/token-header",
+   "body": "{\"hostname\":\"app.example.com\",\"header\":\"X-Old\",\"apply\":true}",
+   "answers": {},
+   "status": 200,
+   "answer": {
+    "ok": true,
+    "plan": false,
+    "applied": false,
+    "app": {
+     "id": "app1",
+     "name": "App",
+     "domain": "app.example.com"
+    },
+    "before": "X-Old",
+    "after": "X-Old",
+    "changed": false
+   },
+   "calls": [
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps",
+     "body": null
+    },
+    {
+     "call": "GET /accounts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/access/apps/app1",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "token header wrong",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/apps/token-header",
+   "body": "{\"hostname\":\"app.example.com\",\"header\":\"a b\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "cf_access_token_header_failed",
+    "message": "header はヘッダ名 (RFC 7230 token、1〜64 文字) か null (外す)"
+   },
+   "calls": []
+  },
+  {
+   "name": "token header missing",
+   "method": "PUT",
+   "path": "/api/v1/cf-access/apps/token-header",
+   "body": "{\"hostname\":\"app.example.com\"}",
+   "answers": {},
+   "status": 400,
+   "answer": {
+    "error": "bad_request",
+    "message": "hostname と header (ヘッダ名か null) は必須"
+   },
+   "calls": []
+  }
+ ]
+}

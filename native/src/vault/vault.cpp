@@ -207,6 +207,8 @@ std::optional<ServiceVaultEnv> Vault::own_env_for(const std::string& code) {
     return open(doc, *names);
 }
 
+Json Vault::values_of(const std::vector<std::string>& names) { return open(read(), Json(names)).env; }
+
 std::optional<ServiceVaultEnv> Vault::override_env_for(const std::string& code) {
     const VaultDoc doc = read();
     const auto names = doc.overrides.find(code);
