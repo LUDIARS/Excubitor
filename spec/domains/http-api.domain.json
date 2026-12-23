@@ -32,7 +32,7 @@
       "namePattern": "hono"
     },
     {
-      "pathPattern": "(^|/)src/security-reports/"
+      "pathPattern": "(^|/)src/security[-_]reports/"
     }
   ],
   "cardTemplate": "Summarise the \"http-api\" domain: The Hono backend entrypoint, observability bootstrap, and HTTP routes that proxy local-control IPC and expose all subsystems.",

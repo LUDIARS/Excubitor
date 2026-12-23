@@ -10,8 +10,13 @@
 
 #include <lapilli/test/check.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <filesystem>
+
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 using namespace excubitor;
 using namespace excubitor::security_defense;

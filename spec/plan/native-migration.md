@@ -75,7 +75,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5f | 秘密: master 鍵と secret-agent トークンの作成 (本体の起動時に Node より先、監督役の起動時にも)、config.enc の読み書き (`secrets/settings`)、Vault の書き込み (`vault/vault`)。ルートは `/api/v1/config*` (`backend/config_routes`)、`/api/v1/vault*` と `/api/v1/secrets/resolve` (`backend/vault_routes`)。Node 本体は同じファイルを読み、Vault へはテスト用クラスタなどが書き続けるので、exe は書く直前にファイルが変わっていないことを確かめ、変わっていれば読み直してやり直す。本社から値を受け取る拠点の `/secrets/resolve` は 5g まで Node が答える |
 | 5g-1 | 拠点の情報 (`/api/v1/federation/self`)・概要 (`/api/v1/overview`)、拠点メッシュ (`native/src/federation/`): ピアの保存と鍵の付け替え、相互認証 (Cernere の workload と Ed25519 の証明、移行用の共有鍵は監視だけ)、巡回と通知、担保とメッシュの一覧、拠点間リスナー 17335 (TLS)。Vault の取得元ピア (本社から値を受け取る・控え・上書き) を監督役と本体の両方で使う。Node へは `EXCUBITOR_NATIVE_OWNS` の `federation` で渡す。依頼・git bundle・revisor-build・Colab は exe が相手を確かめてから Node へ回す |
 | 5g-2 | 依頼の実行 (`native/src/operations/`: 受け付けの検査、1 件ずつの列、更新・デプロイ・反映・退避、自己再起動と監督役・ExView の後始末)、git bundle の受け渡し、導入とデータの移し替え (`native/src/bootstrap/`)、期限切れの依頼の再認可、revisor-build (`native/src/revisor_build/`)。ルートは `backend/operation_routes` (`/api/v1/operations*`・`/api/v1/peers/:id/operations*`・`/api/v1/revisor-builds/*` と、拠点から受ける `/api/v1/federation/operations*`・`/git/bundle`)。Colab だけは 6e まで exe が相手を確かめて Node へ回す |
-| 5h | 守り: 通信監視 (tshark)・遮断、DNS フィルタ (UDP/TCP)、侵入検知・security-defense・security-reports、Cloudflare Tunnel と Access |
+| 5h | 守り (`backend/guards` がまとめて持つ): 通信監視 (tshark) と遮断 (`native/src/netwatch/`)、DNS フィルタ (`dnsfilter/`、UDP/TCP)、公開の入口の監視と切り離し (`intrusion/`、WebSocket も通す中継)、毎日の防御の見張り (`security_defense/`)、サービスの安全の報告 (`security_reports/`)、Cloudflare Tunnel と Access の仲介 (`cf_tunnel/`)。Node は `guards` を受け取ると、これらを始めずルートも作らない。突き合わせは `native/tests/parity/guards-parity.mjs` と、Node 版から取った正解 `native/tests/fixtures/intrusion.json` (`scripts/native/make-intrusion-fixtures.ts`) |
 | 5i | 残りのルート: hub・reviews・viewer・terminal (libssh2、古い接続情報の Vault への取り込み)・revisor-build・notify・ops・android・deploy・bootstrap。起動時の npm install は消す |
 | 6a | MCP (stdio と HTTP) |
 | 6b | remote-mcp (OAuth の認可とリソースサーバー、Cloudflare Access JWT) |
@@ -138,6 +138,15 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - Revisor の要求の正規化・入力の決まり・環境の突き合わせは Revisor の `src/cloud-build/` と同じものを C++ で持つ。結果の採否は Revisor の CLI (`cloud-build ingest`) に聞く。Revisor の決まりが変わったら、こちらも合わせる。
 - 自己更新・自己デプロイがビルドするのは今までどおり Node 側 (`npm run build`)。exe そのものの入れ替えは段6g の配布で扱う。
 - `scripts/*.mjs` (サービス側の導入スクリプト) と Revisor の CLI は、この PC の Node で動かす。Excubitor の外のプログラムなので段7 の後も残る。
+
+## 段5h で変えたもの
+
+- 公開の入口は 17332 が開いた後に裏で立ち上げる (Node 版は起動の途中で待った)。その間 `/api/v1/intrusion` は `{"state":"starting","coverage":"unverified"}` を返し、Cloudflare の仲介は守っている host の変更を断る。立ち上がらなければ、Node 版と同じく本体を終了コード 1 で終える。
+- 入口が自分で返す答え (403・417・502・503 など) は、空の本文を `content-length: 0` で返し、いつも接続を閉じる (Node 版は空の chunked)。サービスから中継する答えは同じ。
+- 遮断リストと DNS のルールのファイルが壊れているときの理由、設定の誤りの文は自前 (Node 版は zod の文)。受けるもの・断るものは同じ。
+- Cloudflare の仲介は、本文の項目の型が違えば 400 (Node 版は途中で落ちて 502)。Cloudflare への呼び出しには時間切れがある。
+- tshark を止めるときは、tshark が起動した子 (dumpcap) も一緒に終わらせる。
+- SSH の記録の時刻は、ミリ秒未満を切り捨てる。
 
 ## 段2で後に回したもの
 
