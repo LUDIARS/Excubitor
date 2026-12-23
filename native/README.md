@@ -15,11 +15,12 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 | `excubitor_native_defense` | 段5h | この PC の守り: 通信監視と遮断 (`netwatch/`)、DNS フィルタ (`dnsfilter/`)、公開の入口 (`intrusion/`: 検知・切り離し・記録・中継)、毎日の防御の見張り (`security_defense/`)、安全の報告 (`security_reports/`)、Cloudflare の仲介 (`cf_tunnel/`)。組み上げとルートは `backend/guards` |
 | `excubitor-viewer`・`excubitor_native_viewer` | 段5i | 統合ビューのワーカー (`dist/viewer/worker.js` の代わり)。`viewer/`: 見せるサービスの選び方、一覧の読み書き、ページ・スタイル・モジュールの書き換え、ヘッダーと cookie、中継。中継の土台は `excubitor_native_proxy` (`common/reverse_proxy`、公開の入口と共用) |
 | `excubitor_native_clusters` | 段6f | この PC の DB と KVS と控え: 起動ラッパー (`secret_launcher/`)、`local_postgres/`・`garnet/`・`test_clusters/`・`pg_backup/`、そのコマンド (`cli/cluster_commands`)。`ex-native` と本体が使う |
+| `excubitor_native_watch` | 段6g | 定時の仕事: Ergo の更新の知らせ (`update/ergo_watch/`)、パッケージの点検 (`update/package_audit/`)、Discord の文の分け方 (`notify/`)、そのコマンド (`cli/watch_commands`)。config.enc に書く設定 (`secrets/settings`) もここ。`ex-native` と本体が使う |
 | `excubitor_native_admin` | 段6g | 配布物の組み立て (`release/`) と管理者のコマンド (`cli/admin_commands`)。`ex-native` と本体が使う |
 | `excubitor_native_mcp` | 段6a | MCP サーバー (`mcp/`): JSON-RPC、道具の一覧と引数の検査、`.mcp.json` の整合。`/mcp` は `backend/mcp_routes`、stdio は `ex-native mcp` |
 | `excubitor-remote-mcp`・`excubitor_native_remote_mcp` | 段6b | Duet (claude.ai) 向けの MCP の窓口 (`dist/remote-mcp/main.js` と `ctl.js` の代わり)。`remote_mcp/`: 設定、OAuth の state (SQLite)、本人確認、許可リスト、道具 |
 | `excubitor_native_terminal` | 段5i | SSH の画面 (`terminal/`): 接続先の控え、専用の Vault の資格情報、libssh2 で 1 回ずつのコマンド |
-| `excubitor_native_core` | 段2 | catalog (js-yaml 4.3.2・zod 3.25 の再現)、config.enc・master 鍵・DPAPI、Vault、topology・版・子の環境変数の組み立て。段5f から鍵の作成と Vault の書き込みも (config.enc の書き込みは `excubitor_native_backend` の `secrets/settings`) |
+| `excubitor_native_core` | 段2 | catalog (js-yaml 4.3.2・zod 3.25 の再現)、config.enc・master 鍵・DPAPI、Vault、topology・版・子の環境変数の組み立て。段5f から鍵の作成と Vault の書き込みも (config.enc の書き込みは `excubitor_native_watch` の `secrets/settings`) |
 
 ## 依存
 
@@ -87,6 +88,13 @@ node native/tests/parity/remote-mcp-parity.mjs [--native <excubitor-remote-mcp>]
 
 # 段6c: 偽の claude・gh・Concordia を付けた 2 つの導入先で、修正・調査・クラッシュの依頼と、AWS の窓口の答えを比べる (要 npm run build、Windows では動かない)
 node native/tests/parity/auto-fix-parity.mjs [--native <excubitor-backend>] [--keep] [--only <名前の一部>]
+
+# 段6e〜6g: 使い捨ての導入先 2 つで、Colab・DB と KVS・控え・配布物・定時の仕事を比べる。root でない利用者で流す (Linux。要 npm run build、DB は PostgreSQL 16 以上)
+node native/tests/parity/colab-parity.mjs
+node native/tests/parity/clusters-parity.mjs
+node native/tests/parity/pg-backup-parity.mjs
+node native/tests/parity/release-parity.mjs
+node native/tests/parity/watch-parity.mjs
 
 # 復号テスト用の暗号化ファイル (固定のテスト鍵) を作り直す
 npm run native:crypto-fixtures

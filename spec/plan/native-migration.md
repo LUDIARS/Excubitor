@@ -85,7 +85,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 6f-1 | この PC の DB と KVS (`native/src/local_postgres/`・`garnet/`・`test_clusters/`、`backend/cluster_routes`) と、秘密を渡して起動するラッパー (`native/src/secret_launcher/`)。導入・設定・ロール・資格情報の窓口と、`ex-native local-postgres`・`garnet-app`・`test-clusters` のコマンド、catalog の項目が動かす `ex-native service <code>`。突き合わせは `native/tests/parity/clusters-parity.mjs` (本物の PostgreSQL で動かす) |
 | 6f-2 | pg-local の控え (`native/src/pg_backup/`、`backend/cluster_routes`): 塊ごとの AES-256-GCM の形は Node 版と同じで、互いのものを戻せる。行数の確かめと DB の作成・改名は、固定版の PostgreSQL の libpq を実行時に読み込んで行う (リンクはしない)。1 時間ごとの片付けは exe が行い、Node へは `pg-backup` を渡す。夜の控えは `ex-native service pg-backup`、操作は `ex-native pg-backup`。突き合わせは `native/tests/parity/pg-backup-parity.mjs` |
 | 6g-1 | 配布物の組み立て (`native/src/release/`、`backend/release_routes`、`ex-native release`) と、管理者のコマンド `ex-native agent-token`・`mesh-legacy-monitor` (`native/src/cli/admin_commands`)。`remote-mcp:ctl` は段6b で `excubitor-remote-mcp` に入れた。突き合わせは `native/tests/parity/release-parity.mjs` |
-| 6g-2 | 定時の仕事の CLI: Ergo パッケージ更新の配送 (`ergo:watch`) とパッケージの更新点検 (`packages:audit`) |
+| 6g-2 | 定時の仕事の CLI: Ergo パッケージ更新の配送 (`ergo:watch` → `ex-native ergo-watch`、`native/src/update/ergo_watch/`) とパッケージの更新点検 (`packages:audit` → `ex-native package-audit`、`native/src/update/package_audit/`)。Discord の文の分け方は `native/src/notify/`。段6 の後、Node の窓口 176 本に 1 本ずつ問い合わせ、exe が Node に回すものが無いことを確かめた (公開の入口を使わない拠点では、入口の 6 本だけは 404 を Node が返す)。Node の子が続けているのは、監視とメモリの結果を受け取って捨てることと、exe を外したときの控えだけ |
 | 7 | Node 本体の転送と起動をやめる、`src/` の TS と実行時の依存を消す、導入スクリプト・start-excubitor.bat・CLAUDE.md・README を exe 前提に書き直す |
 
 ## 段5b で足したもの (Node 版に無い)
@@ -206,9 +206,14 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 
 - `releases/*.yaml` が読めない・形が違うときの説明の文は自前 (最初の 1 つを言う)。
 - 壊れた移行ファイルでも `mesh-legacy-monitor enable` は書き直す (書き方は一時ファイルからの置き換え)。
+- `package-audit` の `issues` は catalog の順に並ぶ (Node 版は npm が先に答えた順)。2 つのプロジェクトで `dependencyType` が違うときに残るのも、いつも先のプロジェクトの値。
+- `package-audit` は `--deliver` を `--discord` と同じに受ける。`npm run packages:audit:daily` がこの語を渡すが、Node 版は知らない引数として断る (Windows の `scripts/run-package-audit.ps1` は `--discord` なので動いている)。
+- npm は今も PC の Node で動かす。`node` は PATH から探す。
+- 設定・`events.json`・npm の JSON が読めないときの説明の文は自前。
 
 ## 切り替えのときに要ること
 
+- 定時の仕事: `scripts/run-ergo-watch.ps1` と `scripts/run-package-audit.ps1` が呼ぶ `node dist\update\…\cli.js` を `ex-native.exe ergo-watch`・`ex-native.exe package-audit` に変える (引数は同じ。作業フォルダも今のまま)。
 - この PC の DB と KVS と控え: catalog の `pg-local`・`garnet-app`・`pg-test`・`garnet-test`・`pg-backup` を `runtime: native` と `ex-native service <code>` に変える。それまでは今の Node のラッパーが動く (Vault の値も設定ファイルも同じなので、どちらからでも起動できる)。
 - Duet 向けの窓口: `excubitor-remote-mcp.exe` を置き、catalog の `excubitor-remote-mcp` を `runtime: native` とその実行ファイルに変える。`cwd` は今のまま。公開の手順は `spec/feature/remote-mcp-duet.md` §13 のまま (利用者が決める)。
 - 統合ビュー: `excubitor-viewer.exe` を置き、catalog の `excubitor-viewer-dmz` を `runtime: native` とその実行ファイルに変える。`frontend/dist-dmz` と `data/viewer-manifest.json` を作業フォルダから読むので、`cwd` は今のまま。

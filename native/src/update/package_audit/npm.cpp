@@ -121,8 +121,8 @@ NpmAnswer Npm::json(const std::string& cwd, std::vector<std::string> args, bool 
         Json value = lapilli::json::parse(text.empty() ? "{}" : text);
         js::order_keys(value);
         return {std::move(value), {}, {}};
-    } catch (const lapilli::json::JsonError& broken) {
-        return {std::nullopt, "npm_json_invalid", broken.what()};
+    } catch (const lapilli::json::JsonError&) {
+        return {std::nullopt, "npm_json_invalid", "npm did not answer with valid JSON"};
     }
 }
 

@@ -48,12 +48,13 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 6f-1 | `native/6f` | この PC の DB と KVS (`native/src/local_postgres/`・`garnet/`・`test_clusters/`・`secret_launcher/`、`backend/cluster_routes`、`native/src/cli/cluster_commands`)。突き合わせ `native/tests/parity/clusters-parity.mjs` は Linux の PostgreSQL (16 でよい) を固定版の名前のスクリプトで包んで使う。postgres は root で動かないので、ふつうの利用者で流す |
 | 6f-2 | `native/6f-2` | DB の控え (`native/src/pg_backup/`)。突き合わせ `native/tests/parity/pg-backup-parity.mjs` は 6f-1 と同じ土台 (`support/postgres.mjs`) に、CREATE DATABASE から古い版の知らない語を抜く中継を足したもの。3 分ほどかかる |
 | 6g-1 | `native/6g` | 配布物の組み立てと管理者のコマンド (`native/src/release/`、`native/src/cli/admin_commands`)。突き合わせは `native/tests/parity/release-parity.mjs` |
+| 6g-2 | `native/6g-2` | 定時の仕事の CLI (`native/src/update/ergo_watch/`・`package_audit/`、`native/src/notify/`、`native/src/cli/watch_commands`、ライブラリ `excubitor_native_watch`)。偽の `ergo_pkg`・npm・Concordia で比べるのは `native/tests/parity/watch-parity.mjs` (POSIX だけ) |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段6g-2 (定時の仕事の CLI)
+## 次: 段7 (利用者の返事を待つ)
 
-計画書の表の順 (6a〜6g → 7)。ルートを 1 つ移すときの型:
+移植の段は 6g-2 で終わり。段7 (Node 本体をなくす) と PC での切り替えは、利用者が決めてから進める。切り替えで要ることは計画書の「切り替えのときに要ること」。ルートを 1 つ移すときの型:
 
 1. `native/src/backend/` に `add_…_routes(router, …)` を書き、`excubitor_backend_main.cpp` で足す。足したルートは exe が答え、足していないものは Node へ中継される。
 2. 書き込みや常駐ループを移すときは `native_owned.hpp` と `src/shared/native-owned.ts` に名前を足し、Node 側は `nativeOwns()` を見て回さない。
