@@ -38,8 +38,9 @@ private:
     bool taken_;
 };
 
-/** The body; a TerminalError stands for what c.req.json() throws. */
+/** The body. Throws when it is too long or no JSON. */
 Json body_of(const ApiRequest& request) {
+    if (request.http.body.size() > kMostBody) throw std::runtime_error("the body is too long");
     auto body = lapilli::json::try_parse(request.http.body, {}, nullptr);
     if (!body) throw std::runtime_error("the body is no JSON");
     return std::move(*body);
@@ -54,13 +55,6 @@ public:
     /** What stands in front of every route, and its errors as codes. */
     LocalResponse answer(const ApiRequest& request, LocalResponse (TerminalRoutes::*work)(const ApiRequest&)) {
         if (!is_local_terminal_request(request.http) || request.http.header("x-excubitor-terminal") != "1") return refused("local_terminal_only", 403);
-        if (request.http.body.size() > kMostBody) {
-            LocalResponse too_long;
-            too_long.status = 413;
-            too_long.content_type = "text/plain;charset=UTF-8";
-            too_long.body = "Payload Too Large";
-            return too_long;
-        }
         std::string code = "terminal_operation_failed";
         try {
             return (this->*work)(request);

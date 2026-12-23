@@ -151,7 +151,7 @@ void publish_manifest(const std::string& file, const Json& catalog, const std::m
         document["monitor"] = monitor;
         add_entry("excubitor", "Excubitor — Monitor", kMonitorHref);
     }
-    replace_private_file(file, document.dump());
+    replace_private_file(file, lapilli::json::stringify(document));
 }
 
 Json service_entries(const Manifest& manifest) {

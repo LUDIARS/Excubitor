@@ -25,7 +25,7 @@ ProxyAnswer answer_of(int status, const std::string& type, std::string body, Hea
     return {.status = status, .headers = std::move(more), .body = std::move(body)};
 }
 ProxyAnswer plain(int status, const std::string& text) { return answer_of(status, "text/plain;charset=UTF-8", text); }
-ProxyAnswer json(const Json& value, HeaderFields more = {}) { return answer_of(200, "application/json", value.dump(), std::move(more)); }
+ProxyAnswer json(const Json& value, HeaderFields more = {}) { return answer_of(200, "application/json", lapilli::json::stringify(value), std::move(more)); }
 ProxyAnswer redirect(const std::string& location) { return {.status = 308, .headers = {{"location", location}}, .body = {}}; }
 
 bool reads(const ProxyRequest& request) { return request.method == "GET" || request.method == "HEAD"; }

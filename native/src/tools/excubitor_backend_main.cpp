@@ -820,7 +820,7 @@ int main(int argc, char** argv) {
         router.add("ALL", path, [](const be::ApiRequest&) {
             be::LocalResponse none;
             none.status = 404;
-            none.content_type = "text/plain;charset=UTF-8";
+            none.content_type = "text/plain; charset=UTF-8";
             none.body = "404 Not Found";
             return none;
         });

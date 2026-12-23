@@ -22,7 +22,7 @@ Excubitor の Node→C++ 移行 ([`native-migration.md`](native-migration.md)) �
 | — | #313 | 監督役の catalog 同期を 1 トランザクションに、変わらない行は書かない (下の「つまずいた所」) |
 | 5a-2 | #315 | `FragmentCache` (fragment ごとの last-known-good、監督役と exe)、exe の catalog 監視 → 内部ポートで Node に再読込 |
 
-exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/native_owned.hpp`) で Node に渡し、Node は `src/shared/native-owned.ts` の `nativeOwns()` を見て回さない。今は `retention,catalog-watch,monitor,updates,logs,memory,federation,guards`。exe から Node への呼び出しは内部ポートの `/api/v1/internal/native/*` (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは 404)。
+exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/native_owned.hpp`) で Node に渡し、Node は `src/shared/native-owned.ts` の `nativeOwns()` を見て回さない。今は `retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer`。exe から Node への呼び出しは内部ポートの `/api/v1/internal/native/*` (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは 404)。
 
 ## 出したもの (main へは Revisor の審査待ち)
 
@@ -39,12 +39,13 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 5g-1 | `native/5g` | 拠点 (`native/src/federation/`・`vault/vault_source`・`overview/`、`backend/federation_routes`)。リスナー 17335 と巡回は exe。Colab は exe が相手を確かめ、`x-excubitor-native-caller` を付けて Node へ回す (`src/federation/native-caller.ts`)。2 拠点の突き合わせは `native/tests/parity/mesh-parity.mjs` |
 | 5g-2 | `native/5g-2` | 依頼の実行 (`native/src/operations/`・`bootstrap/`・`revisor_build/`、`backend/operation_routes`)。Node は `federation` を渡されたら依頼の列も拠点のルートも作らない。同じ依頼を exe と Node に流して記録を比べるのは `native/tests/parity/operations-parity.mjs` |
 | 5h | `native/5h` | 守り (`native/src/netwatch/`・`dnsfilter/`・`intrusion/`・`security_defense/`・`security_reports/`・`cf_tunnel/`、`backend/guards`・`netwatch_routes`・`dns_filter_routes`・`cf_tunnel_routes`・`intrusion_routes`)。Node は `guards` を渡されたら始めない。2 つの使い捨ての導入先を並べて比べるのは `native/tests/parity/guards-parity.mjs`。入口の答えの 1 バイトごとの正解は `scripts/native/make-intrusion-fixtures.ts` で Node 版から取る |
+| 5i | `native/5i` | 残りのルート (`backend/hub_routes`・`review_routes`・`terminal_routes`、`native/src/terminal/`、`common/static_files`) と統合ビュー (`native/src/viewer/`、プログラム `excubitor-viewer`)。中継の土台は `common/reverse_proxy` に出し、公開の入口 (5h) と共用。本物の SSH サーバーと 2 つの導入先で比べるのは `native/tests/parity/pages-parity.mjs` (この PC に LAN のアドレスが要る。無ければ `ip addr add 10.99.0.1/32 dev lo`) |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段5i (残りのルート)
+## 次: 段6a (MCP)
 
-計画書の表の順 (5i → 6a〜6g → 7)。ルートを 1 つ移すときの型:
+計画書の表の順 (6a〜6g → 7)。ルートを 1 つ移すときの型:
 
 1. `native/src/backend/` に `add_…_routes(router, …)` を書き、`excubitor_backend_main.cpp` で足す。足したルートは exe が答え、足していないものは Node へ中継される。
 2. 書き込みや常駐ループを移すときは `native_owned.hpp` と `src/shared/native-owned.ts` に名前を足し、Node 側は `nativeOwns()` を見て回さない。

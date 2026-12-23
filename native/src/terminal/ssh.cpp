@@ -231,10 +231,10 @@ CommandResult run_command(const std::string& address, const Profile& profile, co
         connection.wait();
     }
     // The exit status may come after the end of the output.
-    if (whole) (void)connection.call([&channel] { return libssh2_channel_wait_closed(channel.get()); });
+    if (whole) whole = connection.call([&channel] { return libssh2_channel_wait_closed(channel.get()); }) == 0;
     result.signal = signal_of(connection.session(), channel.get());
     if (!result.signal && libssh2_channel_has_exit_status(channel.get()) == 1) result.exit_code = libssh2_channel_get_exit_status(channel.get());
-    if (!result.exit_code && !result.signal) throw TerminalError("exit_status_missing");
+    if (!result.exit_code && !result.signal) throw TerminalError(whole ? "exit_status_missing" : "connection_closed");
     return result;
 }
 

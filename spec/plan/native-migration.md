@@ -76,7 +76,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5g-1 | 拠点の情報 (`/api/v1/federation/self`)・概要 (`/api/v1/overview`)、拠点メッシュ (`native/src/federation/`): ピアの保存と鍵の付け替え、相互認証 (Cernere の workload と Ed25519 の証明、移行用の共有鍵は監視だけ)、巡回と通知、担保とメッシュの一覧、拠点間リスナー 17335 (TLS)。Vault の取得元ピア (本社から値を受け取る・控え・上書き) を監督役と本体の両方で使う。Node へは `EXCUBITOR_NATIVE_OWNS` の `federation` で渡す。依頼・git bundle・revisor-build・Colab は exe が相手を確かめてから Node へ回す |
 | 5g-2 | 依頼の実行 (`native/src/operations/`: 受け付けの検査、1 件ずつの列、更新・デプロイ・反映・退避、自己再起動と監督役・ExView の後始末)、git bundle の受け渡し、導入とデータの移し替え (`native/src/bootstrap/`)、期限切れの依頼の再認可、revisor-build (`native/src/revisor_build/`)。ルートは `backend/operation_routes` (`/api/v1/operations*`・`/api/v1/peers/:id/operations*`・`/api/v1/revisor-builds/*` と、拠点から受ける `/api/v1/federation/operations*`・`/git/bundle`)。Colab だけは 6e まで exe が相手を確かめて Node へ回す |
 | 5h | 守り (`backend/guards` がまとめて持つ): 通信監視 (tshark) と遮断 (`native/src/netwatch/`)、DNS フィルタ (`dnsfilter/`、UDP/TCP)、公開の入口の監視と切り離し (`intrusion/`、WebSocket も通す中継)、毎日の防御の見張り (`security_defense/`)、サービスの安全の報告 (`security_reports/`)、Cloudflare Tunnel と Access の仲介 (`cf_tunnel/`)。Node は `guards` を受け取ると、これらを始めずルートも作らない。突き合わせは `native/tests/parity/guards-parity.mjs` と、Node 版から取った正解 `native/tests/fixtures/intrusion.json` (`scripts/native/make-intrusion-fixtures.ts`) |
-| 5i | 残りのルート: hub・reviews・viewer・terminal (libssh2、古い接続情報の Vault への取り込み)・revisor-build・notify・ops・android・deploy・bootstrap。起動時の npm install は消す |
+| 5i | 残りのルート: Corpus 向けの要約 (`backend/hub_routes`)、レビューの一覧 (`backend/review_routes`)、SSH の画面 (`native/src/terminal/`・`backend/terminal_routes`、libssh2。古い接続情報の Vault からの取り込みも)、画面の静的ファイル (`common/static_files`)、統合ビュー。統合ビューの中継は別のプログラム `excubitor-viewer` (`native/src/viewer/`)、公開してよいものの一覧 (`data/viewer-manifest.json`) は exe が 10 秒ごとに書き、Node は `viewer` を受け取ると書かない。中継の土台 (`common/reverse_proxy`) は 5h の公開の入口と共用。突き合わせは `native/tests/parity/pages-parity.mjs` (本物の SSH サーバー ssh2 と 2 つの使い捨ての導入先) と、Node 版から取った正解 `native/tests/fixtures/viewer.json` (`scripts/native/make-viewer-fixtures.ts`)。notify・ops・android・deploy・bootstrap は 5b〜5g で済んでいる |
 | 6a | MCP (stdio と HTTP) |
 | 6b | remote-mcp (OAuth の認可とリソースサーバー、Cloudflare Access JWT) |
 | 6c | auto_fix (Claude Code CLI の起動・調査・Concordia への依頼) |
@@ -147,6 +147,18 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - Cloudflare の仲介は、本文の項目の型が違えば 400 (Node 版は途中で落ちて 502)。Cloudflare への呼び出しには時間切れがある。
 - tshark を止めるときは、tshark が起動した子 (dumpcap) も一緒に終わらせる。
 - SSH の記録の時刻は、ミリ秒未満を切り捨てる。
+
+## 段5i で変えたもの
+
+- exe が起動する Node は、起動時の `npm install` と `npm audit` をしない (`EXCUBITOR_STARTUP_NPM_CHECK=0` を渡す)。Node だけで起動したときは今までどおり。
+- 統合ビューのワーカーは exe 版 `excubitor-viewer` を用意した。catalog の `excubitor-viewer-dmz` の `command` は `node dist/viewer/worker.js` のまま。切り替えは PC での作業 (下の「切り替えのときに要ること」)。
+- 統合ビューで、セミコロンの無いモジュールの `import` の書き換えが 2 重になる Node 版の誤りは直した。gzip・deflate で返すサービスのページは開いて書き換える。それ以外の圧縮 (br など) は書き換えずにそのまま渡す (Node 版は br も開いた)。
+- SSH は libssh2 (main の 2026-12-21。最後の版 1.11.1 には 2025〜2026 年の修正が入っていないため)。サーバーの鍵を選ぶ順は Node 版 (ssh2) と同じにしたので、登録済みの指紋はそのまま使える。PuTTY 形式 (.ppk) の鍵は読めない。古い `ssh-rsa` (SHA-1) と DSA だけのサーバーにはつながらない。
+- 画面の静的ファイルは `Cache-Control: no-cache` を付け、`Range` は見ずに全部を返す。
+
+## 切り替えのときに要ること
+
+- 統合ビュー: `excubitor-viewer.exe` を置き、catalog の `excubitor-viewer-dmz` を `runtime: native` とその実行ファイルに変える。`frontend/dist-dmz` と `data/viewer-manifest.json` を作業フォルダから読むので、`cwd` は今のまま。
 
 ## 段2で後に回したもの
 

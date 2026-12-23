@@ -13,6 +13,8 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 | `excubitor_native_backend` | 段4a | `excubitor-backend.exe` の部品: 17332 の HTTP の前段 (`http_relay`: C++ が答えない要求を内部ポートの Node 本体へそのまま転送、SSE も流す)、/health のキャッシュ (`health_cache`)、Node 本体の子プロセス (`node_child`: Job Object で exe と一緒に終わる)。段5a-1 で Node より先に表を作り (`db/excubitor_schema`)、liveness_history の保存期間の掃除 (`retention_loop`・`db/retention`) を受け持つ。exe が受け持つものは `EXCUBITOR_NATIVE_OWNS` (`native_owned`) で Node に伝え、Node はそれを回さない (`src/shared/native-owned.ts`)。段5a-2 で catalog のファイルの見張り (`catalog_watch`: 2 秒ごとに大きさと更新時刻、15 秒ごとにファイルの増減、500ms 落ち着いてから) を受け持ち、変わったら last-known-good 付きで読み (`catalog/fragments` の `FragmentCache`、監督役も使う) 内部ポートの `/api/v1/internal/native/catalog-reload` で Node に読み直させる (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは転送しない)。段5a-3 で起動モード (`boot_mode`) と版 (`build_version`)、/health は exe 自身の値で答える。段5a-4 で exe が答える API の受け口 (`api_router`)、catalog の今の内容 (`catalog_state`)、`/api/v1/system`・`/api/v1/topology` (`system_routes`)、ブラウザの守り (`security/browser_allowlist`・`security/cf_access_jwt`)。段5c で制御 (`control_routes`)、ランチャー (`launch_routes`・`project_view`)、新しいリポの検出 (`discovery`)、更新 (`update_routes`、`update/`: checkout の状態・手順・適用)。段5d でログ (`log/`: 2 つの tail・リングバッファ・エラールール・検索・Parquet への圧縮、`log_routes`)。DuckDB の共有ライブラリは要るときだけ読み込む (exe のフォルダ、`EXCUBITOR_DUCKDB_LIBRARY`、`node_modules` の順)。無ければ Parquet の日だけ検索と圧縮ができない。段5e でメモリと CPU (`memory/`: 判定・この PC の値・WSL・保存・1 周、`memory_routes`)。段5g-2 で依頼の実行 (`operations/`: 要求の形・受け付け・列・実行・退避・bundle・再認可・自己更新の後始末)、導入 (`bootstrap/`)、Revisor の別 OS のビルド (`revisor_build/`)、`operation_routes` |
 | `excubitor_native_mesh` | 段5g | 他拠点とのつながり (`federation/`): ピアの保存、Cernere の workload の確認、署名と証明、署名付きの要求。拠点が本社から Vault の値を受け取る `vault/vault_source` (監督役と本体の両方が使う)。受け口・巡回・通知・リスナーは `excubitor_native_backend` |
 | `excubitor_native_defense` | 段5h | この PC の守り: 通信監視と遮断 (`netwatch/`)、DNS フィルタ (`dnsfilter/`)、公開の入口 (`intrusion/`: 検知・切り離し・記録・中継)、毎日の防御の見張り (`security_defense/`)、安全の報告 (`security_reports/`)、Cloudflare の仲介 (`cf_tunnel/`)。組み上げとルートは `backend/guards` |
+| `excubitor-viewer`・`excubitor_native_viewer` | 段5i | 統合ビューのワーカー (`dist/viewer/worker.js` の代わり)。`viewer/`: 見せるサービスの選び方、一覧の読み書き、ページ・スタイル・モジュールの書き換え、ヘッダーと cookie、中継。中継の土台は `excubitor_native_proxy` (`common/reverse_proxy`、公開の入口と共用) |
+| `excubitor_native_terminal` | 段5i | SSH の画面 (`terminal/`): 接続先の控え、専用の Vault の資格情報、libssh2 で 1 回ずつのコマンド |
 | `excubitor_native_core` | 段2 | catalog (js-yaml 4.3.2・zod 3.25 の再現)、config.enc・master 鍵・DPAPI、Vault、topology・版・子の環境変数の組み立て。段5f から鍵の作成と Vault の書き込みも (config.enc の書き込みは `excubitor_native_backend` の `secrets/settings`) |
 
 ## 依存
@@ -21,6 +23,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 - OpenSSL 3 以上の開発版 (DEV-DT-123 は ShiningLight の 4.1.1。4 の非推奨警告は `OPENSSL_SUPPRESS_DEPRECATED` で抑える)
 - Lapilli native: `lib/lapilli` サブモジュール (Node 側と同じ固定先) を `add_subdirectory` する。Lorica・nlohmann_json はそこから取得
 - SQLite 3.47.2 (amalgamation)・yaml-cpp 0.8.0: FetchContent で SHA-256 固定
+- libssh2 (main の 42e3e67、2026-12-21): FetchContent で SHA-256 固定。最後の版 1.11.1 には 2025〜2026 年の修正が無い。次の版が出たら、その版へ替える
 
 ## ビルドとテスト
 
@@ -68,6 +71,9 @@ node native/tests/parity/operations-parity.mjs [--native <excubitor-backend>] [-
 
 # 段5h: 同じ要求・パケット・DNS の問い合わせ・外からの訪問を exe と Node 本体に流し、答えと残る記録を比べる (偽の tshark と DNS。Linux・macOS だけ。要 npm run build)
 node native/tests/parity/guards-parity.mjs [--native <excubitor-backend>] [--keep] [--only <名前の一部>]
+
+# 段5i: 画面・要約・レビュー・SSH・統合ビューを同じように比べる (偽のサービスと、ssh2 で作った SSH サーバー)
+node native/tests/parity/pages-parity.mjs [--native <excubitor-backend>] [--viewer <excubitor-viewer>] [--keep] [--only <名前の一部>]
 
 # 復号テスト用の暗号化ファイル (固定のテスト鍵) を作り直す
 npm run native:crypto-fixtures
@@ -125,4 +131,5 @@ npm run native:crypto-fixtures
 - 拠点 (段5g): 他拠点への HTTPS は OS の証明書ストアを使い、`NODE_EXTRA_CA_CERTS` は読まない。外から来た `x-excubitor-native-*` ヘッダーは落とす。拠点間リスナーの同時接続は 64 まで。
 - 依頼 (段5g-2): 導入の契約書が壊れているときの文は自前。Mac でない拠点への revisor-build は、相手を確かめてから 503 を返す。違いの一覧は計画書の「段5g-2 で変えたもの」。
 - 守り (段5h): 公開の入口は 17332 が開いた後に裏で立ち上がり、その間の状態は `starting`。入口が自分で返す答えは `content-length: 0` で接続を閉じる。違いの一覧は計画書の「段5h で変えたもの」。
+- 残りの画面 (段5i): SSH は PuTTY 形式の鍵を読まず、SHA-1 の `ssh-rsa` だけのサーバーにはつながらない。起動時の `npm install` はしない。違いの一覧は計画書の「段5i で変えたもの」。
 - メモリ (段5e): サービスの CPU はプロセス一覧を読んだ時刻の差で出し、同じ一覧を 2 回見た周は不明にする (Node は 0%)。vmmem は `tasklist` ではなくプロセス一覧から取る。
