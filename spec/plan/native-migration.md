@@ -81,7 +81,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 6b | remote-mcp (OAuth の認可とリソースサーバー、Cloudflare Access JWT): 別のプログラム `excubitor-remote-mcp` (`native/src/remote_mcp/`、`tools/excubitor_remote_mcp_main.cpp`)。停止スイッチと全失効 (`npm run remote-mcp:ctl` の代わり) も同じプログラムの引数 (`status` / `disable` / `enable` / `revoke-all`)。DB (`data/remote-mcp.sqlite`) の形は Node 版と同じで、token もそのまま使える。正解は Node 版との 187 手順のやり取り `native/tests/fixtures/remote-mcp.json` (`scripts/native/make-remote-mcp-fixtures.ts`)、本物の MCP クライアントでの突き合わせは `native/tests/parity/remote-mcp-parity.mjs`。Duet の要件 1・2 はここで満たした |
 | 6c | auto_fix (`native/src/auto_fix/`、`backend/auto_fix_routes`): エラータスクに Claude Code を 1 回だけ走らせる修正と調査 (`repair_runner`、起動は `Lapilli::one_shot`)、Anatomia のクラッシュを Concordia へ頼む 30 秒ごとの見回り (`concordia_dispatch`)。Node へは `auto-fix` を渡し、見回りを始めさせない |
 | 6d | aws-compute (`native/src/aws_compute/`、`backend/aws_compute_routes`): SigV4 の署名、EC2・STS の XML と ECS の JSON (SDK は使わない)、ジョブの記録 (表と行の形は Node 版のまま)、1 秒ごとの見回りと 5 分ごとの置き去りの確認。Node へは `aws-compute` を渡し、窓口も見回りも始めさせない |
-| 6e | colab |
+| 6e | Colab 拠点ランナー (`native/src/colab/`、`backend/colab_routes`): 公式の `colab` コマンドで 1 件ずつ動かし、必ず解放する (`runner`)。台帳の行の形は Node 版のまま。拠点間リスナーに来る依頼も exe が答えるので、exe が確かめた相手を Node へ渡す仕組み (`x-excubitor-native-caller`) はなくした。Node へは `colab` を渡し、窓口も見回りも始めさせない。突き合わせは `native/tests/parity/colab-parity.mjs` (2 拠点と偽の `colab`、root でない利用者で動かす) |
 | 6f | pg-local・garnet-app・pg-test・garnet-test・test-clusters の導入と pg-backup (libpq、塊ごとの AES-256-GCM)、これらが使う起動ラッパー (secret-launcher) |
 | 6g | release と `npm run` の CLI (agent-token・remote-mcp:ctl など) を `ex-native` のサブコマンドへ |
 | 7 | Node 本体の転送と起動をやめる、`src/` の TS と実行時の依存を消す、導入スクリプト・start-excubitor.bat・CLAUDE.md・README を exe 前提に書き直す |
@@ -125,7 +125,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - 拠点情報の `platform.node_version` は、exe の隣で動いている Node の版 (`node --version`)。段7 で Node が無くなったら `none` などの決まった文字にする (古い拠点は文字列を必須にしている)。
 - 他拠点への HTTPS は OS の証明書ストアを使う。Node だけに効く `NODE_EXTRA_CA_CERTS` は読まない (Linux は `SSL_CERT_FILE`、Windows は「信頼されたルート証明機関」)。
 - 拠点間リスナーは、道ごとの本文の上限 (ふつう 64 KiB、再認可と Colab 4 KiB、revisor-build だけ約 87 MiB) を、本文を読み始める前に見る。同時に受ける接続は 64 まで。
-- 外から来た `x-excubitor-native-*` ヘッダーは、17332 でも 17335 でも Node へ渡す前に落とす。exe が確かめた相手 (`x-excubitor-native-caller`) は、この起動の token と一緒でなければ Node は受けない。
+- 外から来た `x-excubitor-native-*` ヘッダーは、17332 でも 17335 でも Node へ渡す前に落とす。拠点間リスナーに来たものは exe が全部自分で答える (段6e から)。
 - 本社 Vault の控えを使った・捨てたという Discord の通知は、専用の 1 本の列から送る。起動はそれを待たない。
 - 通知の「資源アラート」で、送れた後に重大度が下がったものは控えも下げる (Node 版と同じ)。古い拠点と新しい拠点は同じ health の形 (schema 2) のまま話せる。
 
@@ -183,6 +183,14 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - 動きと記録は Node 版と同じ (同じ手順で AWS への要求が署名まで一致する)。
 - `PUT /targets/:id` の誤りの一覧 (`fields`) で、同じ配列に「値の誤り」と「重なり」の両方があるときは、重なりのほうは値を直してから出る。
 - 実行時の契約検査 (log-weaver の observe) は付けない。同じ条件は ctest で確かめる。
+
+## 段6e で変えたもの
+
+- 動きと記録は Node 版と同じ (窓口の答えと `colab` の呼ばれ方が一致する)。
+- Excubitor が終わるとき、解放を待つのは 5 秒まで (Node 版は終わるまで待つ)。残りは次に起動した本体が続ける。
+- 台帳に受け付けてから仕事を始めるまでを 1 つの操作にし、その間に来た停止や見回りと混ざらないようにした。
+- 4 KiB を超える本文を拠点間リスナーが断るときは、読む前に断るので文が違う (`Payload Too Large`)。
+- 実行時の契約検査 (log-weaver の observe) は付けない。C-39〜C-43 は ctest で確かめる。
 
 ## 切り替えのときに要ること
 

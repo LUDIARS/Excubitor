@@ -22,7 +22,7 @@ Excubitor の Node→C++ 移行 ([`native-migration.md`](native-migration.md)) �
 | — | #313 | 監督役の catalog 同期を 1 トランザクションに、変わらない行は書かない (下の「つまずいた所」) |
 | 5a-2 | #315 | `FragmentCache` (fragment ごとの last-known-good、監督役と exe)、exe の catalog 監視 → 内部ポートで Node に再読込 |
 
-exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/native_owned.hpp`) で Node に渡し、Node は `src/shared/native-owned.ts` の `nativeOwns()` を見て回さない。今は `retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer`。exe から Node への呼び出しは内部ポートの `/api/v1/internal/native/*` (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは 404)。
+exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/native_owned.hpp`) で Node に渡し、Node は `src/shared/native-owned.ts` の `nativeOwns()` を見て回さない。今は `retention,catalog-watch,monitor,updates,logs,memory,federation,guards,viewer,mcp,auto-fix,aws-compute,colab`。exe から Node への呼び出しは内部ポートの `/api/v1/internal/native/*` (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは 404)。
 
 ## 出したもの (main へは Revisor の審査待ち)
 
@@ -36,7 +36,7 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 5d | `native/5d` | ログ (`native/src/log/`、`backend/log_routes`)。DuckDB は共有ライブラリを実行時に読む。CI は `npm ci` の後に `native.log` をもう一度走らせて Parquet を確かめる |
 | 5e | `native/5e` | メモリと CPU (`native/src/memory/`、`backend/memory_routes`)。資源のアラートは 5g まで Node へ渡す |
 | 5f | `native/5f` | 秘密 (`native/src/secrets/settings`・`agent_token`、`native/src/vault/` の書き込み、`backend/config_routes`・`vault_routes`)。master 鍵とトークンは exe が Node より先に作る |
-| 5g-1 | `native/5g` | 拠点 (`native/src/federation/`・`vault/vault_source`・`overview/`、`backend/federation_routes`)。リスナー 17335 と巡回は exe。Colab は exe が相手を確かめ、`x-excubitor-native-caller` を付けて Node へ回す (`src/federation/native-caller.ts`)。2 拠点の突き合わせは `native/tests/parity/mesh-parity.mjs` |
+| 5g-1 | `native/5g` | 拠点 (`native/src/federation/`・`vault/vault_source`・`overview/`、`backend/federation_routes`)。リスナー 17335 と巡回は exe。(Colab は 6e で exe が答えるようになった。)2 拠点の突き合わせは `native/tests/parity/mesh-parity.mjs` |
 | 5g-2 | `native/5g-2` | 依頼の実行 (`native/src/operations/`・`bootstrap/`・`revisor_build/`、`backend/operation_routes`)。Node は `federation` を渡されたら依頼の列も拠点のルートも作らない。同じ依頼を exe と Node に流して記録を比べるのは `native/tests/parity/operations-parity.mjs` |
 | 5h | `native/5h` | 守り (`native/src/netwatch/`・`dnsfilter/`・`intrusion/`・`security_defense/`・`security_reports/`・`cf_tunnel/`、`backend/guards`・`netwatch_routes`・`dns_filter_routes`・`cf_tunnel_routes`・`intrusion_routes`)。Node は `guards` を渡されたら始めない。2 つの使い捨ての導入先を並べて比べるのは `native/tests/parity/guards-parity.mjs`。入口の答えの 1 バイトごとの正解は `scripts/native/make-intrusion-fixtures.ts` で Node 版から取る |
 | 5i | `native/5i` | 残りのルート (`backend/hub_routes`・`review_routes`・`terminal_routes`、`native/src/terminal/`、`common/static_files`) と統合ビュー (`native/src/viewer/`、プログラム `excubitor-viewer`)。中継の土台は `common/reverse_proxy` に出し、公開の入口 (5h) と共用。本物の SSH サーバーと 2 つの導入先で比べるのは `native/tests/parity/pages-parity.mjs` (この PC に LAN のアドレスが要る。無ければ `ip addr add 10.99.0.1/32 dev lo`) |
@@ -44,10 +44,11 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 6b | `native/6b` | Duet 向けの窓口 (`native/src/remote_mcp/`、プログラム `excubitor-remote-mcp`)。HTTP の受けは `backend/http_relay`、MCP のやり取りは `backend/mcp_routes` の `answer_mcp_post` を 6a と共用。道具は `mcp::ToolHost` を実装した `remote_mcp/tools.cpp`。Node 版 (`src/remote-mcp/`) を直すときは `npx tsx scripts/native/make-remote-mcp-fixtures.ts` で正解を取り直す。突き合わせは `native/tests/parity/remote-mcp-parity.mjs` |
 | 6c | `native/6c` | 自動修正 (`native/src/auto_fix/`、`backend/auto_fix_routes`)。CLI の起動の規則 (モデルの役割、環境変数、npm の実体) は `Lapilli::one_shot`。git と偽の `claude`・`gh`・Concordia を付けた 2 つの導入先で比べるのは `native/tests/parity/auto-fix-parity.mjs` (POSIX だけ) |
 | 6d | `native/6d` | AWS の計算ジョブ (`native/src/aws_compute/`、`backend/aws_compute_routes`)。Node 版 (`src/aws-compute/`) を直すときは `npx tsx scripts/native/make-aws-compute-fixtures.ts` で正解を取り直す (偽の AWS との 1 続きのやり取り。鍵の形の文字は置き換えてある) |
+| 6e | `native/6e` | Colab 拠点ランナー (`native/src/colab/`、`backend/colab_routes`)。`colab` コマンドは root では動かず、その利用者の `~/.config/colab-cli/settings.json` で自動更新が切れていないと動かないので、突き合わせ `native/tests/parity/colab-parity.mjs` はそういう利用者を作って流す。2 拠点の土台は `native/tests/parity/support/mesh.mjs` (`mesh-parity.mjs` と共用) |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段6e (Colab)
+## 次: 段6f (DB と Garnet の導入・テスト用クラスタ・pg-backup・起動ラッパー)
 
 計画書の表の順 (6a〜6g → 7)。ルートを 1 つ移すときの型:
 

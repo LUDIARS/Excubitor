@@ -105,7 +105,14 @@ function site(name, other, { port, meshPort, authorityPort, key }) {
   };
   const made = { name, port, meshPort, output: '', child: null };
   made.mode = (mode) => writeFileSync(join(bin, 'mode'), mode);
+  made.appears = (id) => writeFileSync(join(bin, 'runtimes'), `ex-${id}`);
   made.calls = () => readFileSync(join(bin, 'calls.log'), 'utf8').trim().split('\n');
+  /** The command itself has begun (the phase says so a little earlier). */
+  made.executes = async (id) => {
+    for (const until = Date.now() + 20_000; !made.calls().some((line) => line.includes(`"exec","-s","ex-${id}"`)); await pause(30)) {
+      if (Date.now() > until) throw new Error(`${name}: ${id} was not executed`);
+    }
+  };
   made.start = async () => {
     const [command, args] = name === 'exe' ? [resolve(values.native), [`--node=${process.execPath}`]] : [process.execPath, [join(root, 'dist', 'server.js')]];
     made.child = spawn(command, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -186,16 +193,16 @@ async function story(head, asked) {
   for (const mode of ['exit 3', 'breaks', 'other bytes', 'says more', 'talks']) {
     asked.mode(mode);
     const started = (await ask('', request(`attempt-${++count}`))).data;
-    // Its runtime cannot be seen: the next look finds it.
-    if (mode === 'talks') { await until(started.id, (data) => data.phase === 'release_unknown'); asked.mode(''); await until(started.id, (data) => data.phase === 'released'); }
-    else await until(started.id, over);
+    // With a warning beside it the list counts for nothing, so its runtime stays unknown until the next look.
+    await until(started.id, over);
+    if (mode === 'talks') { asked.mode(''); asked.appears(started.id); await until(started.id, (data) => data.phase === 'released'); }
     tell(mode, await ask(`/${started.id}`));
     tell(`${mode}: files`, await ask(`/${started.id}/collect`, {}));
   }
   asked.mode('endless');
   for (const by of ['the head office', 'the own screen']) {
     const started = (await ask('', request(`attempt-${++count}`))).data;
-    await until(started.id, (data) => data.phase === 'executing');
+    await asked.executes(started.id);
     tell(`the site while it runs`, await own(''));
     tell(`cancelled by ${by}`, by === 'the own screen' ? await own(`/jobs/${started.id}/cancel`, 'POST') : await ask(`/${started.id}/cancel`, {}));
     await until(started.id, over);
@@ -247,7 +254,7 @@ try {
   // A runtime appears under the lost job's name: found by the next look, stopped and released.
   await Promise.all(pairs.map(async ([head, asked], i) => {
     const { told, lost } = stories[i];
-    writeFileSync(join(base, asked.name, 'bin', 'runtimes'), `ex-${lost.id}`);
+    asked.appears(lost.id);
     asked.mode('endless');
     const path = `/api/v1/colab/peers/${asked.name}/jobs`;
     const state = async (id) => (await call(head.port, `${path}/${id}`)).data;
@@ -256,7 +263,7 @@ try {
     const last = (await call(head.port, path, { method: 'POST', body: {
       idempotencyKey: 'last', ownerId: 'owner', ownerStart: true, programId: 'train', sourceRevision: revision, programSha256: sha256(program), gpu: 'T4',
       deadlineAt: Date.now() + 300_000, code: 'public', data: 'non_confidential' } })).data;
-    while ((await state(last.id)).phase !== 'executing') await pause(50);
+    await asked.executes(last.id);
     stories[i].last = last.id;
   }));
   // Both end with a job in progress: it is stopped and given back, by this process or the next one.
@@ -276,7 +283,7 @@ try {
 } catch (error) {
   failed += 1;
   console.error(String(error?.stack ?? error));
-  for (const one of sites) console.error(`--- ${one.name}\n${one.output.split('\n').slice(-15).join('\n')}`);
+  for (const one of sites) console.error(`--- ${one.name}\n${one.output.split('\n').filter((line) => !line.includes('excubitor.http')).slice(-15).join('\n')}`);
 } finally {
   await Promise.all(sites.map(stop));
   cernere?.close();
