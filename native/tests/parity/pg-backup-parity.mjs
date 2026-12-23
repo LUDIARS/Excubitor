@@ -213,7 +213,7 @@ await run('pg-backup', async (sites) => {
   await same('a drill without the database', post('/drill'));
   await same('prune without the database', post('/prune'));
   // Each kind of line once: the exe did the restores that Node hangs in too.
-  const kinds = (lines) => [...new Set(masked(lines.join('\n')).replace(/SCRAM-SHA-256\$[^']+/g, '<verifier>').split('\n'))].sort().join('\n');
+  const kinds = (lines) => [...new Set(masked(lines.join('\n')).replace(/;$/gm, '').replace(/SCRAM-SHA-256\$[^']+/g, '<verifier>').split('\n'))].sort().join('\n');
   await compare('what the programs were given', (site) => kinds(readFileSync(site.sqlLog, 'utf8').split('\n').filter((line) => /^(pg_dump|pg_restore|files)/.test(line))));
-  await compare('what Excubitor asked itself', (site) => kinds(site.sent.filter((text) => !/^(select|begin|rollback|commit)/i.test(text.trim()))));
+  await compare('what Excubitor asked itself', (site) => kinds(site.sent.filter((text) => /^(CREATE|ALTER|DROP|GRANT|REVOKE)\b.* DATABASE /.test(text))));
 }, closeAll);

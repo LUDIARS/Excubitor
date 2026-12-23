@@ -68,7 +68,11 @@ std::string Sealer::add(std::string_view plain) {
     return out;
 }
 
-std::string Sealer::finish() { return add({}) + seal(pending_, true); }
+std::string Sealer::finish() {
+    std::string out = add({});
+    out += seal(pending_, true);
+    return out;
+}
 
 Opener::Opener(const std::vector<std::string>& keys) {
     for (const auto& key : keys) keys_[key_id(key)] = key;

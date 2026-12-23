@@ -1487,6 +1487,28 @@
       ]
     },
     {
+      "file": "native/src/common/shared_library.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
       "file": "native/src/common/static_files.cpp",
       "standard": "c++23",
       "includes": [
@@ -3748,6 +3770,139 @@
     },
     {
       "file": "native/src/overview/overview.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/pg_backup/admin.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/pg_backup/format.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/pg_backup/job.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/pg_backup/policy.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/pg_backup/postgres.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/pg_backup/store.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/pg_backup/transfer.cpp",
       "standard": "c++23",
       "includes": [
         "native/src"
@@ -6809,6 +6964,29 @@
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/tests/pg_backup_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
       ]
     },
     {

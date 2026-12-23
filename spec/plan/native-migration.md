@@ -83,7 +83,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 6d | aws-compute (`native/src/aws_compute/`、`backend/aws_compute_routes`): SigV4 の署名、EC2・STS の XML と ECS の JSON (SDK は使わない)、ジョブの記録 (表と行の形は Node 版のまま)、1 秒ごとの見回りと 5 分ごとの置き去りの確認。Node へは `aws-compute` を渡し、窓口も見回りも始めさせない |
 | 6e | Colab 拠点ランナー (`native/src/colab/`、`backend/colab_routes`): 公式の `colab` コマンドで 1 件ずつ動かし、必ず解放する (`runner`)。台帳の行の形は Node 版のまま。拠点間リスナーに来る依頼も exe が答えるので、exe が確かめた相手を Node へ渡す仕組み (`x-excubitor-native-caller`) はなくした。Node へは `colab` を渡し、窓口も見回りも始めさせない。突き合わせは `native/tests/parity/colab-parity.mjs` (2 拠点と偽の `colab`、root でない利用者で動かす) |
 | 6f-1 | この PC の DB と KVS (`native/src/local_postgres/`・`garnet/`・`test_clusters/`、`backend/cluster_routes`) と、秘密を渡して起動するラッパー (`native/src/secret_launcher/`)。導入・設定・ロール・資格情報の窓口と、`ex-native local-postgres`・`garnet-app`・`test-clusters` のコマンド、catalog の項目が動かす `ex-native service <code>`。突き合わせは `native/tests/parity/clusters-parity.mjs` (本物の PostgreSQL で動かす) |
-| 6f-2 | pg-backup (libpq、塊ごとの AES-256-GCM) |
+| 6f-2 | pg-local の控え (`native/src/pg_backup/`、`backend/cluster_routes`): 塊ごとの AES-256-GCM の形は Node 版と同じで、互いのものを戻せる。行数の確かめと DB の作成・改名は、固定版の PostgreSQL の libpq を実行時に読み込んで行う (リンクはしない)。1 時間ごとの片付けは exe が行い、Node へは `pg-backup` を渡す。夜の控えは `ex-native service pg-backup`、操作は `ex-native pg-backup`。突き合わせは `native/tests/parity/pg-backup-parity.mjs` |
 | 6g | release と `npm run` の CLI (agent-token・remote-mcp:ctl など) を `ex-native` のサブコマンドへ |
 | 7 | Node 本体の転送と起動をやめる、`src/` の TS と実行時の依存を消す、導入スクリプト・start-excubitor.bat・CLAUDE.md・README を exe 前提に書き直す |
 
@@ -198,11 +198,12 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - 動きは Node 版と同じ (窓口の答え、DB に送る文、ロールの権限、サーバーの設定ファイル、Garnet に渡す引数と一覧が一致する)。
 - 秘密を渡して起動したプログラムは、Windows ではラッパーが終わると一緒に終わる (ジョブに入れる)。Node 版は残ることがあり、次の起動で片付けていた。片付けも残してある。pg-local の本体は Windows サービスなので、今までどおりラッパーが終わっても動き続ける。
 - ZIP の中身が足りないときの文は 3 つの導入で同じにした。
+- 控えのファイルが最初から読めないとき (鍵が合わない、中身が空、ファイルが無い) は、すぐ理由を返して作りかけの DB を消す。Node 版は `pg_restore` が入力を待ったまま終わらず、そのあとの操作がすべて「実行中」で断られる。
 - 実行時の契約検査 (log-weaver の observe) は付けない。ctest と突き合わせで確かめる。
 
 ## 切り替えのときに要ること
 
-- この PC の DB と KVS: catalog の `pg-local`・`garnet-app`・`pg-test`・`garnet-test` を `runtime: native` と `ex-native service <code>` に変える。それまでは今の Node のラッパーが動く (Vault の値も設定ファイルも同じなので、どちらからでも起動できる)。
+- この PC の DB と KVS と控え: catalog の `pg-local`・`garnet-app`・`pg-test`・`garnet-test`・`pg-backup` を `runtime: native` と `ex-native service <code>` に変える。それまでは今の Node のラッパーが動く (Vault の値も設定ファイルも同じなので、どちらからでも起動できる)。
 
 - Duet 向けの窓口: `excubitor-remote-mcp.exe` を置き、catalog の `excubitor-remote-mcp` を `runtime: native` とその実行ファイルに変える。`cwd` は今のまま。公開の手順は `spec/feature/remote-mcp-duet.md` §13 のまま (利用者が決める)。
 - 統合ビュー: `excubitor-viewer.exe` を置き、catalog の `excubitor-viewer-dmz` を `runtime: native` とその実行ファイルに変える。`frontend/dist-dmz` と `data/viewer-manifest.json` を作業フォルダから読むので、`cwd` は今のまま。
