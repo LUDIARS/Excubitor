@@ -47,10 +47,11 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 6e | `native/6e` | Colab 拠点ランナー (`native/src/colab/`、`backend/colab_routes`)。`colab` コマンドは root では動かず、その利用者の `~/.config/colab-cli/settings.json` で自動更新が切れていないと動かないので、突き合わせ `native/tests/parity/colab-parity.mjs` はそういう利用者を作って流す。2 拠点の土台は `native/tests/parity/support/mesh.mjs` (`mesh-parity.mjs` と共用) |
 | 6f-1 | `native/6f` | この PC の DB と KVS (`native/src/local_postgres/`・`garnet/`・`test_clusters/`・`secret_launcher/`、`backend/cluster_routes`、`native/src/cli/cluster_commands`)。突き合わせ `native/tests/parity/clusters-parity.mjs` は Linux の PostgreSQL (16 でよい) を固定版の名前のスクリプトで包んで使う。postgres は root で動かないので、ふつうの利用者で流す |
 | 6f-2 | `native/6f-2` | DB の控え (`native/src/pg_backup/`)。突き合わせ `native/tests/parity/pg-backup-parity.mjs` は 6f-1 と同じ土台 (`support/postgres.mjs`) に、CREATE DATABASE から古い版の知らない語を抜く中継を足したもの。3 分ほどかかる |
+| 6g-1 | `native/6g` | 配布物の組み立てと管理者のコマンド (`native/src/release/`、`native/src/cli/admin_commands`)。突き合わせは `native/tests/parity/release-parity.mjs` |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段6g (release と CLI)
+## 次: 段6g-2 (定時の仕事の CLI)
 
 計画書の表の順 (6a〜6g → 7)。ルートを 1 つ移すときの型:
 

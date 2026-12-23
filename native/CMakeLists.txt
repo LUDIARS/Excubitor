@@ -123,6 +123,7 @@ add_library(excubitor_native_process STATIC
   src/process/startup_env.cpp
   src/process/line_child.cpp
   src/process/piped_child.cpp
+  src/monitor/periodic.cpp
   src/process/process_log.cpp
   src/process/shell_run.cpp
   src/process/exec_capture.cpp
@@ -211,7 +212,6 @@ add_library(excubitor_native_monitor STATIC
   src/monitor/health_state.cpp
   src/monitor/inventory.cpp
   src/monitor/monitor.cpp
-  src/monitor/periodic.cpp
   src/monitor/port_report.cpp
   src/monitor/process_snapshot.cpp
   src/monitor/process_table.cpp)
@@ -327,6 +327,17 @@ target_include_directories(excubitor_native_clusters PUBLIC "${CMAKE_CURRENT_SOU
 target_link_libraries(excubitor_native_clusters PUBLIC excubitor_native_core excubitor_native_process excubitor_native_common Lapilli::net lapilli_boost OpenSSL::Crypto)
 excubitor_configure_target(excubitor_native_clusters)
 
+# Stage 6g: the distributions of releases/*.yaml and the administrator's commands.
+add_library(excubitor_native_admin STATIC
+  src/cli/admin_commands.cpp
+  src/release/build.cpp
+  src/release/launcher.cpp
+  src/release/manifest.cpp
+  src/update/checkout.cpp)
+target_include_directories(excubitor_native_admin PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_admin PUBLIC excubitor_native_mesh excubitor_native_core excubitor_native_process excubitor_native_common OpenSSL::Crypto)
+excubitor_configure_target(excubitor_native_admin)
+
 add_library(excubitor_native_mcp STATIC
   src/mcp/arguments.cpp
   src/mcp/mcp_json.cpp
@@ -349,6 +360,7 @@ add_library(excubitor_native_backend STATIC
   src/aws_compute/worker.cpp
   src/backend/aws_compute_routes.cpp
   src/backend/cluster_routes.cpp
+  src/backend/release_routes.cpp
   src/backend/colab_routes.cpp
   src/colab/cli.cpp
   src/colab/files.cpp
@@ -432,12 +444,11 @@ add_library(excubitor_native_backend STATIC
   src/revisor_build/executor.cpp
   src/secrets/settings.cpp
   src/update/apply.cpp
-  src/update/checkout.cpp
   src/update/steps.cpp
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_clusters excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::one_shot Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_admin excubitor_native_clusters excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::one_shot Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -468,7 +479,7 @@ target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
 excubitor_configure_target(excubitorctl)
 
 add_executable(ex-native src/tools/ex_native_main.cpp)
-target_link_libraries(ex-native PRIVATE excubitor_native_clusters excubitor_native_mcp excubitor_native_core excubitor_native_process excubitor_sqlite)
+target_link_libraries(ex-native PRIVATE excubitor_native_admin excubitor_native_clusters excubitor_native_mcp excubitor_native_core excubitor_native_process excubitor_sqlite)
 excubitor_configure_target(ex-native)
 
 if(EXCUBITOR_NATIVE_TESTS)
@@ -572,6 +583,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_clusters PRIVATE excubitor_native_backend)
   excubitor_add_core_test(pg_backup)
   target_link_libraries(excubitor_native_test_pg_backup PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(release)
+  target_link_libraries(excubitor_native_test_release PRIVATE excubitor_native_backend)
   excubitor_add_core_test(remote_mcp)
   target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
   excubitor_add_core_test(terminal)

@@ -1,5 +1,6 @@
 #include "cli/cluster_commands.hpp"
 
+#include "cli/console.hpp"
 #include "common/env.hpp"
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
@@ -21,7 +22,6 @@
 #include <lapilli/text.hpp>
 #include <lapilli/url.hpp>
 
-#include <algorithm>
 
 #include <atomic>
 #include <chrono>
@@ -34,22 +34,6 @@ namespace excubitor::cli {
 namespace {
 
 using lapilli::Json;
-using Args = std::vector<std::string>;
-
-void write_to(std::FILE* stream, std::string_view text) {
-    std::fwrite(text.data(), 1, text.size(), stream);
-    std::fflush(stream);
-}
-void say(const std::string& name, const std::string& line) { write_to(stdout, "[" + name + "] " + line + "\n"); }
-void print(const Json& value) { write_to(stdout, lapilli::json::stringify(value, 2) + "\n"); }
-
-/** `--name <value>` */
-std::optional<std::string> option(const Args& args, const std::string& name) {
-    for (std::size_t i = 0; i + 1 < args.size(); ++i) {
-        if (args[i] == "--" + name) return args[i + 1];
-    }
-    return std::nullopt;
-}
 
 /** {rotate: [...]} for `--rotate a,b`; {} without it. */
 Json rotate_body(const Args& args) {
@@ -97,8 +81,7 @@ void provision_postgres(const Args& args) {
     input.worker_sid = sid ? *sid : secret_launcher::current_user_sid();
     input.service_exists = local_postgres::query_service() != "missing";
     const auto steps = local_postgres::provision_plan(input);
-    for (const auto& argument : args) {
-        if (argument != "--dry-run") continue;
+    if (flag(args, "dry-run")) {
         for (const auto& step : steps) write_to(stdout, "- " + step.label + "\n    " + step.command + " " + lapilli::text::js_join(step.args, " ") + "\n");
         return;
     }
@@ -155,7 +138,7 @@ void pg_backup_command(const Args& args) {
         return body;
     };
     const auto of_restore = [&id](const std::string& action) { return "pg-backup/restore/" + lapilli::url::encode_uri_component(id) + "/" + action; };
-    if (command == "key") return ask_backend("POST", "pg-backup/key", Json{{"rotate", std::find(args.begin(), args.end(), "--rotate") != args.end()}});
+    if (command == "key") return ask_backend("POST", "pg-backup/key", Json{{"rotate", flag(args, "rotate")}});
     if (command == "status") return ask_backend("GET", "pg-backup");
     if (command == "prune") return ask_backend("POST", "pg-backup/prune", Json::object());
     if (command == "drill") return ask_backend("POST", "pg-backup/drill", chosen({"generation", "database"}));
@@ -250,16 +233,6 @@ void serve_pg_backup() {
     for (int second = 0; !g_stop; ++second) {
         if (second % 300 == 0) job.tick();
         std::this_thread::sleep_for(std::chrono::seconds(1));
-    }
-}
-
-int guarded(const std::string& name, const std::function<void()>& work) {
-    try {
-        work();
-        return 0;
-    } catch (const std::exception& error) {
-        write_to(stderr, "[" + name + "] " + error.what() + "\n");
-        return 1;
     }
 }
 

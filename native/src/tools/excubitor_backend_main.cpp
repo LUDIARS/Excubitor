@@ -34,6 +34,7 @@
 // Stage 6d: the computing jobs on AWS (aws_compute/worker, backend/aws_compute_routes).
 // Stage 6e: the Colab job of this site, for the head office (colab/runner, backend/colab_routes).
 // Stage 6f: the databases this PC runs itself (local_postgres, garnet, test_clusters, pg_backup, backend/cluster_routes).
+// Stage 6g: the distributions of releases/*.yaml (release, backend/release_routes).
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -46,6 +47,7 @@
 #include "backend/auto_fix_routes.hpp"
 #include "backend/aws_compute_routes.hpp"
 #include "backend/cluster_routes.hpp"
+#include "backend/release_routes.hpp"
 #include "backend/colab_routes.hpp"
 #include "backend/boot_mode.hpp"
 #include "backend/build_version.hpp"
@@ -664,6 +666,7 @@ int main(int argc, char** argv) {
     vault_deps.now_ms = epoch_ms;
     vault_deps.log = log_by_name;
     be::add_vault_routes(router, vault_deps);
+    be::add_release_routes(router, {root, [&catalog_state] { return *catalog_state.get(); }, log_to("excubitor.release")});
     be::ClusterRoutesDeps cluster_deps;
     cluster_deps.vault = &vault;
     cluster_deps.port = [&catalog_state](const std::string& code) -> std::optional<int> {
