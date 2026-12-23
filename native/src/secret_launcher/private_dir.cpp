@@ -2,17 +2,21 @@
 
 #include "common/node_path.hpp"
 #include "common/private_file.hpp"
-#include "common/temp_folder.hpp"
 
 #include <lapilli/fs.hpp>
 #include <lapilli/process.hpp>
 #include <lapilli/text.hpp>
 
-#include <algorithm>
+#include <memory>
 #include <regex>
 #include <stdexcept>
+#include <type_traits>
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include <windows.h>
+#include <aclapi.h>
+#include <sddl.h>
+#else
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -22,33 +26,40 @@ namespace {
 
 #ifdef _WIN32
 
-/** The access list as `icacls /save` writes it (SDDL): the same in every display language. */
-std::string saved_access_list(const std::string& dir) {
-    const TempFolder work("acl-read-");
-    const std::string file = work.file("acl.txt");
-    (void)run_system_tool("icacls.exe", {dir, "/save", file, "/q"});
-    const std::string bytes = lapilli::fs::read_file_or_throw(lapilli::fs::from_utf8(file), 1u << 20);
-    std::u16string wide;
-    for (std::size_t i = 0; i + 1 < bytes.size(); i += 2) {
-        wide += static_cast<char16_t>(static_cast<unsigned char>(bytes[i]) | (static_cast<unsigned char>(bytes[i + 1]) << 8));
-    }
-    if (wide.starts_with(u'\xFEFF')) wide.erase(0, 1);
-    const auto lines = lapilli::text::split(lapilli::text::to_utf8(wide), '\n');
-    return lines.size() > 1 ? lapilli::text::js_trim(lines[1]) : std::string();
+struct LocalMemory {
+    void operator()(void* memory) const { LocalFree(memory); }
+};
+template <typename T>
+using Local = std::unique_ptr<std::remove_pointer_t<T>, LocalMemory>;
+
+/**
+ * Whether the folder's own access list holds one entry, which allows this user. The SIDs are compared
+ * themselves: written out, some have a short name (the built-in administrator is "LA").
+ */
+bool allows_only(const std::string& dir, const std::string& sid) {
+    PSID user = nullptr;
+    if (!ConvertStringSidToSidW(env::widen(sid).c_str(), &user)) return false;
+    const Local<PSID> user_owner(user);
+    PACL list = nullptr;
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    const auto path = lapilli::fs::from_utf8(dir).make_preferred();
+    const DWORD failed = GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &list, nullptr, &descriptor);
+    if (failed != ERROR_SUCCESS) return false;
+    const Local<PSECURITY_DESCRIPTOR> descriptor_owner(descriptor);
+    SECURITY_DESCRIPTOR_CONTROL control = 0;
+    DWORD revision = 0;
+    if (!GetSecurityDescriptorControl(descriptor, &control, &revision) || (control & SE_DACL_PROTECTED) == 0) return false;
+    void* entry = nullptr;
+    if (list == nullptr || list->AceCount != 1 || !GetAce(list, 0, &entry)) return false;
+    auto* const allowed = static_cast<ACCESS_ALLOWED_ACE*>(entry);
+    return allowed->Header.AceType == ACCESS_ALLOWED_ACE_TYPE && EqualSid(&allowed->SidStart, user);
 }
 
 void restrict_to_user(const std::string& dir) {
     const std::string sid = current_user_sid();
     // No inherited entries, and everything for this user only, also for files made later.
     (void)run_system_tool("icacls.exe", {dir, "/inheritance:r", "/grant:r", "*" + sid + ":(OI)(CI)F", "/q"});
-    static const std::regex kList(R"(D:([A-Z]*)((?:\([^)]*\))*))");
-    const std::string saved = saved_access_list(dir);
-    std::smatch list;
-    if (!std::regex_search(saved, list, kList)) throw std::runtime_error("no DACL in icacls output");
-    const std::string entries = list[2].str();
-    // One entry: "(A;<flags>;<rights>;;;<sid>)".
-    const bool only = std::count(entries.begin(), entries.end(), '(') == 1 && entries.starts_with("(A;") && entries.ends_with(";" + sid + ")");
-    if (list[1].str().find('P') == std::string::npos || !only) throw std::runtime_error("secret directory ACL is not limited to the launching user");
+    if (!allows_only(dir, sid)) throw std::runtime_error("secret directory ACL is not limited to the launching user");
 }
 
 #else
