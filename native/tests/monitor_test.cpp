@@ -231,7 +231,7 @@ LAPILLI_TEST("probes: a native service answers only from its recorded pid") {
 
 LAPILLI_TEST("health states: rows, history only on a change or a heartbeat") {
     Store store({"a", "b"});
-    const Json services = {service("a"), service("b")};
+    const Json services = Json::array({service("a"), service("b")});
     ServiceHealth good = up();
     good.reported_version = "1.0.0";
     LAPILLI_CHECK(write_health_states(*store.database, services, {{"a", good}, {"b", {}}}, 1000, 300000).empty());
@@ -251,7 +251,7 @@ LAPILLI_TEST("health states: rows, history only on a change or a heartbeat") {
 
 LAPILLI_TEST("downtime alerts: once after the threshold, one recovery, retry after a failure") {
     Store store({"svc"});
-    const Json services = {service("svc")};
+    const Json services = Json::array({service("svc")});
     Discord discord;
     const auto at = [&](long long now, const ServiceHealth& health) {
         process_downtime_alerts(*store.database, services, {{"svc", health}}, now, discord.deps());
