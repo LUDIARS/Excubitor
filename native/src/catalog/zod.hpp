@@ -78,6 +78,8 @@ SchemaPtr record(SchemaPtr value);
 SchemaPtr object(std::vector<std::pair<std::string, SchemaPtr>> fields, bool strict = false);
 SchemaPtr optional(SchemaPtr inner);
 SchemaPtr with_default(SchemaPtr inner, Json value);
+/** inner.catch(value): the value itself where inner refuses, or finds nothing. */
+SchemaPtr with_catch(SchemaPtr inner, Json value);
 SchemaPtr nullable(SchemaPtr inner);
 SchemaPtr union_of(std::vector<SchemaPtr> options);
 /** z.discriminatedUnion(key, options): the option whose name stands under `key`. */

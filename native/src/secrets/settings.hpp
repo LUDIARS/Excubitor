@@ -76,6 +76,8 @@ public:
     /** The webhook to send to, when one is set and switched on. */
     std::optional<std::string> discord_webhook();
     std::optional<std::string> package_audit_webhook();
+    /** The public webhook and the private one ("" when there is none). */
+    std::optional<std::pair<std::string, std::string>> ergo_watch_webhooks();
 
     /** getServiceRuntimeConfig; nullopt when none is stored. Throws ServiceRuntimeConfigValidationError. */
     std::optional<Json> runtime_config(const std::string& code);

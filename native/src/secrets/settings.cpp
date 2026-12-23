@@ -304,6 +304,16 @@ std::optional<std::string> Settings::package_audit_webhook() {
     return normalized_webhook(url);
 }
 
+std::optional<std::pair<std::string, std::string>> Settings::ergo_watch_webhooks() {
+    const Json stored = notification(read(), "ergoWatchDiscord");
+    const auto url = [&stored](const char* key) {
+        const std::string text = fields::text_or_empty(stored, key);
+        return text.empty() ? text : normalized_webhook(text);
+    };
+    if (!fields::is_true(stored, "enabled") || url("webhookUrl").empty()) return std::nullopt;
+    return std::pair{url("webhookUrl"), url("privateWebhookUrl")};
+}
+
 Json Settings::ergo_watch_status() {
     const Json stored = notification(read(), "ergoWatchDiscord");
     Json out = Json::object();

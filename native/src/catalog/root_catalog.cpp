@@ -8,7 +8,7 @@
 
 namespace excubitor::catalog {
 
-LoadedCatalog load_root_catalog(const env::Reader& env, const std::string& root_dir, FragmentCache* cache) {
+FragmentContext root_fragment_context(const env::Reader& env, const std::string& root_dir) {
     secrets::MasterKeys keys(env);
     secrets::ConfigStore config(env, keys);
     FragmentContext fragments;
@@ -16,6 +16,11 @@ LoadedCatalog load_root_catalog(const env::Reader& env, const std::string& root_
     fragments.cwd = root_dir;
     fragments.ars_root = ars_root(env, root_dir);
     fragments.domain_root = secrets::domain_root(env, config);
+    return fragments;
+}
+
+LoadedCatalog load_root_catalog(const env::Reader& env, const std::string& root_dir, FragmentCache* cache) {
+    FragmentContext fragments = root_fragment_context(env, root_dir);
     fragments.cache = cache;
     return load_catalog(fragments, node_path::join(root_dir, "excubitor.config.yaml"));
 }

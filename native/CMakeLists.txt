@@ -43,6 +43,7 @@ add_library(excubitor_native_common STATIC
   src/common/body_reader.cpp
   src/common/env.cpp
   src/common/errno_name.cpp
+  src/common/text_scan.cpp
   src/local_control/endpoint.cpp
   src/local_control/framer.cpp
   src/local_control/protocol_request.cpp
@@ -338,6 +339,25 @@ target_include_directories(excubitor_native_admin PUBLIC "${CMAKE_CURRENT_SOURCE
 target_link_libraries(excubitor_native_admin PUBLIC excubitor_native_mesh excubitor_native_core excubitor_native_process excubitor_native_common OpenSSL::Crypto)
 excubitor_configure_target(excubitor_native_admin)
 
+# Stage 6g: the jobs a scheduled task runs (`ex-native ergo-watch`, `ex-native package-audit`).
+add_library(excubitor_native_watch STATIC
+  src/cli/watch_commands.cpp
+  src/notify/discord_messages.cpp
+  src/secrets/settings.cpp
+  src/update/ergo_watch/delivery.cpp
+  src/update/ergo_watch/documents.cpp
+  src/update/ergo_watch/job.cpp
+  src/update/ergo_watch/messages.cpp
+  src/update/ergo_watch/redact.cpp
+  src/update/package_audit/audit.cpp
+  src/update/package_audit/format.cpp
+  src/update/package_audit/npm.cpp
+  src/update/package_audit/release_notes.cpp
+  src/update/package_audit/updates.cpp)
+target_include_directories(excubitor_native_watch PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_watch PUBLIC excubitor_native_admin excubitor_native_supervisor Lapilli::net)
+excubitor_configure_target(excubitor_native_watch)
+
 add_library(excubitor_native_mcp STATIC
   src/mcp/arguments.cpp
   src/mcp/mcp_json.cpp
@@ -442,13 +462,12 @@ add_library(excubitor_native_backend STATIC
   src/revisor_build/dispatch.cpp
   src/revisor_build/exchange.cpp
   src/revisor_build/executor.cpp
-  src/secrets/settings.cpp
   src/update/apply.cpp
   src/update/steps.cpp
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_admin excubitor_native_clusters excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::one_shot Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_watch excubitor_native_admin excubitor_native_clusters excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::one_shot Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -479,7 +498,7 @@ target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
 excubitor_configure_target(excubitorctl)
 
 add_executable(ex-native src/tools/ex_native_main.cpp)
-target_link_libraries(ex-native PRIVATE excubitor_native_admin excubitor_native_clusters excubitor_native_mcp excubitor_native_core excubitor_native_process excubitor_sqlite)
+target_link_libraries(ex-native PRIVATE excubitor_native_watch excubitor_native_admin excubitor_native_clusters excubitor_native_mcp excubitor_native_core excubitor_native_process excubitor_sqlite)
 excubitor_configure_target(ex-native)
 
 if(EXCUBITOR_NATIVE_TESTS)
@@ -585,6 +604,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_pg_backup PRIVATE excubitor_native_backend)
   excubitor_add_core_test(release)
   target_link_libraries(excubitor_native_test_release PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(watch)
+  target_link_libraries(excubitor_native_test_watch PRIVATE excubitor_native_watch)
   excubitor_add_core_test(remote_mcp)
   target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
   excubitor_add_core_test(terminal)

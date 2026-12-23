@@ -1,6 +1,7 @@
 #include "pg_backup/policy.hpp"
 
 #include "common/iso_datetime.hpp"
+#include "common/local_time.hpp"
 #include "process/process_log.hpp"
 
 #include <lapilli/url.hpp>
@@ -20,17 +21,6 @@ constexpr int kSweepEnd = 180;
 std::optional<long long> positive_days(const std::string& text) {
     if (text.empty() || text[0] == '0' || text.size() > 15 || text.find_first_not_of("0123456789") != std::string::npos) return std::nullopt;
     return std::stoll(text);
-}
-
-std::tm local_parts(long long ms) {
-    const auto seconds = static_cast<std::time_t>(ms / 1000);
-    std::tm parts{};
-#ifdef _WIN32
-    localtime_s(&parts, &seconds);
-#else
-    localtime_r(&seconds, &parts);
-#endif
-    return parts;
 }
 
 std::vector<RetentionViolation> periods(const env::Reader& env) {
@@ -179,13 +169,13 @@ std::string restored_name(const std::string& database, const std::string& kind, 
 }
 
 bool in_sweep_window(long long now_ms) {
-    const std::tm now = local_parts(now_ms);
+    const std::tm now = local_time(now_ms);
     const int minute = now.tm_hour * 60 + now.tm_min;
     return minute >= kSweepStart && minute < kSweepEnd;
 }
 
 long long latest_slot(long long now_ms, int minute) {
-    std::tm slot = local_parts(now_ms);
+    std::tm slot = local_time(now_ms);
     const auto at = [&slot, minute] {
         slot.tm_hour = minute / 60;
         slot.tm_min = minute % 60;

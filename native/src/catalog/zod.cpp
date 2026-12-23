@@ -323,6 +323,20 @@ private:
     std::string message_;
 };
 
+class CatchSchema final : public Schema {
+public:
+    CatchSchema(SchemaPtr inner, Json value) : inner_(std::move(inner)), value_(std::move(value)) {}
+    Outcome parse(const Json* input, Json& output, Context&) const override {
+        Context unheard;
+        if (inner_->parse(input, output, unheard) != Outcome::value) output = value_;
+        return Outcome::value;
+    }
+
+private:
+    SchemaPtr inner_;
+    Json value_;
+};
+
 class UnknownSchema final : public Schema {
 public:
     Outcome parse(const Json* input, Json& output, Context&) const override {
@@ -352,6 +366,7 @@ SchemaPtr optional(SchemaPtr inner) { return std::make_shared<OptionalSchema>(st
 SchemaPtr with_default(SchemaPtr inner, Json value) {
     return std::make_shared<DefaultSchema>(std::move(inner), std::move(value));
 }
+SchemaPtr with_catch(SchemaPtr inner, Json value) { return std::make_shared<CatchSchema>(std::move(inner), std::move(value)); }
 SchemaPtr nullable(SchemaPtr inner) { return std::make_shared<NullableSchema>(std::move(inner)); }
 SchemaPtr union_of(std::vector<SchemaPtr> options) { return std::make_shared<UnionSchema>(std::move(options)); }
 SchemaPtr discriminated(std::string key, std::vector<std::pair<std::string, SchemaPtr>> options) {

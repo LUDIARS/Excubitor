@@ -1,7 +1,8 @@
 #include "netwatch/list_view.hpp"
 
+#include "common/local_time.hpp"
+
 #include <algorithm>
-#include <ctime>
 
 namespace excubitor::netwatch {
 namespace {
@@ -93,13 +94,7 @@ std::string render_list_view(const NetwatchSnapshot& snapshot, std::size_t max_r
 }
 
 std::string local_clock(long long ms) {
-    const auto seconds = static_cast<std::time_t>(ms / 1000);
-    std::tm parts{};
-#ifdef _WIN32
-    localtime_s(&parts, &seconds);
-#else
-    localtime_r(&seconds, &parts);
-#endif
+    const std::tm parts = local_time(ms);
     const auto two = [](int value) { return (value < 10 ? "0" : "") + std::to_string(value); };
     return std::to_string(parts.tm_hour) + ":" + two(parts.tm_min) + ":" + two(parts.tm_sec);
 }

@@ -11,6 +11,7 @@
 //   ex-native local-postgres | garnet-app | test-clusters | pg-backup ...   the operator's commands (`npm run local-postgres` and so on)
 //   ex-native service <code>       what the catalog entries pg-local, garnet-app, garnet-test, pg-test and pg-backup run
 //   ex-native agent-token | mesh-legacy-monitor | release ...   the administrator's commands (`npm run agent-token` and so on)
+//   ex-native ergo-watch | package-audit ...   what a scheduled task runs (`npm run ergo:watch` and `npm run packages:audit`)
 //   ex-native breakaway-launch     the short-lived launcher WMI starts outside the supervisor's job
 //                                  (process/breakaway.hpp; its spec comes from the environment)
 // Run from the Excubitor checkout whose data you want, as for the service. Output is JSON on
@@ -18,6 +19,7 @@
 #include "catalog/yaml_js.hpp"
 #include "cli/admin_commands.hpp"
 #include "cli/cluster_commands.hpp"
+#include "cli/watch_commands.hpp"
 #include "common/env.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/sqlite.hpp"
@@ -99,7 +101,10 @@ int usage() {
                 "       ex-native service pg-local|garnet-app|garnet-test|pg-test|pg-backup\n"
                 "       ex-native agent-token mesh|rotate-mesh|service <code>\n"
                 "       ex-native mesh-legacy-monitor status|enable --reason <text>|disable\n"
-                "       ex-native release <name|path.yaml> [--version <v>] [--dry-run] [--skip-build] [--skip-install] [--skip-archive]\n",
+                "       ex-native release <name|path.yaml> [--version <v>] [--dry-run] [--skip-build] [--skip-install] [--skip-archive]\n"
+                "       ex-native ergo-watch [--deliver] [--json] [--config <path>] [--state <dir>]\n"
+                "       ex-native package-audit [--json] [--discord] [--fail-on-updates] [--no-release-notes] [--local-only|--global-only]\n"
+                "                               [--config <path>] [--timeout-ms <n>] [--concurrency <n>]\n",
                 stderr);
     return 2;
 }
@@ -225,6 +230,7 @@ int run(const std::vector<std::string>& args) {
     if (args.size() == 2 && args[0] == "service") return excubitor::cli::run_cluster_service(args[1]);
     if (const auto code = excubitor::cli::run_cluster_command(args)) return *code;
     if (const auto code = excubitor::cli::run_admin_command(args)) return *code;
+    if (const auto code = excubitor::cli::run_watch_command(args)) return *code;
     if (args.size() >= 2 && args[0] == "dump") return dump(std::vector<std::string>(args.begin() + 1, args.end()));
     if (args.size() == 3 && args[0] == "debug" && args[1] == "yaml") return debug_yaml(args[2]);
     if (args.size() == 2 && args[0] == "debug" && args[1] == "listeners") return debug_listeners();
