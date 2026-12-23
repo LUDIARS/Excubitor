@@ -14,6 +14,7 @@
 #include <chrono>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace excubitor::daily {
 
@@ -24,6 +25,11 @@ struct DailySettings {
     std::string time = "06:00";
     std::string timezone;
 };
+
+/** ^(?:[01]\d|2[0-3]):[0-5]\d$ */
+bool valid_daily_time(const std::string& text);
+/** An IANA zone this machine knows. */
+bool valid_timezone(const std::string& name);
 
 /** DailySettingsSchema.parse (strict). Throws std::invalid_argument. */
 DailySettings parse_daily_settings(const Json& value);
@@ -53,8 +59,17 @@ public:
     std::optional<Json> begin_run(const std::string& day, const std::string& id, const std::string& started_at);
     /** clearInterruptedManualUpdates (supervisor boot only). */
     void clear_manual_updates();
+    /** dailyRuns: the last 30, newest first. */
+    std::vector<Json> runs();
+    /** beginManualUpdate: false while a daily run is going. */
+    bool begin_manual_update(const std::string& id);
+    void end_manual_update(const std::string& id);
+    /** retryDailyRecovery: puts a failed run with a checkpoint back to running (the supervisor picks it up). */
+    bool retry_recovery(const std::string& id);
 
 private:
+    bool exists(const std::string& sql, const std::vector<db::Value>& params = {});
+
     db::Database& database_;
 };
 

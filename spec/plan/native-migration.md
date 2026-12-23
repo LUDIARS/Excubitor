@@ -69,7 +69,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5a-3 | safe mode・log safe mode の判定 (`backend/boot_mode`、引数 `--safe`・`--no-logs`・`--service` は Node へも渡す) と版の解決 (`backend/build_version`) を exe が持ち、/health を exe 自身の値だけで答える。Node の死活は `node_pid`・`node_ready`・`node_checked_at` に分ける。段7までは Node が答えないと 503 のまま (監督役が固まった Node ごと起動し直せるように)。拠点の情報 (`/api/v1/federation/self`) は listener と mesh_auth が 17335 のものなので 5g でまとめて移す |
 | 5a-4 | exe が答える API の受け口 (`backend/api_router`: 道筋と引数、ブラウザの守り、要求の記録、例外は 500) と、その守り (`security/`: 許可する origin・host、Cloudflare Access の JWT)。最初のルートは `/api/v1/system` と `/api/v1/topology`。突き合わせは `native/tests/parity/backend-parity.mjs` (使い捨ての checkout で exe と Node の両方のポートへ同じ要求を送る) |
 | 5b | 監視 (`native/src/monitor/`): プロセス一覧 (60 秒ごと)、死活確認 (HTTP・TCP・コマンド・プロセス・port、native の所有権の照合、停止と復旧の Discord 通知)、棚卸し (Docker Engine API、git の直読み、ディスク上の版)、ポートの占有、停止時間。ルートは `/api/v1/services`・`/services/:code`・`/liveness`・`/function-metrics`・`/ports`・`/processes/snapshot`。exe は catalog を読むたびに services 表も合わせる。Node には `EXCUBITOR_NATIVE_OWNS` の `monitor` で渡して自分では回させず、プロセス一覧と死活の結果を内部ポートの `/api/v1/internal/native/process-snapshot`・`/health` で渡す (Node に残る overview・拠点間 health・memory・netwatch が使う)。overview のキャッシュは起動セットと拠点の一覧を使うので 5g へ。Duet 運用の要件のうち 3〜6・8 を足した (下の「段5b で足したもの」) |
-| 5c | 制御と更新の窓口: サービスの一覧・設定 (prefs)・制御の転送、launch、discovery、update・ブランチ・毎日の更新のルート |
+| 5c | 制御と更新の窓口。exe が監督役へ IPC で頼む: `/api/v1/local-control/status`・`/excubitor/control` (停止と再起動は準備だけして、応答が届いてから確定)・`/services/:code/control`・`/emergency`・`/android-status` (`backend/control_routes`、`local_control/service_adapter`)。ランチャー (`backend/launch_routes`・`project_view`): `/launch/plan`・`/profile`・`/preflight`・`/start`・`/stop`、`/services/:code/corpus-pref`・`autostart-pref`・`catalog-info`、`/projects`。preflight と環境変数の組み立ては監督役と同じ部品 (`supervisor/preflight`・`service_env`)。新しいリポの検出 (`/discovery`)。更新 (`native/src/update/`、`backend/update_routes`): `/updates`・`/services/:code/update`・`commits`・`branches`・`/daily-update`。起動時の全リポの git 確認を二重に回さないよう、`EXCUBITOR_NATIVE_OWNS` の `updates` で Node には載せない。zod の `flatten()` の形は `common/body_reader`。Duet 運用の要件 9 は `/api/v1/deploy-status` (下の「段5c で足したもの」)。ergo-watch と package-audit は CLI だけなので 6g |
 | 5d | ログ: file-tail・プロセスログの tail・リングバッファ・エラー検知・SSE・検索・parquet への圧縮 (DuckDB) |
 | 5e | メモリと CPU: プロセスツリー・docker stats・WSL・マシン全体、時系列とリーク検知 |
 | 5f | 秘密: config store (config.enc) と Vault の書き込み・鍵の作成と付け替え・取得元ピア、secret-agent とトークン、起動ラッパー (secret-launcher) |
@@ -94,6 +94,10 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - 一斉ダウン (要件6): 直前まで動いていたサービスの半分以上、かつ 5 件以上が同じ周で失敗したら、見張り側の一時的な失敗を疑って 5 秒後に確かめ直してから記録する。それでも 5 件以上が同じ周から止まっていれば、通知は 1 件にまとめる。
 - 死活の失敗の理由 (要件8): HTTP の失敗は `fetch failed:` の後ろに原因 (接続できない・名前が引けないなど) を書く。
 - `/health` の `monitor_checked_at` (要件10): 死活確認が最後に 1 周終わった時刻。
+
+## 段5c で足したもの (Node 版に無い)
+
+- `GET /api/v1/deploy-status` (Duet の要件9): サービスごとに、反映がどこまで進んだかを `stage` と日本語の `reason` で返す。`behind` (origin より遅れている)・`update_failed` (前回の更新が途中で止まった)・`restart_pending` (手元は新しいが動いているのは前の版)・`stopped`・`unhealthy`・`done`・`unknown`。材料は手元にある記録だけ (更新確認の控え・`audit_log` の `service.update`・ディスクと応答の版・最後の死活) で、要求時に git や通信はしない。
 
 ## 段2で後に回したもの
 

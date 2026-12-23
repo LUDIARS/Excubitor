@@ -5,6 +5,12 @@
   "templateRules": [],
   "membership": [
     {
+      "pathPattern": "(^|/)native/src/backend/(launch_routes|project_view)\\."
+    },
+    {
+      "pathPattern": "(^|/)native/src/supervisor/(launch|preflight)\\."
+    },
+    {
       "pathPattern": "(^|/)src/launch/"
     },
     {

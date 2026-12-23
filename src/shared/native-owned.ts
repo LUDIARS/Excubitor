@@ -7,10 +7,12 @@
  *   catalog-watch  the catalog file watch; the exe calls /api/v1/internal/native/catalog-reload (段5a-2)
  *   monitor        the process list, the health and inventory rounds and their Discord messages (段5b); the exe
  *                  sends the results to /api/v1/internal/native/process-snapshot and .../health
+ *   updates        the update state of every checkout and the scan for new repositories (段5c): the exe answers
+ *                  /api/v1/updates and /api/v1/discovery, so Node does not run git for them
  */
 import { timingSafeEqual } from 'node:crypto';
 
-export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor';
+export type NativeOwnedPart = 'retention' | 'catalog-watch' | 'monitor' | 'updates';
 
 export function nativeOwns(part: NativeOwnedPart, env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = env.EXCUBITOR_NATIVE_OWNS;

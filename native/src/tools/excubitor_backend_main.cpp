@@ -16,6 +16,8 @@
 // Stage 5b: the monitor (monitor/monitor) checks the services, writes their states and answers the
 // reading routes about them (backend/service_routes); Node gets the process list and the health results
 // over its internal port.
+// Stage 5c: what changes services (backend/control_routes, launch_routes, update_routes) and the scan for
+// new repositories (backend/discovery) are answered here; the supervisor does the starting and stopping.
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
@@ -27,20 +29,26 @@
 #include "backend/build_version.hpp"
 #include "backend/catalog_state.hpp"
 #include "backend/catalog_watch.hpp"
+#include "backend/control_routes.hpp"
+#include "backend/discovery.hpp"
 #include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
+#include "backend/launch_routes.hpp"
 #include "backend/native_owned.hpp"
 #include "backend/node_child.hpp"
 #include "backend/retention_loop.hpp"
 #include "backend/service_routes.hpp"
 #include "backend/system_routes.hpp"
+#include "backend/update_routes.hpp"
 #include "catalog/root_catalog.hpp"
+#include "catalog/roots.hpp"
 #include "common/env.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/retention.hpp"
 #include "db/sqlite.hpp"
 #include "daily/daily_scheduler.hpp"
 #include "local_control/client.hpp"
+#include "local_control/service_adapter.hpp"
 #include "monitor/monitor.hpp"
 #include "process/process_log.hpp"
 #include "process/topology.hpp"
@@ -50,6 +58,9 @@
 #include "security/cf_access_jwt.hpp"
 #include "supervisor/catalog_runtime.hpp"
 #include "supervisor/loopback_http.hpp"
+#include "supervisor/service_env.hpp"
+#include "update/checkout.hpp"
+#include "update/steps.hpp"
 
 #include <lapilli/crypto.hpp>
 #include <lapilli/fs.hpp>
@@ -314,9 +325,15 @@ int main(int argc, char** argv) {
         },
     });
 
+    excubitor::supervisor::ServiceEnv service_env(excubitor::env::process_reader(), root, [](int level, const std::string& message, const Json& fields) {
+        log_named("excubitor.process.inject", level, message, fields);
+    });
+
     // Reads the catalog for the routes and loops here. Throws like load_root_catalog.
     excubitor::catalog::FragmentCache fragment_cache;
+    std::mutex catalog_mutex;
     const auto read_catalog = [&] {
+        std::lock_guard reading(catalog_mutex);
         auto loaded = excubitor::catalog::load_root_catalog(excubitor::env::process_reader(), root, &fragment_cache);
         for (const auto& warning : loaded.warnings) log_line(40, warning);
         std::vector<std::string> topology_warnings;
@@ -327,6 +344,7 @@ int main(int argc, char** argv) {
             excubitor::db::Database database(db_path);
             (void)excubitor::supervisor::sync_catalog(database, loaded.catalog, [] { return excubitor::local_control::random_uuid(); });
         }
+        service_env.use_catalog(loaded.catalog);
         catalog_state.set(std::move(loaded.catalog));
     };
     try {
@@ -377,26 +395,74 @@ int main(int argc, char** argv) {
     be::add_service_routes(router, *monitor, catalog_state,
                            {excubitor::secrets::host_name(), epoch_ms, positive_env("EXCUBITOR_FUNCTION_METRICS_TIMEOUT_MS", 10000)});
 
-    // The catalog watch: the cache keeps each fragment's last good copy; only the watch thread reads.
+    // Reads the catalog here and has the Node backend read it too. The error when it cannot be read here.
+    const auto reload_catalog = [&](const std::string& reason) {
+        std::string failed;
+        try {
+            read_catalog();
+            log_line(30, "catalog reloaded", Json{{"reason", reason}, {"services", (*catalog_state.get())["services"].size()}});
+        } catch (const std::exception& error) {
+            failed = error.what();
+            log_line(40, "catalog read failed; the last catalog stays", Json{{"err", failed}});
+        }
+        excubitor::supervisor::LoopbackFailure failure;
+        const auto response = excubitor::supervisor::loopback_request(
+            internal_port.load(), "POST", std::string(be::kNativeInternalPrefix) + "catalog-reload",
+            {{"x-excubitor-native-token", native_token}, {"Content-Type", "application/json"}}, std::chrono::seconds(60), &failure);
+        if (!response || !response->ok()) {
+            log_line(40, "catalog reload request to the Node backend failed",
+                     Json{{"err", response ? "HTTP " + std::to_string(response->status) : failure.message}});
+        }
+        return failed;
+    };
+
+    // What changes services: their own connection, so a long update never holds the reading routes.
+    const excubitor::local_control::ServiceAdapter control;
+    std::unique_ptr<excubitor::db::SharedDatabase> control_db;
+    try {
+        control_db = std::make_unique<excubitor::db::SharedDatabase>(db_path);
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+    const auto log_to = [](const char* name) {
+        return [name](int level, const std::string& message, const Json& fields) { log_named(name, level, message, fields); };
+    };
+    be::add_control_routes(router, {&catalog_state, &control, control_db.get(), [&monitor] { monitor->sync_docker_soon(); },
+                                    log_to("excubitor.control")});
+    const std::string ars_root = excubitor::catalog::ars_root(excubitor::env::process_reader(), root);
+    be::LaunchRoutesDeps launch_deps;
+    launch_deps.catalog = &catalog_state;
+    launch_deps.control = &control;
+    launch_deps.database = control_db.get();
+    launch_deps.downtime = &monitor->downtime();
+    launch_deps.service_env = &service_env;
+    launch_deps.fragments = [&root, ars_root] {
+        excubitor::catalog::FragmentContext context;
+        context.cwd = root;
+        context.ars_root = ars_root;
+        return context;
+    };
+    launch_deps.reload_catalog = [&reload_catalog](const std::string& reason) {
+        if (const std::string failed = reload_catalog(reason); !failed.empty()) throw std::runtime_error(failed);
+    };
+    launch_deps.now_ms = epoch_ms;
+    launch_deps.log = log_to("excubitor.launch");
+    be::add_launch_routes(router, launch_deps);
+    const excubitor::update::Checkouts checkouts(excubitor::env::get("EXCUBITOR_ARS_ROOT"));
+    const excubitor::update::UpdateSteps update_steps(checkouts, {});
+    be::Updates updates({&catalog_state, &checkouts, epoch_ms, positive_env("EXCUBITOR_UPDATE_CACHE_MS", 300000), log_to("excubitor.update")});
+    be::add_update_routes(router, updates, {&catalog_state, &checkouts, control_db.get(),
+                                            {control_db.get(), &update_steps, &control, [] { return excubitor::local_control::random_uuid(); }}});
+    be::Discovery discovery({&catalog_state, ars_root, epoch_ms, positive_env("EXCUBITOR_DISCOVERY_CACHE_MS", 30000), log_to("excubitor.discovery")});
+    be::add_discovery_routes(router, discovery);
+
+    // The catalog watch: the cache keeps each fragment's last good copy.
     be::CatalogWatch catalog_watch({
         [&root] { return excubitor::catalog::root_catalog_files(excubitor::env::process_reader(), root); },
         [](const std::string& path) { return be::file_signature(path); },
-        [&] {
-            try {
-                read_catalog();
-                log_line(30, "catalog change seen", Json{{"services", (*catalog_state.get())["services"].size()}});
-            } catch (const std::exception& error) {
-                log_line(40, "catalog read failed; the Node backend keeps its last catalog", Json{{"err", error.what()}});
-            }
-            excubitor::supervisor::LoopbackFailure failure;
-            const auto response = excubitor::supervisor::loopback_request(
-                internal_port.load(), "POST", std::string(be::kNativeInternalPrefix) + "catalog-reload",
-                {{"x-excubitor-native-token", native_token}, {"Content-Type", "application/json"}}, std::chrono::seconds(60), &failure);
-            if (!response || !response->ok()) {
-                log_line(40, "catalog reload request to the Node backend failed",
-                         Json{{"err", response ? "HTTP " + std::to_string(response->status) : failure.message}});
-            }
-        },
+        [&reload_catalog] { (void)reload_catalog("catalog change"); },
         [](int level, const std::string& message, const std::string& detail) {
             log_line(level, message, Json{{"err", detail}});
         },
@@ -424,6 +490,8 @@ int main(int argc, char** argv) {
     retention.start();
     catalog_watch.start();
     monitor->start();
+    updates.start();
+    discovery.start();
     log_line(30, "Excubitor server listening",
              Json{{"port", port}, {"node_port", static_cast<int>(internal)}, {"node_pid", child.pid()}, {"cwd", root}});
 
@@ -476,6 +544,8 @@ int main(int argc, char** argv) {
     }
     poll_wake.notify_all();
     poller.join();
+    updates.stop();
+    discovery.stop();
     monitor->stop();
     catalog_watch.stop();
     retention.stop();

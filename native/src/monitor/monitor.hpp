@@ -71,6 +71,9 @@ public:
     /** `docker.host` of a freshly read catalog. */
     void use_catalog(const lapilli::Json& catalog);
 
+    /** Reads the container states again soon (a service was just started or stopped). */
+    void sync_docker_soon();
+
     /** One health round, as the loop runs it. */
     void run_health_round();
 
@@ -84,6 +87,7 @@ public:
 
 private:
     void sample_processes();
+    InventoryDeps inventory_deps();
     std::optional<std::set<std::string>> images();
 
     MonitorOptions options_;
@@ -100,6 +104,8 @@ private:
     std::unique_ptr<PeriodicTask> process_task_;
     std::unique_ptr<PeriodicTask> health_task_;
     std::unique_ptr<PeriodicTask> inventory_task_;
+    /** Runs only when woken. */
+    std::unique_ptr<PeriodicTask> docker_task_;
 };
 
 /** monitor.<key> of the catalog, else the default. */

@@ -4,9 +4,8 @@
 #include <stdexcept>
 
 namespace excubitor::daily {
-namespace {
 
-bool valid_time(const std::string& text) {
+bool valid_daily_time(const std::string& text) {
     // ^(?:[01]\d|2[0-3]):[0-5]\d$
     if (text.size() != 5 || text[2] != ':') return false;
     const auto digit = [](char c) { return c >= '0' && c <= '9'; };
@@ -24,8 +23,6 @@ bool valid_timezone(const std::string& name) {
     }
 }
 
-} // namespace
-
 DailySettings parse_daily_settings(const Json& value) {
     if (!value.is_object()) throw std::invalid_argument("daily update settings: expected an object");
     for (const auto& item : value.items()) {
@@ -37,7 +34,7 @@ DailySettings parse_daily_settings(const Json& value) {
     const auto time = value.find("time");
     const auto timezone = value.find("timezone");
     if (enabled == value.end() || !enabled->is_boolean()) throw std::invalid_argument("daily update settings: enabled");
-    if (time == value.end() || !time->is_string() || !valid_time(time->get<std::string>())) {
+    if (time == value.end() || !time->is_string() || !valid_daily_time(time->get<std::string>())) {
         throw std::invalid_argument("daily update settings: time");
     }
     if (timezone == value.end() || !timezone->is_string()) throw std::invalid_argument("daily update settings: timezone");
@@ -56,7 +53,12 @@ Json daily_settings_json(const DailySettings& settings) {
 
 std::string default_timezone() {
     try {
-        return std::string(std::chrono::current_zone()->name());
+        // Intl gives every spelling of UTC as "UTC".
+        const std::string name(std::chrono::current_zone()->name());
+        for (const char* utc : {"Etc/UTC", "Etc/UCT", "Etc/Universal", "Etc/Zulu", "Etc/GMT", "UCT", "Universal", "Zulu", "GMT"}) {
+            if (name == utc) return "UTC";
+        }
+        return name;
     } catch (const std::exception&) {
         return "UTC";
     }
@@ -122,29 +124,76 @@ void DailyStore::save_run(const Json& run) {
                   {run.at("status").get<std::string>(), lapilli::json::stringify(run), run.at("id").get<std::string>()});
 }
 
-std::optional<Json> DailyStore::begin_run(const std::string& day, const std::string& id, const std::string& started_at) {
-    database_.exec("BEGIN IMMEDIATE");
+namespace {
+
+/** work() in one BEGIN IMMEDIATE transaction. */
+template <typename Work>
+auto immediate(db::Database& database, Work&& work) {
+    database.exec("BEGIN IMMEDIATE");
     try {
-        std::optional<Json> run;
-        const bool busy =
-            !database_.all("SELECT 1 FROM daily_update_runs WHERE status='running' LIMIT 1").empty() ||
-            !database_.all("SELECT 1 FROM federation_operations WHERE status IN ('running','restarting','queued') LIMIT 1").empty() ||
-            !database_.all("SELECT 1 FROM daily_manual_updates LIMIT 1").empty() ||
-            !database_.all("SELECT 1 FROM daily_update_runs WHERE day=?", {day}).empty();
-        if (!busy) {
-            run = new_daily_run(id, day, started_at);
-            database_.run("INSERT INTO daily_update_runs(id,day,started_at,status,payload) VALUES(?,?,?,?,?)",
-                          {id, day, started_at, std::string("running"), lapilli::json::stringify(*run)});
-        }
-        database_.exec("COMMIT");
-        return run;
+        auto result = work();
+        database.exec("COMMIT");
+        return result;
     } catch (...) {
         try {
-            database_.exec("ROLLBACK");
+            database.exec("ROLLBACK");
         } catch (...) {
         }
         throw;
     }
+}
+
+} // namespace
+
+bool DailyStore::exists(const std::string& sql, const std::vector<db::Value>& params) { return !database_.all(sql, params).empty(); }
+
+std::optional<Json> DailyStore::begin_run(const std::string& day, const std::string& id, const std::string& started_at) {
+    return immediate(database_, [&]() -> std::optional<Json> {
+        if (exists("SELECT 1 FROM daily_update_runs WHERE status='running' LIMIT 1") ||
+            exists("SELECT 1 FROM federation_operations WHERE status IN ('running','restarting','queued') LIMIT 1") ||
+            exists("SELECT 1 FROM daily_manual_updates LIMIT 1") || exists("SELECT 1 FROM daily_update_runs WHERE day=?", {day})) {
+            return std::nullopt;
+        }
+        Json run = new_daily_run(id, day, started_at);
+        database_.run("INSERT INTO daily_update_runs(id,day,started_at,status,payload) VALUES(?,?,?,?,?)",
+                      {id, day, started_at, std::string("running"), lapilli::json::stringify(run)});
+        return run;
+    });
+}
+
+std::vector<Json> DailyStore::runs() {
+    std::vector<Json> out;
+    for (const auto& row : database_.all("SELECT payload FROM daily_update_runs ORDER BY started_at DESC LIMIT 30")) {
+        out.push_back(lapilli::json::parse(db::as_text(row[0]).value_or("")));
+    }
+    return out;
+}
+
+bool DailyStore::begin_manual_update(const std::string& id) {
+    return immediate(database_, [&] {
+        if (exists("SELECT 1 FROM daily_update_runs WHERE status='running' LIMIT 1")) return false;
+        database_.run("INSERT INTO daily_manual_updates(id) VALUES(?)", {id});
+        return true;
+    });
+}
+
+void DailyStore::end_manual_update(const std::string& id) { database_.run("DELETE FROM daily_manual_updates WHERE id=?", {id}); }
+
+bool DailyStore::retry_recovery(const std::string& id) {
+    return immediate(database_, [&] {
+        if (exists("SELECT 1 FROM daily_update_runs WHERE status='running' LIMIT 1") || exists("SELECT 1 FROM daily_manual_updates LIMIT 1") ||
+            exists("SELECT 1 FROM federation_operations WHERE status IN ('running','restarting','queued') LIMIT 1")) {
+            return false;
+        }
+        const auto rows = database_.all("SELECT payload FROM daily_update_runs WHERE id=? AND status='failed'", {id});
+        if (rows.empty()) return false;
+        Json run = lapilli::json::parse(db::as_text(rows[0][0]).value_or(""));
+        if (!run.contains("checkpoint") || run["checkpoint"].is_null()) return false;
+        run["status"] = "running";
+        run["finishedAt"] = nullptr;
+        save_run(run);
+        return true;
+    });
 }
 
 void DailyStore::clear_manual_updates() { database_.run("DELETE FROM daily_manual_updates"); }

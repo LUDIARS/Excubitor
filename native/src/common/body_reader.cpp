@@ -1,0 +1,157 @@
+#include "common/body_reader.hpp"
+
+#include <lapilli/js_math.hpp>
+#include <lapilli/text.hpp>
+
+#include <algorithm>
+
+namespace excubitor::fields {
+namespace {
+
+using lapilli::Json;
+
+std::string joined_values(const std::vector<std::string>& values, const char* separator) {
+    std::string out;
+    for (const auto& value : values) out += (out.empty() ? "'" : separator + std::string("'")) + value + "'";
+    return out;
+}
+
+std::string expected(const std::string& type, const Json* value) {
+    return value == nullptr ? "Required" : "Expected " + type + ", received " + zod_type(value);
+}
+
+} // namespace
+
+std::string zod_type(const Json* value) {
+    if (value == nullptr) return "undefined";
+    if (value->is_null()) return "null";
+    if (value->is_boolean()) return "boolean";
+    if (value->is_number()) return "number";
+    if (value->is_string()) return "string";
+    if (value->is_array()) return "array";
+    return "object";
+}
+
+BodyReader::BodyReader(const Json& body) : body_(body) {
+    if (!body_.is_object()) form_.push_back(expected("object", &body_));
+}
+
+const Json* BodyReader::find(const std::string& key) const {
+    if (!body_.is_object()) return nullptr;
+    const auto found = body_.find(key);
+    return found == body_.end() ? nullptr : &*found;
+}
+
+void BodyReader::field_error(const std::string& key, const std::string& message) {
+    if (!body_.is_object()) return;  // the form error says it all
+    if (!fields_.contains(key)) fields_[key] = Json::array();
+    fields_[key].push_back(message);
+}
+
+std::optional<std::string> BodyReader::choice(const std::string& key, const std::vector<std::string>& values) {
+    const Json* value = find(key);
+    if (value == nullptr || !value->is_string()) {
+        field_error(key, expected(joined_values(values, " | "), value));
+        return std::nullopt;
+    }
+    const auto text = value->get<std::string>();
+    if (std::find(values.begin(), values.end(), text) == values.end()) {
+        field_error(key, "Invalid enum value. Expected " + joined_values(values, " | ") + ", received '" + text + "'");
+        return std::nullopt;
+    }
+    return text;
+}
+
+std::optional<bool> BodyReader::boolean(const std::string& key) {
+    const Json* value = find(key);
+    if (value != nullptr && value->is_boolean()) return value->get<bool>();
+    field_error(key, expected("boolean", value));
+    return std::nullopt;
+}
+
+std::optional<bool> BodyReader::optional_boolean(const std::string& key) {
+    return find(key) == nullptr ? std::nullopt : boolean(key);
+}
+
+std::optional<std::string> BodyReader::checked_text(const std::string& key, const Json& value, const TextRule& rule) {
+    if (!value.is_string()) {
+        field_error(key, expected("string", &value));
+        return std::nullopt;
+    }
+    std::string text = value.get<std::string>();
+    if (rule.trim) text = lapilli::text::js_trim(text);
+    const std::size_t length = lapilli::text::js_length(text);
+    if (rule.min && length < *rule.min) field_error(key, "String must contain at least " + std::to_string(*rule.min) + " character(s)");
+    if (rule.max && length > *rule.max) field_error(key, "String must contain at most " + std::to_string(*rule.max) + " character(s)");
+    return text;
+}
+
+std::optional<std::string> BodyReader::text(const std::string& key, const TextRule& rule) {
+    const Json* value = find(key);
+    if (value != nullptr) return checked_text(key, *value, rule);
+    field_error(key, "Required");
+    return std::nullopt;
+}
+
+std::optional<std::string> BodyReader::optional_text(const std::string& key, const TextRule& rule) {
+    const Json* value = find(key);
+    return value == nullptr ? std::nullopt : checked_text(key, *value, rule);
+}
+
+Nullable<std::string> BodyReader::nullable_text(const std::string& key, const TextRule& rule) {
+    const Json* value = find(key);
+    if (value == nullptr) return {};
+    if (value->is_null()) return {true, std::nullopt};
+    return {true, checked_text(key, *value, rule)};
+}
+
+std::optional<double> BodyReader::optional_integer(const std::string& key) {
+    const Json* value = find(key);
+    if (value == nullptr) return std::nullopt;
+    if (!value->is_number()) {
+        field_error(key, expected("number", value));
+        return std::nullopt;
+    }
+    const double number = value->get<double>();
+    if (!lapilli::js_math::js_is_integer(number)) {
+        field_error(key, "Expected integer, received float");
+        return std::nullopt;
+    }
+    return number;
+}
+
+std::optional<std::vector<std::string>> BodyReader::texts(const std::string& key) {
+    const Json* value = find(key);
+    if (value == nullptr || !value->is_array()) {
+        field_error(key, expected("array", value));
+        return std::nullopt;
+    }
+    std::vector<std::string> out;
+    for (const Json& item : *value) {
+        if (item.is_string()) out.push_back(item.get<std::string>());
+        else field_error(key, expected("string", &item));
+    }
+    return out;
+}
+
+std::optional<std::vector<std::string>> BodyReader::optional_texts(const std::string& key) {
+    return find(key) == nullptr ? std::nullopt : texts(key);
+}
+
+void BodyReader::strict(const std::vector<std::string>& keys) {
+    if (!body_.is_object()) return;
+    std::vector<std::string> unknown;
+    for (const auto& item : body_.items()) {
+        if (std::find(keys.begin(), keys.end(), item.key()) == keys.end()) unknown.push_back(item.key());
+    }
+    if (!unknown.empty()) form_.push_back("Unrecognized key(s) in object: " + joined_values(unknown, ", "));
+}
+
+Json BodyReader::flatten() const {
+    Json out = Json::object();
+    out["formErrors"] = form_;
+    out["fieldErrors"] = fields_;
+    return out;
+}
+
+} // namespace excubitor::fields

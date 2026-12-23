@@ -40,6 +40,7 @@ function(excubitor_configure_target target)
 endfunction()
 
 add_library(excubitor_native_common STATIC
+  src/common/body_reader.cpp
   src/common/env.cpp
   src/common/errno_name.cpp
   src/local_control/endpoint.cpp
@@ -51,6 +52,7 @@ add_library(excubitor_native_common STATIC
   src/local_control/connection_windows.cpp
   src/local_control/connection_posix.cpp
   src/local_control/client.cpp
+  src/local_control/service_adapter.cpp
   src/local_control/activation.cpp
   src/local_control/ensure.cpp
   src/local_control/ctl.cpp)
@@ -81,6 +83,7 @@ add_library(excubitor_native_core STATIC
   src/catalog/fragment_trust.cpp
   src/catalog/fragments.cpp
   src/catalog/loader.cpp
+  src/catalog/editor.cpp
   src/catalog/root_catalog.cpp
   src/process/topology.cpp
   src/process/git_head.cpp
@@ -114,6 +117,8 @@ add_library(excubitor_native_process STATIC
   src/process/startup_env.cpp
   src/process/process_log.cpp
   src/process/shell_run.cpp
+  src/process/exec_capture.cpp
+  src/process/git_lock_recovery.cpp
   src/process/build.cpp
   src/process/service_spawn.cpp
   src/process/breakaway.cpp
@@ -145,6 +150,8 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/loopback_http.cpp
   src/supervisor/excubitor_backend.cpp
   src/supervisor/launch.cpp
+  src/supervisor/preflight.cpp
+  src/supervisor/service_env.cpp
   src/supervisor/catalog_runtime.cpp
   src/supervisor/service_runner_args.cpp
   src/supervisor/supervisor_log.cpp
@@ -193,14 +200,22 @@ add_library(excubitor_native_backend STATIC
   src/backend/api_router.cpp
   src/backend/boot_mode.cpp
   src/backend/build_version.cpp
+  src/backend/control_routes.cpp
+  src/backend/discovery.cpp
   src/backend/health_cache.cpp
   src/backend/http_relay.cpp
+  src/backend/launch_routes.cpp
   src/backend/node_child.cpp
+  src/backend/project_view.cpp
   src/backend/retention_loop.cpp
   src/backend/catalog_state.cpp
   src/backend/catalog_watch.cpp
   src/backend/service_routes.cpp
   src/backend/system_routes.cpp
+  src/backend/update_routes.cpp
+  src/update/apply.cpp
+  src/update/checkout.cpp
+  src/update/steps.cpp
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -268,6 +283,10 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(backend_relay)
   excubitor_add_core_test(monitor)
   target_link_libraries(excubitor_native_test_monitor PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(control_routes)
+  target_link_libraries(excubitor_native_test_control_routes PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(update)
+  target_link_libraries(excubitor_native_test_update PRIVATE excubitor_native_backend)
   excubitor_add_core_test(security)
   target_link_libraries(excubitor_native_test_security PRIVATE excubitor_native_backend)
   excubitor_add_core_test(api_router)

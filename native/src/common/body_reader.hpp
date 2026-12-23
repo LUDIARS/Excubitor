@@ -1,0 +1,70 @@
+// The request bodies the routes check with zod in Node: one object, its fields read one by one, and what
+// `parsed.error.flatten()` says about the ones that are wrong ({"formErrors":[...],"fieldErrors":{...}}),
+// in zod 3's words. Unknown keys are ignored unless strict() is called.
+#pragma once
+
+#include <lapilli/json.hpp>
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace excubitor::fields {
+
+struct TextRule {
+    bool trim = false;
+    std::optional<std::size_t> min;
+    std::optional<std::size_t> max;
+};
+
+/** A `.nullable().optional()` field. */
+template <typename Value>
+struct Nullable {
+    bool present = false;
+    /** Unset with `present`: null was given. */
+    std::optional<Value> value;
+};
+
+class BodyReader {
+public:
+    explicit BodyReader(const lapilli::Json& body);
+
+    /** z.enum(values) */
+    std::optional<std::string> choice(const std::string& key, const std::vector<std::string>& values);
+    /** z.boolean() */
+    std::optional<bool> boolean(const std::string& key);
+    /** z.boolean().optional() */
+    std::optional<bool> optional_boolean(const std::string& key);
+    /** z.string() with the rule */
+    std::optional<std::string> text(const std::string& key, const TextRule& rule = {});
+    /** z.string().optional() */
+    std::optional<std::string> optional_text(const std::string& key, const TextRule& rule = {});
+    /** z.string().nullable().optional() */
+    Nullable<std::string> nullable_text(const std::string& key, const TextRule& rule = {});
+    /** z.number().int().optional() */
+    std::optional<double> optional_integer(const std::string& key);
+    /** z.array(z.string()), and .optional() */
+    std::optional<std::vector<std::string>> texts(const std::string& key);
+    std::optional<std::vector<std::string>> optional_texts(const std::string& key);
+    /** .strict(): only these keys. */
+    void strict(const std::vector<std::string>& keys);
+    /** An issue the caller found itself (a regex, a refinement). */
+    void field_error(const std::string& key, const std::string& message);
+
+    [[nodiscard]] bool ok() const { return form_.empty() && fields_.empty(); }
+    /** parsed.error.flatten() */
+    [[nodiscard]] lapilli::Json flatten() const;
+
+private:
+    const lapilli::Json* find(const std::string& key) const;
+    std::optional<std::string> checked_text(const std::string& key, const lapilli::Json& value, const TextRule& rule);
+
+    lapilli::Json body_;
+    std::vector<std::string> form_;
+    lapilli::Json fields_ = lapilli::Json::object();
+};
+
+/** getParsedType: "undefined" for null pointers. */
+std::string zod_type(const lapilli::Json* value);
+
+} // namespace excubitor::fields

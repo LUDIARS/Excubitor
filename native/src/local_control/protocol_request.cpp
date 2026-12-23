@@ -25,6 +25,18 @@ Json string_length_issue(bool too_small, std::size_t bound, const Json& path) {
     return issue;
 }
 
+Json port_range_issue(bool too_small) {
+    Json issue = Json::object();
+    issue["code"] = too_small ? "too_small" : "too_big";
+    issue[too_small ? "minimum" : "maximum"] = too_small ? 1 : 65535;
+    issue["type"] = "number";
+    issue["inclusive"] = true;
+    issue["exact"] = false;
+    issue["message"] = too_small ? "Number must be greater than or equal to 1" : "Number must be less than or equal to 65535";
+    issue["path"] = Json::array({"parameters", "port"});
+    return issue;
+}
+
 Json custom_issue(const char* message) {
     Json issue = Json::object();
     issue["code"] = "custom";
@@ -80,16 +92,19 @@ Json build_request(const RequestInput& input) {
     check_string_length(issues, input.actor, 1, 256, Json::array({"actor"}));
     if (input.port) {
         const double port = *input.port;
-        if (!lapilli::js_math::js_is_integer(port) || port < 1 || port > 65535) {
+        if (!lapilli::js_math::js_is_integer(port)) {
             throw RequestValidationError("local-control parameters.port must be an integer from 1 to 65535");
         }
+        if (port < 1) issues.push_back(port_range_issue(true));
+        if (port > 65535) issues.push_back(port_range_issue(false));
     }
+    if (input.prompt) check_string_length(issues, *input.prompt, 0, 4096, Json::array({"parameters", "prompt"}));
     // superRefine runs on a dirty (but not aborted) object, so its issues follow the field issues.
     const bool emergency = is_emergency_action(input.action);
     if (input.target.kind == Target::Kind::excubitor && emergency) {
         issues.push_back(custom_issue("emergency actions require a service target"));
     }
-    if (!emergency && input.port) {
+    if (!emergency && (input.port || input.prompt)) {
         issues.push_back(custom_issue("parameters are supported only for emergency actions"));
     }
     if (!issues.empty()) throw RequestValidationError(lapilli::json::stringify(issues, 2));
@@ -108,9 +123,10 @@ Json build_request(const RequestInput& input) {
     request["action"] = input.action;
     request["actor"] = input.actor;
     request["dispatch"] = input.dispatch;
-    if (input.port) {
+    if (input.port || input.prompt) {
         Json parameters = Json::object();
-        parameters["port"] = static_cast<long long>(*input.port);
+        if (input.port) parameters["port"] = static_cast<long long>(*input.port);
+        if (input.prompt) parameters["prompt"] = *input.prompt;
         request["parameters"] = std::move(parameters);
     }
     return request;

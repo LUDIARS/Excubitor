@@ -14,14 +14,12 @@
 #include "process/executable_resolver.hpp"
 #include "process/git_head.hpp"
 #include "process/identity.hpp"
-#include "process/inject.hpp"
 #include "process/instances.hpp"
 #include "process/launch_credential.hpp"
 #include "process/lifecycle.hpp"
 #include "process/process_log.hpp"
 #include "process/reconcile.hpp"
 #include "process/registry.hpp"
-#include "process/topology.hpp"
 #include "secrets/config_paths.hpp"
 #include "secrets/config_store.hpp"
 #include "secrets/domain_root.hpp"
@@ -31,6 +29,7 @@
 #include "supervisor/dispatcher.hpp"
 #include "supervisor/launch.hpp"
 #include "supervisor/server.hpp"
+#include "supervisor/service_env.hpp"
 #include "supervisor/service_executor.hpp"
 #include "supervisor/state_store.hpp"
 #include "supervisor/supervisor_version.hpp"
@@ -141,12 +140,11 @@ struct LocalControlSupervisor::Impl {
     std::unique_ptr<daily::DailyScheduler> scheduler;
 
     // What the last catalog refresh published (setGlobalEnv / setTopologyFromCatalog).
-    std::mutex published_mutex;
-    Json global_env = Json::object();
-    Json topology = Json::object();
+    ServiceEnv service_env;
 
     explicit Impl(LocalControlSupervisorOptions value)
-        : options(std::move(value)), env(options.env != nullptr ? *options.env : env::process_reader()) {
+        : options(std::move(value)), env(options.env != nullptr ? *options.env : env::process_reader()),
+          service_env(env, options.root_dir, [this](int level, const std::string& message, const Json& fields) { log(level, message, fields); }) {
         if (!options.now) options.now = process::iso_now;
         if (options.endpoint.empty()) options.endpoint = local_control::endpoint(env, env::current_uid());
         if (!options.fetch) options.fetch = [](const lapilli::http::ClientRequest& request) { return lapilli::http::fetch(request); };
@@ -160,45 +158,8 @@ struct LocalControlSupervisor::Impl {
 
     // ----- the services' environment -------------------------------------------------------------
 
-    /** resolveInjectEnv, with config.enc and the Vault read afresh. */
-    process::EnvList inject_env(const Json& service) {
-        secrets::MasterKeys keys(env);
-        secrets::ConfigStore config(env, keys);
-        vault::Vault shared(secrets::vault_dir(env));
-        std::vector<std::string> warnings;
-        process::InjectContext context;
-        context.env = &env;
-        context.cwd = options.root_dir;
-        context.ars_root = catalog::ars_root(env, options.root_dir);
-        {
-            std::lock_guard lock(published_mutex);
-            context.global_env = global_env;
-            context.topology = topology;
-        }
-        context.config = &config;
-        context.master_keys = &keys;
-        context.vault = &shared;
-        context.warnings = &warnings;
-        const Json resolved = process::resolve_inject_env(service, context);
-        for (const auto& warning : warnings) log(40, warning);
-        return env_list_of(resolved);
-    }
-
-    /** resolveServiceInfisical: config.enc's service map entry, else the catalog's own. */
-    std::optional<Json> infisical(const Json& service) {
-        try {
-            secrets::MasterKeys keys(env);
-            secrets::ConfigStore config(env, keys);
-            if (const auto code = service.find("code"); code != service.end() && code->is_string()) {
-                if (auto mapped = config.service_infisical(code->get<std::string>())) return mapped;
-            }
-        } catch (const std::exception& error) {
-            log(40, "config store unreadable for the service map", err_field(error.what()));
-        }
-        const auto found = service.find("infisical");
-        if (found == service.end() || !found->is_object()) return std::nullopt;
-        return *found;
-    }
+    process::EnvList inject_env(const Json& service) { return env_list_of(service_env.resolve(service)); }
+    std::optional<Json> infisical(const Json& service) { return service_env.infisical(service); }
 
     /** loadBackendReadinessTimeout: env, then settings.backendReadinessTimeoutMs, then 90 s. */
     long long readiness_timeout_ms() {
@@ -237,19 +198,6 @@ struct LocalControlSupervisor::Impl {
         return std::move(loaded.catalog);
     }
 
-    void publish_catalog(const Json& value) {
-        std::vector<std::string> warnings;
-        Json next_topology = process::topology_from_catalog(value, env, warnings);
-        for (const auto& warning : warnings) log(40, warning);
-        Json next_global = Json::object();
-        if (const auto global = value.find("global"); global != value.end() && global->is_object()) {
-            if (const auto genv = global->find("env"); genv != global->end() && genv->is_object()) next_global = *genv;
-        }
-        std::lock_guard lock(published_mutex);
-        topology = std::move(next_topology);
-        global_env = std::move(next_global);
-    }
-
     // ----- assembly ------------------------------------------------------------------------------
 
     void build_process_side() {
@@ -278,7 +226,7 @@ struct LocalControlSupervisor::Impl {
         CatalogRuntimeDeps catalog_deps;
         catalog_deps.load = [this] { return load_catalog(); };
         catalog_deps.sync = [&db](const Json& value) { sync_catalog(db, value, [] { return local_control::random_uuid(); }); };
-        catalog_deps.publish = [this](const Json& value) { publish_catalog(value); };
+        catalog_deps.publish = [this](const Json& value) { service_env.use_catalog(value); };
         catalog = std::make_unique<CatalogRuntime>(catalog_deps);
 
         ServiceExecutorDeps deps;

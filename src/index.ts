@@ -961,11 +961,13 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   });
 
   // アップデート確認・配信 (/api/v1/updates, /api/v1/services/:code/update)
-  app.route('/', buildUpdateRouter(() => currentCatalog!));
+  // exe が受け持つときは、起動時の全リポの git 確認ごと Node では行わない。
+  const nativeUpdates = nativeOwns('updates');
+  if (!nativeUpdates) app.route('/', buildUpdateRouter(() => currentCatalog!));
   app.route('/', buildDailyUpdateRouter());
 
   // 新規サービス候補の読み取り専用検出 (/api/v1/discovery)
-  app.route('/', buildDiscoveryRouter(() => currentCatalog!));
+  if (!nativeUpdates) app.route('/', buildDiscoveryRouter(() => currentCatalog!));
 
   // リリースビルド (/api/v1/releases — 自己完結ランナブル配布物の組み立て)
   app.route('/', buildReleaseRouter(() => currentCatalog));

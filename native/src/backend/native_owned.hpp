@@ -4,11 +4,13 @@
 //   catalog-watch  the catalog file watch; the exe asks Node to reload (stage 5a-2)
 //   monitor        the process list, the health and inventory rounds and their Discord messages
 //                  (stage 5b); the exe hands Node the process list and the health results
+//   updates        the update state of every checkout and the scan for new repositories (stage 5c): the exe
+//                  answers their routes, so Node neither mounts them nor runs git for them
 #pragma once
 
 namespace excubitor::backend {
 
-inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor";
+inline constexpr const char* kNativeOwned = "retention,catalog-watch,monitor,updates";
 
 /** Paths the exe calls on the Node child's internal port; 17332 never relays them. */
 inline constexpr const char* kNativeInternalPrefix = "/api/v1/internal/native/";

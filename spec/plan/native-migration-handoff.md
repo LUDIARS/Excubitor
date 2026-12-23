@@ -22,7 +22,7 @@ Excubitor の Node→C++ 移行 ([`native-migration.md`](native-migration.md)) �
 | — | #313 | 監督役の catalog 同期を 1 トランザクションに、変わらない行は書かない (下の「つまずいた所」) |
 | 5a-2 | #315 | `FragmentCache` (fragment ごとの last-known-good、監督役と exe)、exe の catalog 監視 → 内部ポートで Node に再読込 |
 
-exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/native_owned.hpp`) で Node に渡し、Node は `src/shared/native-owned.ts` の `nativeOwns()` を見て回さない。今は `retention,catalog-watch,monitor`。exe から Node への呼び出しは内部ポートの `/api/v1/internal/native/*` (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは 404)。
+exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/native_owned.hpp`) で Node に渡し、Node は `src/shared/native-owned.ts` の `nativeOwns()` を見て回さない。今は `retention,catalog-watch,monitor,updates`。exe から Node への呼び出しは内部ポートの `/api/v1/internal/native/*` (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは 404)。
 
 ## 出したもの (main へは Revisor の審査待ち)
 
@@ -32,12 +32,13 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 |---|---|---|
 | 5a-3・5a-4 | `native/5a-3` | 起動モードと版の判定、/health を exe 自身の値で答える。exe が答える API の受け口とブラウザの守り、`/api/v1/system`・`/api/v1/topology`、`backend-parity.mjs`、Linux で `backend_relay` のテストが終わらない件と `service_start` の 2 件の修正 |
 | 5b | `native/5b` | 監視のループとサービスを読むルート (`native/src/monitor/`、`backend/service_routes`)。Node は `monitor` を渡されたら自分では回さない |
+| 5c | `native/5c` | 制御・ランチャー・検出・更新のルート (`backend/control_routes`・`launch_routes`・`discovery`・`update_routes`、`native/src/update/`)。監督役と本体で preflight と環境変数の組み立てを共用。`/api/v1/deploy-status` を足した |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段5c (制御と更新の窓口)
+## 次: 段5d (ログ)
 
-計画書の表の順 (5c → 5d → … → 6a〜6g → 7)。ルートを 1 つ移すときの型:
+計画書の表の順 (5d → 5e → … → 6a〜6g → 7)。ルートを 1 つ移すときの型:
 
 1. `native/src/backend/` に `add_…_routes(router, …)` を書き、`excubitor_backend_main.cpp` で足す。足したルートは exe が答え、足していないものは Node へ中継される。
 2. 書き込みや常駐ループを移すときは `native_owned.hpp` と `src/shared/native-owned.ts` に名前を足し、Node 側は `nativeOwns()` を見て回さない。

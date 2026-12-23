@@ -226,18 +226,30 @@ void Monitor::start() {
                                                                   failure(kHealthLogger, "health pass failed"), {}});
     inventory_task_ = std::make_unique<PeriodicTask>(PeriodicOptions{
         [this] {
-            run_inventory_pass(database_, *options_.catalog(),
-                               {options_.root, options_.hostname, [this] { return docker_endpoint(); }, options_.new_id,
-                                options_.excubitor_disk_version,
-                                [this](int level, const std::string& message, const Json& fields) {
-                                    options_.log(kInventoryLogger, level, message, fields);
-                                }});
+            run_inventory_pass(database_, *options_.catalog(), inventory_deps());
         },
         every("inventory_interval_sec", 300), failure(kInventoryLogger, "inventory pass failed"), {}});
+    static constexpr std::chrono::milliseconds kOnDemand = std::chrono::hours(24 * 365);
+    docker_task_ = std::make_unique<PeriodicTask>(PeriodicOptions{
+        [this] {
+            GitInventory git;
+            sync_docker_instances(database_, *options_.catalog(), git, inventory_deps());
+        },
+        [] { return kOnDemand; }, failure(kInventoryLogger, "post-control docker sync failed"), kOnDemand});
     process_task_->start();
     health_task_->start();
     inventory_task_->start();
+    docker_task_->start();
     ports_.start();
+}
+
+InventoryDeps Monitor::inventory_deps() {
+    return {options_.root, options_.hostname, [this] { return docker_endpoint(); }, options_.new_id, options_.excubitor_disk_version,
+            [this](int level, const std::string& message, const Json& fields) { options_.log(kInventoryLogger, level, message, fields); }};
+}
+
+void Monitor::sync_docker_soon() {
+    if (docker_task_) docker_task_->wake();
 }
 
 void Monitor::stop() {
@@ -245,6 +257,7 @@ void Monitor::stop() {
     if (process_task_) process_task_->stop();
     if (health_task_) health_task_->stop();
     if (inventory_task_) inventory_task_->stop();
+    if (docker_task_) docker_task_->stop();
     ports_.stop();
 }
 

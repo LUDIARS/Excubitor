@@ -39,6 +39,8 @@ struct RequestInput {
     std::string dispatch = "execute";
     /** parameters.port (the only parameter the CLI passes). */
     std::optional<double> port;
+    /** parameters.prompt (claude-port-fix from the Web UI). */
+    std::optional<std::string> prompt;
 };
 
 /** A request LocalControlRequestSchema refuses; what() is zod's ZodError message. */

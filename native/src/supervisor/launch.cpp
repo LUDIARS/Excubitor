@@ -1,8 +1,6 @@
 #include "supervisor/launch.hpp"
 
-#include "process/native_exec.hpp"
 #include "process/port_rules.hpp"
-#include "process/startup_env.hpp"
 
 #include <algorithm>
 #include <exception>
@@ -44,10 +42,6 @@ const Json& services_of(const Json& catalog) {
     return empty;
 }
 
-bool needs_working_directory(const std::string& runtime) {
-    return process::is_local_process_runtime(runtime) && runtime != "app";
-}
-
 std::map<std::string, bool> read_pref_column(db::Database& database, const std::string& column) {
     std::map<std::string, bool> prefs;
     for (const auto& row : database.all("SELECT code, " + column + " FROM service_prefs WHERE " + column + " IS NOT NULL")) {
@@ -56,6 +50,17 @@ std::map<std::string, bool> read_pref_column(db::Database& database, const std::
         if (code && value) prefs[*code] = *value == 1;
     }
     return prefs;
+}
+
+/** A row holds both overrides, so going back to the catalog clears the column and keeps the row. */
+void write_pref_column(db::Database& database, const std::string& column, const std::string& code, std::optional<bool> value) {
+    if (!value) {
+        database.run("UPDATE service_prefs SET " + column + " = NULL, updated_at = unixepoch() * 1000 WHERE code = ?1", {code});
+        return;
+    }
+    database.run("INSERT INTO service_prefs (code, " + column + ", updated_at) VALUES (?1, ?2, unixepoch() * 1000) ON CONFLICT(code) DO UPDATE SET " +
+                     column + " = excluded." + column + ", updated_at = excluded.updated_at",
+                 {code, static_cast<std::int64_t>(*value ? 1 : 0)});
 }
 
 std::string error_message(const std::exception_ptr& error) {
@@ -158,6 +163,19 @@ std::map<std::string, bool> read_corpus_prefs(db::Database& database) {
     return read_pref_column(database, "uses_corpus");
 }
 
+void save_launch_profile(db::Database& database, const std::vector<std::string>& selection, bool auto_launch, long long now_ms) {
+    database.run("UPDATE launch_profile SET selection = ?1, auto_launch = ?2, configured = 1, updated_at = ?3 WHERE id = 1",
+                 {lapilli::json::stringify(Json(selection)), static_cast<std::int64_t>(auto_launch ? 1 : 0), static_cast<std::int64_t>(now_ms)});
+}
+
+void set_autostart_pref(db::Database& database, const std::string& code, std::optional<bool> value) {
+    write_pref_column(database, "autostart", code, value);
+}
+
+void set_corpus_pref(db::Database& database, const std::string& code, std::optional<bool> value) {
+    write_pref_column(database, "uses_corpus", code, value);
+}
+
 LaunchProfile read_launch_profile(db::Database& database) {
     LaunchProfile profile;
     const auto rows = database.all("SELECT configured, auto_launch, selection, updated_at FROM launch_profile WHERE id = 1 LIMIT 1");
@@ -165,6 +183,7 @@ LaunchProfile read_launch_profile(db::Database& database) {
     const auto& row = rows.front();
     profile.configured = db::as_integer(row[0]).value_or(0) != 0;
     profile.auto_launch = db::as_integer(row[1]).value_or(0) != 0;
+    profile.updated_at = db::as_integer(row[3]);
     // parseSelection: a JSON array of strings; anything else is empty.
     if (const auto raw = db::as_text(row[2])) {
         if (const auto parsed = lapilli::json::try_parse(*raw)) {
@@ -178,63 +197,24 @@ LaunchProfile read_launch_profile(db::Database& database) {
     return profile;
 }
 
-std::optional<std::string> preflight_failure(const Json& service, const PreflightDeps& deps) {
-    const auto runtime = text_field(service, "runtime").value_or("");
-    const auto exists = [&](const std::string& path) { return deps.exists && deps.exists(path); };
-    // checkPaths, in its order.
-    if (needs_working_directory(runtime)) {
-        const auto start_script = text_field(service, "start_script");
-        const auto cwd = text_field(service, "cwd");
-        const bool has_script = start_script && !start_script->empty();
-        const bool has_cwd = cwd && !cwd->empty();
-        if (has_script && !exists(*start_script)) return "start_script が存在しない: " + *start_script;
-        if (!has_cwd && !has_script) return std::string("cwd が未設定");
-        if (has_cwd && !exists(*cwd)) return "cwd が存在しない: " + *cwd;
-    }
-    if (runtime == "native") {
-        const auto exec = process::native_exec_of(service);
-        if (!exec) return std::string("exec が未設定");
-        const auto problem = deps.native_exec ? deps.native_exec(*exec) : process::native_exec_problem(*exec);
-        if (problem) return *problem;
-    }
-    if (runtime == "docker-compose") {
-        const auto compose_file = text_field(service, "compose_file");
-        if (!compose_file || compose_file->empty()) return std::string("compose_file が未設定");
-        if (!exists(*compose_file)) return "compose_file が存在しない: " + *compose_file;
-    }
-    if (truthy_bool(service, "disabled")) return std::string("disabled in catalog");
-    // checkVaultEnv.
-    process::EnvList env;
-    try {
-        if (!deps.inject_env) throw std::runtime_error("resolveInjectEnv is not available");
-        env = deps.inject_env(service);
-    } catch (const std::exception& error) {
-        return std::string(error.what());
-    }
-    const auto infisical = deps.infisical ? deps.infisical(service) : std::nullopt;
-    const auto required = process::required_env_keys(service, infisical);
-    const auto missing = process::missing_env_keys(required, [&env](const std::string& name) {
-        return process::lookup_env(env, name);
-    });
-    if (!missing.empty()) {
-        std::string joined;
-        for (const auto& key : missing) joined += (joined.empty() ? "" : ", ") + key;
-        return "missing required env: " + joined;
-    }
-    return std::nullopt;
-}
-
 std::vector<LaunchItemResult> start_selection(const Json& catalog, const std::vector<std::string>& selected,
-                                              const StartSelectionOptions& options) {
+                                              const StartSelectionOptions& options, std::vector<ServicePreflight>* report) {
     const auto& services = services_of(catalog);
     const auto codes = with_corpus_if_needed(catalog, expand_with_dependencies(services, selected), options.corpus_prefs);
     const auto should_stop = [&] { return options.should_stop && options.should_stop(); };
 
-    const std::set<std::string> want(codes.begin(), codes.end());
     std::set<std::string> not_ready;
-    for (const auto& service : services) {
-        if (want.count(code_of(service)) == 0) continue;
-        if (preflight_failure(service, options.preflight)) not_ready.insert(code_of(service));
+    if (report != nullptr) {
+        *report = run_preflight(services, codes, options.preflight, process::list_listeners());
+        for (const auto& item : *report) {
+            if (!item.ready) not_ready.insert(item.code);
+        }
+    } else {
+        const std::set<std::string> want(codes.begin(), codes.end());
+        for (const auto& service : services) {
+            if (want.count(code_of(service)) == 0) continue;
+            if (preflight_failure(service, options.preflight)) not_ready.insert(code_of(service));
+        }
     }
 
     const auto tiers = order_for_start(services, codes);
@@ -273,6 +253,24 @@ std::vector<LaunchItemResult> start_selection(const Json& catalog, const std::ve
                 options.sleep(options.tier_gap);
             } else {
                 std::this_thread::sleep_for(options.tier_gap);
+            }
+        }
+    }
+    return results;
+}
+
+std::vector<LaunchItemResult> stop_selection(const Json& catalog, const std::vector<std::string>& codes, const std::string& actor,
+                                             const std::function<ControlResult(const Json&, const std::string&, const std::string&)>& control) {
+    auto tiers = order_for_start(services_of(catalog), codes);
+    std::vector<LaunchItemResult> results;
+    for (auto tier = tiers.rbegin(); tier != tiers.rend(); ++tier) {
+        for (const auto& service : tier->services) {
+            const auto code = code_of(service);
+            try {
+                const auto result = control(service, "stop", actor);
+                results.push_back({code, result.ok, false, result.ok ? result.stdout_text : result.stderr_text});
+            } catch (const std::exception& error) {
+                results.push_back({code, false, false, error.what()});
             }
         }
     }

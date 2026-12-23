@@ -8,6 +8,8 @@
 // node_modules, made-up service repositories, own data / config / home) and sends each request to both
 // ports: the public one (C++) and the internal one of the Node child. Status, content type and the JSON
 // body (key order included) must match; `mask` names the fields that differ by nature (ids, times).
+// Cases with `alone` are routes the Node child no longer has next to the exe (EXCUBITOR_NATIVE_OWNS): they
+// are compared with a second Node backend that still has them.
 // Nothing of this machine's Excubitor is read or written.
 import { spawn, execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -96,6 +98,9 @@ function firstDifference(a, b, mask, extra = [], path = '$') {
 
 const JSON_TYPE = { 'content-type': 'application/json' };
 
+const post = (path, body, more = {}) => ({ path, method: 'POST', headers: JSON_TYPE, body: typeof body === 'string' ? body : JSON.stringify(body), ...more });
+const put = (path, body, more = {}) => ({ ...post(path, body, more), method: 'PUT' });
+
 /** name, request, mask. Requests run in order, first to C++ and then to Node. */
 const cases = [
   { name: 'system', path: '/api/v1/system' },
@@ -111,6 +116,74 @@ const cases = [
   { name: 'function metrics missing', path: '/api/v1/services/nope/function-metrics' },
   { name: 'ports', path: '/api/v1/ports' },
   { name: 'process snapshot', path: '/api/v1/processes/snapshot' },
+  // 段5c: there is no supervisor here, so every operation ends as "unavailable".
+  { name: 'local-control status', path: '/api/v1/local-control/status' },
+  { name: 'excubitor control: start', ...post('/api/v1/excubitor/control', { action: 'start' }) },
+  { name: 'excubitor control: restart', ...post('/api/v1/excubitor/control', { action: 'restart' }) },
+  { name: 'excubitor control: wrong action', ...post('/api/v1/excubitor/control', { action: 'boot' }) },
+  { name: 'excubitor control: not JSON', ...post('/api/v1/excubitor/control', '{') },
+  { name: 'control', ...post('/api/v1/services/alpha/control', { action: 'restart' }) },
+  { name: 'control: no such service', ...post('/api/v1/services/nope/control', { action: 'start' }) },
+  { name: 'control: wrong type', ...post('/api/v1/services/alpha/control', { action: 5 }) },
+  { name: 'control: a list', ...post('/api/v1/services/alpha/control', []) },
+  { name: 'control: disabled', ...post('/api/v1/services/gamma-off/control', { action: 'start' }) },
+  { name: 'control: stop a disabled one', ...post('/api/v1/services/gamma-off/control', { action: 'stop' }) },
+  { name: 'control: no content type', method: 'POST', path: '/api/v1/services/alpha/control', body: '{"action":"start"}' },
+  { name: 'emergency', ...post('/api/v1/services/alpha/emergency', { action: 'kill-port', port: 4000 }) },
+  { name: 'emergency: prompt', ...post('/api/v1/services/alpha/emergency', { action: 'claude-port-fix', prompt: 'x' }) },
+  { name: 'emergency: port out of range', ...post('/api/v1/services/alpha/emergency', { action: 'kill-port', port: 70000 }) },
+  { name: 'emergency: wrong fields', ...post('/api/v1/services/alpha/emergency', { action: 'kill', prompt: 'y'.repeat(4001), port: 1.5 }) },
+  { name: 'emergency: wrong types', ...post('/api/v1/services/alpha/emergency', { action: null, prompt: [], port: '1' }) },
+  { name: 'emergency: disabled', ...post('/api/v1/services/gamma-off/emergency', { action: 'kill-port' }) },
+  { name: 'android status', path: '/api/v1/services/gamma-phone/android-status' },
+  { name: 'android status: another runtime', path: '/api/v1/services/alpha/android-status' },
+  { name: 'plan before', path: '/api/v1/launch/plan' },
+  { name: 'profile', ...put('/api/v1/launch/profile', { selection: ['beta', 'gamma', 'nope'], auto_launch: false }), mask: ['updatedAt'] },
+  { name: 'profile: wrong', ...put('/api/v1/launch/profile', { selection: ['a', 1, null], auto_launch: 'yes' }) },
+  { name: 'profile: missing', ...put('/api/v1/launch/profile', {}) },
+  { name: 'corpus-pref', ...put('/api/v1/services/alpha/corpus-pref', { uses_corpus: true }) },
+  { name: 'corpus-pref: back', ...put('/api/v1/services/beta/corpus-pref', { uses_corpus: null }) },
+  { name: 'corpus-pref: wrong', ...put('/api/v1/services/alpha/corpus-pref', { uses_corpus: 1 }) },
+  { name: 'corpus-pref: missing', ...put('/api/v1/services/nope/corpus-pref', { uses_corpus: true }) },
+  { name: 'autostart-pref', ...put('/api/v1/services/alpha-worker/autostart-pref', { autostart: false }) },
+  { name: 'autostart-pref: wrong', ...put('/api/v1/services/alpha/autostart-pref', {}) },
+  { name: 'plan', path: '/api/v1/launch/plan', mask: ['updated_at'] },
+  { name: 'plan: tiers', path: '/api/v1/launch/plan?tier=saas,%20infra,x', mask: ['updated_at'] },
+  { name: 'plan: unknown tier', path: '/api/v1/launch/plan?tier=x', mask: ['updated_at'] },
+  { name: 'preflight: saved', ...post('/api/v1/launch/preflight', {}) },
+  { name: 'preflight', ...post('/api/v1/launch/preflight', { codes: ['alpha', 'gamma', 'gamma-off', 'gamma-phone'] }) },
+  { name: 'preflight: wrong', ...post('/api/v1/launch/preflight', { codes: 'alpha' }) },
+  { name: 'start', ...post('/api/v1/launch/start', { codes: ['gamma', 'gamma-off', 'beta'] }) },
+  { name: 'stop', ...post('/api/v1/launch/stop', { codes: ['gamma', 'beta'] }) },
+  { name: 'projects', path: '/api/v1/projects', mask: ['uptime_ratio', 'current_down_ms', 'downtime_ms'] },
+  { name: 'catalog-info: wrong', ...put('/api/v1/services/beta/catalog-info', { project_code: ' ', subdomain: 5, frontend_url: 'x'.repeat(301) }) },
+  { name: 'catalog-info: bad label', ...put('/api/v1/services/beta/catalog-info', { subdomain: 'a/b' }) },
+  { name: 'catalog-info: bad URL', ...put('/api/v1/services/beta/catalog-info', { frontend_url: 'ftp://x' }) },
+  { name: 'catalog-info', ...put('/api/v1/services/beta/catalog-info', { project_code: 'Be2', subdomain: 'Beta-Web.', frontend_url: 'Example.com/a/#x' }) },
+  { name: 'service after catalog-info', path: '/api/v1/services/beta', extra: ['ops'], mask: ['uptime_ratio', 'current_down_ms', 'downtime_ms', 'updated_at'] },
+  { name: 'catalog-info: cleared', ...put('/api/v1/services/beta/catalog-info', { subdomain: null, frontend_url: '' }) },
+  { name: 'catalog-info: missing', ...put('/api/v1/services/nope/catalog-info', {}) },
+  { name: 'updates', path: '/api/v1/updates', alone: true },
+  { name: 'discovery', path: '/api/v1/discovery', alone: true },
+  { name: 'update state', path: '/api/v1/services/alpha/update', alone: true },
+  { name: 'update state: no origin', path: '/api/v1/services/beta/update', alone: true },
+  { name: 'update state: missing', path: '/api/v1/services/nope/update', alone: true },
+  { name: 'commits', path: '/api/v1/services/alpha/commits?limit=2', alone: true, mask: ['relative'] },
+  { name: 'commits: odd limit', path: '/api/v1/services/alpha/commits?limit=x', alone: true, mask: ['relative'] },
+  { name: 'commits: missing', path: '/api/v1/services/nope/commits', alone: true },
+  { name: 'branches', path: '/api/v1/services/alpha/branches', alone: true },
+  { name: 'branches: no checkout', path: '/api/v1/services/gamma-off/branches', alone: true },
+  { name: 'update: itself', ...post('/api/v1/services/excubitor/update', {}), alone: true },
+  { name: 'update: wrong', ...post('/api/v1/services/alpha/update', { install: 'no' }), alone: true },
+  { name: 'update: dirty', ...post('/api/v1/services/gamma/update', {}), alone: true },
+  { name: 'update: no origin', ...post('/api/v1/services/beta/update', { install: false }), alone: true },
+  { name: 'update: up to date', ...post('/api/v1/services/alpha/update', { install: false }), alone: true },
+  { name: 'daily', path: '/api/v1/daily-update' },
+  { name: 'daily: wrong', ...put('/api/v1/daily-update', { enabled: 1, time: '25:00', timezone: '', more: 1 }) },
+  { name: 'daily: nothing', ...put('/api/v1/daily-update', '') },
+  { name: 'daily: saved', ...put('/api/v1/daily-update', { timezone: 'Asia/Tokyo', time: '05:30', enabled: false }) },
+  { name: 'daily: after', path: '/api/v1/daily-update' },
+  { name: 'daily: recover nothing', ...post('/api/v1/daily-update/runs/none/recover', {}) },
   { name: 'guard: foreign host', path: '/api/v1/system', headers: { host: 'evil.example' } },
   { name: 'guard: foreign origin', path: '/api/v1/system', headers: { origin: 'https://evil.example' } },
   { name: 'guard: cross-site', path: '/api/v1/system', headers: { 'sec-fetch-site': 'cross-site' } },
@@ -123,6 +196,9 @@ const web = createServer((req, res) => {
 });
 
 let child = null;
+let alone = null;
+let alonePort = 0;
+let aloneOutput = '';
 let output = '';
 let failed = 0;
 try {
@@ -183,6 +259,48 @@ try {
       port: ${closedPort}
 `, { 'package.json': JSON.stringify({ name: 'beta', version: '2.0.0' }) });
 
+  // A backend whose origin has the same commits, and one with an uncommitted change.
+  const alphaDir = join(ars, 'Alpha');
+  const alphaOrigin = join(base, '.origins', 'Alpha.git');
+  git(base, 'clone', '-q', '--bare', alphaDir, alphaOrigin);
+  git(alphaDir, 'config', `url.${alphaOrigin}.insteadOf`, 'https://github.com/LUDIARS/Alpha.git');
+  git(alphaDir, 'fetch', '-q', 'origin');
+  git(alphaDir, 'branch', 'feature/x');
+  const betaDir = join(ars, 'Beta');
+  git(betaDir, 'config', `url.${join(base, '.origins', 'none.git')}.insteadOf`, 'https://github.com/LUDIARS/Beta.git');
+  const gammaDir = serviceRepo('Gamma', `services:
+  - code: gamma
+    name: Gamma
+    runtime: node
+    cwd: \${ARS_ROOT}/Gamma
+    command: node server.js
+    port: ${closedPort}
+    depends_on: [alpha]
+    required_env: [PARITY_ONLY]
+    autostart: true
+    uses_corpus: true
+  - code: gamma-off
+    name: Gamma off
+    runtime: node
+    cwd: \${ARS_ROOT}/Gone
+    command: node server.js
+    disabled: true
+  - code: gamma-phone
+    name: Gamma phone
+    runtime: android
+    android:
+      serial: parity
+      package: example.invalid
+`);
+  writeFileSync(join(gammaDir, 'left.txt'), 'x');
+  for (const [name, files] of [['delta', { 'package.json': JSON.stringify({ scripts: { dev: 'vite' } }) }], ['Epsilon', { 'docker-compose.yml': 'services: {}\n' }]]) {
+    const dir = join(ars, name);
+    mkdirSync(dir);
+    for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, file), text);
+    git(dir, 'init', '-q');
+  }
+  git(join(ars, 'delta'), 'remote', 'add', 'origin', 'https://github.com/LUDIARS/delta.git');
+
   const port = await freePort();
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -215,13 +333,31 @@ try {
     await new Promise((done) => setTimeout(done, 300));
   }
 
+  if (cases.some((item) => item.alone && (!values.only || item.name.includes(values.only)))) {
+    alonePort = await freePort();
+    alone = spawn(process.execPath, [join(root, 'dist', 'server.js'), '--safe'], {
+      cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...env, EXCUBITOR_LISTEN_PORT: String(alonePort), EXCUBITOR_NATIVE_OWNS: 'retention,catalog-watch,monitor', EXCUBITOR_NATIVE_TOKEN: 'parity' },
+    });
+    alone.stdout.on('data', (chunk) => { aloneOutput += chunk; });
+    alone.stderr.on('data', (chunk) => { aloneOutput += chunk; });
+    for (;;) {
+      if (Date.now() > deadline) throw new Error(`the second Node backend did not become ready\n${aloneOutput.slice(-3000)}`);
+      const lists = await Promise.all([port, alonePort].map((p) => call(p, { path: '/api/v1/updates' }).catch(() => null)));
+      if (lists.every((list) => list?.status === 200 && !JSON.parse(list.body).updates.some((item) => item.note === 'refreshing'))) break;
+      await new Promise((done) => setTimeout(done, 300));
+    }
+  }
+
   // Both port reports read the machine at their own time: let them settle.
   await call(nodePort, { path: '/api/v1/ports' });
+  // Node makes the master key on its first use; the exe only reads it (段5f).
+  await call(nodePort, post('/api/v1/launch/preflight', { codes: ['alpha'] }));
   await new Promise((done) => setTimeout(done, 1500));
   for (const item of cases) {
     if (values.only && !item.name.includes(values.only)) continue;
     const native = await call(port, item);
-    const node = await call(nodePort, item);
+    const node = await call(item.alone ? alonePort : nodePort, item);
     let diff = native.status !== node.status ? `status C++ ${native.status} / Node ${node.status}` : null;
     diff ??= native.type !== node.type ? `content-type C++ ${native.type} / Node ${node.type}` : null;
     if (!diff) {
@@ -240,13 +376,15 @@ try {
   console.error(String(error?.stack ?? error));
   console.error(output.split('\n').slice(-40).join('\n'));
 } finally {
-  if (child && child.exitCode === null) {
-    child.kill('SIGTERM');
-    await new Promise((done) => { child.once('exit', done); setTimeout(done, 15_000); });
+  for (const running of [child, alone]) {
+    if (!running || running.exitCode !== null) continue;
+    running.kill('SIGTERM');
+    await new Promise((done) => { running.once('exit', done); setTimeout(done, 15_000).unref(); });
   }
   web.close();
   if (values.keep) {
     writeFileSync(join(base, 'backend.log'), output);
+    writeFileSync(join(base, 'node.log'), aloneOutput);
     console.log(`kept: ${base}`);
   } else rmSync(base, { recursive: true, force: true });
 }

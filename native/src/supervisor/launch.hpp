@@ -7,11 +7,12 @@
 //     dependencies and Corpus (when a selected service uses it), minus what the preflight finds
 //     not ready, started tier by tier (infra, Cernere, Corpus, Corpus users, the rest) with
 //     1.5 s between tiers.
-// The preflight here decides readiness only (the warnings about occupied ports do not change it,
-// so the listener scan is left out).
+// Without a `report`, the preflight decides readiness only (occupied ports do not change it, so the
+// listener scan is left out).
 #pragma once
 #include "db/sqlite.hpp"
 #include "process/service_spawn.hpp"
+#include "supervisor/preflight.hpp"
 #include "supervisor/control_result.hpp"
 #include <lapilli/json.hpp>
 #include <chrono>
@@ -54,23 +55,16 @@ struct LaunchProfile {
     bool configured = false;
     bool auto_launch = true;
     std::vector<std::string> selection;
+    std::optional<long long> updated_at;
 };
 
 /** getLaunchProfile: row id 1, the defaults when it is missing. */
 LaunchProfile read_launch_profile(db::Database& database);
-
-struct PreflightDeps {
-    std::function<bool(const std::string& path)> exists;
-    /** resolveInjectEnv; throws when the service must not start. */
-    std::function<process::EnvList(const Json& service)> inject_env;
-    /** resolveServiceInfisical for the required env. */
-    std::function<std::optional<Json>(const Json& service)> infisical;
-    /** runtime native: why the executable cannot start directly (default process::native_exec_problem). */
-    std::function<std::optional<std::string>(const std::string& path)> native_exec;
-};
-
-/** runPreflight's `ready` for one service: nullopt when ready, else the first failing check's detail. */
-std::optional<std::string> preflight_failure(const Json& service, const PreflightDeps& deps);
+/** saveLaunchProfile (configured from now on). */
+void save_launch_profile(db::Database& database, const std::vector<std::string>& selection, bool auto_launch, long long now_ms);
+/** setAutostartPref / setCorpusPref: nullopt goes back to the catalog's value and keeps the other column. */
+void set_autostart_pref(db::Database& database, const std::string& code, std::optional<bool> value);
+void set_corpus_pref(db::Database& database, const std::string& code, std::optional<bool> value);
 
 struct LaunchItemResult {
     std::string code;
@@ -91,8 +85,13 @@ struct StartSelectionOptions {
     std::chrono::milliseconds tier_gap{1500};
 };
 
+/** `report`: gets the whole preflight, ports included (Node's launch/start answer shows it). */
 std::vector<LaunchItemResult> start_selection(const Json& catalog, const std::vector<std::string>& codes,
-                                              const StartSelectionOptions& options);
+                                              const StartSelectionOptions& options, std::vector<ServicePreflight>* report = nullptr);
+
+/** stopSelection: the reverse of the start order. */
+std::vector<LaunchItemResult> stop_selection(const Json& catalog, const std::vector<std::string>& codes, const std::string& actor,
+                                             const std::function<ControlResult(const Json&, const std::string&, const std::string&)>& control);
 
 struct AutostartResult {
     std::vector<std::string> started;
