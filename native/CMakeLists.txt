@@ -306,6 +306,11 @@ target_link_libraries(excubitor_native_mcp PUBLIC excubitor_native_common Lapill
 excubitor_configure_target(excubitor_native_mcp)
 
 add_library(excubitor_native_backend STATIC
+  src/auto_fix/claude_cli.cpp
+  src/auto_fix/concordia_dispatch.cpp
+  src/auto_fix/prompts.cpp
+  src/auto_fix/repair_runner.cpp
+  src/backend/auto_fix_routes.cpp
   src/backend/api_router.cpp
   src/backend/boot_mode.cpp
   src/backend/build_version.cpp
@@ -384,7 +389,7 @@ add_library(excubitor_native_backend STATIC
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::one_shot Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -509,6 +514,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_viewer PRIVATE excubitor_native_viewer lapilli_boost)
   excubitor_add_core_test(mcp)
   target_link_libraries(excubitor_native_test_mcp PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(auto_fix)
+  target_link_libraries(excubitor_native_test_auto_fix PRIVATE excubitor_native_backend)
   excubitor_add_core_test(remote_mcp)
   target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
   excubitor_add_core_test(terminal)

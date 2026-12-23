@@ -623,7 +623,8 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   const errorDetectorHandle = nodeLogs
     ? await startErrorDetector()
     : { stop: logSafeModeNoop };
-  const dispatchHandle = startConcordiaDispatchLoop(() => currentCatalog!);
+  // 段6c: Anatomia のクラッシュを Concordia へ頼むのは exe が持つ。
+  const dispatchHandle = nativeOwns('auto-fix') ? { stop: () => {} } : startConcordiaDispatchLoop(() => currentCatalog!);
   // 死活確認 (短周期) と棚卸し (長周期) の 2 本。 catalog は live 参照で reload に追随させる。
   const scannerHandle = nativeMonitor ? { stop: () => {} } : startScannerLoop(() => currentCatalog!);
   // WMI/ps の全プロセス走査はこの loop だけが担当し、memory/Concordia はキャッシュを参照する。

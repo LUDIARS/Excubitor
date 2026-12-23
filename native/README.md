@@ -83,6 +83,9 @@ node native/tests/parity/mcp-parity.mjs [--native <excubitor-backend>] [--keep] 
 # 段6b: 同じ設定の Duet 向けの窓口 2 つを、偽の Excubitor と MCP SDK のクライアントで比べる (要 npm run build)
 node native/tests/parity/remote-mcp-parity.mjs [--native <excubitor-remote-mcp>]
 
+# 段6c: 偽の claude・gh・Concordia を付けた 2 つの導入先で、修正・調査・クラッシュの依頼を比べる (要 npm run build、Windows では動かない)
+node native/tests/parity/auto-fix-parity.mjs [--native <excubitor-backend>] [--keep] [--only <名前の一部>]
+
 # 復号テスト用の暗号化ファイル (固定のテスト鍵) を作り直す
 npm run native:crypto-fixtures
 ```
@@ -110,7 +113,7 @@ npm run native:crypto-fixtures
 - `shell_run` は期限切れのとき、Windows では Job Object ごと止める (Node は `taskkill /T /F`)。POSIX では Node と同じく子に SIGTERM だけを送る。
 - taskkill / kill の出力 (kill-port・停止の失敗の文) は UTF-8 として読み、壊れたバイトは置き換える。Node も UTF-8 として読むので、日本語の Windows の taskkill の文はどちらでも化ける。
 - Windows で接続に失敗したときのエラー名は主な Win32 エラーだけを libuv と同じ名前にし、残りは `UNKNOWN`。
-- 段3c-2c の起動では、Concordia の起動失敗の自動修正はまだ移していない (段6c)。別のコミットで起動したときの Concordia への通知は段5c で移した (`supervisor/deploy_notice`) (再起動方針とエラータスクの記録は同じ)。
+- 監督役は再起動の上限に達するとエラータスクを書くだけで、Concordia へ頼むのは本体の見回り (段6c)。別のコミットで起動したときの Concordia への通知は段5c で移した (`supervisor/deploy_notice`) (再起動方針とエラータスクの記録は同じ)。
 - 子へ渡す環境変数を重ねるとき、Windows では名前の大文字・小文字を区別しない (Node のオブジェクトは区別し、Windows の起動時に片方が残る)。
 - Cernere の起動資格情報の HTTP は差し込み (`LaunchCredentialOptions::fetch`)。`excubitor_native_process` は Lapilli::net (Boost) をリンクしない。差し込みが無いと、通信できないときと同じ文で起動を断る。
 - reaper は 1 回の見回りで対象ごとにスレッドを立てて並べて調べる (Node は Promise.all)。対象の列で明示の操作の後ろに並ぶ点、回数の数え方は同じ。
@@ -141,5 +144,6 @@ npm run native:crypto-fixtures
 - 守り (段5h): 公開の入口は 17332 が開いた後に裏で立ち上がり、その間の状態は `starting`。入口が自分で返す答えは `content-length: 0` で接続を閉じる。違いの一覧は計画書の「段5h で変えたもの」。
 - 残りの画面 (段5i): SSH は PuTTY 形式の鍵を読まず、SHA-1 の `ssh-rsa` だけのサーバーにはつながらない。起動時の `npm install` はしない。違いの一覧は計画書の「段5i で変えたもの」。
 - MCP (段6a): クライアントが切れたら道具の要求も切る。違いの一覧は計画書の「段6a で変えたもの」。
+- 自動修正 (段6c): 違いの一覧は計画書の「段6c で変えたもの」。
 - Duet 向けの窓口 (段6b): 読むだけの道具を 2 つ足し、停止の道具を出さない。違いの一覧は計画書の「段6b で変えたもの」。
 - メモリ (段5e): サービスの CPU はプロセス一覧を読んだ時刻の差で出し、同じ一覧を 2 回見た周は不明にする (Node は 0%)。vmmem は `tasklist` ではなくプロセス一覧から取る。

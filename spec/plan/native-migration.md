@@ -79,7 +79,7 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 | 5i | 残りのルート: Corpus 向けの要約 (`backend/hub_routes`)、レビューの一覧 (`backend/review_routes`)、SSH の画面 (`native/src/terminal/`・`backend/terminal_routes`、libssh2。古い接続情報の Vault からの取り込みも)、画面の静的ファイル (`common/static_files`)、統合ビュー。統合ビューの中継は別のプログラム `excubitor-viewer` (`native/src/viewer/`)、公開してよいものの一覧 (`data/viewer-manifest.json`) は exe が 10 秒ごとに書き、Node は `viewer` を受け取ると書かない。中継の土台 (`common/reverse_proxy`) は 5h の公開の入口と共用。突き合わせは `native/tests/parity/pages-parity.mjs` (本物の SSH サーバー ssh2 と 2 つの使い捨ての導入先) と、Node 版から取った正解 `native/tests/fixtures/viewer.json` (`scripts/native/make-viewer-fixtures.ts`)。notify・ops・android・deploy・bootstrap は 5b〜5g で済んでいる |
 | 6a | MCP (stdio と HTTP): `native/src/mcp/` (JSON-RPC・道具の一覧・引数の検査・`.mcp.json` の整合) と `backend/mcp_routes` (`/mcp`)。stdio は `ex-native mcp` (`npm run mcp` の代わり)。道具は今までどおり Excubitor 自身の API を呼ぶだけ。道具の一覧の元は `mcp/tool_list.cpp`。Node は `mcp` を受け取ると `/mcp` も `.mcp.json` も持たない。正解は MCP SDK の入った Node 版から取った `native/tests/fixtures/mcp.json` (`scripts/native/make-mcp-fixtures.ts`)、SDK の本物のクライアントで両方につなぐ突き合わせは `native/tests/parity/mcp-parity.mjs` |
 | 6b | remote-mcp (OAuth の認可とリソースサーバー、Cloudflare Access JWT): 別のプログラム `excubitor-remote-mcp` (`native/src/remote_mcp/`、`tools/excubitor_remote_mcp_main.cpp`)。停止スイッチと全失効 (`npm run remote-mcp:ctl` の代わり) も同じプログラムの引数 (`status` / `disable` / `enable` / `revoke-all`)。DB (`data/remote-mcp.sqlite`) の形は Node 版と同じで、token もそのまま使える。正解は Node 版との 187 手順のやり取り `native/tests/fixtures/remote-mcp.json` (`scripts/native/make-remote-mcp-fixtures.ts`)、本物の MCP クライアントでの突き合わせは `native/tests/parity/remote-mcp-parity.mjs`。Duet の要件 1・2 はここで満たした |
-| 6c | auto_fix (Claude Code CLI の起動・調査・Concordia への依頼) |
+| 6c | auto_fix (`native/src/auto_fix/`、`backend/auto_fix_routes`): エラータスクに Claude Code を 1 回だけ走らせる修正と調査 (`repair_runner`、起動は `Lapilli::one_shot`)、Anatomia のクラッシュを Concordia へ頼む 30 秒ごとの見回り (`concordia_dispatch`)。Node へは `auto-fix` を渡し、見回りを始めさせない |
 | 6d | aws-compute (SigV4、EC2 / ECS) |
 | 6e | colab |
 | 6f | pg-local・garnet-app・pg-test・garnet-test・test-clusters の導入と pg-backup (libpq、塊ごとの AES-256-GCM)、これらが使う起動ラッパー (secret-launcher) |
@@ -168,6 +168,15 @@ Duet 運用の要件 (2026-12-19、窓口は段6b、監視は段5b): [`duet-ops-
 - `ex_stop_service` は出さない (要件 2)。止めるのは Excubitor の画面から。
 - 設定で許していない道具は一覧に出さない。`allowed_services` と `spawn` を書かなければ、出るのは読むだけの道具だけ。
 - 設定の誤りの文は自前 (Node は zod の文)。Basic 認証の base64 は規格どおりのものだけ受ける。
+
+## 段6c で変えたもの
+
+- 監督役が再起動の上限で作ったエラータスクは、本体の見回り (30 秒ごと) が拾って Concordia へ頼む。監督役からは直接頼まない (段3c-2c で後に回したもの)。依頼文の Source は `log` になる。
+- `EXCUBITOR_CONCORDIA_CRASH_WORKFLOW=0` のとき、またはクラッシュでないタスクでは、Concordia に問い合わせもしない (Node 版は実行の一覧を聞いていた)。同じ文の note は続けて書かない。
+- 調査中に作業フォルダが変わったときの注意書きが `stderr_tail` に残る (Node 版は後の更新で消していた)。調査の前からあった変更は注意にしない。
+- push の前に見るファイルは、1 つずつ名前で挙げさせ、実行前の commit からの差も見る。
+- git と gh は 1 回 10 分まで (Node 版は無制限)。Excubitor が終わるときは、走っている CLI も終わらせて `failed` と書く。
+- `trigger.ts` (エラーのたびに自動で直す) は Node 版でも呼ばれていないので移さない。始めるのは画面と API からだけ。
 
 ## 切り替えのときに要ること
 

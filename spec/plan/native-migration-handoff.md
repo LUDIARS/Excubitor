@@ -42,10 +42,11 @@ exe が受け持ったものは `EXCUBITOR_NATIVE_OWNS` (`native/src/backend/nat
 | 5i | `native/5i` | 残りのルート (`backend/hub_routes`・`review_routes`・`terminal_routes`、`native/src/terminal/`、`common/static_files`) と統合ビュー (`native/src/viewer/`、プログラム `excubitor-viewer`)。中継の土台は `common/reverse_proxy` に出し、公開の入口 (5h) と共用。本物の SSH サーバーと 2 つの導入先で比べるのは `native/tests/parity/pages-parity.mjs` (この PC に LAN のアドレスが要る。無ければ `ip addr add 10.99.0.1/32 dev lo`) |
 | 6a | `native/6a` | MCP (`native/src/mcp/`、`backend/mcp_routes`、`ex-native mcp`)。道具を足す・変えるときは `mcp/tool_list.cpp` (一覧と引数の形) と `mcp/tools.cpp` (何を呼ぶか)。Node 版 (`src/mcp/`) も残っている間は両方直し、`npx tsx scripts/native/make-mcp-fixtures.ts` で正解を取り直す。突き合わせは `native/tests/parity/mcp-parity.mjs` |
 | 6b | `native/6b` | Duet 向けの窓口 (`native/src/remote_mcp/`、プログラム `excubitor-remote-mcp`)。HTTP の受けは `backend/http_relay`、MCP のやり取りは `backend/mcp_routes` の `answer_mcp_post` を 6a と共用。道具は `mcp::ToolHost` を実装した `remote_mcp/tools.cpp`。Node 版 (`src/remote-mcp/`) を直すときは `npx tsx scripts/native/make-remote-mcp-fixtures.ts` で正解を取り直す。突き合わせは `native/tests/parity/remote-mcp-parity.mjs` |
+| 6c | `native/6c` | 自動修正 (`native/src/auto_fix/`、`backend/auto_fix_routes`)。CLI の起動の規則 (モデルの役割、環境変数、npm の実体) は `Lapilli::one_shot`。git と偽の `claude`・`gh`・Concordia を付けた 2 つの導入先で比べるのは `native/tests/parity/auto-fix-parity.mjs` (POSIX だけ) |
 
 計画から変えた点: `/api/v1/federation/self` は listener (17335) と mesh_auth の中身が段5g のものなので、5a-3 では移さず 5g でまとめる。
 
-## 次: 段6c (自動修正)
+## 次: 段6d (AWS)
 
 計画書の表の順 (6a〜6g → 7)。ルートを 1 つ移すときの型:
 

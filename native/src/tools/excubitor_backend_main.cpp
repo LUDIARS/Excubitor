@@ -29,13 +29,18 @@
 // updates, restarts and first installs, one at a time; the end of an update of Excubitor itself.
 // Stage 5h: what guards this machine (backend/guards): the traffic watch, the blocks, the DNS filter, the Cloudflare broker,
 // the public entrance and its record, the security reports. An entrance that is set up but cannot start ends this process.
+// Stage 6c: Claude Code on an error task (auto_fix/repair_runner, backend/auto_fix_routes) and the crashes of Anatomia handed
+// to Concordia (auto_fix/concordia_dispatch).
 // Stage 5a-4: the routes C++ answers (backend/api_router) sit behind the same browser guard as Node's.
 // The Node child gets EXCUBITOR_NATIVE_OWNS naming what it must leave to this process.
 //
 // The Node child dies with this process (backend/node_child). When it exits, this process exits with
 // its code, so the supervisor's restart policy covers both. Ctrl+C / Ctrl+Break / console close
 // (SIGINT / SIGTERM elsewhere) end the child and exit 0. Listen failure: exit 1 before Node starts.
+#include "auto_fix/concordia_dispatch.hpp"
+#include "auto_fix/repair_runner.hpp"
 #include "backend/api_router.hpp"
+#include "backend/auto_fix_routes.hpp"
 #include "backend/boot_mode.hpp"
 #include "backend/build_version.hpp"
 #include "backend/catalog_state.hpp"
@@ -820,6 +825,40 @@ int main(int argc, char** argv) {
         const Json running = versions.runtime();
         return running.is_string() ? running.get<std::string>() : std::string();
     });
+    namespace fix = excubitor::auto_fix;
+    std::atomic<bool> repairs_over{false};
+    fix::RunnerDeps repair_deps;
+    repair_deps.database = control_db.get();
+    repair_deps.exec = [&repairs_over](const std::string& command, const std::vector<std::string>& arguments, const std::string& cwd,
+                                       std::chrono::milliseconds timeout, bool shell) {
+        return excubitor::process::exec_capture(command, arguments, cwd, timeout, shell, &repairs_over);
+    };
+    repair_deps.claude = [&repairs_over](const std::string& prompt, const std::string& cwd) { return fix::run_claude(prompt, cwd, &repairs_over); };
+    repair_deps.restart = [&control](const std::string& code) { return control.control(code, "restart", "auto-fix"); };
+    repair_deps.healthy = [&repairs_over](const std::string& url) { return fix::answers_ok(url, &repairs_over); };
+    repair_deps.sleep = [&repairs_over](std::chrono::milliseconds pause) {
+        for (const auto end = std::chrono::steady_clock::now() + pause; !repairs_over && std::chrono::steady_clock::now() < end;) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        return !repairs_over;
+    };
+    repair_deps.now_ms = epoch_ms;
+    repair_deps.new_id = new_id;
+    repair_deps.log = log_to("excubitor.auto_fix");
+    fix::RepairRunner repairs(std::move(repair_deps));
+    be::add_auto_fix_routes(router, {control_db.get(), &catalog_state, &repairs});
+    fix::ConcordiaDispatcher crash_dispatcher({control_db.get(), &excubitor::env::process_reader(),
+                                               [&repairs_over](const lapilli::http::ClientRequest& request) {
+                                                   auto call = request;
+                                                   call.cancel = &repairs_over;
+                                                   return lapilli::http::fetch(call);
+                                               },
+                                               epoch_ms, log_to("excubitor.concordia_dispatch")});
+    excubitor::monitor::PeriodicTask crash_dispatch({
+        [&] { (void)crash_dispatcher.retry_pending(*catalog_state.get()); },
+        [] { return std::chrono::seconds(30); },
+        [](const std::string& error) { log_named("excubitor.concordia_dispatch", 40, "dispatch retry tick failed", Json{{"err", error}}); },
+    });
     be::add_mcp_routes(router, {"http://127.0.0.1:" + std::to_string(port), {}, std::chrono::seconds(15)});
     // The viewer's pages are its worker's (excubitor-viewer) alone.
     for (const char* path : {"/viewer", "/viewer/*", "/api/v1/viewer/*"}) {
@@ -912,6 +951,7 @@ int main(int argc, char** argv) {
     updates.start();
     discovery.start();
     viewer_publisher.start();
+    crash_dispatch.start();
     mesh.start();
     operation_runner.start(boot_hash);
     mesh_listener->start();
@@ -992,7 +1032,9 @@ int main(int argc, char** argv) {
     poll_wake.notify_all();
     poller.join();
     const bool unguarded = entrance_failed;
+    repairs_over = true;
     guards->stop();
+    crash_dispatch.stop();
     mesh_listener->stop();
     // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
     const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
