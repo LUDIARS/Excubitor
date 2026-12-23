@@ -9,7 +9,7 @@
 #include "common/env.hpp"
 #include "secrets/config_store.hpp"
 #include "secrets/master_key.hpp"
-#include "vault/vault.hpp"
+#include "vault/vault_inject.hpp"
 
 #include <lapilli/json.hpp>
 
@@ -30,7 +30,9 @@ struct InjectContext {
     Json topology = Json::object();
     secrets::ConfigStore* config = nullptr;
     secrets::MasterKeys* master_keys = nullptr;
-    vault::Vault* vault = nullptr;
+    vault::SharedVault* vault = nullptr;
+    /** Where a site PC gets its values from; unset, such a service does not start. */
+    vault::VaultSource vault_source;
     /** Non-fatal problems (an unavailable secret-agent token). */
     std::vector<std::string>* warnings = nullptr;
 };

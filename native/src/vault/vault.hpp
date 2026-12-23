@@ -21,6 +21,14 @@ struct ServiceVaultEnv {
     Json env = Json::object();
     /** Bound names without a stored value. */
     std::vector<std::string> missing;
+    /** name -> "secret" / "shared", as env. */
+    Json visibility = Json::object();
+};
+
+/** The values a site PC last received from the head office for one service. */
+struct CachedEnv {
+    Json env = Json::object();
+    long long fetched_at = 0;
 };
 
 /** A change the Vault refuses; `code` is what the API answers. */
@@ -79,6 +87,12 @@ public:
     void set_overrides(const std::string& code, const std::vector<std::string>& names);
     void set_source_peer(const std::optional<std::string>& peer_id);
 
+    /** cacheEnv: keeps what the head office sent; its values are sealed under the service's name. */
+    void cache_env(const std::string& code, const Json& env, const Json& visibility, long long now_ms);
+    /** Throws when the values cannot be opened. */
+    std::optional<CachedEnv> cached_env(const std::string& code);
+    void drop_cached_env(const std::string& code);
+
     void register_project(const std::string& id, const std::string& name);
     /** The Vault of a registered project. */
     Vault project_vault(const std::string& id) const;
@@ -109,6 +123,7 @@ private:
 class SharedVault {
 public:
     explicit SharedVault(std::string dir) : vault_(std::move(dir)) {}
+    SharedVault(std::string dir, std::shared_ptr<DataKey> key) : vault_(std::move(dir), std::move(key)) {}
     template <typename Work>
     auto with(Work&& work) {
         std::lock_guard lock(mutex_);

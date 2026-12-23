@@ -53,16 +53,16 @@ LAPILLI_TEST("envFor opens the bound values in binding order") {
 LAPILLI_TEST("resolve_vault_env refuses missing values and returns {} when unbound") {
     TempDir dir;
     write_vault(dir);
-    vault::Vault shared(dir.str(), fixture_key());
+    vault::SharedVault shared(dir.str(), fixture_key());
     bool threw = false;
     try {
-        vault::resolve_vault_env("other", shared);
+        vault::resolve_vault_env("other", true, shared, {});
     } catch (const std::runtime_error& error) {
         threw = true;
         LAPILLI_CHECK_EQ(std::string(error.what()), std::string("service other uses Vault values that are not set: MISSING_NAME"));
     }
     LAPILLI_CHECK(threw);
-    LAPILLI_CHECK(vault::resolve_vault_env("unbound", shared).empty());
+    LAPILLI_CHECK(vault::resolve_vault_env("unbound", true, shared, {}).empty());
 }
 
 LAPILLI_TEST("a project Vault adds its values under the project AAD") {
@@ -99,9 +99,9 @@ LAPILLI_TEST("the wrong key and the wrong AAD do not authenticate") {
 LAPILLI_TEST("a site with a source peer fails closed") {
     TempDir dir;
     dir.write("vault.json", R"({"version":1,"source_peer_id":"hq"})");
-    vault::Vault site(dir.str(), fixture_key());
-    LAPILLI_CHECK(site.source_peer_id() == std::optional<std::string>("hq"));
-    LAPILLI_CHECK_THROWS_AS(vault::resolve_vault_env("demo", site), std::runtime_error);
+    vault::SharedVault site(dir.str(), fixture_key());
+    LAPILLI_CHECK(site.with([](vault::Vault& own) { return own.source_peer_id(); }) == std::optional<std::string>("hq"));
+    LAPILLI_CHECK_THROWS_AS(vault::resolve_vault_env("demo", true, site, {}), std::runtime_error);
 }
 
 LAPILLI_TEST("vault.json is validated and legacy entries normalized") {

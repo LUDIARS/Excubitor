@@ -84,7 +84,7 @@ Json dump_env(DumpContext& context, const std::vector<std::string>& codes) {
         return out;
     }
     Loaded loaded(context);
-    vault::Vault shared(secrets::vault_dir(*context.env));
+    vault::SharedVault shared(secrets::vault_dir(*context.env));
     process::InjectContext inject;
     inject.env = context.env;
     inject.cwd = context.cwd;

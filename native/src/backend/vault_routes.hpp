@@ -5,7 +5,7 @@
 #pragma once
 
 #include "backend/api_router.hpp"
-#include "vault/vault.hpp"
+#include "vault/vault_inject.hpp"
 
 #include <functional>
 #include <string>
@@ -14,6 +14,9 @@ namespace excubitor::backend {
 
 struct VaultRoutesDeps {
     vault::SharedVault* vault = nullptr;
+    /** On a site PC: the head office's values, and whether the catalog lets a service use those it gave last. */
+    vault::VaultSource vault_source;
+    std::function<bool(const std::string& service)> cache_allowed;
     security::BrowserAllowlist allowlist;
     /** Whether a registered peer has this id. */
     std::function<bool(const std::string& id)> peer_exists;

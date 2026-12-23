@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/env.hpp"
+#include "vault/vault_inject.hpp"
 
 #include <lapilli/json.hpp>
 
@@ -24,6 +25,8 @@ public:
 
     /** setGlobalEnv and setTopologyFromCatalog. */
     void use_catalog(const Json& catalog);
+    /** Before the first resolve(): how a site PC asks the head office. */
+    void set_vault_source(vault::VaultSource source) { vault_source_ = std::move(source); }
     /** resolveInjectEnv(service). Throws when the service must not start. */
     [[nodiscard]] Json resolve(const Json& service) const;
     /** resolveServiceInfisical: config.enc's service map entry, else the catalog's own. */
@@ -33,6 +36,7 @@ private:
     const env::Reader& env_;
     std::string root_dir_;
     Log log_;
+    vault::VaultSource vault_source_;
     mutable std::mutex mutex_;
     Json global_env_ = Json::object();
     Json topology_ = Json::object();

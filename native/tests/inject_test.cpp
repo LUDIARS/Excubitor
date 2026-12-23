@@ -31,7 +31,7 @@ struct Fixture {
     FakeEnv env;
     std::unique_ptr<secrets::MasterKeys> keys;
     std::unique_ptr<secrets::ConfigStore> config;
-    std::unique_ptr<vault::Vault> vault;
+    std::unique_ptr<vault::SharedVault> vault;
     std::vector<std::string> warnings;
     process::InjectContext context;
 
@@ -42,7 +42,7 @@ struct Fixture {
         env.set("EXCUBITOR_MASTER_KEY", expected()["master_secret"].get<std::string>());
         keys = std::make_unique<secrets::MasterKeys>(env);
         config = std::make_unique<secrets::ConfigStore>(env, *keys);
-        vault = std::make_unique<vault::Vault>(
+        vault = std::make_unique<vault::SharedVault>(
             dir.file("vault"), vault::DataKey::with_key(*lapilli::crypto::from_hex(expected()["dek_hex"].get<std::string>())));
         context.env = &env;
         context.cwd = dir.file("Excubitor");

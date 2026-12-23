@@ -32,7 +32,7 @@ void ServiceEnv::use_catalog(const Json& catalog) {
 Json ServiceEnv::resolve(const Json& service) const {
     secrets::MasterKeys keys(env_);
     secrets::ConfigStore config(env_, keys);
-    vault::Vault shared(secrets::vault_dir(env_));
+    vault::SharedVault shared(secrets::vault_dir(env_));
     std::vector<std::string> warnings;
     process::InjectContext context;
     context.env = &env_;
@@ -46,6 +46,7 @@ Json ServiceEnv::resolve(const Json& service) const {
     context.config = &config;
     context.master_keys = &keys;
     context.vault = &shared;
+    context.vault_source = vault_source_;
     context.warnings = &warnings;
     Json resolved = process::resolve_inject_env(service, context);
     for (const auto& warning : warnings) log_(40, warning, Json::object());

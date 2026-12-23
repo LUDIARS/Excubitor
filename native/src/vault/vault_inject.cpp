@@ -17,15 +17,21 @@ std::string joined(const std::vector<std::string>& names) {
 
 } // namespace
 
-Json resolve_vault_env(const std::string& code, Vault& vault) {
+VaultLookup look_up(const std::string& code, Vault& vault) {
     if (auto local = vault.env_for(code)) {
         if (!local->missing.empty()) {
             throw std::runtime_error("service " + code + " uses Vault values that are not set: " + joined(local->missing));
         }
-        return local->env;
+        return {std::move(local->env), std::nullopt};
     }
-    if (!vault.source_peer_id()) return Json::object();
-    throw std::runtime_error("vault_source_peer_not_supported_by_native");
+    return {Json::object(), vault.source_peer_id()};
+}
+
+Json resolve_vault_env(const std::string& code, bool cache_allowed, SharedVault& vault, const VaultSource& source) {
+    VaultLookup found = vault.with([&code](Vault& own) { return look_up(code, own); });
+    if (!found.source_peer_id) return std::move(found.env);
+    if (!source) throw std::runtime_error("vault_source_not_available_here");
+    return source(vault, code, cache_allowed, *found.source_peer_id);
 }
 
 } // namespace excubitor::vault

@@ -62,6 +62,7 @@ excubitor_configure_target(excubitor_native_common)
 
 # Stage 2: catalog, config.enc, Vault, child environment (settings.cpp writes config.enc, in the backend library).
 add_library(excubitor_native_core STATIC
+  src/common/iso_datetime.cpp
   src/common/js_object.cpp
   src/common/private_file.cpp
   src/common/node_base64.cpp
@@ -160,6 +161,7 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/supervisor_log.cpp
   src/supervisor/supervisor_version.cpp
   src/daily/daily_command.cpp
+  src/daily/discord_queue.cpp
   src/daily/daily_store.cpp
   src/daily/daily_repositories.cpp
   src/daily/daily_transaction.cpp
@@ -172,10 +174,24 @@ target_include_directories(excubitor_native_supervisor PUBLIC "${CMAKE_CURRENT_S
 target_link_libraries(excubitor_native_supervisor PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process)
 excubitor_configure_target(excubitor_native_supervisor)
 
+# Stage 5g: this node and the others (src/federation/, src/vault/vault-inject.ts in Node). The supervisor
+# needs it to start services on a site PC, whose Vault values come from the head office.
+add_library(excubitor_native_mesh STATIC
+  src/federation/mesh_claims.cpp
+  src/federation/mesh_client.cpp
+  src/federation/mesh_node.cpp
+  src/federation/mesh_policy.cpp
+  src/federation/mesh_proof.cpp
+  src/federation/peer_store.cpp
+  src/vault/vault_source.cpp)
+target_include_directories(excubitor_native_mesh PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_mesh PUBLIC excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net OpenSSL::Crypto)
+excubitor_configure_target(excubitor_native_mesh)
+
 # Stage 3d-2b: the supervisor put together (Lapilli::net for Cernere's launch credential over HTTPS)
 # and its executable, which is also the job-breakaway launcher (`excubitor-supervisor breakaway-launch`).
 add_library(excubitor_native_supervisor_main STATIC src/supervisor/local_control_supervisor.cpp)
-target_link_libraries(excubitor_native_supervisor_main PUBLIC excubitor_native_supervisor Lapilli::net)
+target_link_libraries(excubitor_native_supervisor_main PUBLIC excubitor_native_mesh excubitor_native_supervisor Lapilli::net)
 excubitor_configure_target(excubitor_native_supervisor_main)
 
 add_executable(excubitor-supervisor src/tools/excubitor_supervisor_main.cpp)
@@ -242,7 +258,7 @@ add_library(excubitor_native_backend STATIC
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost ${CMAKE_DL_LIBS})
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::net lapilli_boost ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -315,6 +331,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_settings PRIVATE excubitor_native_backend)
   excubitor_add_core_test(vault_routes)
   target_link_libraries(excubitor_native_test_vault_routes PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(mesh)
+  target_link_libraries(excubitor_native_test_mesh PRIVATE excubitor_native_mesh)
   excubitor_add_core_test(memory)
   target_link_libraries(excubitor_native_test_memory PRIVATE excubitor_native_backend)
   excubitor_add_core_test(update)

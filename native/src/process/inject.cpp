@@ -1,6 +1,7 @@
 #include "process/inject.hpp"
 
 #include "common/js_object.hpp"
+#include "common/json_fields.hpp"
 #include "common/node_path.hpp"
 #include "process/service_version.hpp"
 #include "secrets/service_agent_token.hpp"
@@ -104,7 +105,7 @@ Json resolve_inject_env(const Json& service, const InjectContext& context) {
     const auto static_env = service.find("env");
     const Json runtime_config = runtime_config_env(service, context);
 
-    Json vault_env = vault::resolve_vault_env(code, *context.vault);
+    Json vault_env = vault::resolve_vault_env(code, fields::boolean(service, "vault_cache_fallback").value_or(true), *context.vault, context.vault_source);
     if (legacy_inject_configured(service, context) && vault_env.empty()) {
         throw std::runtime_error("service " + code + " requires Vault bindings before legacy inject can be retired");
     }

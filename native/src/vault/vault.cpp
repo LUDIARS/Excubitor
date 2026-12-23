@@ -103,6 +103,9 @@ std::set<std::string, lapilli::text::JsLess> used_by(const VaultDoc& doc, const 
     return out;
 }
 
+/** Bound to the service, so that it can never be taken for the node's own value of that name. */
+std::string cache_aad(const std::string& code, const std::string& name) { return "cache:" + code + ":" + name; }
+
 /** Sorts [{<key>: text, ...}] the way localeCompare does. */
 void sort_by(Json& items, const char* key) {
     std::stable_sort(items.begin(), items.end(), [key](const Json& a, const Json& b) {
@@ -192,6 +195,7 @@ ServiceVaultEnv Vault::open(const VaultDoc& doc, const Json& names) {
             continue;
         }
         out.env[name] = open_value(key_->get(), aad(name), (*entry)["sealed"]);
+        out.visibility[name] = (*entry)["visibility"];
     }
     return out;
 }
@@ -228,7 +232,12 @@ std::optional<ServiceVaultEnv> Vault::env_for(const std::string& code) {
     ServiceVaultEnv merged;
     if (shared) merged.env = shared->env;
     for (const auto& [name, value] : own_project->env.items()) merged.env[name] = value;
-    for (const std::string& name : own_project->missing) merged.env.erase(name);
+    if (shared) merged.visibility = shared->visibility;
+    for (const auto& [name, value] : own_project->visibility.items()) merged.visibility[name] = value;
+    for (const std::string& name : own_project->missing) {
+        merged.env.erase(name);
+        merged.visibility.erase(name);
+    }
     if (shared) {
         for (const std::string& name : shared->missing) {
             if (!own_project->env.contains(name) && !contains(merged.missing, name)) merged.missing.push_back(name);
@@ -238,6 +247,7 @@ std::optional<ServiceVaultEnv> Vault::env_for(const std::string& code) {
         if (!contains(merged.missing, name)) merged.missing.push_back(name);
     }
     js::order_keys(merged.env);
+    js::order_keys(merged.visibility);
     return merged;
 }
 
@@ -357,6 +367,34 @@ void Vault::set_source_peer(const std::optional<std::string>& peer_id) {
         doc.source_peer_id = peer_id;
         return true;
     });
+}
+
+void Vault::cache_env(const std::string& code, const Json& env, const Json& visibility, long long now_ms) {
+    Json sealed = Json::object();
+    Json classes = Json::object();
+    for (const auto& [name, value] : env.items()) {
+        sealed[name] = seal_value(key_->get_or_create(), cache_aad(code, name), value.get<std::string>());
+        const auto given = visibility.find(name);
+        classes[name] = given == visibility.end() ? Json("secret") : *given;
+    }
+    update([&](VaultDoc& doc) {
+        doc.cache[code] = Json{{"env", sealed}, {"fetched_at", now_ms}, {"visibility", classes}};
+        return true;
+    });
+}
+
+std::optional<CachedEnv> Vault::cached_env(const std::string& code) {
+    const VaultDoc doc = read();
+    const auto cached = doc.cache.find(code);
+    if (cached == doc.cache.end()) return std::nullopt;
+    CachedEnv out;
+    for (const auto& [name, sealed] : (*cached)["env"].items()) out.env[name] = open_value(key_->get(), cache_aad(code, name), sealed);
+    out.fetched_at = static_cast<long long>((*cached)["fetched_at"].get<double>());
+    return out;
+}
+
+void Vault::drop_cached_env(const std::string& code) {
+    update([&code](VaultDoc& doc) { return doc.cache.erase(code) > 0; });
 }
 
 void Vault::register_project(const std::string& id, const std::string& name) {

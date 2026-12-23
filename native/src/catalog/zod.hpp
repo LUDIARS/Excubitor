@@ -46,9 +46,9 @@ public:
 using SchemaPtr = std::shared_ptr<const Schema>;
 
 struct StringRules {
-    std::optional<std::size_t> min;
-    std::optional<std::size_t> max;
-    std::optional<std::string> pattern;
+    std::optional<std::size_t> min = std::nullopt;
+    std::optional<std::size_t> max = std::nullopt;
+    std::optional<std::string> pattern = std::nullopt;
     bool to_upper = false;
 };
 
@@ -56,8 +56,8 @@ struct NumberRules {
     bool integer = false;
     bool positive = false;
     bool nonnegative = false;
-    std::optional<double> min;
-    std::optional<double> max;
+    std::optional<double> min = std::nullopt;
+    std::optional<double> max = std::nullopt;
 };
 
 SchemaPtr string(StringRules rules = {});

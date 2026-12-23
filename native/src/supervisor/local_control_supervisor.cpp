@@ -32,6 +32,8 @@
 #include "supervisor/launch.hpp"
 #include "supervisor/server.hpp"
 #include "supervisor/service_env.hpp"
+#include "db/shared_database.hpp"
+#include "federation/mesh_node.hpp"
 #include "supervisor/service_executor.hpp"
 #include "supervisor/state_store.hpp"
 #include "supervisor/supervisor_version.hpp"
@@ -128,6 +130,9 @@ struct LocalControlSupervisor::Impl {
     bool started = false;
 
     std::unique_ptr<db::Database> database;
+    // A connection of its own: services start on several threads.
+    std::unique_ptr<db::SharedDatabase> mesh_database;
+    std::unique_ptr<federation::MeshNode> mesh;
     std::unique_ptr<process::ProcessRegistry> registry;
     std::unique_ptr<DeployNotifier> deploy_notifier;
     process::LifecycleDeps lifecycle_deps;
@@ -538,6 +543,12 @@ struct LocalControlSupervisor::Impl {
         std::filesystem::create_directories(lapilli::fs::from_utf8(path).parent_path(), ec);
         database = std::make_unique<db::Database>(path, true);
         db::ensure_excubitor_schema(*database);
+        mesh_database = std::make_unique<db::SharedDatabase>(path);
+        mesh = std::make_unique<federation::MeshNode>(
+            env, *mesh_database, [this](const std::string& logger, int level, const std::string& message, const Json& fields) {
+                if (options.log != nullptr) options.log->write(level, logger, fields, message);
+            }, options.fetch);
+        service_env.set_vault_source(mesh->vault_source());
         daily_store = std::make_unique<daily::DailyStore>(*database);
         daily_store->clear_manual_updates();
     }
@@ -621,6 +632,8 @@ struct LocalControlSupervisor::Impl {
         backend.reset();
         dispatcher.reset();
         daily_store.reset();
+        mesh.reset();
+        mesh_database.reset();
         database.reset();
     }
 };

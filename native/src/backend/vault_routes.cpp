@@ -210,7 +210,7 @@ LocalResponse resolved(const VaultRoutesDeps& deps, const std::string& service, 
     };
     Json values;
     try {
-        values = deps.vault->with([&](Vault& vault) { return vault::resolve_vault_env(service, vault); });
+        values = vault::resolve_vault_env(service, deps.cache_allowed(service), *deps.vault, deps.vault_source);
     } catch (const std::exception&) {
         // The reason may name paths; the caller only learns that it failed.
         return failed("fetch_failed", "service Vault resolution failed", 502);
@@ -267,17 +267,8 @@ void add_vault_routes(ApiRouter& router, const VaultRoutesDeps& deps) {
     add_secret_entry_routes(router, deps);
     add_shared_entry_routes(router, deps);
     add_binding_routes(router, deps);
-    // On a site PC the values come from the head office, which the Node backend still asks (stage 5g).
-    const auto from_here = [vault = deps.vault] {
-        try {
-            return !vault->with([](Vault& own) { return own.source_peer_id(); });
-        } catch (const std::exception&) {
-            return true;
-        }
-    };
     router.add("POST", "/api/v1/secrets/resolve",
-               [deps, legacy = std::make_shared<LegacyCallers>()](const ApiRequest& request) { return resolve_secrets(deps, *legacy, request); },
-               from_here);
+               [deps, legacy = std::make_shared<LegacyCallers>()](const ApiRequest& request) { return resolve_secrets(deps, *legacy, request); });
 }
 
 } // namespace excubitor::backend
