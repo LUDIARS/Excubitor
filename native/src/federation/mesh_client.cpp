@@ -104,10 +104,13 @@ PeerCallResult MeshClient::call(const RemotePeer& peer, const Call& call) const 
         http::ClientRequest request;
         request.method = call.method;
         request.url = peer.base_url + call.path;
+        const long long started = options_.now_ms();
         request.headers = request_headers(peer, call);
         request.body = call.body;
         request.redirect = http::RedirectMode::error;
-        request.timeout = request.connect_timeout = call.timeout;
+        // Cernere has five seconds of its own, so something of the eight is always left.
+        const std::chrono::milliseconds spent(call.grant_in_timeout ? std::max(0LL, options_.now_ms() - started) : 0LL);
+        request.timeout = request.connect_timeout = std::max(call.timeout - spent, std::chrono::milliseconds(1));
         request.max_body = call.max_body;
         request.user_agent = "excubitor";
         const auto response = options_.fetch(request);
@@ -196,7 +199,9 @@ PeerCallResult MeshClient::vault_env(const RemotePeer& peer, const std::string& 
     request.action = "vault";
     request.resource = "service:" + service;
     request.body = lapilli::json::stringify(Json{{"service", service}});
-    request.timeout = std::chrono::seconds(10);
+    // The services that wait for this give up after ten seconds; the saved values must reach them before that.
+    request.timeout = std::chrono::seconds(8);
+    request.grant_in_timeout = true;
     return call(peer, request);
 }
 

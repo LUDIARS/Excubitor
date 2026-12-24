@@ -51,6 +51,8 @@ public:
         std::string resource = "node:self";
         std::string body;
         std::chrono::milliseconds timeout{8000};
+        /** `timeout` is for everything, the grant from Cernere included; otherwise only for the peer's answer. */
+        bool grant_in_timeout = false;
         std::size_t max_body = 16u << 20;
     };
     PeerCallResult call(const RemotePeer& peer, const Call& call) const;

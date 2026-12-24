@@ -35,6 +35,8 @@ struct MeshFixture {
     };
     lapilli::Json claims;
     long long now = 1767312010000;
+    /** How long Cernere takes to give a token. */
+    long long authority_takes = 0;
 
     MeshFixture() {
         env.set("APPDATA", dir.str());
@@ -81,7 +83,10 @@ struct MeshFixture {
         return federation::MeshClient({&env, "本社", [] { return std::string("mesh-token"); }, [this] { return now; },
                                        [this](const lapilli::http::ClientRequest& request) {
                                            sent.push_back(request);
-                                           if (request.url == "https://cr.test/token") return answer(200, R"({"access_token":"cr-token"})");
+                                           if (request.url == "https://cr.test/token") {
+                                               now += authority_takes;
+                                               return answer(200, R"({"access_token":"cr-token"})");
+                                           }
                                            if (request.url == "https://cr.test/introspect") {
                                                return answer(200, lapilli::json::stringify(lapilli::Json{{"active", true}, {"claims", claims}}));
                                            }

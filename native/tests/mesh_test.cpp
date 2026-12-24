@@ -187,6 +187,14 @@ LAPILLI_TEST("requests carry the proof the policy asks for") {
     LAPILLI_CHECK(verify_proof(test::kMeshPublicKey, proven, "b/excubitor", "cr-token", header_of(mesh.sent[1], kSignatureHeader)));
     LAPILLI_CHECK_EQ(header_of(mesh.sent[1], kSubjectHeader), std::string("a/excubitor"));
 
+    // Eight seconds in all, Cernere's part included: who waits for the values gives up after ten.
+    LAPILLI_CHECK_EQ(mesh.sent[1].timeout.count(), 8000LL);
+    mesh.authority_takes = 4900;
+    LAPILLI_CHECK(client.vault_env(peer, "demo").ok);
+    LAPILLI_CHECK(mesh.sent[2].timeout.count() + mesh.sent[3].timeout.count() <= 8100LL);
+    LAPILLI_CHECK_EQ(mesh.sent[3].timeout.count(), 3100LL);
+    mesh.authority_takes = 0;
+
     mesh.peer = [](const http::ClientRequest&) { return test::MeshFixture::answer(403, R"({"error":"vault_not_granted"})"); };
     LAPILLI_CHECK(client.vault_env(peer, "demo").error == std::optional<std::string>("HTTP 403 vault_not_granted"));
     peer.base_url = "http://b.test";
