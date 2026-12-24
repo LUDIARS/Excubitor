@@ -1,4 +1,4 @@
-# Excubitor native (C++, native/): build and unit tests on Windows (MSVC) and Linux, plus the
+# Excubitor native (C++, native/): build and unit tests on Windows (MSVC), Linux (GCC) and Linux (clang), plus the
 # excubitorctl and local-control server parity checks against Node on Linux (Unix-socket path).
 # Separate from harness.yml, which is distributed from AIFormat and must not be edited here.
 name: native
@@ -68,3 +68,22 @@ jobs:
         run: node native/tests/parity/supervisor-ipc-parity.mjs --native build-native/excubitor-ipc-echo
       - name: listener, identity and process description parity with Node
         run: node native/tests/parity/process-parity.mjs --native build-native/ex-native
+
+  linux-clang:
+    # RULE_CODE_CPP C4.11: the code builds and passes its tests with clang as well as MSVC.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev ninja-build
+      - name: Configure
+        run: |
+          clang++ --version
+          cmake -S native -B build-clang -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      - name: Build
+        # -k 0: report every file that does not compile in one run
+        run: cmake --build build-clang --parallel 4 -- -k 0
+      - name: Test
+        run: ctest --test-dir build-clang --output-on-failure
