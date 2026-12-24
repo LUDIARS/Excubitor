@@ -1,3 +1,5 @@
+import { EMPTY_JSON_BODY } from '../lib/json-request';
+
 export interface ComputeTarget {
   id: string;
   name: string;
@@ -48,6 +50,6 @@ export const saveTarget = (id: string, input: unknown) =>
     method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
   });
 export const deleteTarget = (id: string) =>
-  request<void>(`/targets/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  request<void>(`/targets/${encodeURIComponent(id)}`, { method: 'DELETE', ...EMPTY_JSON_BODY });
 export const stopJob = (id: string) =>
-  request<ComputeJob>(`/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  request<ComputeJob>(`/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST', ...EMPTY_JSON_BODY });

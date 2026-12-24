@@ -1,3 +1,5 @@
+import { EMPTY_JSON_BODY } from './json-request';
+
 // ─────────────── Types ───────────────
 export interface Host {
   hostname: string;
@@ -370,6 +372,7 @@ async function patchJSON<T>(path: string, body: unknown): Promise<T> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  if (!res.ok) throw new Error(await responseErrorMessage(path, res));
   return (await res.json()) as T;
 }
 
@@ -938,8 +941,11 @@ export function updatePeer(
   return patchJSON<{ ok: boolean; peer: PeerView }>(`/api/v1/peers/${encodeURIComponent(id)}`, patch);
 }
 
-export function deletePeer(id: string) {
-  return fetch(`/api/v1/peers/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((r) => r.json());
+export async function deletePeer(id: string): Promise<{ ok: boolean }> {
+  const path = `/api/v1/peers/${encodeURIComponent(id)}`;
+  const res = await fetch(path, { method: 'DELETE', ...EMPTY_JSON_BODY });
+  if (!res.ok) throw new Error(await responseErrorMessage(path, res));
+  return (await res.json()) as { ok: boolean };
 }
 
 export function testPeer(id: string) {

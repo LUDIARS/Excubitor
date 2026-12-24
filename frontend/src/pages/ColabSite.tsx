@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EMPTY_JSON_BODY } from '../lib/json-request';
 
 const API = '/api/v1/colab/site';
 type Job = { id: string; programId: string; gpu: string; phase: string; deadlineAt: number; stopReason: string | null };
@@ -9,8 +10,8 @@ const phaseLabels: Record<string, string> = {
   releasing: '解放中', release_unknown: '解放未確認',
 };
 
-async function siteRequest<T>(path: string, signal?: AbortSignal, method = 'GET'): Promise<T> {
-  const response = await fetch(API + path, { method, signal, cache: 'no-store' });
+async function siteRequest<T>(path: string, signal?: AbortSignal, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(API + path, { ...init, signal, cache: 'no-store' });
   if (!response.ok) throw new Error('colab_request_failed');
   return response.json() as Promise<T>;
 }
@@ -45,7 +46,7 @@ export default function ColabSite() {
     setPending(true);
     setActionError('');
     try {
-      await siteRequest(path, AbortSignal.timeout(20_000), 'POST');
+      await siteRequest(path, AbortSignal.timeout(20_000), { method: 'POST', ...EMPTY_JSON_BODY });
       setSite(await siteRequest<Site>('', AbortSignal.timeout(5000)));
     } catch {
       setActionError(error);
