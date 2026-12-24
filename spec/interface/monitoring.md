@@ -22,7 +22,7 @@ Excubitor 自身の死活、メモリと CPU、動作モード、接続先の一
 |---|---|
 | 目的 | 監督役が、起動した本体が自分の起こした世代で、要求に答えられるかを確かめる |
 | 口 | `GET /health` |
-| 認証と認可 | **無し。** 共通の Host・Origin・Access の確認も通らない |
+| 認証と認可 | 無し |
 | 副作用 | なし |
 | 使う相手 | `excubitor` の監督役 (1 回の待ちは 1 秒)、`concordia` (TS 版。`service` だけを見る)、`cli` (起動の確認の script) |
 
@@ -35,7 +35,7 @@ Excubitor 自身の死活、メモリと CPU、動作モード、接続先の一
 | `service` | 文字列 | `excubitor` |
 | `version` | 文字列 | 動いている版。分かるまでは `unknown` |
 | `pid`、`started_at` | 整数、ISO 8601 | この exe のもの |
-| `instance_token` | 文字列か null | 監督役が世代を見分ける値。ほかの相手は使わず、保存も記録もしない |
+| `instance_token` | 文字列か null | 監督役だけが使う値。ほかの相手は読まない |
 | `safe_mode`、`log_safe_mode` | 真偽 | |
 | `node_pid`、`node_ready`、`node_checked_at` | 整数か null、真偽、ISO 8601 か null | 移行中の Node の子の状態。1 秒おきに確かめる |
 | `monitor_checked_at` | ISO 8601 か null | サービスの死活確認が最後に 1 周終わった時刻。監視が止まったことは、この古さで分かる |

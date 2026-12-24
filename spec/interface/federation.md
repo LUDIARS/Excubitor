@@ -55,7 +55,7 @@ status: draft
 | 方式 | 資格 | ヘッダー | 許すこと |
 |---|---|---|---|
 | `cr-v1` | `Authorization: Bearer` に Cernere が出した短い token (最長 60 秒)、Ed25519 の証明 | `x-excubitor-auth: cr-v1`、`-workload` (主体)、`-audience` (宛先)、`-ts`、`-nonce`、`-signature` | token の `grants` にある操作と資源だけ |
-| `legacy-monitor` | Bearer に相手の mesh token、自分の mesh token を鍵にした HMAC-SHA256 | `x-excubitor-ts`、`-nonce`、`-signature`。`-node` (拠点の名前) は確かめない | `GET` の health と node だけ。HEAD も断る |
+| `legacy-monitor` | Bearer に相手の mesh token、自分の mesh token を鍵にした HMAC-SHA256 | `x-excubitor-ts`、`-nonce`、`-signature`。`-node` は拠点の名前 | `GET` の health と node だけ。HEAD も断る |
 
 - どちらの方式かは、ピアごとに設定ファイル (`EXCUBITOR_MESH_SECURITY_FILE`) で決まる。登録済みで有効なピアだけが通る。
 - `cr-v1` では、受ける側が要求ごとに Cernere へ token を照会する。上限 5 秒。照会の結果は覚えない。
@@ -67,12 +67,13 @@ status: draft
 | 401 | `unauthorized` | 0 | Bearer が違う | 登録し直す |
 | 401 | `stale_request` | 0 | 時刻のずれが 30 秒 (`legacy-monitor` は 5 分) を超えた | 時計を合わせる |
 | 401 | `replayed_request` | 0 | 同じ nonce。nonce の記録が 100000 件で一杯のときも | 新しい nonce で出し直す |
-| 401 | `workload_authentication_failed` | 0 | token が無効、失効。**Cernere に届かないときも同じ答え** | Cernere を確かめる |
+| 401 | `workload_authentication_failed` | 0 | token が無効、失効 | 新しい token を取る |
 | 401 | `invalid_workload_proof` | 0 | 証明が合わない | 鍵を確かめる |
 | 403 | `peer_not_registered` | 0 | 受ける側に登録が無い | 受ける側で登録する |
 | 403 | `mesh_https_required` | 0 | `cr-v1` を TLS なしで受けた | リスナーに TLS を設定する |
 | 403 | `legacy_monitor_only`、`forbidden` | 0 | 許されない操作 | grant を直す |
 | 503 | `mesh_security_unavailable` | 0 | 受ける側の設定が無いか読めない | 受ける側で直す |
+| 503 | `authority_unavailable` | 1 | Cernere に届かず、token を照会できない | 時間を置く |
 | 503 | `replay_store_unavailable` | 1 | nonce を保存できない | 時間を置く |
 
 ### 呼ぶ側の待ち
@@ -82,9 +83,9 @@ Cernere に頼む時間 (上限 5 秒) が別にかかる。
 
 | 口 | 呼ぶ側の待ち | 受ける側の上限 | 照らした結果 |
 |---|---|---|---|
-| health | 5 秒 (`federation.peer_timeout_ms`)、応答 16MiB | 照会 5 秒とメモリの読み取り | **逆転。** 照会が遅いと `unauthorized` でなく `down` になる |
+| health | 5 秒 (`federation.peer_timeout_ms`)、応答 16MiB | 照会 5 秒とメモリの読み取り | 照会が遅いと `down` になりうる |
 | vault/env | 10 秒、16MiB | 照会 5 秒と自分の Vault | 収まる |
-| git/bundle | 10 分、大きさの上限なし | 照会 5 秒、git が 5 分を最大 3 回、送る時間 | **逆転。** さらに、作るのに token の残り (最長 60 秒) を超えると 403 |
+| git/bundle | 10 分、大きさは決めていない | 照会 5 秒、git が 5 分を最大 3 回、送る時間 | チェーンに移して合わせる |
 | node | 呼ぶ側が見つからない | 照会 5 秒と DB | - |
 
 ## federation.peer.list
@@ -187,7 +188,7 @@ Concordia は `id` (1〜200 文字)、`name` (空白を除いて 1〜200 文字)
 | 入力・状況 | 期待結果 |
 |---|---|
 | ある `id` | 200。そのピアからの要求は、すぐに断る |
-| `content-type` なし | 415 `json_required`。消えない |
+| `content-type` なし | 415 `json_required` |
 
 ## federation.peer.test
 
@@ -206,7 +207,7 @@ Concordia は `id` (1〜200 文字)、`name` (空白を除いて 1〜200 文字)
 | `retainMs` | 3600000 |
 | `durable` | `true` |
 | `cancel` | `none` |
-| 同時に進める数 | 拠点ごとに 1。超えたら `CHAIN_BUSY`。今は制限が無い |
+| 同時に進める数 | 拠点ごとに 1。超えたら `CHAIN_BUSY` |
 
 ### 要求
 
@@ -493,7 +494,7 @@ error は[拠点間の error](#認証)だけ。読取だけで、状態は変わ
 | HTTP | `error` | `retryable` | 条件 | 復旧 | 呼ぶ側の扱い |
 |---|---|---|---|---|---|
 | 400 | `invalid_body` | 0 | `service` が無い、長い | 直す | 起動を止める |
-| 401、403 | 拠点間の error、`vault_grant_required`、`vault_grant_expired` | 0 | 資格か許可が無い | 許可を直す | 失効とみなし、**控えを捨てて**起動を止める |
+| 401、403 | 拠点間の error、`vault_grant_required`、`vault_grant_expired` | 0 | 資格か許可が無い | 許可を直す | 失効とみなし、控えを使わずに起動を止める |
 | 404 | `not_bound` | 0 | このサービスに登録が無い | - | 変数なしで進む |
 | 5xx、答えなし | - | 1 | 一時の障害 | 待つ | 控えがあれば、それで起動する |
 
@@ -521,7 +522,7 @@ error は[拠点間の error](#認証)だけ。読取だけで、状態は変わ
 | `retainMs` | 3600000 |
 | `durable` | `false`。副作用が無いので、消えたらやり直せる |
 | `cancel` | `cooperative`。今は git を途中で止めない |
-| 同時に進める数 | repo ごとに 1。超えたら `CHAIN_BUSY`。今は制限が無い |
+| 同時に進める数 | repo ごとに 1。超えたら `CHAIN_BUSY` |
 
 ### 要求
 

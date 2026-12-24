@@ -146,7 +146,7 @@ catalog から外れて無効になったサービスも、行が残っていれ
 | `retainMs` | 3600000 |
 | `durable` | `false`。副作用が無い |
 | `cancel` | `cooperative` |
-| 同時に進める数 | 今は上限が無い。目標はサービスごとに 1、超えたら `CHAIN_BUSY` |
+| 同時に進める数 | 目標はサービスごとに 1、超えたら `CHAIN_BUSY` |
 
 要求: どれも query の文字列で任意。`limit`、`kind`、`domain`、`sort`、`service`。値は確かめず、そのまま対象へ渡す。`code` は path で必須。
 

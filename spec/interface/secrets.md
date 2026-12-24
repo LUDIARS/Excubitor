@@ -40,7 +40,7 @@ status: draft
 | `retainMs` | 60000。値を長く持たないため、既定より短くする。接続を張り直して読み直す分だけ残す |
 | `durable` | `true`。保存するのは単位の状態と件数だけで、`data` は保存しない。再起動したら `interrupted` で終える |
 | `cancel` | `none` |
-| 同時に進める数 | サービスごとに 2 (案。今は制限が無い)。超えたら `CHAIN_BUSY` |
+| 同時に進める数 | サービスごとに 2。超えたら `CHAIN_BUSY` |
 
 | token | 受け取れる値 | 拒否 |
 |---|---|---|
@@ -118,25 +118,14 @@ secret-resolve
 | `keys` の一つが紐付いていない | 根は `failed` (`keys-not-bound`)。ほかの値も渡さない |
 | 別のサービスの token | `service_mismatch`。その名前に値があるかは示さない |
 
-### 相手との照合
+### 今の HTTP での相手
 
-今の HTTP の形で、両側を一項目ずつ照らした。
-
-| 項目 | Excubitor | Actio | Ostiarius | 判定 |
-|---|---|---|---|---|
-| method と path | `POST /api/v1/secrets/resolve` | 同じ | 同じ | 合う |
-| 宛先 | 127.0.0.1 だけで待つ | `EXCUBITOR_URL` をそのまま使う。loopback かは確かめない | loopback だけを許し、`localhost` は 127.0.0.1 に読み替える | Actio は確認が足りない |
-| `content-type` | `application/json` が必須 | 付ける | 付ける | 合う |
-| `service` | token の `code` と一致が必要 | `actio` | `ostiarius-acme`。サービスのコード `ostiarius` とは違う | Ostiarius は、起動時に渡る token だと 403 |
-| `keys` | 上限無し。一つでも紐付きが無ければ全部を拒否 | 1〜64 件の大文字の名前。足りない名前は警告して続ける作り | `CLIENT_SECRET` の 1 件 | Actio の「足りない」分岐には来ない |
-| token の渡し方 | `Bearer` (大文字と小文字を問わない)。前後の空白を除く | `Bearer` | `Bearer` | 合う |
-| token の出どころ | 起動するサービスの `EXCUBITOR_AGENT_TOKEN` に渡す。旧い token は設定フォルダの `secret-agent.token` | 環境変数、`EXCUBITOR_AGENT_TOKEN_PATH`、`APPDATA`、`HOME/.config` の順 | 環境変数、同じ `_PATH`、`APPDATA`、`XDG_CONFIG_HOME`、ホームの `.config` の順 | Actio は `XDG_CONFIG_HOME` を見ない |
-| 成功の形 | `secrets`、`source` ほか | `secrets` が object、`source` が `vault`、値が文字列、頼んだ名前だけ、を確かめる | `source` が `vault` で、値が空でないこと。前後の空白を除く | 合う |
-| 応答の大きさ | 上限無し (値は一つ 64KiB まで) | 16MiB まで読む | 16MiB まで読む | 合う (64 件なら 4MiB) |
-| 時間 | 最長で約 15 秒かかる (拠点) | 10 秒で諦める | 10 秒で諦める | **逆転している** |
-| error | `error` は文字列、`message` は決まった文 | status だけを見る。401、403、404、502 を分けない | status だけを文に入れる | 合うが、直せる失敗か分からない |
-| 再試行 | しない | しない。起動時は起動を止め、`/api/secrets/refresh` では 500 系で返す見込み (未確認) | しない。コマンドが終わる | 合う |
-| 二重実行 | 読み直しと控えの更新だけで、何度でもよい | - | - | 合う |
+| 項目 | Excubitor | 呼ぶ側 (Actio、Ostiarius) |
+|---|---|---|
+| 要求 | `content-type: application/json` と `Bearer` の token。token の `code` と `service` が一致すること | 起動の時に渡された `EXCUBITOR_AGENT_TOKEN` を使う |
+| `keys` | 一つでも紐付きが無ければ全部を拒否する | 欠けた名前を許す作りにしない |
+| 応答の大きさ | 値は一つ 64KiB まで | 16MiB まで読めること |
+| 再試行 | 読み直しと控えの更新だけなので、何度でもよい | - |
 
 ### サービス間 transport へ移すときに要ること
 

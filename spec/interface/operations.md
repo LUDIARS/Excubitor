@@ -364,7 +364,7 @@ peer-operation
 |---|---|
 | 今の口 | 終わるまで答えない。`{ code, ok, steps: { step, ok, detail }[] }`。**どの失敗も 400**。毎日の更新の途中も、`busy` の段を入れた 400 |
 | 今の相手 | 画面、MCP (300 秒で諦める) |
-| 変わること | catalog に `build_command` があると、今は `build` の後の再起動でもう一度ビルドする。`restart` に `build: never` を渡して一度にする |
+| 変わること | `restart` に `build: never` を渡し、ビルドを一度にする |
 | 並べて動かす間 | 画面と MCP が移るまで残す |
 
 ## daily-update.read
@@ -453,7 +453,7 @@ daily-recover
 | ビルドがある | 1 秒で `pending`、単位ごとに push |
 | 人が checkout を変えていた | `reset` が `failed` (`checkout-changed`)。人の変更に触らない |
 
-切り替え: 今は 202 `{ accepted: true }` を返し、結果は `daily-update.read` の行で読む。**画面のボタンは本文も `content-type` も付けないので、今は 415 になる**。画面が移るまで残す。
+切り替え: 今は 202 `{ accepted: true }` を返し、結果は `daily-update.read` の行で読む。画面が移るまで残す。
 
 ## revisor-build.dispatch
 
@@ -481,7 +481,7 @@ revisor-build
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
 | `submit` | - | 必須 | 相手の `data` | `request_expired`、`macos_peer_unavailable` などの今の `reason` をハイフンに直したもの。応答の消失は `unreachable` (`unknown`)。送り直さない | 相手の `excubitor` | 依頼の期限まで |
-| `ingest` | `submit` | 必須 | `classification` | `result-mismatch` (再試行不可)、`ingest-failed` (再試行可) | `revisor` の CLI | 上限 300 秒 (今は上限が無い) |
+| `ingest` | `submit` | 必須 | `classification` | `result-mismatch` (再試行不可)、`ingest-failed` (再試行可) | `revisor` の CLI | 上限 300 秒 |
 
 深さは 4、単位は 8 まで。並列は無い。相手のテストの失敗は `submit` の失敗にせず、結果として `ingest` へ渡す。
 `data` は `operationId, verdict:{ classification, … }`。

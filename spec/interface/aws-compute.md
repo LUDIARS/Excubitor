@@ -297,7 +297,7 @@ aws-job-submit
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
 | 404 | `job_not_found` | 0 | 台帳に無い | `operation_id` を確かめる |
-| 415 | `json_required` | 0 | `content-type` が無い。**停止は記録されない** | 付けて出し直す |
+| 415 | `json_required` | 0 | `content-type` が無い | 付けて出し直す |
 
 状態は「仕事の状態」の表。もう一度出しても、最初の停止の時刻は変わらない。
 

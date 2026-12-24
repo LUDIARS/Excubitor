@@ -69,7 +69,7 @@ status: draft
 
 - 深さは 2、単位の数は 3。並列の兄弟は無い。
 - 共通の値: 版 1、`waitMs` 1000、`timeoutMs` 35000 (拠点への呼び出しの上限 30 秒に、手元の 5 秒 (案) を足した)、
-  `retainMs` 3600000、`cancel` は `none`、同時に進める数は拠点ごとに 4 (案。今は上限が無い)。
+  `retainMs` 3600000、`cancel` は `none`、同時に進める数は拠点ごとに 4。
 - 根の失敗は `child-failed`。固有の状態は「仕事の状態」の表だけ。受付、読み直し、期限は
   [ステートフルプロセスチェーン](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#状態と操作) に従う。
 
@@ -178,7 +178,7 @@ colab-site-check
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
 | 404 | `colab_job_missing` | 0 | 仕事が無い、`id` が UUID でない | `id` を確かめる |
-| 415 | `json_required` | 0 | `content-type` が無い。**停止は記録されない** | 付けて出し直す |
+| 415 | `json_required` | 0 | `content-type` が無い | 付けて出し直す |
 
 状態は「仕事の状態」の表。もう一度出してよい。
 

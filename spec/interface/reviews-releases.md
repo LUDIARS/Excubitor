@@ -184,7 +184,7 @@ release-plan
 | `retainMs` | 3600000 |
 | `durable` | `true`。再起動で途切れたら `failed` (`interrupted`) で終える |
 | `cancel` | `cooperative`。止めると作りかけのフォルダが残る |
-| 同時に進める数 | 全体で 1。超えたら `CHAIN_BUSY`。**今は上限が無い** |
+| 同時に進める数 | 全体で 1。超えたら `CHAIN_BUSY` |
 
 | 項目 | 型 | 必須 | 値域 |
 |---|---|---|---|

@@ -148,7 +148,7 @@ status: draft
 | 副作用 | なし |
 | 使う相手 | `mcp` (`excubitor_query_logs`。待ちは 5 分) |
 | `waitMs` | 1000 |
-| `timeoutMs` | 300000。コードに上限が無いので、今の呼び出し元 `mcp` の待ち 5 分に合わせた |
+| `timeoutMs` | 300000。今の呼び出し元 `mcp` の待ち 5 分に合わせた |
 | `retainMs` | 600000。結果が大きく、作り直せるので、既定の 1 時間より短くする |
 | `durable` | `false`。副作用が無い |
 | `cancel` | `cooperative` |

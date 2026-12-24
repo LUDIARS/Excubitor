@@ -244,7 +244,7 @@ auto-fix
 |---|---|
 | 今の口 | 全部終わるまで答えない。**修正に失敗しても 200 `{"ok":true,"runId","state":"failed"}`。** 途中は `auto-fix.run.list` でだけ分かる |
 | 今の相手 | 見つからない |
-| 変わること | 1 秒で `runId` が分かる。失敗は `chainState` で分かる。同じ要求の出し直しで二度は走らない。変更の残った checkout では始めない (`checkout-dirty`。今は確かめず、残っていた変更も一緒に commit する) |
+| 変わること | 1 秒で `runId` が分かる。失敗は `chainState` で分かる。同じ要求の出し直しで二度は走らない。変更の残った checkout では始めない (`checkout-dirty`) |
 | 並べて動かす間 | 相手がいないので、新しい口ができたら、使われていないことを確かめて消す |
 
 ## error.task.investigate

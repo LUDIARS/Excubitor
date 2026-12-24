@@ -377,8 +377,6 @@ Cloudflare Tunnel の公開経路、DNS、Access のアプリと再利用ポリ�
 |---|---|
 | アプリを作った後で `save` が失敗 | 根は `failed`、アプリは残る。同じ内容を出し直すと、あるアプリを使って `save` を済ませる |
 
-「変わること」に足す点: 今は、組織の読み取りがアプリを作った後にある。`read` に移すと、組織を読めないときに何も作らない。
-
 ## cf-access.app.remove
 
 | 項目 | 内容 |
@@ -392,14 +390,14 @@ Cloudflare Tunnel の公開経路、DNS、Access のアプリと再利用ポリ�
 | 符号 | `cf_access_app_remove_failed` |
 
 要求: `hostname` (必須)、`path` (任意)、`service` (任意)。値域は `cf-access.app.ensure` と同じ。
-`service` の形は `check` で確かめる (今はアプリを消した後に確かめる)。
+`service` の形は `check` で確かめる。
 成功の `data`: `ok`、`removed` (`{id, name, domain}`)、`runtime_config` (`{configured, keys}` か `null`)。
 
 `rejected` になる条件: 許可の一覧に無い、domain が一致するアプリが無い。
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| 公開経路が残ったまま消す | 今は断らない。経路を先に外すのは呼ぶ側の責任 |
+| 公開経路が残ったまま消す | 断らない。経路を先に外すのは呼ぶ側の責任 |
 | アプリを消した後で `save` が失敗 | 根は `failed`。出し直しは `rejected` になる。runtime-config は設定の API で直す |
 
 ## cf-access.app.token-header.read

@@ -41,9 +41,7 @@ status: draft
 
 - 引数の誤りは error にならない。`isError: true` で `MCP error -32602: Input validation error: ...` を返す。
   スキーマに無い項目は、誤りにせずに捨てる。
-- **HTTP の口が 4xx・5xx で断っても、`isError` が付かないツールがある。** POST を呼ぶ 4 つ
-  (`excubitor_control_service`、`excubitor_update_service`、`excubitor_request_operation`、`excubitor_cf_tunnel_routes` の変更) は、
-  断りの本文をそのまま成功として返す。呼ぶ側は本文の `ok` と `error` を見る。
+- HTTP の口が 2xx 以外で断ったら `isError: true` とし、断りの本文も入れる。呼ぶ側は本文の `ok` と `error` も見る。
 
 ## mcp.call
 
@@ -104,7 +102,7 @@ HTTP の口と違う点:
 口の定義は[一覧](README.md)から引く。名前の前の `excubitor_` は省いた。`*` は必須の引数。
 
 「待つ上限」は、ツールが HTTP の口を待つ時間である。300 秒は、口を定めずに使う既定の値。過ぎると、
-SSH・AWS・担保のツール以外は「Excubitor backend に接続できません」と答える。**この文は、口が動き続けている場合にも出る。**
+`isError: true` で答える。口の仕事は続いていることがあるので、送り直す前に状態を確かめる。
 
 | 名前 | ツール | 引数 | 呼ぶ口 | 待つ上限 | 答え方 | 副作用 |
 |---|---|---|---|---|---|---|

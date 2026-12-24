@@ -122,7 +122,7 @@ update-refresh
 | 使う相手 | 見つからない |
 | `timeoutMs` | 46000。単位の上限の合計 45 秒に、まとめの 1 秒を足した |
 | `durable` | `true` |
-| 同時に進める数 | 目標は checkout ごとに 1、超えたら `CHAIN_BUSY`。今は上限が無い |
+| 同時に進める数 | 目標は checkout ごとに 1、超えたら `CHAIN_BUSY` |
 
 要求: `code` (path、必須)。
 

@@ -45,7 +45,7 @@ Excubitor がこの PC で動かす Postgres と KVS の用意、およびバッ
 | 版 | 共通 |
 | 認証と認可 | 共通 |
 | `waitMs` | 1000 |
-| `timeoutMs` | 21600000 (6 時間)。initdb、psql、pg_restore、SQL には、コードに上限が無い。あるのは接続の 10 秒と、`ex-native` の全体の待ちの 6 時間だけなので、後者に合わせた。短くするのは、単位ごとの上限をコードに足してからとする |
+| `timeoutMs` | 21600000 (6 時間)。`ex-native` の全体の待ちに合わせた。短くするのは、単位ごとの上限をコードに足してからとする |
 | `retainMs` | 3600000 |
 | `durable` | `true` |
 | `cancel` | `none`。動いている Postgres のプログラムを止める口が、今は無い |
@@ -57,7 +57,7 @@ Excubitor がこの PC で動かす Postgres と KVS の用意、およびバッ
 | `CHAIN_BUSY` | 1 | 同じ組の操作 (単発を含む) が動いている | 終わりを待つ |
 
 - 根の失敗は、書いていなければ `child-failed`。どこで失敗したかは `trace` で分かる。`data` は `succeeded` のときだけ入れる。
-- 単位の表の時間は、どれも計っていない。「上限」が無い単位は、コードにも上限が無い。
+- 単位の表の時間は、どれも計っていない。
 - `pg-unavailable` (Postgres に 10 秒でつながらない、または認証で断られた。再試行可) は、Postgres に触れるどの単位も返す。表では省く。
 - 受付、読み直し、期限は [ステートフルプロセスチェーン](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md) に従う。
 - 今の口は、どれも終わるまで答えない。成功は 200 で `data` と同じ形、失敗は「単発のエラー」と同じ形になる。
@@ -379,8 +379,8 @@ backup-drill
 | `published`、`discarded` | `step`、`publish` | 無し | 変更なし | 失敗 | 新しく `restore` する |
 | `restored`、`published` | 世代の日数を過ぎる | `pg-backup.prune` が、残った写しを消す | `restored` は `discarded` | - | - |
 
-- 公開の途中: 名前の入れ替えは一つのトランザクションで、全部効くか、何も効かないかになる。その後の権利の付け直しか記録で失敗すると、
-  **DB は入れ替わっているのに、記録は `restored` のまま**になる。もう一度 `publish` しても直らない。DB の名前を見て、人が直す。
+- 公開の途中: 名前の入れ替えは一つのトランザクションで、全部効くか、何も効かないかになる。その後で失敗したら、
+  `pg-backup.read` と DB の名前の両方を見てから次を決める。
 
 ## pg-backup.restore
 
