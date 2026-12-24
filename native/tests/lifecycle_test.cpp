@@ -81,10 +81,9 @@ struct Recorder {
     int spawns = 0;
 
     void add_row(const std::string& row) {
-        {
-            std::lock_guard lock(mutex);
-            rows.push_back(row);
-        }
+        // Told under the lock: a test that sees the row may end, and this object with it.
+        std::lock_guard lock(mutex);
+        rows.push_back(row);
         changed.notify_all();
     }
     bool wait_for(const std::function<bool()>& ready, std::chrono::milliseconds timeout = 5s) {
@@ -104,10 +103,8 @@ pr::LifecycleDeps fake_deps(const TempDir& dir, Recorder& recorder, FakeChildren
                          (exit_code ? std::to_string(*exit_code) : "null"));
     };
     deps.raise_error_task = [&recorder](const std::string& code, const std::string& summary, const std::optional<std::string>&) {
-        {
-            std::lock_guard lock(recorder.mutex);
-            recorder.errors.push_back(code + ":" + summary);
-        }
+        std::lock_guard lock(recorder.mutex);
+        recorder.errors.push_back(code + ":" + summary);
         recorder.changed.notify_all();
     };
     deps.clear_port = [](const Json&, std::optional<long long>) {};
@@ -308,6 +305,9 @@ LAPILLI_TEST("child start: a crash restarts with backoff until max_restart, then
     LAPILLI_CHECK_EQ(recorder.errors.at(0), std::string("svc:restart limit reached (max=2, exit_code=1, signal=none)"));
     LAPILLI_CHECK(!registry.is_managed("svc"));
     LAPILLI_CHECK(read_text(dir.file("logs/svc.out.log")).find("===== start strategy=child restart=2") != std::string::npos);
+    // The thread of the last restart still gives its reservation back; the registry must be there for that.
+    (void)registry.wait_for_pending_spawn("svc");
+    std::this_thread::sleep_for(50ms);
 }
 
 LAPILLI_TEST("child stop: an intentional stop records stopped and never restarts; a clean exit is not restarted on-failure") {
