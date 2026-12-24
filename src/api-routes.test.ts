@@ -193,7 +193,7 @@ const mocks = vi.hoisted(() => ({
   })),
   checkAllUpdates: vi.fn(async () => [{ code: 'svc-a', available: false }]),
   checkUpdate: vi.fn(async (svc: { code: string }) => ({ code: svc.code, available: false })),
-  recentCommits: vi.fn(async () => [{ hash: 'abc', subject: 'commit', author: 'dev', date: '2026-01-01', relative: 'today' }]),
+  recentCommits: vi.fn(async () => ({ commits: [{ hash: 'abc', subject: 'commit', author: 'dev', date: '2026-01-01', relative: 'today' }] })),
   branchStatus: vi.fn(async (svc: { code: string }) => ({ code: svc.code, current: 'main', branches: [] })),
   applyUpdate: vi.fn(async (svc: { code: string }) => ({ ok: true, code: svc.code, steps: [] })),
   discoverServices: vi.fn(async () => ({ candidates: [], missing: [] })),

@@ -109,7 +109,9 @@ LAPILLI_TEST("update state: behind, ahead and dirty; a shared folder is read onc
     LAPILLI_CHECK_EQ(all.size(), std::size_t{3});
     LAPILLI_CHECK(all[0].dirty && all[2].dirty);
     LAPILLI_CHECK_EQ(all[1].note.value_or("") + all[2].code, std::string("no_repot"));
-    LAPILLI_CHECK_EQ(checkouts.recent_commits(service, 5)[0]["subject"], Json("first"));
+    LAPILLI_CHECK_EQ(checkouts.recent_commits(service, 5)["commits"][0]["subject"], Json("first"));
+    const Json nowhere = checkouts.recent_commits(Json{{"code", "x"}}, 5);
+    LAPILLI_CHECK(nowhere["commits"].empty() && nowhere["note"] == "no_repo");
     LAPILLI_CHECK_EQ(lapilli::json::stringify(up::parse_branch_list("* main\n  dev\n(HEAD detached at 1)\n", "origin/HEAD -> origin/main\norigin/main\n", "main")),
                      std::string(R"([{"name":"main","current":true,"remote":false},{"name":"dev","current":false,"remote":false},{"name":"origin/main","current":false,"remote":true}])"));
 }

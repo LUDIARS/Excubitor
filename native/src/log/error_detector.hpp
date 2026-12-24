@@ -19,6 +19,9 @@ namespace excubitor::log {
 /** seedDefaultRules: adds the default rules whose names are not there. */
 void seed_default_rules(db::Database& database, const std::function<std::string()>& new_id);
 
+/** Error tasks put off until a time that has come are open again. Returns how many. */
+int wake_snoozed_tasks(db::SharedDatabase& database, long long now_ms);
+
 struct ErrorDetectorDeps {
     db::SharedDatabase* database = nullptr;
     std::function<std::string()> new_id;

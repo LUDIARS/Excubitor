@@ -96,8 +96,7 @@ export function buildUpdateRouter(getCatalog: () => Catalog): Hono {
     if (!svc) return c.json({ error: 'not_found' }, 404);
     const limitRaw = Number(c.req.query('limit') ?? 5);
     const limit = Math.max(1, Math.min(50, isFinite(limitRaw) ? limitRaw : 5));
-    const commits = await recentCommits(svc, limit);
-    return c.json({ code, commits });
+    return c.json({ code, ...await recentCommits(svc, limit) });
   });
 
   // ブランチ状況: 現在ブランチ / ローカル+リモート一覧 / ahead-behind / dirty。

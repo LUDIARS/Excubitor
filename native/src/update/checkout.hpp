@@ -52,7 +52,7 @@ public:
     [[nodiscard]] UpdateStatus check(const Json& service, bool fetch, const std::atomic<bool>* cancel = nullptr) const;
     /** checkAllUpdates: two at a time, each folder once, in catalog order. */
     [[nodiscard]] std::vector<UpdateStatus> check_all(const Json& catalog, bool fetch, const std::atomic<bool>* cancel = nullptr) const;
-    /** recentCommits: [] when there is nothing to read. */
+    /** recentCommits: {commits, note?}; a note says why there is nothing to read. */
     [[nodiscard]] Json recent_commits(const Json& service, long long limit) const;
     /** branchStatus */
     [[nodiscard]] Json branch_status(const Json& service) const;

@@ -219,12 +219,15 @@ LocalResponse change_task(const ApiRequest& request, const LogRoutesDeps& deps) 
     if (snooze && !snooze->empty() && !snooze_ms) body.field_error("snooze_until", "Invalid datetime");
     if (!body.ok()) return invalid_body(body);
     const std::int64_t now = deps.now_ms();
-    deps.database->with([&](db::Database& db) {
-        db.run("UPDATE error_tasks SET state = COALESCE(?1, state), note = COALESCE(?2, note), snooze_until = COALESCE(?3, snooze_until), "
+    // Putting a task off anew without a time does not fall back on an earlier one, which may have passed.
+    const int changed = deps.database->with([&](db::Database& db) {
+        return db.run("UPDATE error_tasks SET state = COALESCE(?1, state), note = COALESCE(?2, note), "
+               "snooze_until = CASE WHEN ?1 = 'snoozed' THEN ?3 ELSE COALESCE(?3, snooze_until) END, "
                "triaged_by = ?4, triaged_at = ?5, updated_at = ?5 WHERE id = ?6",
                {value_or_null(state), value_or_null(note), snooze_ms ? db::Value{static_cast<std::int64_t>(*snooze_ms)} : db::Value{},
                 request.actor(), now, request.param("id")});
     });
+    if (changed == 0) return json_response(Json{{"error", "not_found"}}, 404);
     return json_response(Json{{"ok", true}});
 }
 

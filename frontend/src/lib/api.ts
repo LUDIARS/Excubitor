@@ -518,13 +518,12 @@ export function fetchAllRecentLogs(codes: string[] = [], limit = 500): Promise<R
 
 export interface VgLogLine {
   ts: number;
-  service_code: string;
+  service: string;
   channel: string;
-  level?: string | null;
-  line?: string;
-  message?: string;
-  text?: string;
-  [key: string]: unknown;
+  level: string;
+  msg: string;
+  pid?: number;
+  ctx?: unknown;
 }
 
 export function fetchVgLogs(codes: string[] = [], limit = 500): Promise<VgLogLine[]> {

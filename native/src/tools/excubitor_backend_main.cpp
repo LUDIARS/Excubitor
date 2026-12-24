@@ -903,6 +903,11 @@ int main(int argc, char** argv) {
                                                    return lapilli::http::fetch(call);
                                                },
                                                epoch_ms, log_to("excubitor.concordia_dispatch")});
+    excubitor::monitor::PeriodicTask snoozed_tasks({
+        [&] { (void)excubitor::log::wake_snoozed_tasks(*control_db, epoch_ms()); },
+        [] { return std::chrono::minutes(1); },
+        [](const std::string& error) { log_named("excubitor.error-detector", 40, "snoozed error tasks could not be opened again", Json{{"err", error}}); },
+    });
     excubitor::monitor::PeriodicTask crash_dispatch({
         [&] { (void)crash_dispatcher.retry_pending(*catalog_state.get()); },
         [] { return std::chrono::seconds(30); },
@@ -1033,6 +1038,7 @@ int main(int argc, char** argv) {
     discovery.start();
     viewer_publisher.start();
     crash_dispatch.start();
+    snoozed_tasks.start();
     pg_backup_prune.start();
     aws_compute.start();
     colab->start();
@@ -1119,6 +1125,7 @@ int main(int argc, char** argv) {
     repairs_over = true;
     guards->stop();
     crash_dispatch.stop();
+    snoozed_tasks.stop();
     pg_backup_prune.stop();
     aws_over = true;
     aws_compute.stop();

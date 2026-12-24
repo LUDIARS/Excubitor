@@ -236,7 +236,9 @@ void add_update_routes(ApiRouter& router, Updates& updates, UpdateRoutesDeps dep
         return json_response(Json{{"updates", std::move(list)}, {"fetched", snapshot.fetched}, {"refreshing", snapshot.refreshing}});
     });
     router.add("GET", "/api/v1/services/:code/commits", for_service([deps](const ApiRequest& request, const Json& service) {
-        return Json{{"code", request.param("code")}, {"commits", deps.checkouts->recent_commits(service, commit_limit(request))}};
+        Json answer{{"code", request.param("code")}};
+        answer.update(deps.checkouts->recent_commits(service, commit_limit(request)));
+        return answer;
     }));
     router.add("GET", "/api/v1/services/:code/branches", for_service([deps](const ApiRequest&, const Json& service) {
         return deps.checkouts->branch_status(service);

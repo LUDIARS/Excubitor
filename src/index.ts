@@ -43,6 +43,7 @@ import { startErrorDetector, setCatalogProvider } from './log/error-detector.js'
 import { seedDefaultRules } from './auto_fix/seed.js';
 import { CheckoutDirtyError, endInterruptedRuns, runAutoFix } from './auto_fix/runner.js';
 import { runInvestigation } from './auto_fix/investigate.js';
+import { startSnoozeLoop } from './log/snooze.js';
 import { startConcordiaDispatchLoop } from './auto_fix/concordia-dispatch-loop.js';
 import { buildReviewsRouter } from './reviews/router.js';
 import { buildHubRouter } from './hub/router.js';
@@ -629,6 +630,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     ? await startErrorDetector()
     : { stop: logSafeModeNoop };
   // 段6c: Anatomia のクラッシュを Concordia へ頼むのは exe が持つ。
+  const snoozeHandle = nativeLogs ? undefined : startSnoozeLoop();
   const dispatchHandle = nativeOwns('auto-fix') ? { stop: () => {} } : startConcordiaDispatchLoop(() => currentCatalog!);
   // 死活確認 (短周期) と棚卸し (長周期) の 2 本。 catalog は live 参照で reload に追随させる。
   const scannerHandle = nativeMonitor ? { stop: () => {} } : startScannerLoop(() => currentCatalog!);
@@ -1250,16 +1252,18 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     const actor = c.req.header('x-excubitor-actor') ?? 'anonymous';
     const targetState = body.state ?? null;
     const snoozeMs = body.snooze_until ? new Date(body.snooze_until).getTime() : null;
-    db().run(drizzleSql`
+    // Putting a task off anew without a time does not fall back on an earlier one, which may have passed.
+    const { changes } = db().run(drizzleSql`
       UPDATE error_tasks
       SET state = COALESCE(${targetState}, state),
           note = COALESCE(${body.note ?? null}, note),
-          snooze_until = COALESCE(${snoozeMs}, snooze_until),
+          snooze_until = CASE WHEN ${targetState} = 'snoozed' THEN ${snoozeMs} ELSE COALESCE(${snoozeMs}, snooze_until) END,
           triaged_by = ${actor},
           triaged_at = ${Date.now()},
           updated_at = ${Date.now()}
       WHERE id = ${id}
     `);
+    if (changes === 0) return c.json({ error: 'not_found' }, 404);
     return c.json({ ok: true });
   });
 
@@ -1498,6 +1502,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       try { fragmentWatcherHandle?.stop?.(); } catch { /* noop */ }
       try { scannerHandle?.stop?.(); } catch { /* noop */ }
       try { dispatchHandle.stop(); } catch { /* best-effort shutdown */ }
+      snoozeHandle?.stop();
       try { errorDetectorHandle.stop(); } catch { /* best-effort shutdown */ }
       try { memoryHandle?.stop?.(); } catch { /* noop */ }
       try { netwatchHandle?.stop(); } catch { /* best-effort shutdown */ }

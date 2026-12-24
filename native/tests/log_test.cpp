@@ -382,6 +382,7 @@ LAPILLI_TEST("error tasks and rules are kept through the routes") {
     LAPILLI_CHECK_EQ(f.value("SELECT state, note, snooze_until, triaged_by, triaged_at FROM error_tasks"),
                      R"([{"state":"ack","note":"later","snooze_until":1767312010000,"triaged_by":"anonymous","triaged_at":1767312010000}])");
     LAPILLI_CHECK_EQ(f.ask("/api/v1/error-tasks/t", "PATCH", R"({"state":"done"})").status, 400);
+    LAPILLI_CHECK_EQ(f.text("/api/v1/error-tasks/none", "PATCH", R"({"state":"ack"})"), R"(404 {"error":"not_found"})");
     LAPILLI_CHECK_EQ(f.ask("/api/v1/error-tasks/t", "PATCH", R"({"snooze_until":"soon"})").status, 400);
     LAPILLI_CHECK_EQ(f.text("/api/v1/error-rules", "POST", R"({"name":"n","pattern":"p","service_codes":["a"]})"), R"(200 {"ok":true,"id":"id-1"})");
     LAPILLI_CHECK_EQ(f.ask("/api/v1/error-rules", "POST", R"({"name":"n"})").status, 400);
@@ -389,6 +390,26 @@ LAPILLI_TEST("error tasks and rules are kept through the routes") {
     const std::string saved = R"([{"name":"n","pattern":"p","pattern_type":"regex","severity":"error","service_codes":"[\"a\"]"}])";
     LAPILLI_CHECK_EQ(f.value("SELECT name, pattern, pattern_type, severity, service_codes FROM error_rules"), saved);
     LAPILLI_CHECK(f.text("/api/v1/error-rules").rfind(R"(200 {"rules":[{"id":"id-1",)", 0) == 0);
+}
+
+LAPILLI_TEST("an error task that was put off is open again when its time has come") {
+    Fixture f;
+    f.database->with([](db::Database& db) {
+        for (const char* id : {"due", "later", "always", "again"}) {
+            db.run("INSERT INTO error_tasks (id, service_instance_id, severity, summary, first_seen_at, last_seen_at) VALUES (?1, 'i', 'error', 'sum', 1, 2)", {std::string(id)});
+        }
+    });
+    const auto put_off = [&f](const std::string& id, const std::string& until) {
+        LAPILLI_CHECK_EQ(f.ask("/api/v1/error-tasks/" + id, "PATCH", R"({"state":"snoozed")" + (until.empty() ? "" : R"(,"snooze_until":")" + until + "\"") + "}").status, 200);
+    };
+    put_off("due", "2026-01-02T00:00:09Z");
+    put_off("later", "2026-01-03T00:00:00Z");
+    put_off("always", "");
+    put_off("again", "2026-01-02T00:00:09Z");
+    put_off("again", "");
+    LAPILLI_CHECK_EQ(log::wake_snoozed_tasks(*f.database, kNow), 1);
+    LAPILLI_CHECK_EQ(f.value("SELECT id FROM error_tasks WHERE state = 'open'"), R"([{"id":"due"}])");
+    LAPILLI_CHECK_EQ(log::wake_snoozed_tasks(*f.database, kNow), 0);
 }
 
 LAPILLI_TEST("the service follows logs and applies the rules") {

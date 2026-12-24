@@ -98,6 +98,12 @@ void ErrorDetector::load_rules() {
     if (rules_.size() != before) deps_.log(30, "rules loaded", Json{{"count", rules_.size()}});
 }
 
+int wake_snoozed_tasks(db::SharedDatabase& database, long long now_ms) {
+    return database.with([now_ms](db::Database& db) {
+        return db.run("UPDATE error_tasks SET state = 'open', updated_at = ?1 WHERE state = 'snoozed' AND snooze_until <= ?1", {static_cast<std::int64_t>(now_ms)});
+    });
+}
+
 void ErrorDetector::on_line(const LogLine& line) {
     const long long now = deps_.now_ms();
     if (loaded_at_ == 0 || now - loaded_at_ > kReloadMs) {
