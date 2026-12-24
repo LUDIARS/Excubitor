@@ -12,7 +12,7 @@ status: draft
 更新を実行する API と毎日の自動更新は[一覧](README.md)から引く。git の起動を絞る理由は [main-thread-stall-budget](../feature/main-thread-stall-budget.md#SPEC-EX-UPDATE-SPAWN-BUDGET) に置く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 ### 一つの checkout の状況
 
@@ -26,7 +26,7 @@ status: draft
 | `dirty` | 真偽 | commit していない変更があるか |
 | `available` | 真偽 | `behind` が 0 より大きい |
 | `fetched` | 真偽 | この行のために origin から取れたか |
-| `note` | 文字列か null | 確かめられなかった理由。`no_repo`、`dir_missing`、`not_git`、`no_branch`、`no_upstream`、`fetch_failed`、`refreshing` (まだ一度も確かめていない) |
+| `note` | 文字列か null | 確かめられなかった理由。`no_repo`、`dir_missing`、`not_git`、`no_branch`、`no_upstream`、`fetch_failed`、`git_failed` (git が失敗したか、時間内に答えない)、`refreshing` (まだ一度も確かめていない) |
 
 `note` が null でない行の `behind` は 0 でも「最新」を意味しない。先に `note` を見る。
 
@@ -179,19 +179,20 @@ service-commits
 | `git-log` | - | 必須 | なし (根の `data` に入れる) | `git-failed`、`git-timeout` | 5 秒 |
 
 成功の `data`: `code`、`commits` の配列。要素は `hash` (短い形)、`subject`、`author`、`date` (ISO 8601)、`relative` (git の言葉)。どれも文字列。
+読めなかったときだけ `note` が付き、`commits` は空になる。語は上の表と同じ。
 
 | 入力・状況 | 期待結果 |
 |---|---|
 | ふつうの checkout | 規定時間内に `succeeded` の応答一つ |
 | ディスクが遅く、2 秒かかる | 1 秒で `pending`、2 秒で push |
-| git が 5 秒で終わらない | `git-log` は `failed` (`git-timeout`)、根は `failed`。今の口では 200 で `commits` が空 |
-| 作業フォルダが無い | `succeeded` で `commits` は空 |
+| git が 5 秒で終わらない | `git-log` は `failed` (`git-timeout`)、根は `failed`。今の口では 200 で `commits` が空、`note` は `git_failed` |
+| 作業フォルダが無い | `succeeded` で `commits` は空、`note` は `dir_missing` |
 
 | 切り替え | 内容 |
 |---|---|
 | 今の口 | git を待って 200 |
 | 今の相手 | `browser` |
-| 変わること | 「commit が無い」と「読めなかった」が分かれる |
+| 変わること | 読めなかったことが、`note` でなく単位の失敗で分かる |
 | 並べて動かす間 | 画面を替えるまで今の口を残す |
 
 ## service.branches.read
@@ -225,7 +226,7 @@ service-branches
 |---|---|
 | ふつうの checkout | 規定時間内に `succeeded` の応答一つ |
 | 1 秒を超える | `pending`。終わった方の結果が入っていて、残りは push で届く |
-| `branch-list` だけが時間切れ | `branch-compare` の結果は残り、根は `failed`。今の口では 200 で `branches` が空 |
+| `branch-list` だけが時間切れ | `branch-compare` の結果は残り、根は `failed`。今の口では 200 で `branches` が空、`note` は `git_failed` |
 | 作業フォルダが無い | `succeeded`。`note` は `dir_missing`、`branches` は空 |
 
 | 切り替え | 内容 |

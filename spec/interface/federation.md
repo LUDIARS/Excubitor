@@ -13,7 +13,7 @@ status: draft
 拠点への依頼 (`operations`) は [operations.md](operations.md) に書く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 ## この文書の共通
 
@@ -28,7 +28,7 @@ status: draft
 | `pending` | まだ聞いていない |
 | `up` | 答えが契約に合った |
 | `unregistered` | 相手が 403 `peer_not_registered` を返した |
-| `unauthorized` | ほかの 401・403、相手の 503 `mesh_security_unavailable`、または自分の認証の設定が足りない |
+| `unauthorized` | ほかの 401・403、相手の 503 `mesh_security_unavailable` と `authority_unavailable`、または自分の認証の設定が足りない |
 | `down` | 答えが無い、ほかの HTTP の番号、契約に合わない本文 |
 
 ## 拠点間の口の共通
@@ -67,13 +67,13 @@ status: draft
 | 401 | `unauthorized` | 0 | Bearer が違う | 登録し直す |
 | 401 | `stale_request` | 0 | 時刻のずれが 30 秒 (`legacy-monitor` は 5 分) を超えた | 時計を合わせる |
 | 401 | `replayed_request` | 0 | 同じ nonce。nonce の記録が 100000 件で一杯のときも | 新しい nonce で出し直す |
-| 401 | `workload_authentication_failed` | 0 | token が無効、失効 | 新しい token を取る |
+| 401 | `workload_authentication_failed` | 0 | Cernere が、token を無効か失効と答えた | 新しい token を取る |
 | 401 | `invalid_workload_proof` | 0 | 証明が合わない | 鍵を確かめる |
 | 403 | `peer_not_registered` | 0 | 受ける側に登録が無い | 受ける側で登録する |
 | 403 | `mesh_https_required` | 0 | `cr-v1` を TLS なしで受けた | リスナーに TLS を設定する |
 | 403 | `legacy_monitor_only`、`forbidden` | 0 | 許されない操作 | grant を直す |
 | 503 | `mesh_security_unavailable` | 0 | 受ける側の設定が無いか読めない | 受ける側で直す |
-| 503 | `authority_unavailable` | 1 | Cernere に届かず、token を照会できない | 時間を置く |
+| 503 | `authority_unavailable` | 1 | Cernere から判定が返らない (届かない、時間切れ、5xx、408、429)。失効とは扱わない | 時間を置く |
 | 503 | `replay_store_unavailable` | 1 | nonce を保存できない | 時間を置く |
 
 ### 呼ぶ側の待ち
@@ -84,7 +84,7 @@ Cernere に頼む時間 (上限 5 秒) が別にかかる。
 | 口 | 呼ぶ側の待ち | 受ける側の上限 | 照らした結果 |
 |---|---|---|---|
 | health | 5 秒 (`federation.peer_timeout_ms`)、応答 16MiB | 照会 5 秒とメモリの読み取り | 照会が遅いと `down` になりうる |
-| vault/env | 10 秒、16MiB | 照会 5 秒と自分の Vault | 収まる |
+| vault/env | token の発行も合わせて 8 秒、16MiB | 照会 5 秒と自分の Vault | 照会と発行の両方が遅いと、控えを使う |
 | git/bundle | 10 分、大きさは決めていない | 照会 5 秒、git が 5 分を最大 3 回、送る時間 | チェーンに移して合わせる |
 | node | 呼ぶ側が見つからない | 照会 5 秒と DB | - |
 
@@ -138,13 +138,14 @@ Concordia は `id` (1〜200 文字)、`name` (空白を除いて 1〜200 文字)
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
 | 400 | `invalid_body` | 0 | 表に合わない。`detail` に項目ごとの理由 | 直す |
+| 409 | `peer_exists` | 0 | 同じ `base_url` (末尾の `/` を除く) の登録がある | 一覧を読み、`peer.update` で直す |
 
-重なりは調べない。同じ要求をもう一度送ると、別の `id` でもう一行できる。応答を受け取れなかったら、一覧を読んでから決める。
+応答を受け取れなかったら、一覧を読んでから決める。同じ要求をもう一度送っても、二つ目はできない。
 
 | 入力・状況 | 期待結果 |
 |---|---|
 | 正しい要求 | 201。次の巡回 (60 秒以内) まで `pending` |
-| 同じ相手を二度登録 | どちらも 201。拠点の表に同じ名前が二つ並ぶ |
+| 同じ `base_url` を二度登録 | 二度目は 409。名前が違っても同じ |
 
 ## federation.peer.update
 
@@ -162,6 +163,7 @@ Concordia は `id` (1〜200 文字)、`name` (空白を除いて 1〜200 文字)
 |---|---|---|---|---|
 | 400 | `invalid_body` | 0 | `peer.add` と同じ | 直す |
 | 404 | `not_found` | 0 | `id` が無い | 一覧を読み直す |
+| 409 | `peer_exists` | 0 | 新しい `base_url` が、ほかのピアのもの | 一覧を読む |
 
 同じ要求をもう一度送ってよい。
 
@@ -284,7 +286,7 @@ peer-test
 | `node` | 文字列 | 拠点の名前 |
 | `token_command` | 文字列 | token を取り出すコマンド。token は返さない |
 | `listener` | `{ enabled:真偽, listening:文字列[], error:文字列か null }` | 拠点間リスナー |
-| `mesh_base_urls` | 文字列の配列 | `http://<host:port>`。TLS のときも `http://` と書く |
+| `mesh_base_urls` | 文字列の配列 | `http://<host:port>`。リスナーが TLS で待つときは `https://` |
 | `mesh_auth` | `{ mode, legacy_monitor_peers, enabled_at, reason, warning }` | `mode` は `cr-v1`、`legacy-monitor-migration`、`unconfigured`、`invalid` |
 
 固有のエラーは無い。設定が読めないことは `mesh_auth.mode` で伝える。読取だけで、状態は変わらない。
@@ -503,7 +505,7 @@ error は[拠点間の error](#認証)だけ。読取だけで、状態は変わ
 | 入力・状況 | 期待結果 |
 |---|---|
 | 許可が 2 つの名前で、登録が 3 つ | 許された 2 つだけ |
-| 受ける側が Cernere に届かない | 401 `workload_authentication_failed`。呼ぶ側では失効と同じ扱いになる |
+| 受ける側が Cernere に届かない | 503 `authority_unavailable`。呼ぶ側は一時の障害とみなし、控えがあれば、それで起動する |
 
 ## federation.git-bundle.read
 

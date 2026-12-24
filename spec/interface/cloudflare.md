@@ -12,7 +12,7 @@ Cloudflare Tunnel の公開経路、DNS、Access のアプリと再利用ポリ�
 業務の意味と判断の決まりは [cf-tunnel-routes.md](../feature/cf-tunnel-routes.md) に置く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 全部の API が Cloudflare の API の完了を待つので、`チェーン` とする。口の欄の印は省き、ここに一度だけ書く:
 **口はどれも `チェーン (運び方は未確定)`**。
@@ -28,7 +28,7 @@ Cloudflare Tunnel の公開経路、DNS、Access のアプリと再利用ポリ�
 | `retainMs` | 3600000 |
 | `durable` | 読むだけの API は `false`、書く API は `true` |
 | `cancel` | `none`。書き込みは Cloudflare の 1 回の要求で、取り消せない |
-| 同時に進める数 | 読むだけの API は合わせて 4、書く API は 1 (案)。tunnel の設定とアプリは全体を読んで全体を書き戻すので、書く API を並べると前の変更が消える。超えたら `CHAIN_BUSY` |
+| 同時に進める数 | 読むだけの API は合わせて 4 (案)、書く API は 1。tunnel の設定とアプリは全体を読んで全体を書き戻すので、書く API を並べると前の変更が消える。今の HTTP は、書く要求を順に待たせる。チェーンでは、超えたら `CHAIN_BUSY` |
 
 ## 共通の木
 
@@ -390,7 +390,7 @@ Cloudflare Tunnel の公開経路、DNS、Access のアプリと再利用ポリ�
 | 符号 | `cf_access_app_remove_failed` |
 
 要求: `hostname` (必須)、`path` (任意)、`service` (任意)。値域は `cf-access.app.ensure` と同じ。
-`service` の形は `check` で確かめる。
+`service` の設定を読めるかは、アプリを消す前に確かめる。読めなければ、何も消さない。
 成功の `data`: `ok`、`removed` (`{id, name, domain}`)、`runtime_config` (`{configured, keys}` か `null`)。
 
 `rejected` になる条件: 許可の一覧に無い、domain が一致するアプリが無い。

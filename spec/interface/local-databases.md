@@ -13,7 +13,7 @@ Excubitor がこの PC で動かす Postgres と KVS の用意、およびバッ
 [テスト用の Postgres と KVS](../feature/test-clusters.md)、[Postgres のバックアップ](../feature/pg-backup.md) に置く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 ## この文書で共通のこと
 
@@ -364,7 +364,7 @@ backup-drill
 | `state` | 文字列 | `restored`、`published`、`discarded` |
 | `steps` | 配列 | `{id, description, doneAt:文字列か null}`。`concordia` は `retention-sweep`、`re-erasure` の順、`revisor` は `retention-sweep` だけ |
 | `countsMatched` | 真偽 | 行数が一致したか |
-| `publishedAt`、`replaced`、`discardedAt`、`replacedDroppedAt` | 文字列 | 済んだ後に足す。`replaced` は、入れ替わった前の DB の名前 (無ければ null) |
+| `swapStartedAt`、`publishedAt`、`replaced`、`discardedAt`、`replacedDroppedAt` | 文字列 | 済んだ後に足す。`replaced` は、入れ替わった前の DB の名前 (無ければ null) |
 
 **戻す仕事は、一つのチェーンにしない。** 間に、人が戻した DB に掃除を当てる作業と、サービスを止める作業が入る。
 チェーンは `restore`、`publish`、`discard` のそれぞれで終わり、次の段は、人の要求が新しく始める。段をつなぐのは `id` と、この記録だけとする。
@@ -379,8 +379,9 @@ backup-drill
 | `published`、`discarded` | `step`、`publish` | 無し | 変更なし | 失敗 | 新しく `restore` する |
 | `restored`、`published` | 世代の日数を過ぎる | `pg-backup.prune` が、残った写しを消す | `restored` は `discarded` | - | - |
 
-- 公開の途中: 名前の入れ替えは一つのトランザクションで、全部効くか、何も効かないかになる。その後で失敗したら、
-  `pg-backup.read` と DB の名前の両方を見てから次を決める。
+- 公開の途中: 名前の入れ替えは一つのトランザクションで、全部効くか、何も効かないかになる。入れ替えの前に、記録へ `swapStartedAt` と
+  `replaced` を書く。その後で失敗したら、同じ `id` でもう一度 `publish` する。入れ替えが済んでいれば、残り (権利と記録) だけを終える。
+  それまで `discard` は断る。
 
 ## pg-backup.restore
 
@@ -459,8 +460,8 @@ restore-publish
 |---|---|---|---|---|---|---|
 | `blocker-check` | - | 必須 | なし (進めてよいことだけ) | `restore-not-found`、`not-publishable` (状態、行数、手順のどれか。再試行不可)、`database-in-use` (接続が残っている。再試行可)。`effect` は `none` | 自分と Postgres | 未測定、上限無し |
 | `database-swap` | `blocker-check` | 必須 | `replaced:文字列か null` | `sql-failed` (再試行可。`effect` は `none`。確定の返事を失ったら `unknown`) | Postgres | 同上 |
-| `access-apply` | `database-swap` | 必須 | なし (権利は決まっている) | `sql-failed` (入れ替えは済んでいる。`effect` は `partial`。再試行不可) | Postgres | 同上 |
-| `record-write` | `access-apply` | 必須 | なし (根の `data` と同じ) | `record-write-failed` (入れ替えは済んでいる。`effect` は `partial`。再試行不可) | 自分 | 未測定 |
+| `access-apply` | `database-swap` | 必須 | なし (権利は決まっている) | `sql-failed` (入れ替えは済んでいる。`effect` は `partial`。再試行可。残りだけをする) | Postgres | 同上 |
+| `record-write` | `access-apply` | 必須 | なし (根の `data` と同じ) | `record-write-failed` (入れ替えは済んでいる。`effect` は `partial`。再試行可。残りだけをする) | 自分 | 未測定 |
 
 - 深さは 2、単位は 5。並列の兄弟は無い。`database-swap` の結果が見えたら、もう入れ替わっている。根の終わりを待ってからサービスを起動する。
 - 成功の `data`: `database:文字列`、`replaced:文字列か null`、`restart:文字列[]`。
@@ -470,7 +471,7 @@ restore-publish
 | 条件が揃い、1 秒以内に終わる | `succeeded` の応答一つ。`restart` にサービスのコード |
 | 1 秒より長くかかる | 1 秒で `pending`、その後の push で `succeeded` |
 | サービスが動いている | `blocker-check` は `failed` (`database-in-use`)、残りは `skipped`。何も変わらない |
-| 入れ替えの後、`access-apply` で失敗 | 根は `failed`。`database-swap` の `replaced` が残るので、前の DB の名前が分かる |
+| 入れ替えの後、`access-apply` で失敗 | 根は `failed`。`database-swap` の `replaced` が残るので、前の DB の名前が分かる。新しい `chain` でもう一度出すと、残りだけをして `succeeded` |
 
 ## pg-backup.restore.discard
 

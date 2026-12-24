@@ -13,7 +13,7 @@ status: draft
 [service-deployed-event](../feature/service-deployed-event.md) にある。更新とほかの拠点への依頼は [operations.md](operations.md) に書く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 ## サービスの操作に共通すること
 
@@ -150,7 +150,7 @@ service-start                                service-restart                    
 
 ### 今の口
 
-`POST /api/v1/services/:code/control`、本文は `{ "action": "start"|"stop"|"restart" }`。
+`POST /api/v1/services/:code/control`、本文は `{ "action": "start"|"stop"|"restart", "build": "auto"|"never" }`。`build` は任意で、意味は[要求](#要求)と同じ。`stop` では見ない。
 
 | 項目 | 内容 |
 |---|---|

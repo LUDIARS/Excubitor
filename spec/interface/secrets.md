@@ -12,7 +12,7 @@ status: draft
 意味と設計の理由は [secret-agent](../feature/secret-agent.md)、token の分け方は [ローカル秘密の保護](../feature/local-secret-hardening.md) に置く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)。相手は Actio c08e3ff、Ostiarius 930b682。
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)。相手は Actio c08e3ff、Ostiarius 930b682。
 
 ## 値を記録に残さない決まり
 
@@ -36,7 +36,7 @@ status: draft
 | 副作用 | あり。本社に聞いたとき、控えを書き換えるか捨てる。控えの使用と失効は Discord に知らせる |
 | 使う相手 | `actio`、`ostiarius` (道具の名前 `ostiarius-acme`)。feature には Tirocinium もあるが、手元に無く未確認 |
 | `waitMs` | 1000 |
-| `timeoutMs` | 16000。本社への認可の問い合わせの上限 5 秒、値の取得の上限 10 秒に、結果をまとめる 1 秒 (案) を足した |
+| `timeoutMs` | 9000。本社への認可の問い合わせと値の取得を合わせた上限 8 秒に、結果をまとめる 1 秒 (案) を足した。待つ側 (Actio、Ostiarius) の 10 秒より短い |
 | `retainMs` | 60000。値を長く持たないため、既定より短くする。接続を張り直して読み直す分だけ残す |
 | `durable` | `true`。保存するのは単位の状態と件数だけで、`data` は保存しない。再起動したら `interrupted` で終える |
 | `cancel` | `none` |
@@ -65,7 +65,7 @@ secret-resolve
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
 | `vault-read` | - | 必須 | `bound:真偽, source:"local"か"head-office"か"none"` | `value-not-set` (紐付けた値が無い。再試行不可)、`vault-unreadable` (再試行不可)。`effect` は `none` | 自分 | 未測定。上限はコードに無い |
-| `source-fetch` | `vault-read` | 必須 | `origin:"head-office"か"cache", count:整数` | `source-unavailable` (届かず、使える控えも無い。再試行可)、`source-revoked` (本社が拒んだ。控えを捨てる。再試行不可)、`source-rejected` (応答の形が違うか、ほかの 4xx。再試行不可)、`source-peer-unavailable` (取得元のピアが未登録か無効。控えは使わない。再試行不可)、`value-not-set` (再試行不可)。`effect` は、控えを捨てたら `committed`、ほかは `none` | 本社の `excubitor` の `POST /api/v1/federation/vault/env` | 未測定、上限 15 秒 |
+| `source-fetch` | `vault-read` | 必須 | `origin:"head-office"か"cache", count:整数` | `source-unavailable` (届かず、使える控えも無い。再試行可)、`source-revoked` (本社が拒んだ。控えを捨てる。再試行不可)、`source-rejected` (応答の形が違うか、ほかの 4xx。再試行不可)、`source-peer-unavailable` (取得元のピアが未登録か無効。控えは使わない。再試行不可)、`value-not-set` (再試行不可)。`effect` は、控えを捨てたら `committed`、ほかは `none` | 本社の `excubitor` の `POST /api/v1/federation/vault/env` | 未測定、上限 8 秒 |
 
 - 深さは 2、単位は 3 まで。並列の兄弟は無い。
 - 本社に届かず、控えの使用を許したサービスなら、`source-fetch` は `origin:"cache"` で成功する。
@@ -113,7 +113,7 @@ secret-resolve
 |---|---|
 | 手元に紐付けがある | `succeeded` の応答一つ。`source-fetch` は作らない。push は無い |
 | 拠点で、本社の応答に 4 秒かかる | 1 秒で `pending`。その後の push で `succeeded` と `data` |
-| 拠点で、本社が 15 秒答えず、控えがある | 1 秒で `pending`。15 秒の後に、控えの値で `succeeded` |
+| 拠点で、本社が 8 秒答えず、控えがある | 1 秒で `pending`。8 秒の後に、控えの値で `succeeded` |
 | 紐付けた値の一つが未登録 | `vault-read` か `source-fetch` が `failed` (`value-not-set`)、根は `failed`。値は一つも渡さない |
 | `keys` の一つが紐付いていない | 根は `failed` (`keys-not-bound`)。ほかの値も渡さない |
 | 別のサービスの token | `service_mismatch`。その名前に値があるかは示さない |
