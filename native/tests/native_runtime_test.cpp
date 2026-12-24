@@ -1,3 +1,4 @@
+// Domain: service-startup
 // runtime native: a service that is its own executable, started directly. The exec path (relative to
 // cwd or absolute), the preflight's refusal of what cannot start without a shell, the launch plan,
 // the ownership record (extra.executable) and the ownership check after a restart and on port adoption.

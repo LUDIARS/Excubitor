@@ -1,3 +1,4 @@
+// Domain: test-clusters
 // The credentials of the test clusters, from inside the backend (src/test-clusters/setup.ts, accounts.ts). pg-test gets the role's
 // SCRAM verifier and garnet-test the user's hash; the addresses go to the services that run DB tests.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: local-control
 // Stage 3d-2b: the supervisor executable's parts. service-runner-args.test.ts, the supervisor
 // log's lines and fatal path, supervisor-version.json, and LocalControlSupervisor over a real
 // endpoint (a backend that cannot start, a catalog given directly): start, requests, close.

@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // Expected values recorded from Node v22 (localeCompare with the ja-JP default collator,
 // path.win32 / path.posix, Buffer.from(..., 'base64')).
 #include "common/js_object.hpp"

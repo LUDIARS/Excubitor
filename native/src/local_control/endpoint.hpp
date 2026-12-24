@@ -1,3 +1,4 @@
+// Domain: local-control
 // The local-control IPC endpoint (src/local-control/endpoint.ts):
 //   EXCUBITOR_CONTROL_ENDPOINT when set; on Windows the named pipe
 //   \\.\pipe\excubitor-control-v1-<first 16 hex of sha256(lower(account) \0 lower(service))>;

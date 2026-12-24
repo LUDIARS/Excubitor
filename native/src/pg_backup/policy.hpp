@@ -1,3 +1,4 @@
+// Domain: pg-backup
 // What the nightly backup takes, how long it may live and when it runs (src/pg-backup/policy.ts, config.ts, names.ts, schedule.ts,
 // SPEC-EX-PG-BACKUP). The periods come from the owning services' specs (Concordia spec/data/log-retention.md, Revisor
 // spec/feature/state-retention.md); a service that changes one changes this table too.

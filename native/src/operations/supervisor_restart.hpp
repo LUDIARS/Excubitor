@@ -1,3 +1,4 @@
+// Domain: federation
 // Restarting the installed supervisor through the operating system's service manager
 // (src/local-control/supervisor-service-restart.ts, windows-supervisor-restart.ts, launchd-job.ts):
 //   Windows  one hidden PowerShell that stops the per-user scheduled task, waits for the old supervisor to be gone,

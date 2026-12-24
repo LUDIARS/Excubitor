@@ -1,3 +1,4 @@
+// Domain: federation
 // What this process remembers of requests and never writes down (src/federation/security/operation-permits.ts,
 // operations/outbound-approvals.ts, concordia-site.ts):
 //   Permits         a queued request's right to run, asked for again right before it runs

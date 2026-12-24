@@ -1,3 +1,4 @@
+// Domain: catalog
 #include "catalog/fragments.hpp"
 
 #include "catalog/fragment_trust.hpp"

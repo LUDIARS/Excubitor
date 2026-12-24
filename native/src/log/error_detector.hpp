@@ -1,3 +1,4 @@
+// Domain: logging
 // The error rules (src/log/error-detector.ts, src/auto_fix/seed.ts): every log line is held against the
 // active rows of error_rules, and a hit becomes an open row of error_tasks, or counts up the one there is
 // for that rule and service. The dispatch loop hands the crashes among the new rows to Concordia.

@@ -1,3 +1,4 @@
+// Domain: catalog
 // YAML values, schema output and catalog assembly. js-yaml results recorded from js-yaml 4.3.2.
 #include "catalog/catalog_schema.hpp"
 #include "catalog/fragment_trust.hpp"

@@ -1,3 +1,4 @@
+// Domain: compute
 // Google's own `colab` command (src/colab/cli.ts, cli-process.ts), google-colab-cli 0.8.0: only on macOS and Linux, only as the
 // person whose sign-in it holds, never as root, and only while its update check is off. Its output stays here.
 #pragma once

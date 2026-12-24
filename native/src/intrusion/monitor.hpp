@@ -1,3 +1,4 @@
+// Domain: intrusion
 // The site cutoff (src/intrusion/monitor.ts): the first suspicious request closes the whole entrance. The latch is set at once
 // and stays, also when nothing can be stored; what follows (the message, the tunnels closed at Cloudflare) is tried again every
 // 30 seconds until it is done. Only a person opens it again.

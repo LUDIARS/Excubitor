@@ -1,3 +1,4 @@
+// Domain: federation
 // A build Revisor wants done on another operating system (src/revisor-build/protocol.ts, dispatch-policy.ts, and what
 // Node loaded from Revisor's own src/cloud-build/: canonical.mjs, input-policy.mjs, environment.mjs). The request is
 // Revisor's file "revisor.cloud-build.request/1"; its digest is taken over the canonical JSON, so both sides

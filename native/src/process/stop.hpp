@@ -1,3 +1,4 @@
+// Domain: service-startup
 // killService (manager.ts) for the services the registry holds. An adopted process is stopped
 // only after its identity is verified again: a recycled pid is never killed. Spawned children
 // (3c-2) join the same entry point.

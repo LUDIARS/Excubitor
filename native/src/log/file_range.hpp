@@ -1,3 +1,4 @@
+// Domain: logging
 // Reading a log file another process is writing: its size now, and a piece of it. On Windows the file is
 // opened so that its writer may go on, rename or delete it (a service start rotates its log).
 #pragma once

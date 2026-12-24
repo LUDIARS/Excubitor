@@ -1,3 +1,4 @@
+// Domain: update
 // DailyRepositoryTransaction (src/update/daily/transaction.ts): one repository's update, with a
 // checkpoint saved at every side-effect boundary so a crash at any point can be rolled back.
 //   update:   prepare (unchanged -> "unchanged") -> record which services run -> checkpoint

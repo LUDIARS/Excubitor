@@ -1,3 +1,4 @@
+// Domain: scanner
 #include "monitor/downtime.hpp"
 
 #include "common/json_fields.hpp"

@@ -1,3 +1,4 @@
+// Domain: viewer
 // Which services the combined viewer shows and where they are (src/viewer/catalog.ts, urls.ts): every service under
 // /viewer/apps/<code>/ of one origin, its own references led back there.
 #pragma once

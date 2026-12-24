@@ -1,3 +1,4 @@
+// Domain: local-postgres
 // The passwords Excubitor makes for the databases it runs itself, and the forms they are handed on in (src/local-postgres/
 // credentials.ts, scram.ts and kvsUrl of src/garnet-app/acl.ts). No person types one.
 #pragma once

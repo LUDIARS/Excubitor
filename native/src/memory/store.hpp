@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 // memory_samples and what is found in it (src/memory/store.ts).
 #pragma once
 

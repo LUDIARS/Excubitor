@@ -1,3 +1,4 @@
+// Domain: release
 // Makes a distribution (src/release/orchestrator.ts, steps.ts, assemble.ts, archive.ts): build each component, copy what the manifest takes
 // into <output_dir>/<name>-<version>, install its production modules there, write the starters and VERSION.json, and zip it.
 #pragma once

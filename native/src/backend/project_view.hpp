@@ -1,3 +1,4 @@
+// Domain: launch
 // The catalog by project (src/launch/grouping.ts, readProjectView of src/launch/router.ts): what the
 // launcher's plan and the project cards show.
 #pragma once

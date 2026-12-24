@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 #include "common/text_scan.hpp"
 
 namespace excubitor::text_scan {

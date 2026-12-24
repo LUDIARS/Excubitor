@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // Stage 6b: the MCP server for Duet. fixtures/remote-mcp.json is a whole session with the Node one, step by step
 // (scripts/native/make-remote-mcp-fixtures.ts); here the C++ one is asked the same.
 #include "remote_mcp/app.hpp"

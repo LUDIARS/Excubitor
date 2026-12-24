@@ -1,3 +1,4 @@
+// Domain: intrusion
 // One look at this machine every five minutes (src/security-defense/host-observer.ts): files, accounts, SSH sign-ins, names of running
 // programs and what the traffic watch saw. It only reads what others collect and notes what it could not see.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: secrets
 // The Vault values of a site PC (src/vault/vault-inject.ts, vault-fallback.ts, vault-fallback-notify.ts): the
 // head office gives them on every start. While it cannot be reached, the values it gave last are used, if the
 // catalog lets the service; when it refuses, they are thrown away. A site's own overrides come on top and never

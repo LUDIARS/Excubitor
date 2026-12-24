@@ -1,3 +1,4 @@
+// Domain: secrets
 // src/vault/vault.ts: the encrypted environment variables, which service uses which (the shared Vault plus
 // at most one project Vault), the site overrides and the source peer. Values are opened with the DEK in
 // vault.key(.dpapi); a project document authenticates its values with

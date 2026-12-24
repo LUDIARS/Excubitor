@@ -1,3 +1,4 @@
+// Domain: update
 // Stage 3d-3a: the daily update's parts. schedule.test.ts, store.test.ts and transaction.test.ts
 // transcribed, plus the repository walk, prepare / assertExpected and the build plan over a fake
 // command runner.

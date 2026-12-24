@@ -1,3 +1,4 @@
+// Domain: catalog
 // The subset of zod 3 the catalog schemas use, with zod's output rules:
 //   - object: keys in schema order; unknown keys stripped (strict: refused); an absent optional key
 //     stays absent; .default(v) fills an absent key and parses v through the inner schema

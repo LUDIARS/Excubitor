@@ -1,3 +1,4 @@
+// Domain: federation
 // Doing a request (src/federation/operations/service-operation.ts, self-operation.ts, stash-operation.ts,
 // fetch-latest.ts and executeOperation of runner.ts). Services are started and stopped by the supervisor; a restart of
 // Excubitor itself is asked of it too, and the next boot of the backend settles how that went.

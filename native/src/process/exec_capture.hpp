@@ -1,3 +1,4 @@
+// Domain: service-startup
 // execCapture / safeExec (src/shared/exec.ts): one short command, its exit code and output. git gets
 // GIT_OPTIONAL_LOCKS=0 (a killed `git status` must not leave an index.lock behind), and on Windows a git
 // command that failed on a leftover lock asks Structor to check it (process/git_lock_recovery.hpp); the

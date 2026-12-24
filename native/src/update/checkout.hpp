@@ -1,3 +1,4 @@
+// Domain: update
 // The git state of a service's checkout (src/update/checker.ts, checkout-root.ts, git-root.ts): where its
 // checkout is, how far it is from origin, its last commits and its branches. Everything is read through
 // the git command; nothing here changes a checkout but `fetch`.

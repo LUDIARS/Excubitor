@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // Date#getHours and the rest: a time in the computer's own time zone.
 #pragma once
 

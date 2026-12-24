@@ -1,3 +1,4 @@
+// Domain: network-watch
 // Keeps one tshark running as the settings ask (src/netwatch/capture-supervisor.ts): starts it, stops it, waits after an
 // unexpected end and starts it anew from time to time. The caller holds one lock around every call,
 // those from the child's thread included.

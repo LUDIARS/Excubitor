@@ -1,3 +1,4 @@
+// Domain: http-api
 // Stage 5c-1: the routes that change services, over a made-up supervisor: what they ask it, how they
 // answer without one, the launcher, the project cards and the catalog editor (src/index.ts,
 // src/launch/*.test.ts, src/catalog/editor.test.ts). The whole answers are compared with Node's in

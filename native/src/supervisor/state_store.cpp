@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "supervisor/state_store.hpp"
 
 #include "lapilli/fs.hpp"

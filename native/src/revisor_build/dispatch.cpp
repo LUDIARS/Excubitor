@@ -1,3 +1,4 @@
+// Domain: federation
 #include "revisor_build/dispatch.hpp"
 
 #include "common/json_fields.hpp"

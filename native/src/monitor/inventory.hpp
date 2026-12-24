@@ -1,3 +1,4 @@
+// Domain: scanner
 // The slow round (src/scanner/inventory-loop.ts): container states (sync.ts), the git state of every
 // checkout (source-git.ts, git-inventory.ts) and the version on disk (version-reconcile.ts). Each
 // checkout is read once per round.

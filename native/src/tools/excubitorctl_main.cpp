@@ -1,3 +1,4 @@
+// Domain: local-control
 // excubitorctl: the C++ build of the local-control CLI (see local_control/ctl.hpp).
 #include "local_control/ctl.hpp"
 

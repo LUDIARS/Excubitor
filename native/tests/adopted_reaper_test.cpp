@@ -1,3 +1,4 @@
+// Domain: local-control
 // Stage 3c-2d: AdoptedProcessReaper (adopted-process-reaper.test.ts). The retry limit (recovery
 // starts count even when they succeed, reset once the service is seen alive), disabled services
 // and restart_policy "no", the queue order against an operation already running for the same

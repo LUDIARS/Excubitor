@@ -1,3 +1,4 @@
+// Domain: local-control
 // controlDockerCompose (control/docker-compose.ts, compose-version-override.ts): `docker compose`
 // up -d / stop / up -d --force-recreate --no-deps for the service's compose_file and its
 // `services`. Start and restart add a short-lived override file that puts the service version

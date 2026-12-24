@@ -1,3 +1,4 @@
+// Domain: local-control
 // dispatchServiceDeployment (src/deploy/deployed-dispatch.ts): when a service comes up on another commit
 // than last time, Concordia is told (POST /v1/events/service-deployed). The commit is written down before
 // the call, so a restart loop never tells the same change twice; a call that fails changes nothing.

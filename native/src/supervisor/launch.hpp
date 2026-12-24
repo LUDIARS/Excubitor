@@ -1,3 +1,4 @@
+// Domain: launch
 // What the supervisor starts on its own after a boot (SupervisorCatalogRuntime.initialize):
 //   - runAutostart (process/autostart.ts): every service whose effective autostart is on
 //     (service_prefs.autostart, else the catalog's), not disabled, of a local process runtime and

@@ -1,3 +1,4 @@
+// Domain: federation
 // Requests to the other nodes (src/federation/client.ts, security/client-auth.ts, security/authority.ts): each
 // carries this node's proof for exactly that request, and Cernere's token for the action it asks for. A call
 // never throws; what went wrong is in the result.

@@ -1,3 +1,4 @@
+// Domain: secrets
 // Stage 5f: config.enc written from C++ (src/secrets/notifications.test.ts, runtime-config*.test.ts,
 // cf-tunnel-config.test.ts, master-key.test.ts), the agent tokens and the settings routes.
 #include "backend/config_routes.hpp"

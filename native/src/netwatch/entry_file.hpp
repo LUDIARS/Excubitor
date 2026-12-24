@@ -1,3 +1,4 @@
+// Domain: network-watch
 // Entries people add through the API that end on their own (src/netwatch/block-registry.ts and block-service.ts,
 // src/dnsfilter/rule-registry.ts and rule-service.ts). A JSON file holds them, so they outlive a restart. One that cannot be read
 // takes no change: it would be written over, and its entries lost without a word.

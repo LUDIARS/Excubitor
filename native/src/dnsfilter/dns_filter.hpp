@@ -1,3 +1,4 @@
+// Domain: dns-filter
 // The DNS filter put together (src/dnsfilter/runtime.ts, rule-service.ts): every 5 s the settings are read again, and the rules
 // people added, their ends and the sockets follow them. A setting that turns bad while the filter listens changes nothing but
 // what is told about it: this machine asks here for every name, so it must go on answering.

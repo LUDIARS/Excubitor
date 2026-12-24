@@ -1,3 +1,4 @@
+// Domain: auto-fix
 // What Claude Code is told, and what its branch may not hold (src/auto_fix/runner.ts, investigate.ts).
 #pragma once
 

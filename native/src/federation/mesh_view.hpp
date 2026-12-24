@@ -1,3 +1,4 @@
+// Domain: federation
 // The mesh as the screen shows it (src/federation/mesh-view.ts, the older view of mesh-routes.ts): the nodes, who
 // reaches whom, and which node looks after which service. Made of this node's health answer and the peers' last ones.
 #pragma once

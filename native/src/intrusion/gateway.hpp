@@ -1,3 +1,4 @@
+// Domain: intrusion
 // The public entrance (src/intrusion/gateway.ts, proxy.ts): a listener of its own on 127.0.0.1 that cloudflared leads every public
 // host name to. It knows only the hosts and origins of the settings, asks the guard about every request and passes it on, body and
 // answer flowing as they come, WebSockets included. The pages of Excubitor itself are not here.

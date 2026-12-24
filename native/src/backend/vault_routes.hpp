@@ -1,3 +1,4 @@
+// Domain: http-api
 // The routes of the Vault (src/vault/vault-router.ts, src/secrets/agent-router.ts):
 //   /api/v1/vault*                the names, classes and bindings of the encrypted environment variables. The value
 //                                 of a secret entry goes in and never comes out.

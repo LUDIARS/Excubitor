@@ -1,3 +1,4 @@
+// Domain: update
 // What must not reach a channel (src/update/ergo-watch/redact.ts): credentials, URLs, local paths and long
 // hex runs are taken out of every text that came from outside.
 #pragma once

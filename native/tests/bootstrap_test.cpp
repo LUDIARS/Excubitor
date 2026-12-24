@@ -1,3 +1,4 @@
+// Domain: service-startup
 // Stage 5g-2: a service's first checkout and its data (src/bootstrap/*.test.ts). A whole run beside the Node backend is
 // native/tests/parity/operations-parity.mjs.
 #include "bootstrap/bootstrap.hpp"

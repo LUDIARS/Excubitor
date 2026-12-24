@@ -1,3 +1,4 @@
+// Domain: scanner
 // Downtime read from liveness_history (src/scanner/downtime.ts): how long a service was down in the last
 // minutes, how often, and since when it is down now.
 #pragma once

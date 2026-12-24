@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // mkdtemp(join(tmpdir(), prefix)): a new folder only this user may enter, removed with everything in it at the end.
 #pragma once
 

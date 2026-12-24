@@ -1,3 +1,4 @@
+// Domain: federation
 #include "revisor_build/executor.hpp"
 
 #include "backend/catalog_state.hpp"

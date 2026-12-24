@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // The request bodies the routes check with zod in Node: one object, its fields read one by one, and what
 // `parsed.error.flatten()` says about the ones that are wrong ({"formErrors":[...],"fieldErrors":{...}}),
 // in zod 3's words. Unknown keys are ignored unless strict() is called.

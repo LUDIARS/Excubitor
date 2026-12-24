@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // What a JavaScript regular expression over UTF-16 text needs and std::regex does not have: \s with all of
 // Unicode's spaces, \b, and look-behind. A rule is a function that looks at one position.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: local-control
 // activateInstalledSupervisor() (src/local-control/supervisor-service-activation.ts): ask the OS
 // service manager to start the installed supervisor. Never spawns the supervisor itself.
 //   Windows: schtasks /Run /TN <name>; on failure tell an installed-but-failing task, a missing

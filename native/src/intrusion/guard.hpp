@@ -1,3 +1,4 @@
+// Domain: intrusion
 // What decides about every request at the gateway, in one of two ways: the request filter refuses the single request, the
 // site cutoff closes the whole entrance at the first suspicious one. All of it may be called from any thread.
 #pragma once

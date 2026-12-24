@@ -1,3 +1,4 @@
+// Domain: pg-backup
 // The nightly job (src/pg-backup/job.ts, run.ts): `ex-native service pg-backup` asks it every few minutes. It removes what is past its age and
 // takes the night's backup once the time has come.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: http-api
 // The Colab jobs of this site (src/colab/runtime.ts). On this machine only, /api/v1/colab (local-routes.ts):
 //   GET /site, POST /site/readiness, POST /site/jobs/:id/cancel      this site's own
 //   POST /peers/:site/jobs, GET .../:id, POST .../:id/cancel, POST .../:id/collect   asked of the site this one leads

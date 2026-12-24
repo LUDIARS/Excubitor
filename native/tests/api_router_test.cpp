@@ -1,3 +1,4 @@
+// Domain: http-api
 // Stage 5a-4: the routes excubitor-backend.exe answers itself. Pattern matching, the guard in front
 // (Host / Origin, Access, application/json), the request id and log lines, errors, a streamed answer
 // through the real relay, and /api/v1/system and /api/v1/topology.

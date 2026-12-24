@@ -1,3 +1,4 @@
+// Domain: federation
 #include "operations/self_recovery.hpp"
 
 #include "backend/catalog_state.hpp"

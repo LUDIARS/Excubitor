@@ -1,3 +1,4 @@
+// Domain: http-api
 // Stage 5a-3: what excubitor-backend.exe knows about itself. The boot modes, the build and runtime
 // version, and /health (every field its own; the Node child only decides readiness).
 #include "lapilli/test/check.hpp"

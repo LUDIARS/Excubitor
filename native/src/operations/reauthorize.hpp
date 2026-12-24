@@ -1,3 +1,4 @@
+// Domain: federation
 // A request that waited in the queue outlives the token it came with (60 s at most). Right before it runs, this
 // node asks the site that sent it for a new one, for exactly the same request; that site only answers for what its
 // administrator sent, and Cernere looks at the grant again (src/federation/security/reauthorization*.ts,

@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // excubitor-remote-mcp: the MCP server Duet (claude.ai) reaches (dist/remote-mcp/main.js in Node), started by the supervisor from the checkout as
 // catalog service excubitor-remote-mcp. Listens on 127.0.0.1 alone; from outside only cloudflared and the public entrance lead here.
 //   excubitor-remote-mcp                                       the server; refuses to start when anything in `remote_mcp:` is missing

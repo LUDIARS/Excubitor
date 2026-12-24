@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "remote_mcp/policy.hpp"
 
 #include <algorithm>

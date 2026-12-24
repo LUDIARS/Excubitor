@@ -1,3 +1,4 @@
+// Domain: release
 // What a distribution is made of (src/release/manifest.ts, plan.ts, identifier.ts): releases/<name>.yaml names the program that is started
 // (primary), what goes with it (lib, cli, optional), how each is built and which paths of its repository are taken.
 #pragma once

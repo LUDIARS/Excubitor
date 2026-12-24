@@ -1,3 +1,4 @@
+// Domain: network-watch
 // The traffic watch put together (src/netwatch/runtime.ts): every 5 s the settings are read again and tshark, the reading
 // of the OS's connections (Windows only) and the list for Tela follow them. The routes only read what is in memory.
 #pragma once

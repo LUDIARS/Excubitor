@@ -1,3 +1,4 @@
+// Domain: secrets
 // The keys the Node version keeps beside config.enc (src/vault/keystore.ts,
 // src/secrets/master-key-store.ts):
 //   Windows: `<name>.dpapi`, base64 of a DPAPI (CurrentUser, no entropy) blob of the key bytes.

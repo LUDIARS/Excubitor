@@ -1,3 +1,4 @@
+// Domain: federation
 // What one site may ask of another, or of itself (src/federation/operations/types.ts, validate.ts,
 // src/bootstrap/options.ts, repository.ts, security/operation-scope.ts):
 //   update   fast-forward only            restart / start / stop

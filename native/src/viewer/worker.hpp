@@ -1,3 +1,4 @@
+// Domain: viewer
 // The viewer worker (src/viewer/worker.ts, dmz-router.ts, router.ts, proxy.ts, websocket.ts): a program of its own on 127.0.0.1 that
 // the tunnel leads the combined viewer to. It has the viewer's page, the services of data/viewer-manifest.json below
 // /viewer/apps/<code>/ and nothing of Excubitor's management. spec/feature/viewer-dmz.md

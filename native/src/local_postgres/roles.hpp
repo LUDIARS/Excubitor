@@ -1,3 +1,4 @@
+// Domain: local-postgres
 // The roles and databases of the control DB (src/local-postgres/roles.ts, role-sql.ts). Only `postgres` is a superuser, and only
 // Excubitor's own setup uses it. Every password is made by Excubitor and kept in the Vault.
 #pragma once

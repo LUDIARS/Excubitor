@@ -1,3 +1,4 @@
+// Domain: terminal-connections
 // What the terminal page signs in with (src/terminal/credentials.ts, credential-store.ts, legacy-credentials.ts): a Vault document
 // of its own in <vault>/terminal-credentials with its own key, so no service can be bound to these values. The names are
 // TERMINAL_<id without '-'>_{USERNAME,PASSWORD,PRIVATE_KEY,PASSPHRASE}.

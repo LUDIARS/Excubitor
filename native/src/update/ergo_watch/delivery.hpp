@@ -1,3 +1,4 @@
+// Domain: update
 // Where Ergo's news goes (src/update/ergo-watch/{routing,plan,concordia-batches,concordia-deliver,deliver}.ts):
 // public or private, then to Concordia (POST /v1/events/package-updates) or straight to a Discord webhook.
 // What could not be sent stays in the state and goes first the next time.

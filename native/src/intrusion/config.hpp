@@ -1,3 +1,4 @@
+// Domain: intrusion
 // data/intrusion-config.json (src/intrusion/config.ts, origin.ts): the public host names this machine's gateway answers for,
 // their origins, and the tunnels that lead here. Without the file nothing is guarded, and that is said so.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: intrusion
 // The two records of what comes in from outside (src/intrusion/evidence-log.ts, user-access-log.ts, user-access-metadata.ts,
 // user-access-writer.ts), one Vestigium line each: every request with what was decided, and the first request of a visit. No
 // address, path or header value is written, only hashes that change every day.

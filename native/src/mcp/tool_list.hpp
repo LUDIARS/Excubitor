@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // The tools Excubitor offers to an MCP client (src/mcp/tools.ts, site-tools.ts, terminal-tools.ts, aws-compute-tools.ts).
 // This list is what tools/list answers and what the arguments of a call are checked against (mcp/arguments.hpp).
 #pragma once

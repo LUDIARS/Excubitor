@@ -1,3 +1,4 @@
+// Domain: dns-filter
 // Which names are answered with "unknown" (src/dnsfilter/domain-rules.ts). A rule covers its domain and all below it; what is
 // allowed wins over what is blocked.
 #pragma once

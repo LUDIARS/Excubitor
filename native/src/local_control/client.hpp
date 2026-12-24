@@ -1,3 +1,4 @@
+// Domain: local-control
 // requestLocalControl() (src/local-control/client.ts): build and validate the request, exchange
 // one line, validate the response and check that it answers this operation.
 #pragma once

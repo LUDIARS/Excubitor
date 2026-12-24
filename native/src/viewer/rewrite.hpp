@@ -1,3 +1,4 @@
+// Domain: viewer
 // A service's pages, styles and modules as the viewer gives them (src/viewer/rewrite.ts): what points at the root of the service
 // points below its prefix, and every page loads the viewer's two scripts first.
 #pragma once

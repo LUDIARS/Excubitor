@@ -1,3 +1,4 @@
+// Domain: terminal-connections
 // Stage 5i: the terminal page's connections, their credentials and what stands in front of them. The SSH side itself is compared with Node against
 // a real server in native/tests/parity/pages-parity.mjs.
 #include "backend/hub_routes.hpp"

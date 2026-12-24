@@ -1,3 +1,4 @@
+// Domain: local-control
 // exchange_line() against a one-shot server on a throwaway endpoint.
 #include "lapilli/crypto.hpp"
 #include "lapilli/test/check.hpp"

@@ -1,3 +1,4 @@
+// Domain: federation
 // "concordia-federation-site" (src/federation/operations/concordia-site.ts): gives this site's Concordia the head office's
 // address, the site's id and its token. Concordia takes them from this machine only, so the head office sends them to
 // this site's Excubitor, which writes them in. The token is in memory from accepting the request to here, once,

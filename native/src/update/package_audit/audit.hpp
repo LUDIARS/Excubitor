@@ -1,3 +1,4 @@
+// Domain: update
 // The daily look at the packages of all projects and the global CLIs (src/update/package-audit/{auditor,
 // local-auditor,global-auditor,config,targets}.ts) and its text (format.ts). A scheduled task runs it
 // (`ex-native package-audit --discord --json`).

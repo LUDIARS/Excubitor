@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/error_detector.hpp"
 
 #include "common/json_fields.hpp"

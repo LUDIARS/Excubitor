@@ -1,3 +1,4 @@
+// Domain: network-watch
 // The list Tela draws over the desktop (src/netwatch/netwatch-list-view.ts, tela-list-format.ts), a text file:
 //   TELA_LIST_VIEW 1
 //   title\t<heading>

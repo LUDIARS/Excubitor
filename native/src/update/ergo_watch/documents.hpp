@@ -1,3 +1,4 @@
+// Domain: update
 // The files between Ergo's `ergo_pkg watch` and this side (src/update/ergo-watch/{types,reports,delivery-state}.ts):
 // events.json of a run, a host's .ergo/watch-report.json, and what this side still owes its readers.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: intrusion
 // What this machine looks like (files, accounts, tasks) against what a person approved (src/security-defense/baseline.ts). A look
 // only ever makes a candidate; nothing but an approval changes what is trusted.
 #pragma once

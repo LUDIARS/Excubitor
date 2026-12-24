@@ -1,3 +1,4 @@
+// Domain: local-control
 // The Android runtime (src/android/): a catalog service with `android: {adb, serial, apk, package,
 // activity}` runs as an app on one device. Start installs the repository's APK and launches the
 // activity, stop force-stops the package, restart does both; status asks `pidof`. adb runs as a

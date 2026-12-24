@@ -1,3 +1,4 @@
+// Domain: federation
 // The one door for other nodes (src/federation/listener.ts): this node's addresses in the private network
 // (Tailscale, Cloudflare Mesh), nothing but the routes for peers behind it, and only connections from the allowed
 // ranges. HTTPS when EXCUBITOR_FEDERATION_TLS_CERT_FILE and _KEY_FILE name a certificate. An address that is not

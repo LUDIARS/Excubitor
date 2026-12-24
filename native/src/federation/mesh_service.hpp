@@ -1,3 +1,4 @@
+// Domain: federation
 // The mesh side of excubitor-backend.exe: the loops (src/federation/payload-cache.ts every 10 s, peer-poller.ts
 // with alert-dispatch.ts every peer_poll_sec, src/overview/cache.ts every 10 s) and the routes for the other
 // nodes (public-router.ts, src/vault/vault-federation.ts). A request for this node's health is answered from the

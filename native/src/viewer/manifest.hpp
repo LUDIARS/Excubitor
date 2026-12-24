@@ -1,3 +1,4 @@
+// Domain: viewer
 // data/viewer-manifest.json (src/viewer/manifest.ts, monitor-snapshot.ts, publish-manifest.ts, read-directory.ts): the management
 // process writes what the viewer worker may show and where it is; the worker reads nothing else of Excubitor. It is good for 30
 // seconds and written again every 10: when the management process is gone, the viewer closes by itself.

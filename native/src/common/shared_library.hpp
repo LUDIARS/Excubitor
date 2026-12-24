@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // A library that is loaded while running and never linked: DuckDB's and PostgreSQL's come with their own installations.
 #pragma once
 

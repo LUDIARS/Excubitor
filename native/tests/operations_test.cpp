@@ -1,3 +1,4 @@
+// Domain: federation
 // Stage 5g-2: requests to do something here (src/federation/operations/*.test.ts). What doing them looks like, step by
 // step beside the Node backend, is native/tests/parity/operations-parity.mjs and mesh-parity.mjs.
 #include "operations/accept.hpp"

@@ -1,3 +1,4 @@
+// Domain: auto-fix
 // Stage 6c: Claude Code on an error task and the crashes handed to Concordia (src/auto_fix/*.test.ts). Whole runs beside the
 // Node backend, with git and made-up CLIs, are in native/tests/parity/auto-fix-parity.mjs.
 #include "auto_fix/concordia_dispatch.hpp"

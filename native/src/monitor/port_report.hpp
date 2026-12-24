@@ -1,3 +1,4 @@
+// Domain: scanner
 // Who holds the ports the catalog declares (src/scanner/ports.ts buildPortReport, port-report-cache.ts,
 // src/process/port-ownership.ts): ports declared twice, declared ports held while the service is not
 // running, and the listeners themselves. The cache answers at once and reads the OS at most every 5 s,

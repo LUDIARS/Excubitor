@@ -1,3 +1,4 @@
+// Domain: local-control
 // ExcubitorBackendController (local-control/excubitor-backend.ts): the supervisor's ownership of
 // the Excubitor backend (`node dist/server.js --service`).
 //   - start: a fresh instance token is persisted before the spawn, the pid right after it, then

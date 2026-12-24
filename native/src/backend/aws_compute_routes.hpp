@@ -1,3 +1,4 @@
+// Domain: http-api
 // The computing jobs on AWS (src/aws-compute/router.ts), only for programs on this machine:
 //   GET /api/v1/aws-compute/targets, PUT / DELETE /targets/:id, GET /orphans
 //   POST / GET /jobs, GET /jobs/:id, POST /jobs/:id/cancel

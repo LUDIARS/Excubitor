@@ -1,3 +1,4 @@
+// Domain: operator-cli
 #include "cli/admin_commands.hpp"
 
 #include "catalog/root_catalog.hpp"

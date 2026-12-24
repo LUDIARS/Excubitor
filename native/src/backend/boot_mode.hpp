@@ -1,3 +1,4 @@
+// Domain: http-api
 // The boot modes of the Excubitor backend (src/safe-mode.ts), decided once at startup from the
 // environment and the command line. /health and /api/v1/system report them.
 //   service mode   EXCUBITOR_SERVICE_MODE=1 or --service (what the supervisor starts)

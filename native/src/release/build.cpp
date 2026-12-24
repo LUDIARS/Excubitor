@@ -1,3 +1,4 @@
+// Domain: release
 #include "release/build.hpp"
 
 #include "common/json_fields.hpp"

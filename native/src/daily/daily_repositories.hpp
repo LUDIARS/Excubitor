@@ -1,3 +1,4 @@
+// Domain: update
 // The repositories the daily update walks (src/update/daily/repositories.ts, build.ts):
 //   - every git checkout directly under the Ars root (not hidden, not a link, `.git` a real
 //     folder), with the catalog services that live inside it; Excubitor's own checkout last;

@@ -1,3 +1,4 @@
+// Domain: local-control
 // Stage 3a: request validation (messages checked against zod with Node), response bounds,
 // TargetQueue, StateStore and Dispatcher, transcribed from src/local-control/*.test.ts.
 #include "lapilli/test/check.hpp"

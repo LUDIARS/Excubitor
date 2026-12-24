@@ -1,3 +1,4 @@
+// Domain: viewer
 // What the viewer changes about a request and its answer (src/viewer/headers.ts, isolation.ts). Every service has its own cookies,
 // named "exv_<code>.<base64url of the name>" in the browser; one service's page does not use another one's.
 #pragma once

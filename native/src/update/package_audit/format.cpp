@@ -1,3 +1,4 @@
+// Domain: update
 // The report as text (src/update/package-audit/format.ts).
 #include "common/json_fields.hpp"
 #include "notify/discord_messages.hpp"

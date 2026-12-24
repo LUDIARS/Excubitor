@@ -1,3 +1,4 @@
+// Domain: update
 // applyUpdate (src/update/apply.ts): fast-forward the checkout, install, build, and restart the service
 // when it was running. It never runs beside the daily update. The outcome goes to audit_log
 // ("service.update"), which is where /api/v1/deploy-status reads the last one.

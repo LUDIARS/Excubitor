@@ -1,3 +1,4 @@
+// Domain: local-control
 // Test-only: the C++ local-control server with an echo handler, for supervisor-ipc-parity.mjs.
 // A service request answers its service-status (stopped), an Excubitor request a bare completion.
 // Prints "listening" once bound and exits when stdin closes.

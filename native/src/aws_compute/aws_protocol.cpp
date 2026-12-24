@@ -1,3 +1,4 @@
+// Domain: compute
 #include "aws_compute/aws_protocol.hpp"
 
 #include "common/json_fields.hpp"

@@ -1,3 +1,4 @@
+// Domain: pg-backup
 // A generation's way out of the databases and back (src/pg-backup/backup.ts, restore.ts, tools.ts). pg_dump's output is encrypted before it
 // reaches the disk and pg_restore reads what was decrypted from its input, so a plain dump is never in a file. The passwords go through the
 // secret launcher, and what the programs print is told as an SQLSTATE only.

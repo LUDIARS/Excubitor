@@ -1,3 +1,4 @@
+// Domain: viewer
 // excubitor-viewer: the combined viewer's worker (dist/viewer/worker.js in Node), started by the supervisor from the checkout as
 // catalog service excubitor-viewer-dmz. The port comes from EXCUBITOR_VIEWER_DMZ_PORT, which the supervisor takes from the catalog.
 #include "common/env.hpp"

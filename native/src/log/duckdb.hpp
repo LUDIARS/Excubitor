@@ -1,3 +1,4 @@
+// Domain: logging
 // DuckDB for the day logs that were packed into Parquet. Its C library is loaded when it is first needed,
 // so the executable starts without it: <folder of the executable>, then EXCUBITOR_DUCKDB_LIBRARY, then the
 // one the Node backend uses (node_modules/@duckdb/node-bindings-<platform>-<arch>). Only the part of the C

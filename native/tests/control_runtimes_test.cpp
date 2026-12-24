@@ -1,3 +1,4 @@
+// Domain: local-control
 // Stage 3c-3: the docker-compose runtime (the commands, the version override and its redaction,
 // the bounded outputs), the Android runtime (the config check, the repository and APK rules, the
 // adb sequence) and claude-port-fix (the prompt, the directory, the CLI's result). Every child

@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/log_query.hpp"
 
 #include "common/json_fields.hpp"

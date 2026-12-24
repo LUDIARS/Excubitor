@@ -1,3 +1,4 @@
+// Domain: service-startup
 // port-guard.ts: before a spawn, whoever holds the service's declared port is checked. An
 // unmanaged holder is a lost earlier instance (neco 2026-08-04): it is stopped and the port's
 // release is awaited, so a restart always replaces the process instead of failing with

@@ -1,3 +1,4 @@
+// Domain: garnet-app
 // The users of the KVSs this PC runs itself and the access list Garnet reads (src/garnet-app/users.ts, acl.ts, src/garnet-test/
 // users.ts). Garnet gets SHA-256 hashes only. Its list has no key patterns, so a user limits commands, not keys: each service keeps
 // to its own key prefix.

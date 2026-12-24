@@ -1,3 +1,4 @@
+// Domain: local-control
 // Responses the supervisor writes (protocol.ts failedResponse, supervisor.ts acceptedResponse /
 // completedResponse), with the keys in the order Node builds them.
 #pragma once

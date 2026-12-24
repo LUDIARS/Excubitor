@@ -1,3 +1,4 @@
+// Domain: viewer
 #include "viewer/worker.hpp"
 
 #include "common/node_path.hpp"

@@ -1,3 +1,4 @@
+// Domain: service-startup
 // EXCUBITOR_SERVICE_VERSION (src/process/service-version.ts): the version in the checkout's
 // package.json, else 0.0.0+<12-character git hash>, else 0.0.0+unversioned. The checkout is
 // cwd, or the directory of compose_file / exec / start_script.

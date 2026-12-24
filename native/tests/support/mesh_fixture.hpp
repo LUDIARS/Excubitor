@@ -1,3 +1,4 @@
+// Domain: federation
 // A node "a/excubitor" that knows the peer "p1" (workload "b/excubitor"), with a Cernere of its own making:
 // token requests answer "cr-token", introspection answers the claims set here.
 #pragma once

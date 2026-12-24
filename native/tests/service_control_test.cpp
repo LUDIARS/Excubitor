@@ -1,3 +1,4 @@
+// Domain: service-startup
 // Stage 3c-1: stopping services. tree_kill against a real process tree, killService's adopted
 // branch (verify before kill, never kill a recycled pid), kill-port and the ServiceExecutor
 // responses (status / stop / kill-port, not found, disabled, the audit row).

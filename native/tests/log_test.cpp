@@ -1,3 +1,4 @@
+// Domain: logging
 // Stage 5d: the log side of excubitor-backend (src/log/*.test.ts): the ring buffers, both tails, the error
 // rules, the search over JSONL and Parquet, the daily packing and the routes. The Parquet part runs when the
 // DuckDB library is there (EXCUBITOR_DUCKDB_LIBRARY, or node_modules of the checkout).

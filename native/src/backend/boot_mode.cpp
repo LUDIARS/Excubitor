@@ -1,3 +1,4 @@
+// Domain: http-api
 #include "backend/boot_mode.hpp"
 
 #include <algorithm>

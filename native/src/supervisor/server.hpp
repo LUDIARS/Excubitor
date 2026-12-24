@@ -1,3 +1,4 @@
+// Domain: local-control
 // server.ts: newline-delimited JSON over the local-control endpoint. Each connection's lines are
 // handled in order; a line that is not JSON answers INVALID_JSON, one LocalControlRequestSchema
 // refuses answers INVALID_REQUEST (zod's first message), a handler exception INTERNAL_ERROR, and

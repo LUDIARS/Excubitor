@@ -1,3 +1,4 @@
+// Domain: federation
 // The requests this node took (src/federation/operations/store.ts), in federation_operations:
 //   queued -> running -> succeeded / failed
 //   running -> restarting (Excubitor restarts itself) -> succeeded / failed after the restart

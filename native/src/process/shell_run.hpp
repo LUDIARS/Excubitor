@@ -1,3 +1,4 @@
+// Domain: service-startup
 // execCapture(command, [], cwd, timeout, shell = true) (shared/exec.ts): one command line run
 // through the shell, stdout and stderr collected (decoded as UTF-8, broken bytes replaced).
 //   Windows: `<ComSpec> /d /s /c "<command>"`, as Node's spawn({ shell: true }) builds it.

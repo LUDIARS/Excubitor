@@ -1,3 +1,4 @@
+// Domain: pg-backup
 // The encrypted backup file (src/pg-backup/crypto.ts): AES-256-GCM in chunks that are checked one by one, so that a restore can
 // feed pg_restore as it reads and still never passes on a byte that was not checked.
 //

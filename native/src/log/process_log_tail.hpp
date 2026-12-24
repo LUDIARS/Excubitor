@@ -1,3 +1,4 @@
+// Domain: logging
 // ProcessLogTail (src/log/process-log-tail.ts): follows data/process-logs/<code>.out.log and .err.log, the
 // files a service writes to whether or not Excubitor runs. How far each was read is kept in
 // .observer-offsets.json next to them, so what was written while Excubitor was down still comes in; a file

@@ -1,3 +1,4 @@
+// Domain: catalog
 // updateServiceCatalogInfo (src/catalog/editor.ts): changes four fields of one service in the catalog
 // file of the repository that owns it, line by line, so comments and everything else stay as they are.
 #pragma once

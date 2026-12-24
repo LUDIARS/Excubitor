@@ -1,3 +1,4 @@
+// Domain: http-api
 // The HTTP routes excubitor-backend.exe answers itself (stage 5a-4). A route is a method and a path
 // pattern as Hono writes it ("/api/v1/services/:code/logs"); a request no route takes goes on to the
 // Node backend. What Node puts in front of its own routes is in front of these too:

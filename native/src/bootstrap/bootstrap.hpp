@@ -1,3 +1,4 @@
+// Domain: service-startup
 // A service's first checkout on this site, and moving its data in or out (src/bootstrap/):
 //   bootstrap     clone main (from GitHub, or from the asking site where GitHub cannot be reached), check the
 //                 repository's own contract (excubitor.bootstrap.json), run its setup script, start the service

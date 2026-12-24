@@ -1,3 +1,4 @@
+// Domain: catalog
 // arsRoot() (src/shared/roots.ts) and interpolateRoots() (src/catalog/interpolate.ts).
 #pragma once
 

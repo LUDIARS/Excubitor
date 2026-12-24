@@ -1,3 +1,4 @@
+// Domain: secret-launcher
 // The temporary files that hold a secret for a started program (src/secret-launcher/secret-file.ts).
 #pragma once
 

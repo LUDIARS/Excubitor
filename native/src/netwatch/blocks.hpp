@@ -1,3 +1,4 @@
+// Domain: network-watch
 // Addresses and programs people had blocked (src/netwatch/block-target.ts, block-settings.ts, firewall-sync-status.ts,
 // block-runtime.ts). This process only writes what is wanted into a file; a task with administrator rights puts
 // it into the Windows firewall and writes back how far it got (scripts/netwatch-firewall-sync.ps1, which checks the

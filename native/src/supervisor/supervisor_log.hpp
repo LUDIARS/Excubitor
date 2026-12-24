@@ -1,3 +1,4 @@
+// Domain: local-control
 // The supervisor's own log (src/local-control/supervisor-log.ts). Started by the Scheduled Task,
 // its stdout goes nowhere, so every line also goes to data/process-logs/excubitor-supervisor.log,
 // written and flushed before the call returns (a fatal line must be on disk before the exit).

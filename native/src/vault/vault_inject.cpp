@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "vault/vault_inject.hpp"
 
 #include <stdexcept>

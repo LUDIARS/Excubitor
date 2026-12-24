@@ -1,3 +1,4 @@
+// Domain: http-api
 #include "backend/catalog_state.hpp"
 
 namespace excubitor::backend {

@@ -1,3 +1,4 @@
+// Domain: http-api
 // The boundary of the management API (stage 5a-4): the browser allowlist, the Host / Origin /
 // Sec-Fetch-Site decision and the Cloudflare Access JWT. Cases of src/security/*.test.ts.
 #include "lapilli/test/check.hpp"

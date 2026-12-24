@@ -1,3 +1,4 @@
+// Domain: local-control
 // Named-pipe listener. Like libuv's uv_pipe_bind the first instance is created with
 // FILE_FLAG_FIRST_PIPE_INSTANCE (a second owner gets EADDRINUSE) and the default security
 // descriptor (the creator's account and SYSTEM); remote clients are also refused. A spare

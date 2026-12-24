@@ -1,3 +1,4 @@
+// Domain: update
 // The GitHub release of each new version (src/update/package-audit/release-notes.ts), shortened for the report.
 #pragma once
 

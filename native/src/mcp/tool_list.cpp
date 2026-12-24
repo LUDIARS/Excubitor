@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "mcp/tool_list.hpp"
 
 #include <utility>

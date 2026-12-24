@@ -1,3 +1,4 @@
+// Domain: auto-fix
 #include "auto_fix/repair_runner.hpp"
 
 #include "common/json_fields.hpp"

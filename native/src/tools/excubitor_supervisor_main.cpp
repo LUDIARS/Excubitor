@@ -1,3 +1,4 @@
+// Domain: local-control
 // excubitor-supervisor: the native local-control supervisor (src/service-runner.ts).
 //
 //   excubitor-supervisor [--service-name=<name>] [--port=<1..65535>]

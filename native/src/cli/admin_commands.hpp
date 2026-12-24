@@ -1,3 +1,4 @@
+// Domain: operator-cli
 // The administrator's commands that need no running backend:
 //   ex-native agent-token mesh | rotate-mesh | service <code>           (src/secrets/agent-token-cli.ts)
 //   ex-native mesh-legacy-monitor status | enable --reason <t> | disable (src/federation/security/legacy-monitor-cli.ts)

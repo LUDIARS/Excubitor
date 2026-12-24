@@ -1,3 +1,4 @@
+// Domain: garnet-app
 // The passwords and addresses of garnet-app's users, from inside the backend (src/garnet-app/setup.ts). Garnet keeps nothing on
 // disk, so there is no step on the server: each run makes the hashes and addresses again from the passwords.
 #pragma once

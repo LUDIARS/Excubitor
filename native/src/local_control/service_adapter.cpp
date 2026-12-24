@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "local_control/service_adapter.hpp"
 
 #include "common/json_fields.hpp"

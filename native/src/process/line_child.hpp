@@ -1,3 +1,4 @@
+// Domain: service-startup
 // A long-running child read line by line while it runs (src/netwatch/tshark-process.ts). Its last lines on stderr are kept for the
 // reason of its end. The child ends with this object, as process/piped_child does it.
 #pragma once

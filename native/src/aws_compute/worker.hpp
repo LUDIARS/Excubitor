@@ -1,3 +1,4 @@
+// Domain: compute
 // The loop over the jobs (src/aws-compute/worker.ts, orphan-sweep.ts): each step takes one job that is due and starts it, looks
 // at it, or ends it; then the sweep goes one page further through what this site has running on AWS. What outlived its time is
 // reported, and ended only where the target says orphanPolicy "terminate". Everything on one thread; only report() from others.

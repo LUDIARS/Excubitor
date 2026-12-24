@@ -1,3 +1,4 @@
+// Domain: secrets
 // prepareSpawnEnv (process/cernere-launch-credential.ts): a service with
 // cernere_launch_credentials gets a credential issued by Cernere for this one start. Excubitor
 // holds the issuer's client id / secret; Cernere's /api/auth/project-launch-credential creates the

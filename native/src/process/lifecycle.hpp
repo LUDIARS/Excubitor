@@ -1,3 +1,4 @@
+// Domain: service-startup
 // The process side of a service's lifecycle (manager.ts spawnService / onExit / autoRestart /
 // killService):
 //   start:   reserve under a generation -> free the declared port -> plan the launch (and refuse

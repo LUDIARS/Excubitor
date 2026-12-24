@@ -1,3 +1,4 @@
+// Domain: cf-tunnel
 // The Cloudflare calls of the tunnel broker (src/cf-tunnel/cloudflare-*.ts): one REST call at a time, its envelope
 // {success, errors, result} opened here. The token goes into the header only; no message or log holds it.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: secrets
 // normalizeDomainRoot (src/secrets/config-store.ts) and domainRoot() (src/shared/roots.ts):
 // EXCUBITOR_DOMAIN_ROOT, else the setting saved in config.enc, else "".
 #pragma once

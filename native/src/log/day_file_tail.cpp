@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/day_file_tail.hpp"
 
 #include "common/json_fields.hpp"

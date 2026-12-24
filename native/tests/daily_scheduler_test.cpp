@@ -1,3 +1,4 @@
+// Domain: update
 // Stage 3d-3b: the daily update put together. notify.test.ts and the Discord webhook's checks,
 // the scheduler (a due day, a skipped repository, an interrupted run recovered at start, a failed
 // recovery that turns the option off), and createDailyRuntime over fake supervisor hooks.

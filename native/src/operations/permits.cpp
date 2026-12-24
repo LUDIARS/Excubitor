@@ -1,3 +1,4 @@
+// Domain: federation
 #include "operations/permits.hpp"
 
 #include <algorithm>

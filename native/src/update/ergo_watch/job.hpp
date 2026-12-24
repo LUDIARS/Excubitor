@@ -1,3 +1,4 @@
+// Domain: update
 // One run of the watch over Ergo's packages (src/update/ergo-watch/{hosts,watch-args,runner,job,config}.ts):
 // `ergo_pkg watch` looks at the checkouts of the services with `ergo_watch` in the catalog, and what it found
 // is told once. A scheduled task runs it (`ex-native ergo-watch --deliver`).

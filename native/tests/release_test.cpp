@@ -1,3 +1,4 @@
+// Domain: release
 // Stage 6g: the distributions of releases/*.yaml (src/release/*.test.ts) and the administrator's commands. Against the Node version:
 // tests/parity/release-parity.mjs.
 #include "backend/release_routes.hpp"

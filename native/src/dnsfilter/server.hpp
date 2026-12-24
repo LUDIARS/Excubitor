@@ -1,3 +1,4 @@
+// Domain: dns-filter
 // The sockets of the DNS filter (src/dnsfilter/listener.ts, resolver.ts, upstream.ts): UDP and TCP on each address. A name
 // under a rule is answered with "unknown"; every other query goes to the one upstream as it came, over the same transport, and
 // its answer comes back once it is known to belong to the query.

@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // A map that remembers in which order its entries were last touched and lets go of the oldest ones (what the Node code
 // does with Map: delete, set, and dropping keys().next()).
 #pragma once

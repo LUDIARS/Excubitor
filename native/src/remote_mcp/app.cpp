@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "remote_mcp/app.hpp"
 
 #include "backend/api_router.hpp"

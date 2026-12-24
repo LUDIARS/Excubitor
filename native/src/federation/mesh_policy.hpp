@@ -1,3 +1,4 @@
+// Domain: federation
 // Who may talk to this node and how it proves itself to the others (src/federation/security/config.ts,
 // legacy-monitor.ts, legacy-monitor-store.ts): the administrator's file EXCUBITOR_MESH_SECURITY_FILE, or the
 // migration switch that keeps monitoring with the shared token alive until that file exists. Both are read on

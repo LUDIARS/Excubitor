@@ -1,3 +1,4 @@
+// Domain: intrusion
 // data/security-defense.sqlite (src/security-defense/store.ts), the file the Node version keeps too: counts and findings of each day
 // (Japan time), what could be watched and what not, and the daily reports. At most 1000 different entries a day in each table that
 // others can fill; 90 days are kept.

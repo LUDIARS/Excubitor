@@ -1,3 +1,4 @@
+// Domain: federation
 // The files of a build (src/revisor-build/files.ts). On the asking side they are in Revisor's exchange folder:
 //   requests/<id>.json, outbox/<id>/inputs/...   written by Revisor
 //   dispatch/<id>.json                           who got the request; written once, so nothing is sent twice

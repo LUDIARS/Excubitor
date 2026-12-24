@@ -1,3 +1,4 @@
+// Domain: local-control
 // Unix-domain socket client; poll() carries the idle timeout. SIGPIPE is never raised
 // (MSG_NOSIGNAL on Linux, SO_NOSIGPIPE on macOS).
 #ifndef _WIN32

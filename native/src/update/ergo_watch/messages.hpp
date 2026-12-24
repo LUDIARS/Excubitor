@@ -1,3 +1,4 @@
+// Domain: update
 // What Ergo's package news reads like in Discord (src/update/ergo-watch/{event-format,summary-format,labels}.ts).
 // Everything that came from outside passes redact_value; titles and branch names are never shown.
 #pragma once

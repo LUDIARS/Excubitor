@@ -1,3 +1,4 @@
+// Domain: federation
 // Stage 5g: the door for other nodes, this node's health answer, the rounds over the peers, the alerts and the
 // screens' routes (src/federation/*.test.ts, src/overview/model.test.ts).
 #include "backend/federation_routes.hpp"

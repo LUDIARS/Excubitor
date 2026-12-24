@@ -1,3 +1,4 @@
+// Domain: launch
 // The launcher (src/launch/router.ts): what starts with this PC, what a service needs before it starts,
 // starting and stopping several at once, and the project cards.
 //   GET  /api/v1/launch/plan[?tier=saas,infra]   PUT /api/v1/launch/profile

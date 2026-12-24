@@ -1,3 +1,4 @@
+// Domain: update
 // npm asked for its JSON (src/update/package-audit/npm-client.ts). npm is run through node itself and its
 // npm-cli.js, never the npm.cmd shim, so no shell stands in between.
 #pragma once

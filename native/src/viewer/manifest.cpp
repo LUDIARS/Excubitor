@@ -1,3 +1,4 @@
+// Domain: viewer
 #include "viewer/manifest.hpp"
 
 #include "catalog/zod.hpp"

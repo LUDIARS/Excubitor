@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 #include "memory/store.hpp"
 
 #include <cmath>

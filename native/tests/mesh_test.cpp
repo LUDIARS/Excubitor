@@ -1,3 +1,4 @@
+// Domain: federation
 // Stage 5g: the other nodes as this one knows and calls them, and the Vault values from the head office
 // (src/federation/store.test.ts, security/*.test.ts, request-signature.test.ts, src/vault/vault.test.ts).
 #include "federation/mesh_claims.hpp"

@@ -1,3 +1,4 @@
+// Domain: local-control
 // Named-pipe client with overlapped I/O, so every wait can honour the idle timeout.
 // Connecting follows libuv: a busy pipe is waited for (WaitNamedPipe, 30 s at most).
 #ifdef _WIN32

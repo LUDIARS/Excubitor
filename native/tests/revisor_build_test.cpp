@@ -1,3 +1,4 @@
+// Domain: federation
 // Stage 5g-2: builds for Revisor on another operating system (src/revisor-build/dispatch.test.ts), and the routes for
 // peers' requests. The digests and paths were taken from Revisor's own src/cloud-build/*.mjs.
 #include "backend/operation_routes.hpp"

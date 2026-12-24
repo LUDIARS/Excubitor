@@ -1,3 +1,4 @@
+// Domain: update
 // The steps that bring a service's checkout up to date and build it (src/update/steps.ts), used by an
 // update here and by a request from another site. A step never throws: it says what happened, and the
 // caller stops at the first one that failed.

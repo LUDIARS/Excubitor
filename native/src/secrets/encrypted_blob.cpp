@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "secrets/encrypted_blob.hpp"
 
 #include "common/js_object.hpp"

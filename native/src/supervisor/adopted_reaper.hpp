@@ -1,3 +1,4 @@
+// Domain: local-control
 // AdoptedProcessReaper (local-control/adopted-process-reaper.ts): every few seconds, each adopted
 // service (and each one this reaper is still retrying) is checked in its target's queue, so it
 // never races an explicit operation. A service that should run but whose process is gone is

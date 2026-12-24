@@ -1,3 +1,4 @@
+// Domain: operator-cli
 // What an operator or Excubitor starts for the databases of this PC, in place of `npm run local-postgres | garnet-app | test-clusters | pg-backup`
 // and of dist/{local-postgres/run-service,garnet-app/run,garnet-test/run,pg-test/run,pg-backup/run}.js. Whatever needs the Vault is asked of the
 // running backend, which owns it; no command asks for or prints a password.

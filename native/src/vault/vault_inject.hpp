@@ -1,3 +1,4 @@
+// Domain: secrets
 // resolveVaultEnv (src/vault/vault-inject.ts): the Vault values a service is started with. A service bound
 // here gets its own values, refusing to start when one is missing. On a site PC, where the Vault names the
 // head office as its source, `source` gets them from there (vault/vault_source.hpp).

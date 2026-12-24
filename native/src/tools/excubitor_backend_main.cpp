@@ -1,3 +1,4 @@
+// Domain: http-api
 // excubitor-backend: the Excubitor backend on 17332 (src/server.ts), stage 4a.
 //
 //   excubitor-backend [--service] [--safe] [--no-logs] [--node=<path>]

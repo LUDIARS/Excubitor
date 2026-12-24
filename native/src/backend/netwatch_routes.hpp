@@ -1,3 +1,4 @@
+// Domain: http-api
 // The API of the traffic watch, the blocks and the DNS filter (src/netwatch/router.ts, block-router.ts,
 // src/dnsfilter/router.ts):
 //   GET    /api/v1/netwatch/status, /api/v1/netwatch/destinations

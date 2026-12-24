@@ -1,3 +1,4 @@
+// Domain: intrusion
 // The rules of the tunnels that lead to the gateway (src/intrusion/route-plan.ts, containment.ts, coverage.ts): which rule belongs
 // to which route, closing them all, and checking that nothing gets past the gateway.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: http-api
 // Stage 5a-2: excubitor-backend.exe's catalog watch. A change fires once after the debounce, a
 // further change restarts it, new and removed files are seen at the next discovery, a failed
 // discovery keeps the known files, and file_signature follows a real file.

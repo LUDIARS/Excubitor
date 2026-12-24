@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 // This machine's memory, CPU and disks (os.totalmem / freemem / cpus and fs.statfs of
 // src/memory/host-sampler.ts and resource-sampler.ts).
 #pragma once

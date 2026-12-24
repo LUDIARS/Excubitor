@@ -1,3 +1,4 @@
+// Domain: operator-cli
 #include "cli/cluster_commands.hpp"
 
 #include "cli/console.hpp"

@@ -1,3 +1,4 @@
+// Domain: terminal-connections
 // The servers the terminal page connects to (src/terminal/schema.ts, profile-store.ts, network-policy.ts):
 //   terminal-connections.json beside the Vault: {"version":1,"profiles":[...]}, without any credential
 //   a password only goes to an address of the LAN or the VPN; outside, a key is needed

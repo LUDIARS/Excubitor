@@ -1,3 +1,4 @@
+// Domain: compute
 // The AWS key (src/aws-compute/credentials.ts): only from the Vault's EX_AWS_COMPUTE_* values, never from the environment or
 // a profile. With EX_AWS_COMPUTE_ROLE_ARN every request is signed with a 15-minute session of that role. What went wrong is
 // never told: only that there are no credentials.

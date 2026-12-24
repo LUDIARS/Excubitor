@@ -1,3 +1,4 @@
+// Domain: scanner
 // What a health round writes and tells (src/scanner/health-state.ts, host-process.ts scanHostProcesses,
 // downtime-alert.ts): service_instances and liveness_history in one transaction, then the Discord
 // messages for services down longer than the threshold and for their recovery.

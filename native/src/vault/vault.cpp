@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "vault/vault.hpp"
 
 #include "common/js_object.hpp"

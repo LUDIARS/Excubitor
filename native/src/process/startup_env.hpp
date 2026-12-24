@@ -1,3 +1,4 @@
+// Domain: env-management-and-injection
 // startup-env.ts: the env keys a service must have before it starts (required_env, the
 // infisical.required_env of config.enc or the catalog, requires_secret keys, the Cernere launch
 // credential's issuer keys). `infisical.include` is a filter, not a requirement.

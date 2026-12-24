@@ -1,3 +1,4 @@
+// Domain: logging
 // The log lines of every service as they come in (src/log/bus.ts, ring-buffer.ts): the last ones are kept
 // in memory, per service and over all, and whoever listens gets each line.
 #pragma once

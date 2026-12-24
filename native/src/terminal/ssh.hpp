@@ -1,3 +1,4 @@
+// Domain: terminal-connections
 // One SSH connection at a time (src/terminal/transport.ts), over libssh2: what key a server shows, and one command without a
 // terminal. No local shell, no agent, and only the way to sign in that the profile names.
 #pragma once

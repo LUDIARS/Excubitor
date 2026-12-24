@@ -1,3 +1,4 @@
+// Domain: secrets
 // Read-only port of src/secrets/config-store.ts readConfig(): config.enc decrypted with the master
 // secret (then the legacy one). Every failure reads as an empty config, as in Node, and leaves a
 // warning. The settings page writes the file through secrets/settings.hpp.

@@ -1,3 +1,4 @@
+// Domain: local-control
 // What a service would be started with, worked out from the catalog, config.enc and the Vault: the
 // environment (resolveInjectEnv) and the Infisical entry its required keys come from. config.enc and the
 // Vault are read afresh each time. The supervisor starts services with it; the backend's preflight asks it.

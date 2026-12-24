@@ -1,3 +1,4 @@
+// Domain: intrusion
 // What Discord is told (src/intrusion/discord.ts): names from the settings and fixed words, never an address or a path that came
 // from outside.
 #pragma once

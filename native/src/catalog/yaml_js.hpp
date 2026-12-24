@@ -1,3 +1,4 @@
+// Domain: catalog
 // js-yaml 4 `load()` (DEFAULT_SCHEMA) on top of yaml-cpp's parser: the catalog and the runtime
 // config must turn into the same JavaScript values the Node version validates.
 //   - plain scalars resolve as js-yaml does: null, bool (true/True/TRUE...), int (0b/0o/0x, '_'),

@@ -1,3 +1,4 @@
+// Domain: federation
 // Who sends a request from another node (src/federation/peer-auth.ts, security/cr-request-auth.ts,
 // nonce-cache.ts, security/nonce-store.ts). Two ways in: a workload Cernere vouches for now, over HTTPS, with a
 // proof of its own key (cr-v1), or, for the two monitoring routes only, the shared mesh token.

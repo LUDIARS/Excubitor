@@ -1,3 +1,4 @@
+// Domain: http-api
 // Stage 4a: excubitor-backend.exe's parts. The relay in front of the Node backend (requests and
 // bodies pass unchanged with Host kept, hop-by-hop headers dropped, keep-alive, a streamed SSE answer
 // arrives before the upstream finishes, 502 without an upstream, 431) and the Node child (exit code,

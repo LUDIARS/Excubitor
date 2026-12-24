@@ -1,3 +1,4 @@
+// Domain: secrets
 // The two ciphers the Node version stores data with (OpenSSL, as node:crypto uses):
 //   - scrypt(password, salt, 32) with Node's defaults (N=16384, r=8, p=1): the config.enc key.
 //   - AES-256-GCM open with AAD: config.enc (no AAD) and every Vault value (AAD = the name).

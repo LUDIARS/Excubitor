@@ -1,3 +1,4 @@
+// Domain: service-startup
 #include "bootstrap/bootstrap.hpp"
 
 #include "backend/catalog_state.hpp"

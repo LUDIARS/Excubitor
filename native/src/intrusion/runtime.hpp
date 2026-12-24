@@ -1,3 +1,4 @@
+// Domain: intrusion
 // The guard of the public entrance put together (src/intrusion/runtime.ts, route-guard.ts): settings, proofs of the origins, the
 // record, the daily defense watch, the gateway. Starting asks Cloudflare and can take half a minute; when anything is wrong it
 // throws, because an entrance that is not guarded must not look like one that is.

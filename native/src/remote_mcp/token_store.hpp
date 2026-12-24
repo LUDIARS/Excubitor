@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // The OAuth state of the remote MCP server in SQLite (src/remote-mcp/token-store.ts; the same tables, so either version can go on
 // with the other's file): authorization codes, access and refresh tokens, the stop switch. Only hashes are kept. A refresh token
 // works once; one that comes back ends its whole family. Thread safe.

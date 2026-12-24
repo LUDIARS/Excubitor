@@ -1,3 +1,4 @@
+// Domain: local-control
 // SupervisorCatalogRuntime (src/local-control/catalog-runtime.ts):
 //   refresh():    loadCatalog -> syncCatalog (the services table) -> publish (topology, the
 //                 catalog services the process side reads, global env) -> the code map. Refreshes

@@ -1,3 +1,4 @@
+// Domain: compute
 #include "aws_compute/aws_xml.hpp"
 
 #include <boost/regex.hpp>

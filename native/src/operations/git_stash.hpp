@@ -1,3 +1,4 @@
+// Domain: federation
 // stashWorkingTree (src/update/stash.ts): puts the uncommitted changes of a service's own checkout into a git stash. It
 // never fetches, restarts, pops or drops. What git printed may hold the user's words, so the steps keep the new
 // stash commit's id only.

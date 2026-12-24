@@ -1,3 +1,4 @@
+// Domain: federation
 // Taking a request (src/federation/operations/validate.ts, preflight.ts, accept.ts): what would fail anyway is refused
 // now, with a code, instead of after the wait in the queue. A daily update that is going on refuses nothing: the
 // request waits for its end.

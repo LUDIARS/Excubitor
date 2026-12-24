@@ -1,3 +1,4 @@
+// Domain: cross-service-logging
 // Discord texts within its limit of 2,000 characters a message (src/notify/discord-messages.ts), counted in
 // UTF-16 units and with some room left.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // The MCP tools (src/mcp/tools.ts and the three files beside it): each is a request to this Excubitor's own API, so what
 // a tool does and what it may do stays with the routes.
 #pragma once

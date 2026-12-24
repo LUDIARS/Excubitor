@@ -1,3 +1,4 @@
+// Domain: federation
 // The queue (src/federation/operations/runner.ts): requests run one at a time in the order they came, since two builds
 // or restarts at once get in each other's way. The queue is the database, so it goes on after a restart of
 // Excubitor. While the daily update runs, the first one waits and is tried again later.

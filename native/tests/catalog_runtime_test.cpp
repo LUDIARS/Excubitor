@@ -1,3 +1,4 @@
+// Domain: local-control
 // Stage 3d-2a: the supervisor's catalog at boot. The tables the supervisor owns, syncCatalog,
 // SupervisorCatalogRuntime (refresh and initialize), launch/order.ts, corpus-prefs.ts,
 // autostart-prefs.ts, the readiness part of preflight.ts, startSelection and runAutostart.

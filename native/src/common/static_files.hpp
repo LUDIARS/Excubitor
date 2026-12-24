@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // A built page's files (serveStatic of @hono/node-server): the file a URL path names under a folder, index.html for a folder.
 #pragma once
 

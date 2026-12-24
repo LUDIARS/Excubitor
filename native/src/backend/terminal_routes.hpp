@@ -1,3 +1,4 @@
+// Domain: http-api
 // The terminal page (src/terminal/router.ts): SSH connections and one command at a time, for a page of Excubitor on this machine
 // only (a loopback Host, that page's Origin and the header x-excubitor-terminal: 1).
 //   GET    /api/v1/terminal/profiles          PUT | DELETE /api/v1/terminal/profiles/:id

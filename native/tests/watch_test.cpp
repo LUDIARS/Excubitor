@@ -1,3 +1,4 @@
+// Domain: update
 // Stage 6g: the two jobs a scheduled task runs, ergo-watch (src/update/ergo-watch/*.test.ts) and package-audit
 // (src/update/package-audit/*.test.ts), with a made-up ergo_pkg, npm and network. Against the Node version:
 // tests/parity/watch-parity.mjs.

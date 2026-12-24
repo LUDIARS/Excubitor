@@ -1,3 +1,4 @@
+// Domain: intrusion
 // native/tests/fixtures/intrusion.json (scripts/native/make-intrusion-fixtures.ts) read for the tests of stage 5h.
 #pragma once
 

@@ -1,3 +1,4 @@
+// Domain: federation
 // What Cernere says about the workload behind a request (src/federation/security/claims.ts, grants.ts):
 // checked on every use, never remembered.
 #pragma once

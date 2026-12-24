@@ -1,3 +1,4 @@
+// Domain: http-api
 #include "backend/mcp_routes.hpp"
 
 #include "backend/terminal_routes.hpp"

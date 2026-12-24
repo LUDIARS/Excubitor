@@ -1,3 +1,4 @@
+// Domain: update
 #include "daily/daily_store.hpp"
 
 #include <cstdio>

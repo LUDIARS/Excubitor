@@ -1,3 +1,4 @@
+// Domain: scanner
 // Stage 5b: the monitor's parts against the values the Node version gives for the same input
 // (src/scanner/*.test.ts, src/docker/*.test.ts, src/memory/process-sampler.test.ts), plus the additions of
 // spec/plan/duet-ops-requirements.md.

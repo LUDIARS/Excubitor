@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "remote_mcp/tools.hpp"
 
 #include "common/json_fields.hpp"

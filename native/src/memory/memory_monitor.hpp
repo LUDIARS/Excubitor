@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 // The memory and CPU watch (src/memory/collector.ts, loop.ts, resource-alerts.ts): every
 // memory_monitor.interval_sec it samples the running services, WSL and this machine into memory_samples,
 // opens an error task for memory that keeps growing or a CPU that stays busy, and holds the alerts about

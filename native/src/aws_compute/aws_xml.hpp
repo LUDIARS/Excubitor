@@ -1,3 +1,4 @@
+// Domain: compute
 // The XML that EC2 and STS answer with (src/aws-compute/aws-xml.ts): elements, attributes that are skipped, text, the
 // five entities. A DOCTYPE, comments, other entities or anything unbalanced is refused.
 #pragma once

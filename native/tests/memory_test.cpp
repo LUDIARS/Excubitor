@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 // Stage 5e: the memory and CPU watch (src/memory/*.test.ts): what a series says, the WSL sampler's breaker,
 // a whole round into the database, the error tasks it opens and the two routes.
 #include "backend/memory_routes.hpp"

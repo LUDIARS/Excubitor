@@ -1,3 +1,4 @@
+// Domain: intrusion
 // data/security-defense.json (src/security-defense/config.ts): what is watched on this machine and when the day is reported.
 // Without the file it only observes, with the limits written here.
 #pragma once

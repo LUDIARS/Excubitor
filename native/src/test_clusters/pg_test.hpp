@@ -1,3 +1,4 @@
+// Domain: test-clusters
 // The Postgres for tests (src/pg-test, SPEC-EX-TEST-CLUSTERS), made from nothing at every start with the programs installed for
 // pg-local. Its superuser's password lives only while it starts; afterwards nobody can sign in as one.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: federation
 // The head office tells Discord of peers that stopped answering and of the alerts the nodes report about their
 // own disks, memory and CPU (src/federation/alert-notifier.ts). What was told is remembered only once Discord
 // took it, so a failed message is sent again after the next round.

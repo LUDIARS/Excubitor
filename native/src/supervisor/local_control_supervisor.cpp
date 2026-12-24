@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "supervisor/local_control_supervisor.hpp"
 
 #include "catalog/loader.hpp"

@@ -1,3 +1,4 @@
+// Domain: secrets
 // vault.json as src/vault/vault-store.ts reads it (VaultDocSchema + normalizeVaultEntry).
 // and writes it. Values stay sealed here; vault.cpp seals and opens them.
 #pragma once

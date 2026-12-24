@@ -1,3 +1,4 @@
+// Domain: http-api
 // The version the running Excubitor names (src/shared/build-version.ts, publishExcubitorRuntimeVersion
 // in src/index.ts and selfReportedVersion in src/process/service-version.ts).
 //   build version    <major>.<minor> of the catalog's project_versions, patch = the build number of the

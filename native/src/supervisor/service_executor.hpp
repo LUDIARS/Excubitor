@@ -1,3 +1,4 @@
+// Domain: local-control
 // LocalControlSupervisor.executeService (supervisor.ts) and controlService (control/manager.ts)
 // for the Dispatcher's Host. For the services Excubitor spawns itself (node / python /
 // dev-process-md / app): status, stop and kill-port (3c-1), start and restart (3c-2c, with the

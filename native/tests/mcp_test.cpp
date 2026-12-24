@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // Stage 6a: the MCP server. fixtures/mcp.json holds what the Node one (the MCP SDK) answered to each message and what it asked
 // the backend meanwhile (scripts/native/make-mcp-fixtures.ts).
 #include "backend/mcp_routes.hpp"

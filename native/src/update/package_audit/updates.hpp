@@ -1,3 +1,4 @@
+// Domain: update
 // What npm found, sorted into safe, major and native (src/update/package-audit/{classify,native-detector,
 // update-factory,aggregate,vulnerability}.ts). An update is
 //   {scope, target, projects, packageName, current, wanted, latest, category, semverImpact, requiresRebuild,

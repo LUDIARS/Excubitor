@@ -1,3 +1,4 @@
+// Domain: release
 // The texts of a distribution (src/release/launcher.ts):
 //   start.bat / start.sh       put bin/ on PATH and start the primary program in app/
 //   bin/<name>.cmd / <name>    call a cli component of packages/<code>

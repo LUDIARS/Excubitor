@@ -1,3 +1,4 @@
+// Domain: federation
 // Where the other nodes reach this one (src/federation/listen-config.ts, source-guard.ts):
 //   EXCUBITOR_FEDERATION_LISTEN       "host", "host:port" or "[v6]:port", comma separated; unset, nothing listens.
 //                                     Every interface at once (0.0.0.0, ::) is refused.

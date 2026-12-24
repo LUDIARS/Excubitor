@@ -1,3 +1,4 @@
+// Domain: scanner
 #include "monitor/process_snapshot.hpp"
 
 namespace excubitor::monitor {

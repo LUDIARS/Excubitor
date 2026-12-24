@@ -1,3 +1,4 @@
+// Domain: local-control
 // Stage 3a: the server over a real endpoint (named pipe / Unix socket), driven by the stage-1
 // client (src/local-control/client-server.test.ts and server.test.ts).
 #include "lapilli/crypto.hpp"

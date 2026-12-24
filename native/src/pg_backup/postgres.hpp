@@ -1,3 +1,4 @@
+// Domain: pg-backup
 // The few statements pg-backup sends itself: row counts, and making, renaming and dropping databases (src/pg-backup/sql.ts). They
 // go through the libpq of the pinned PostgreSQL, loaded while running. An error leaves as an SQLSTATE or a word on the
 // connection only, because a server's message can quote a value and libpq's the connection.

@@ -1,3 +1,4 @@
+// Domain: launch
 // runPreflight (src/launch/preflight.ts): whether a service has what it needs before it is started (its
 // folder, script, executable or compose file, its environment), and which of its ports are taken. Only a
 // failing check makes it not ready; an occupied port is a warning.

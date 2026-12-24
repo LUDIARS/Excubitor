@@ -1,3 +1,4 @@
+// Domain: compute
 // Stage 6e: the Colab job of a site (src/colab/runner.test.ts, routes.test.ts and the contracts C-39 to C-43), with a made-up
 // `colab` command. The same against the Node version: tests/parity/colab-parity.mjs.
 #include "backend/colab_routes.hpp"

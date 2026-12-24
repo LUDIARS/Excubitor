@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/file_range.hpp"
 
 #include <lapilli/fs.hpp>

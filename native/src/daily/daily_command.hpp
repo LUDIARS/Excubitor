@@ -1,3 +1,4 @@
+// Domain: update
 // dailyCommand (src/update/daily/command.ts): one git / npm / docker / build command of the daily
 // update. stdout is kept (its last 16 KiB, trimmed); stderr is read and dropped, because package
 // scripts can echo credentials into it. A failure says only which command and how:

@@ -1,3 +1,4 @@
+// Domain: compute
 // Stage 6d: the computing jobs on AWS. fixtures/aws-compute.json is a whole session with the Node version and a made-up AWS
 // (scripts/native/make-aws-compute-fixtures.ts): here the C++ one gets the same requests and the same answers from AWS, and
 // must ask AWS the same, signature included.

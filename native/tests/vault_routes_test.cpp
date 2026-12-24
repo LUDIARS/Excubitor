@@ -1,3 +1,4 @@
+// Domain: secrets
 // Stage 5f: the Vault written from C++ and its routes (src/vault/vault.test.ts, project-vaults.test.ts,
 // src/secrets/secret-agent*.test.ts).
 #include "backend/vault_routes.hpp"

@@ -1,3 +1,4 @@
+// Domain: local-control
 // target-queue.ts for threads: operations on one target run one at a time in submission order;
 // different targets run independently. run() blocks the calling thread until its turn and the
 // operation have finished, and rethrows what the operation threw.

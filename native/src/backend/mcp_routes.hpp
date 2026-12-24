@@ -1,3 +1,4 @@
+// Domain: http-api
 // POST /mcp (src/mcp/http.ts): the MCP server for every session on this machine, over the Streamable HTTP transport without
 // sessions. Each request is a whole exchange, answered as an event stream; GET and DELETE have nothing to answer (405).
 #pragma once

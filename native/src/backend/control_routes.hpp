@@ -1,3 +1,4 @@
+// Domain: http-api
 // The routes that change what runs (src/index.ts), each one an operation asked of the supervisor:
 //   GET  /api/v1/local-control/status
 //   POST /api/v1/excubitor/control                  start; stop / restart after this answer went out

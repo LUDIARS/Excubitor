@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // Reading one field of a JSON object whose shape is not certain (a catalog service, a DB snapshot,
 // another process's answer): a missing or differently typed field reads as "not there".
 #pragma once

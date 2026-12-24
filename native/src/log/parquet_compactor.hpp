@@ -1,3 +1,4 @@
+// Domain: logging
 // The day logs that ended (src/log/parquet-compactor.ts): yesterday's JSONL file of every service becomes a
 // Parquet file, checked by its row count before the JSONL file goes; Parquet files past their days go too.
 #pragma once

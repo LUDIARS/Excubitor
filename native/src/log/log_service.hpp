@@ -1,3 +1,4 @@
+// Domain: logging
 // The log side of excubitor-backend.exe: the lines the services write come in through the two tails, go to
 // the ring buffers, the listeners (SSE) and the error rules; once a day the ended day is packed.
 // With --no-logs (log safe mode) start() starts nothing: the routes still answer, from empty buffers.

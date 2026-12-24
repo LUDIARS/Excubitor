@@ -1,3 +1,4 @@
+// Domain: viewer
 // Stage 5i: the combined viewer. native/tests/fixtures/viewer.json holds what the Node version made of made-up catalogs, pages and headers;
 // the worker answers over a real socket, in front of a small service of the test.
 #include "common/json_fields.hpp"

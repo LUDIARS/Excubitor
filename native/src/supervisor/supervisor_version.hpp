@@ -1,3 +1,4 @@
+// Domain: local-control
 // publishSupervisorVersion (src/local-control/supervisor-version.ts): data/supervisor-version.json
 // = {"pid", "started_at", "hash"} (hash: the 12-character HEAD of the Excubitor checkout, or null),
 // written to a temporary file (mode 0600) and renamed over the old one. The daily update reads it

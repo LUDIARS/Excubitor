@@ -1,3 +1,4 @@
+// Domain: test-environment
 // The native side of scripts/native/dump.ts: the same documents, built by the C++ port, so that
 // tests/parity/common-parity.mjs can compare them with what the Node version computes.
 //   catalog  {fragment_files, catalog}
