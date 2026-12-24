@@ -247,7 +247,7 @@ LAPILLI_TEST("what is asked for names the repository, the branch and the log") {
 
 LAPILLI_TEST("a repair commits, publishes, restarts and closes the task") {
     Runs test;
-    test.status = " M a.txt";
+    test.while_running = [&test] { test.status = " M a.txt"; };
     const auto end = test.runner.fix(problem_of(kWeb));
     LAPILLI_CHECK_EQ(end.state, std::string("succeeded"));
     const Json run = test.last();
@@ -258,11 +258,53 @@ LAPILLI_TEST("a repair commits, publishes, restarts and closes the task") {
     LAPILLI_CHECK(std::find(test.commands.begin(), test.commands.end(), "git push -u origin excubitor/auto-fix/12345671") != test.commands.end());
 }
 
+LAPILLI_TEST("a checkout with uncommitted changes is left as it is") {
+    Runs test;
+    bool ran = false;
+    test.while_running = [&ran] { ran = true; };
+    test.status = "?? mine.txt\n";
+    bool dirty = false;
+    try {
+        (void)test.runner.fix(problem_of(kWeb));
+    } catch (const CheckoutDirty&) {
+        dirty = true;
+    }
+    LAPILLI_CHECK(dirty);
+    LAPILLI_CHECK(!ran);
+    LAPILLI_CHECK(test.commands == (std::vector<std::string>{"git rev-parse HEAD", "git status --porcelain"}));
+    LAPILLI_CHECK_EQ(test.row("SELECT COUNT(*) AS n FROM auto_fix_runs")["n"].get<int>(), 0);
+    LAPILLI_CHECK(test.task("t1")["auto_fix_state"].is_null());
+    // The refusal gave its place back.
+    test.status.clear();
+    LAPILLI_CHECK_EQ(test.runner.fix(problem_of(kWeb)).state, std::string("succeeded"));
+    // Without git's word nothing is touched either.
+    ran = false;
+    LAPILLI_CHECK_EQ(test.runner.fix(problem_of(R"({"code":"web","cwd":"/elsewhere","auto_fix":{"enabled":true}})")).state, std::string("failed"));
+    LAPILLI_CHECK(!ran);
+}
+
+LAPILLI_TEST("the runs an earlier process left are ended as failed, the others stay") {
+    Runs test;
+    (void)test.runner.fix(problem_of(kWeb));
+    test.database->with([](db::Database& db) {
+        for (const char* state : {"running", "fixed", "verifying"}) {
+            db.run("INSERT INTO auto_fix_runs (id, error_task_id, service_code, agent, state, action_type, triggered_by, started_at) "
+                   "VALUES (?1, 't1', 'web', 'claude-code', ?1, 'fix', 'manual', 1)", {std::string(state)});
+        }
+        db.run("UPDATE error_tasks SET auto_fix_state = 'running', auto_fix_run_id = 'verifying' WHERE id = 't1'");
+    });
+    LAPILLI_CHECK_EQ(test.runner.end_interrupted(), 3);
+    LAPILLI_CHECK_EQ(test.row("SELECT COUNT(*) AS n FROM auto_fix_runs WHERE state = 'failed' AND finished_at IS NOT NULL AND error_message LIKE 'interrupted%'")["n"].get<int>(), 3);
+    LAPILLI_CHECK_EQ(test.row("SELECT COUNT(*) AS n FROM auto_fix_runs WHERE state = 'succeeded'")["n"].get<int>(), 1);
+    LAPILLI_CHECK_EQ(test.task("t1")["auto_fix_state"].get<std::string>(), std::string("failed"));
+    LAPILLI_CHECK_EQ(test.runner.end_interrupted(), 0);
+}
+
 LAPILLI_TEST("nothing with a secret in it is published") {
     for (const bool in_commit : {false, true}) {
         Runs test;
         const std::string name = in_commit ? "deep/server.key" : "?? new/.env";
-        (in_commit ? test.committed : test.status) = name + std::string(1, '\0');
+        test.while_running = [&] { (in_commit ? test.committed : test.status) = name + std::string(1, '\0'); };
         LAPILLI_CHECK_EQ(test.runner.fix(problem_of(kWeb)).state, std::string("failed"));
         LAPILLI_CHECK_EQ(test.task("t1")["auto_fix_state"].get<std::string>(), std::string("awaiting_human"));
         for (const auto& command : test.commands) LAPILLI_CHECK(command.find("push") == std::string::npos && command.find("commit") == std::string::npos);

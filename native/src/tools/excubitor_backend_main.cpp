@@ -890,7 +890,11 @@ int main(int argc, char** argv) {
     repair_deps.now_ms = epoch_ms;
     repair_deps.new_id = new_id;
     repair_deps.log = log_to("excubitor.auto_fix");
+    const auto repair_log = repair_deps.log;
     fix::RepairRunner repairs(std::move(repair_deps));
+    if (const int interrupted = repairs.end_interrupted(); interrupted > 0) {
+        repair_log(40, "auto-fix runs left by an earlier process were ended", Json{{"count", interrupted}});
+    }
     be::add_auto_fix_routes(router, {control_db.get(), &catalog_state, &repairs});
     fix::ConcordiaDispatcher crash_dispatcher({control_db.get(), &excubitor::env::process_reader(),
                                                [&repairs_over](const lapilli::http::ClientRequest& request) {

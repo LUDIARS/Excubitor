@@ -2,7 +2,7 @@
 // The distributions of releases/*.yaml (src/release/router.ts):
 //   GET  /api/v1/releases             the manifests
 //   GET  /api/v1/releases/:name       one with where its repositories are and what commit they are at
-//   POST /api/v1/releases/:name/build {version?, skipBuild?, skipInstall?, skipArchive?}
+//   POST /api/v1/releases/:name/build {version?, skipBuild?, skipInstall?, skipArchive?}; one build at a time, else 409 build_in_progress
 #pragma once
 
 #include "backend/api_router.hpp"

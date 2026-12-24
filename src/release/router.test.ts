@@ -26,4 +26,25 @@ describe('release build body validation', () => {
     expect(response.status).toBe(200);
     expect(buildRelease).toHaveBeenCalledWith({ name: 'demo' }, expect.objectContaining({ catalog: null }));
   });
+  it('refuses a second build while one is under way', async () => {
+    let finish: () => void = () => {};
+    vi.mocked(buildRelease).mockImplementation(() => new Promise((resolve) => {
+      finish = () => resolve({ ok: true } as Awaited<ReturnType<typeof buildRelease>>);
+    }));
+    const router = buildReleaseRouter(() => null);
+    const build = () => router.request('/api/v1/releases/demo/build', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    const first = build();
+    await vi.waitFor(() => expect(buildRelease).toHaveBeenCalledTimes(1));
+    const second = await build();
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({ error: 'build_in_progress' });
+    finish();
+    expect((await first).status).toBe(200);
+    const third = build();
+    await vi.waitFor(() => expect(buildRelease).toHaveBeenCalledTimes(2));
+    finish();
+    expect((await third).status).toBe(200);
+  });
 });

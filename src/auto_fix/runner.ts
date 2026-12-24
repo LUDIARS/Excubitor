@@ -28,6 +28,28 @@ export interface AutoFixContext {
  */
 const inFlight = new Set<string>();
 
+/** There are changes in the checkout that nobody has committed: a repair would publish them as its own. */
+export class CheckoutDirtyError extends Error {
+  constructor() {
+    super('the checkout has uncommitted changes; commit or stash them first');
+    this.name = 'CheckoutDirtyError';
+  }
+}
+
+/** Ends the runs that an earlier process left under way, as failed. For the start, before any run. */
+export function endInterruptedRuns(): number {
+  db().run(sql`
+    UPDATE error_tasks SET auto_fix_state = 'failed', updated_at = unixepoch() * 1000
+    WHERE auto_fix_state = 'running'
+      AND auto_fix_run_id IN (SELECT id FROM auto_fix_runs WHERE state IN ('running', 'fixed', 'verifying'))
+  `);
+  return db().run(sql`
+    UPDATE auto_fix_runs
+    SET state = 'failed', error_message = 'interrupted: excubitor ended during the run', finished_at = unixepoch() * 1000
+    WHERE state IN ('running', 'fixed', 'verifying')
+  `).changes;
+}
+
 export async function runAutoFix(ctx: AutoFixContext): Promise<{ runId: string; state: string }> {
   const code = ctx.service.code;
   if (inFlight.has(code)) {
@@ -50,6 +72,12 @@ export async function runAutoFix(ctx: AutoFixContext): Promise<{ runId: string; 
     throw new Error(`no working_dir resolvable for ${code}`);
   }
 
+  const before = await readCheckout(workingDir);
+  if (before && before.changes.length > 0) {
+    inFlight.delete(code);
+    throw new CheckoutDirtyError();
+  }
+
   // Persist the explicit fix action before starting external side effects.
   const runId = randomUUID();
   db().run(sql`
@@ -63,6 +91,8 @@ export async function runAutoFix(ctx: AutoFixContext): Promise<{ runId: string; 
     const prompt = buildPrompt(ctx, branch, af);
 
     db().run(sql`UPDATE auto_fix_runs SET branch = ${branch}, prompt = ${prompt} WHERE id = ${runId}`);
+    // Without git's word the checkout may hold somebody's work.
+    if (!before) throw new Error('not a git checkout, or git does not answer');
 
     // Create an isolated repair branch; the agent can recover if it already exists.
     await execCapture('git', ['switch', '-c', branch], workingDir).catch(() => {
@@ -176,6 +206,17 @@ export async function runAutoFix(ctx: AutoFixContext): Promise<{ runId: string; 
     return { runId, state: 'failed' };
   } finally {
     inFlight.delete(code);
+  }
+}
+
+/** HEAD and what `git status` lists; null outside a repository, or when git does not answer. */
+async function readCheckout(cwd: string): Promise<{ head: string; changes: string } | null> {
+  try {
+    const head = (await execCapture('git', ['rev-parse', 'HEAD'], cwd)).stdout.trim();
+    const changes = (await execCapture('git', ['status', '--porcelain'], cwd)).stdout.trim();
+    return { head, changes };
+  } catch {
+    return null;
   }
 }
 

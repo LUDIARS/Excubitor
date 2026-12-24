@@ -7,6 +7,9 @@
 #include "release/build.hpp"
 #include "release/manifest.hpp"
 
+#include <atomic>
+#include <memory>
+
 namespace excubitor::backend {
 namespace {
 
@@ -68,7 +71,7 @@ LocalResponse detail(const Json& manifest, const ReleaseRoutesDeps& deps) {
     return json_response(answer);
 }
 
-LocalResponse build(const Json& manifest, const ApiRequest& request, const ReleaseRoutesDeps& deps) {
+LocalResponse build(const Json& manifest, const ApiRequest& request, const ReleaseRoutesDeps& deps, std::atomic_flag& building) {
     fields::BodyReader body(request.json_or_empty());
     release::BuildOptions options;
     options.version = body.optional_text("version");
@@ -77,6 +80,9 @@ LocalResponse build(const Json& manifest, const ApiRequest& request, const Relea
     options.skip_install = body.optional_boolean("skipInstall").value_or(false);
     options.skip_archive = body.optional_boolean("skipArchive").value_or(false);
     if (!body.ok()) return json_response(Json{{"error", "invalid_body"}, {"detail", body.flatten()}}, 400);
+    // Two builds would clear each other's bundle directory and build in the same checkouts.
+    if (building.test_and_set()) return json_response(Json{{"error", "build_in_progress"}}, 409);
+    const std::unique_ptr<std::atomic_flag, void (*)(std::atomic_flag*)> done(&building, [](std::atomic_flag* flag) { flag->clear(); });
     options.root = deps.root;
     options.catalog = deps.catalog();
     options.built_at = process::iso_now();
@@ -104,8 +110,9 @@ void add_release_routes(ApiRouter& router, const ReleaseRoutesDeps& deps) {
     router.add("GET", "/api/v1/releases/:name", [deps](const ApiRequest& request) {
         return with_manifest(deps.root, request.param("name"), [&deps](const Json& manifest) { return detail(manifest, deps); });
     });
-    router.add("POST", "/api/v1/releases/:name/build", [deps](const ApiRequest& request) {
-        return with_manifest(deps.root, request.param("name"), [&](const Json& manifest) { return build(manifest, request, deps); });
+    const auto building = std::make_shared<std::atomic_flag>();
+    router.add("POST", "/api/v1/releases/:name/build", [deps, building](const ApiRequest& request) {
+        return with_manifest(deps.root, request.param("name"), [&](const Json& manifest) { return build(manifest, request, deps, *building); });
     });
 }
 

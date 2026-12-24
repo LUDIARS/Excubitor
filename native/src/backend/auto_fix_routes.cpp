@@ -34,6 +34,8 @@ LocalResponse run_on_task(const ApiRequest& request, const AutoFixRoutesDeps& de
     try {
         const auto end = (deps.runner->*start)(problem);
         return json_response(Json{{"ok", true}, {"runId", end.run_id}, {"state", end.state}});
+    } catch (const auto_fix::CheckoutDirty& error) {
+        return json_response(Json{{"error", "checkout_dirty"}, {"message", error.what()}}, 409);
     } catch (const std::exception& error) {
         return json_response(Json{{"error", failure}, {"message", error.what()}}, 500);
     }

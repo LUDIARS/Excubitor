@@ -3,6 +3,7 @@
 //   fix          a branch of its own, the CLI, a commit, a push and (auto_fix.create_pr) a pull request, then the
 //                service is restarted through the supervisor and its health asked for up to 90 seconds
 //   investigate  the CLI reads and answers; what it changed although it must not is noted, never undone
+// A repair commits everything it finds and pushes it, so it begins only in a checkout without changes of its own.
 // One run of each kind at a time for a service, and only for services with auto_fix.enabled. Both wait for the end.
 // Other than Node: the note about a changed worktree stays (Node wrote the CLI's stderr over it) and is only about what
 // changed during the run; the files of the branch are listed one by one before the push.
@@ -19,6 +20,7 @@
 #include <mutex>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 
 namespace excubitor::auto_fix {
@@ -45,15 +47,23 @@ struct RunEnd {
     std::string state;
 };
 
+/** There are changes in the checkout that nobody has committed: a repair would publish them as its own. */
+class CheckoutDirty : public std::runtime_error {
+public:
+    CheckoutDirty() : std::runtime_error("the checkout has uncommitted changes; commit or stash them first") {}
+};
+
 /** Thread-safety: thread-safe (one repair a service at a time; RunnerDeps is called from several threads at once). Reentrancy: a run of the same service from inside RunnerDeps is refused, not waited for. */
 class RepairRunner {
 public:
     explicit RepairRunner(RunnerDeps deps) : deps_(std::move(deps)) {}
 
-    /** runAutoFix. Throws std::runtime_error when no run can begin. */
+    /** runAutoFix. Throws CheckoutDirty, or std::runtime_error for the rest, when no run can begin. */
     RunEnd fix(const Problem& problem);
     /** runInvestigation. Likewise. */
     RunEnd investigate(const Problem& problem);
+    /** Ends the runs that an earlier process left under way, as failed. For the start, before any run. Returns how many. */
+    int end_interrupted();
 
 private:
     struct Turn;

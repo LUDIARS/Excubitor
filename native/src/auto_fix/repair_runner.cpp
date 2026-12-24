@@ -180,6 +180,8 @@ RunEnd RepairRunner::fix(const Problem& problem) {
     if (!enabled(problem.service)) throw std::runtime_error("auto_fix not enabled for " + code);
     const auto cwd = working_directory(problem.service);
     if (!cwd) throw std::runtime_error("no working_dir resolvable for " + code);
+    const Checkout before = checkout(*cwd);
+    if (!before.changes.empty()) throw CheckoutDirty();
 
     const std::string run_id = deps_.new_id();
     deps_.database->with([&](db::Database& db) {
@@ -192,7 +194,8 @@ RunEnd RepairRunner::fix(const Problem& problem) {
         const std::string branch = fields::text(*fields::member(problem.service, "auto_fix"), "branch_prefix").value_or("excubitor/auto-fix/") + run_id.substr(0, 8);
         const std::string prompt = repair_prompt(problem, branch);
         set(run_id, "branch = ?1, prompt = ?2", {branch, prompt});
-        const std::string start = checkout(*cwd).head;
+        // Without git's word the checkout may hold somebody's work.
+        if (before.head.empty()) throw std::runtime_error("not a git checkout, or git does not answer");
         try {
             git({"switch", "-c", branch}, *cwd);
         } catch (const std::exception& error) {
@@ -204,7 +207,7 @@ RunEnd RepairRunner::fix(const Problem& problem) {
             {static_cast<std::int64_t>(cli.exit_code), js_slice(cli.stdout_text, -4000), js_slice(cli.stderr_text, -4000)});
         if (cli.exit_code != 0) throw std::runtime_error("claude CLI exit " + std::to_string(cli.exit_code) + ": " + js_slice(cli.stderr_text, -500));
 
-        auto unsafe = unsafe_files(changed_files(*cwd, start));
+        auto unsafe = unsafe_files(changed_files(*cwd, before.head));
         if (!unsafe.empty()) {
             if (unsafe.size() > 10) unsafe.resize(10);
             const std::string reason = "unsafe files in branch (refuse push, escalating to human): " + joined(unsafe, ", ");
@@ -239,6 +242,15 @@ RunEnd RepairRunner::fix(const Problem& problem) {
         mark_task(problem.error_task_id, "failed", run_id);
         return {run_id, "failed"};
     }
+}
+
+int RepairRunner::end_interrupted() {
+    return deps_.database->with([](db::Database& db) {
+        db.run("UPDATE error_tasks SET auto_fix_state = 'failed', updated_at = unixepoch() * 1000 WHERE auto_fix_state = 'running' AND auto_fix_run_id IN "
+               "(SELECT id FROM auto_fix_runs WHERE state IN ('running', 'fixed', 'verifying'))");
+        return db.run("UPDATE auto_fix_runs SET state = 'failed', error_message = 'interrupted: excubitor ended during the run', "
+                                       "finished_at = unixepoch() * 1000 WHERE state IN ('running', 'fixed', 'verifying')");
+    });
 }
 
 RepairRunner::Checkout RepairRunner::checkout(const std::string& cwd) const {

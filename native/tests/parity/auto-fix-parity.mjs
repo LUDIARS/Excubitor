@@ -205,6 +205,7 @@ const cases = [
   { name: 'secrets in the branch', end: 'failed null open', task: { code: 'alpha', summary: 'do: leave secrets' }, kind: 'auto-fix', after: (one) => { git(join(one.ars, 'Alpha'), 'clean', '-fdq'); } },
   { name: 'no restart', end: 'failed still_crashing open', task: { code: 'beta', summary: 'do: edit' }, kind: 'auto-fix' },
   { name: 'no health address, no pull request', end: 'failed not_attempted open', task: { code: 'gamma', summary: 'do: edit no pull request' }, kind: 'auto-fix' },
+  { name: 'uncommitted changes in the checkout', task: { code: 'gamma', summary: 'do: edit' }, kind: 'auto-fix', before: (one) => writeFileSync(join(one.ars, 'Gamma', 'mine.txt'), 'mine'), after: (one) => rmSync(join(one.ars, 'Gamma', 'mine.txt'), { force: true }) },
   { name: 'not a repository', end: 'failed null open', task: { code: 'plain', summary: 'do: edit' }, kind: 'auto-fix' },
   { name: 'read', end: 'succeeded null open', task: { code: 'alpha', summary: 'do: talk', excerpt: longLog }, kind: 'investigate' },
   { name: 'read: the CLI fails', end: 'failed null open', task: { code: 'alpha', summary: 'do: fail', excerpt: 'log' }, kind: 'investigate' },

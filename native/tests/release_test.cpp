@@ -12,7 +12,9 @@
 #include <lapilli/test/check.hpp>
 
 #include <filesystem>
+#include <optional>
 #include <string>
+#include <utility>
 
 using namespace excubitor;
 using namespace excubitor::release;
@@ -136,4 +138,44 @@ LAPILLI_TEST("a folder with an odd name is zipped as it is") {
     const auto failed = archive_bundle(dir.file("it's [a] name"), dir.file("made.zip"));
     // Not every machine has a zip program.
     if (!failed) LAPILLI_CHECK(std::filesystem::file_size(lapilli::fs::from_utf8(dir.file("made.zip"))) > 0);
+}
+
+LAPILLI_TEST("a second build while one is under way is refused, whatever it is of") {
+    Fixture f;
+    f.dir.write("releases/demo.yaml", kManifest);
+    backend::ApiRouterOptions options;
+    options.new_id = [] { return std::string("request"); };
+    options.now_ms = [] { return 0LL; };
+    options.log = [](int, const std::string&, const Json&) {};
+    backend::ApiRouter router(options);
+    const auto build = [&router] {
+        backend::LocalRequest request;
+        request.method = "POST";
+        request.target = request.path = "/api/v1/releases/demo/build";
+        request.headers = {{"Host", "localhost:17332"}, {"Content-Type", "application/json"}};
+        request.body = R"({"version":"../up"})";
+        const auto refused = router.handle(request);
+        request.body = R"({"skipBuild":true,"skipInstall":true,"skipArchive":true})";
+        return std::pair(refused->status, router.handle(request).value());
+    };
+    std::optional<backend::LocalResponse> second;
+    backend::ReleaseRoutesDeps deps;
+    deps.root = f.dir.str();
+    // The catalog is read while the build has its place.
+    deps.catalog = [&] {
+        if (!second) {
+            second.emplace();
+            second = build().second;
+        }
+        return Json{{"services", Json::array()}};
+    };
+    deps.log = options.log;
+    backend::add_release_routes(router, deps);
+    const auto [invalid, first] = build();
+    LAPILLI_CHECK_EQ(invalid, 400);
+    LAPILLI_CHECK_EQ(first.status, 200);
+    LAPILLI_CHECK_EQ(second.value().status, 409);
+    LAPILLI_CHECK_EQ(second.value().body, std::string(R"({"error":"build_in_progress"})"));
+    // The end of the first gave the place back.
+    LAPILLI_CHECK_EQ(build().second.status, 200);
 }
