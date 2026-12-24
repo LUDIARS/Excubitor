@@ -2,6 +2,7 @@
 #include "memory/rules.hpp"
 
 #include "common/json_fields.hpp"
+#include "common/narrow.hpp"
 
 #include <lapilli/js_math.hpp>
 
@@ -74,7 +75,7 @@ LeakResult detect_leak(std::vector<Point> rss, const LeakOptions& options) {
     constexpr std::size_t kMinSamples = 8;
     const auto points = window_of(std::move(rss), options.window_ms);
     LeakResult result;
-    result.samples = static_cast<int>(points.size());
+    result.samples = narrow<int>(points.size());
     if (points.size() < kMinSamples) return result;
     result.span_ms = points.back().t - points.front().t;
     result.baseline_bytes = points.front().value;
@@ -92,7 +93,7 @@ LeakResult detect_leak(std::vector<Point> rss, const LeakOptions& options) {
 BusyResult detect_sustained(std::vector<Point> pct, const BusyOptions& options) {
     const auto points = window_of(std::move(pct), options.window_ms);
     BusyResult result;
-    result.samples = static_cast<int>(points.size());
+    result.samples = narrow<int>(points.size());
     if (points.empty() || static_cast<double>(points.size()) < options.min_samples) return result;
     result.span_ms = points.back().t - points.front().t;
     if (result.span_ms < options.window_ms / 2) return result;

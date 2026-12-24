@@ -1,6 +1,7 @@
 // Domain: local-control
 #include "supervisor/loopback_http.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <mutex>
@@ -301,7 +302,7 @@ std::optional<LoopbackResponse> loopback_request(int port, const std::string& me
 #else
         constexpr int kSendFlags = 0;
 #endif
-        const auto written = ::send(socket.get(), request.data() + sent, static_cast<int>(request.size() - sent), kSendFlags);
+        const auto written = ::send(socket.get(), request.data() + sent, static_cast<int>(std::min<std::size_t>(request.size() - sent, 1u << 20)), kSendFlags);
         if (written > 0) {
             sent += static_cast<std::size_t>(written);
             continue;

@@ -1,6 +1,8 @@
 // Domain: terminal-connections
 #include "terminal/ssh.hpp"
 
+#include "common/narrow.hpp"
+
 #include <lapilli/crypto.hpp>
 #include <lapilli/text.hpp>
 
@@ -149,8 +151,8 @@ bool sign_in(Connection& connection, const Credentials& given, bool by_password)
     const std::string& user = *given.username;
     return connection.call([&] {
         if (by_password) {
-            return libssh2_userauth_password_ex(connection.session(), user.data(), static_cast<unsigned int>(user.size()), given.password->data(),
-                                                static_cast<unsigned int>(given.password->size()), nullptr);
+            return libssh2_userauth_password_ex(connection.session(), user.data(), narrow<unsigned int>(user.size()), given.password->data(),
+                                                narrow<unsigned int>(given.password->size()), nullptr);
         }
         return libssh2_userauth_publickey_frommemory(connection.session(), user.data(), user.size(), nullptr, 0, given.private_key->data(),
                                                      given.private_key->size(), given.passphrase ? given.passphrase->c_str() : nullptr);
@@ -218,7 +220,7 @@ CommandResult run_command(const std::string& address, const Profile& profile, co
     }));
     if (!channel) throw TerminalError("exec_failed");
     const auto ask = [&] {
-        return libssh2_channel_process_startup(channel.get(), "exec", sizeof("exec") - 1, command.data(), static_cast<unsigned int>(command.size()));
+        return libssh2_channel_process_startup(channel.get(), "exec", sizeof("exec") - 1, command.data(), narrow<unsigned int>(command.size()));
     };
     if (connection.call(ask) != 0) throw TerminalError("exec_failed");
     (void)connection.call([&channel] { return libssh2_channel_send_eof(channel.get()); });

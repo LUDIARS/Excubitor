@@ -1,6 +1,7 @@
 // Domain: service-startup
 #include "process/breakaway.hpp"
 
+#include "common/narrow.hpp"
 #include "common/node_path.hpp"
 
 #include <lapilli/crypto.hpp>
@@ -372,7 +373,7 @@ WmiCreateResult wmi_create_process(const std::string& command_line, const std::o
         put_int(startup.Get(), L"ShowWindow", 0, "Put(ShowWindow)");
         put_int(startup.Get(), L"CreateFlags", 8, "Put(CreateFlags)");
         {
-            SAFEARRAY* array = SafeArrayCreateVector(VT_BSTR, 0, static_cast<ULONG>(env.size()));
+            SAFEARRAY* array = SafeArrayCreateVector(VT_BSTR, 0, excubitor::narrow<ULONG>(env.size()));
             if (array == nullptr) check(E_OUTOFMEMORY, "SafeArrayCreateVector");
             Variant value;
             value.get()->vt = VT_ARRAY | VT_BSTR;

@@ -1,6 +1,8 @@
 // Domain: persistence
 #include "db/sqlite.hpp"
 
+#include "common/narrow.hpp"
+
 #include <sqlite3.h>
 
 #include <memory>
@@ -21,7 +23,7 @@ using Statement = std::unique_ptr<sqlite3_stmt, StatementDeleter>;
 
 Statement prepare(sqlite3* handle, const std::string& sql, const std::vector<Value>& params) {
     sqlite3_stmt* raw = nullptr;
-    if (sqlite3_prepare_v2(handle, sql.c_str(), static_cast<int>(sql.size()), &raw, nullptr) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(handle, sql.c_str(), narrow<int>(sql.size()), &raw, nullptr) != SQLITE_OK) {
         fail(handle, "prepare");
     }
     Statement statement(raw);
@@ -37,7 +39,7 @@ Statement prepare(sqlite3* handle, const std::string& sql, const std::vector<Val
             status = sqlite3_bind_double(raw, index, *real);
         } else {
             const std::string& text = std::get<std::string>(value);
-            status = sqlite3_bind_text(raw, index, text.data(), static_cast<int>(text.size()), SQLITE_TRANSIENT);
+            status = sqlite3_bind_text(raw, index, text.data(), narrow<int>(text.size()), SQLITE_TRANSIENT);
         }
         if (status != SQLITE_OK) fail(handle, "bind");
     }

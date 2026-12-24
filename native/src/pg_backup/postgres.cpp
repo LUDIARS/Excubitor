@@ -2,6 +2,7 @@
 #include "pg_backup/postgres.hpp"
 
 #include "common/json_fields.hpp"
+#include "common/narrow.hpp"
 #include "common/node_path.hpp"
 #include "common/number_text.hpp"
 #include "common/shared_library.hpp"
@@ -104,7 +105,7 @@ public:
         for (const auto& text : parameters) values.push_back(text.c_str());
         // CREATE and DROP DATABASE and the like go as they are, one at a time.
         const Libpq::Result raw = parameters.empty() ? pq_->exec(connection_, sql.c_str())
-                                                     : pq_->exec_params(connection_, sql.c_str(), static_cast<int>(values.size()), nullptr, values.data(), nullptr, nullptr, 0);
+                                                     : pq_->exec_params(connection_, sql.c_str(), narrow<int>(values.size()), nullptr, values.data(), nullptr, nullptr, 0);
         const std::unique_ptr<void, void (*)(Libpq::Result)> result(raw, pq_->clear);
         const int status = raw == nullptr ? -1 : pq_->result_status(raw);
         if (status != Libpq::kCommandOk && status != Libpq::kTuplesOk) {

@@ -1,5 +1,6 @@
 // Domain: local-postgres
 #include "local_postgres/credentials.hpp"
+#include "common/narrow.hpp"
 #include "common/number_text.hpp"
 
 #include <lapilli/crypto.hpp>
@@ -50,8 +51,8 @@ std::string scram_verifier(const std::string& password, const ScramOptions& opti
     if (password.size() < 16 || !printable) throw std::runtime_error("password must be at least 16 printable ASCII characters without spaces");
     const std::string salt = options.salt.value_or(lapilli::crypto::random_bytes(options.salt ? 0 : 16));
     std::string salted(32, '\0');
-    if (PKCS5_PBKDF2_HMAC(password.data(), static_cast<int>(password.size()), reinterpret_cast<const unsigned char*>(salt.data()), static_cast<int>(salt.size()),
-                          options.iterations, EVP_sha256(), static_cast<int>(salted.size()), reinterpret_cast<unsigned char*>(salted.data())) != 1) {
+    if (PKCS5_PBKDF2_HMAC(password.data(), narrow<int>(password.size()), reinterpret_cast<const unsigned char*>(salt.data()), narrow<int>(salt.size()),
+                          options.iterations, EVP_sha256(), narrow<int>(salted.size()), reinterpret_cast<unsigned char*>(salted.data())) != 1) {
         throw std::runtime_error("the SCRAM verifier could not be made");
     }
     using namespace lapilli::crypto;

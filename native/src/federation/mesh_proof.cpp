@@ -14,6 +14,7 @@
 #include <openssl/pem.h>
 
 #include <memory>
+#include <utility>
 
 namespace excubitor::federation {
 namespace {
@@ -31,6 +32,7 @@ constexpr std::size_t kSignatureBytes = 64;
 
 /** Null for anything but an Ed25519 key. */
 Key read_key(const std::string& pem, bool is_private) {
+    if (!std::in_range<int>(pem.size())) return Key();
     const Bio bio(BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size())));
     // No password callback: an encrypted key is refused instead of asking on the console.
     const auto no_password = [](char*, int, int, void*) { return 0; };
