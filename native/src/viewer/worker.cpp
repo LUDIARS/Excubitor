@@ -121,7 +121,8 @@ Worker::Worker(WorkerOptions options)
                                             .header_time = std::chrono::seconds(65),
                                             .request_time = std::chrono::seconds(95),
                                             .idle = std::chrono::seconds(300),
-                                            .answer_time = std::chrono::seconds(30)}) {}
+                                            .answer_time = std::chrono::seconds(30),
+                                            .on_failure = options_.on_failure}) {}
 
 ProxyDecision Worker::decide(ProxyRequest request) const {
     if (request.upgrade) return socket(request);

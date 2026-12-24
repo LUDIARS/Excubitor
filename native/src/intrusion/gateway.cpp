@@ -33,7 +33,7 @@ ProxyOrigin origin_of(const std::string& text) {
 
 struct Gateway::Impl {
     explicit Impl(GatewayOptions given)
-        : options(std::move(given)), proxy({.port = options.port, .name = "intrusion gateway", .decide = [this](ProxyRequest request) { return decide(std::move(request)); }}) {
+        : options(std::move(given)), proxy({.port = options.port, .name = "intrusion gateway", .decide = [this](ProxyRequest request) { return decide(std::move(request)); }, .on_failure = options.on_failure}) {
         for (const Route& route : options.config.routes) {
             entries[route.key()] = {route, origin_of(route.origin), route.foreign_sources ? compile_ranges(route.foreign_sources->cidrs) : std::vector<netwatch::CidrRange>{}};
         }

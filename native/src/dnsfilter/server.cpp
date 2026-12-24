@@ -7,7 +7,6 @@
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/cancel_at.hpp>
 #include <boost/asio/co_spawn.hpp>
-#include <boost/asio/detached.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/ip/udp.hpp>
@@ -72,6 +71,9 @@ struct Connection {
     }
 };
 using ConnectionPtr = std::shared_ptr<Connection>;
+// Held by the coroutines that use them too (RULE_CODE_CPP C1.7).
+using DatagramsPtr = std::shared_ptr<udp::socket>;
+using AcceptorPtr = std::shared_ptr<tcp::acceptor>;
 
 Packet with_length(const Packet& packet) {
     Packet out{static_cast<std::uint8_t>(packet.size() >> 8), static_cast<std::uint8_t>(packet.size() & 0xff)};
@@ -92,9 +94,9 @@ struct Server::Impl {
     std::atomic<int> in_flight{0};
     std::size_t connections = 0;
     asio::io_context io{1};
-    // Closed before the io_context, which then drops what still waits on them.
-    std::deque<udp::socket> datagrams;
-    std::deque<tcp::acceptor> acceptors;
+    // The coroutines hold them too, and go with the io_context.
+    std::vector<DatagramsPtr> datagrams;
+    std::vector<AcceptorPtr> acceptors;
     std::thread thread;
 
     template <typename Work>
@@ -105,14 +107,16 @@ struct Server::Impl {
                 std::rethrow_exception(failure);
             } catch (const std::exception& error) {
                 deps.log(40, std::string("dns-filter: ") + what + " failed", Json{{"err", error.what()}});
+            } catch (...) {
+                deps.log(40, std::string("dns-filter: ") + what + " failed", Json{{"err", "unknown error"}});
             }
         });
     }
 
     void open(const Endpoint& endpoint);
-    awaitable<void> serve_datagrams(udp::socket& socket);
-    awaitable<void> answer_datagram(udp::socket& socket, Packet packet, udp::endpoint from);
-    awaitable<void> serve_connections(tcp::acceptor& acceptor);
+    awaitable<void> serve_datagrams(DatagramsPtr socket);
+    awaitable<void> answer_datagram(DatagramsPtr socket, Packet packet, udp::endpoint from);
+    awaitable<void> serve_connections(AcceptorPtr acceptor);
     awaitable<void> serve_connection(ConnectionPtr connection);
     awaitable<void> answer_message(ConnectionPtr connection, Packet packet);
     /** nullopt: no answer at all. */
@@ -154,19 +158,19 @@ void Server::Impl::open(const Endpoint& endpoint) {
         if (!ec) socket.bind(local, ec);
         check(ec);
     };
-    prepare(datagrams.emplace_back(io), udp::endpoint(address, port));
-    prepare(acceptors.emplace_back(io), tcp::endpoint(address, port));
+    prepare(*datagrams.emplace_back(std::make_shared<udp::socket>(io)), udp::endpoint(address, port));
+    prepare(*acceptors.emplace_back(std::make_shared<tcp::acceptor>(io)), tcp::endpoint(address, port));
     error_code ec;
-    acceptors.back().listen(asio::socket_base::max_listen_connections, ec);
+    acceptors.back()->listen(asio::socket_base::max_listen_connections, ec);
     check(ec);
 }
 
-awaitable<void> Server::Impl::serve_datagrams(udp::socket& socket) {
+awaitable<void> Server::Impl::serve_datagrams(DatagramsPtr socket) {
     Packet buffer(kMostBytes);
     asio::steady_timer pause(io);
     while (true) {
         udp::endpoint from;
-        const auto [ec, size] = co_await socket.async_receive_from(asio::buffer(buffer), from, plain());
+        const auto [ec, size] = co_await socket->async_receive_from(asio::buffer(buffer), from, plain());
         if (ec == asio::error::operation_aborted || ec == asio::error::bad_descriptor) co_return;
         if (ec) {
             // Windows tells here that an earlier answer reached nobody.
@@ -181,15 +185,15 @@ awaitable<void> Server::Impl::serve_datagrams(udp::socket& socket) {
     }
 }
 
-awaitable<void> Server::Impl::answer_datagram(udp::socket& socket, Packet packet, udp::endpoint from) {
+awaitable<void> Server::Impl::answer_datagram(DatagramsPtr socket, Packet packet, udp::endpoint from) {
     const auto answer = co_await handle(std::move(packet), from.address().to_string(), "udp");
-    if (answer) (void)co_await socket.async_send_to(asio::buffer(*answer), from, plain());
+    if (answer) (void)co_await socket->async_send_to(asio::buffer(*answer), from, plain());
 }
 
-awaitable<void> Server::Impl::serve_connections(tcp::acceptor& acceptor) {
+awaitable<void> Server::Impl::serve_connections(AcceptorPtr acceptor) {
     asio::steady_timer pause(io);
     while (true) {
-        auto [ec, socket] = co_await acceptor.async_accept(plain());
+        auto [ec, socket] = co_await acceptor->async_accept(plain());
         if (ec == asio::error::operation_aborted || ec == asio::error::bad_descriptor) co_return;
         if (ec) {
             deps.log(40, "dns-filter: tcp server error", Json{{"err", error_name(ec)}});
@@ -356,8 +360,8 @@ Server::~Server() {
 
 void Server::start() {
     for (const auto& endpoint : impl_->settings.listen) impl_->open(endpoint);
-    for (auto& socket : impl_->datagrams) impl_->spawn(impl_->serve_datagrams(socket), "udp listener");
-    for (auto& acceptor : impl_->acceptors) impl_->spawn(impl_->serve_connections(acceptor), "tcp listener");
+    for (const auto& socket : impl_->datagrams) impl_->spawn(impl_->serve_datagrams(socket), "udp listener");
+    for (const auto& acceptor : impl_->acceptors) impl_->spawn(impl_->serve_connections(acceptor), "tcp listener");
     impl_->thread = std::thread([impl = impl_.get()] { impl->io.run(); });
 }
 

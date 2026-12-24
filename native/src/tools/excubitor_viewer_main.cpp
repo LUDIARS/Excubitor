@@ -65,7 +65,8 @@ int main() {
                                           .now_ms = [] {
                                               const auto now = std::chrono::system_clock::now().time_since_epoch();
                                               return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
-                                          }});
+                                          },
+                                          .on_failure = [](const std::string& message) { std::fprintf(stderr, "excubitor-viewer: %s\n", message.c_str()); }});
         worker.start();
         while (!g_stopping) std::this_thread::sleep_for(std::chrono::milliseconds(200));
         worker.stop();

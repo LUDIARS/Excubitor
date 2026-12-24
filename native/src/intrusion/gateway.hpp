@@ -22,6 +22,8 @@ struct GatewayOptions {
     std::function<std::string()> new_id;
     /** Every request for a known host, before it is judged. May be empty. */
     std::function<void(const Access& access, const Visitor& visitor)> on_access;
+    /** Told what was thrown while a connection was served; only that connection ends. May be empty. */
+    std::function<void(const std::string& message)> on_failure;
 };
 
 class Gateway {

@@ -79,6 +79,8 @@ struct ReverseProxyOptions {
     std::chrono::seconds idle{60};
     /** From the request to the head of its answer, or to the end of one that is changed. Unset: only `idle` counts. */
     std::optional<std::chrono::seconds> answer_time = std::nullopt;
+    /** Told what was thrown while a connection was served (by `decide` too): that connection ends, the listener goes on. May be empty. */
+    std::function<void(const std::string& message)> on_failure = {};
 };
 
 class ReverseProxy {

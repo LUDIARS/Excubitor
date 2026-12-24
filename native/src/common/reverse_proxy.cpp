@@ -9,7 +9,6 @@
 #include <boost/asio/cancel_at.hpp>
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/connect.hpp>
-#include <boost/asio/detached.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/post.hpp>
@@ -24,7 +23,9 @@
 #include <array>
 #include <chrono>
 #include <condition_variable>
+#include <exception>
 #include <format>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -205,12 +206,12 @@ awaitable<std::pair<error_code, std::size_t>> read_body(Stream& stream, beast::f
 
 /** Passes on what comes from one side until it ends. */
 template <typename From, typename To>
-awaitable<void> pump(From& from, To& to) {
+awaitable<void> pump(std::shared_ptr<From> from, std::shared_ptr<To> to) {
     std::array<char, 16384> chunk{};
     while (true) {
-        const auto [ended, size] = co_await from.async_read_some(asio::buffer(chunk), plain());
+        const auto [ended, size] = co_await from->async_read_some(asio::buffer(chunk), plain());
         if (ended) co_return;
-        const auto [broken, sent] = co_await asio::async_write(to, asio::buffer(chunk.data(), size), plain());
+        const auto [broken, sent] = co_await asio::async_write(*to, asio::buffer(chunk.data(), size), plain());
         if (broken) co_return;
     }
 }
@@ -234,6 +235,11 @@ struct ReverseProxy::Impl : std::enable_shared_from_this<ReverseProxy::Impl> {
     bool finished = false;
 
     void open();
+    /** Runs `work` on its own (RULE_CODE_CPP C1.7): what it throws is told, and `after` follows either way. `work` holds what it uses;
+     *  this object outlives it, because stop() ends the io_context and joins its thread. */
+    void spawn(awaitable<void> work, const char* what, std::function<void()> after);
+    void report(const char* what, const std::exception_ptr& failure) const noexcept;
+    void keep_accepting();
     awaitable<void> accept();
     awaitable<void> serve(ClientPtr client);
     /** False when the connection must end. */
@@ -265,6 +271,36 @@ void ReverseProxy::Impl::open() {
     bound_port = acceptor.local_endpoint().port();
 }
 
+void ReverseProxy::Impl::report(const char* what, const std::exception_ptr& failure) const noexcept {
+    if (!options.on_failure) return;
+    try {
+        std::string message = options.name + ": " + what + " failed: ";
+        try {
+            std::rethrow_exception(failure);
+        } catch (const std::exception& error) {
+            message += error.what();
+        } catch (...) {
+            message += "unknown error";
+        }
+        options.on_failure(message);
+    } catch (...) {  // NOLINT(bugprone-empty-catch): nobody is left to tell
+    }
+}
+
+void ReverseProxy::Impl::spawn(awaitable<void> work, const char* what, std::function<void()> after) {
+    asio::co_spawn(io, std::move(work), [this, what, after = std::move(after)](const std::exception_ptr& failure) {
+        if (failure) report(what, failure);
+        if (after) after();
+    });
+}
+
+void ReverseProxy::Impl::keep_accepting() {
+    // It ends by itself only when the acceptor is closed.
+    spawn(accept(), "accepting a connection", [this] {
+        if (acceptor.is_open()) keep_accepting();
+    });
+}
+
 awaitable<void> ReverseProxy::Impl::accept() {
     asio::steady_timer pause(io);
     while (true) {
@@ -280,7 +316,7 @@ awaitable<void> ReverseProxy::Impl::accept() {
         socket.set_option(tcp::no_delay(true), ignored);
         const auto client = std::make_shared<Client>(std::move(socket));
         clients.insert(client);
-        asio::co_spawn(io, serve(client), [this, client](std::exception_ptr) {
+        spawn(serve(client), "serving a connection", [this, client] {
             client->close();
             clients.erase(client);
         });
@@ -371,7 +407,11 @@ awaitable<bool> ReverseProxy::Impl::proxy(ExchangePtr exchange, ProxyForward& fo
     std::optional<ResponseParser> answer;
     beast::flat_buffer buffer;
     if (reached) {
-        asio::co_spawn(io, send_body(exchange, chunked), asio::detached);
+        asio::co_spawn(io, send_body(exchange, chunked), [this, client = exchange->client](const std::exception_ptr& failure) {
+            if (!failure) return;
+            report("passing on a body", failure);
+            client->close();
+        });
         reached = co_await read_answer(exchange, buffer, answer, request.method() == http::verb::head);
     }
     if (!reached) {
@@ -522,8 +562,9 @@ awaitable<void> ReverseProxy::Impl::upgrade(ClientPtr client, ProxyForward& forw
 
 awaitable<void> ReverseProxy::Impl::tunnel(ClientPtr client, UpstreamPtr upstream) {
     // Either side's end is the end of both.
-    asio::co_spawn(io, pump(client->socket, *upstream), [client, upstream](std::exception_ptr) { client->close(); });
-    co_await pump(*upstream, client->socket);
+    const std::shared_ptr<tcp::socket> socket(client, &client->socket);
+    spawn(pump(socket, upstream), "passing on a WebSocket", [client] { client->close(); });
+    co_await pump(upstream, socket);
     client->close();
 }
 
@@ -533,7 +574,7 @@ ReverseProxy::~ReverseProxy() { stop(); }
 
 void ReverseProxy::start() {
     impl_->open();
-    asio::co_spawn(impl_->io, impl_->accept(), asio::detached);
+    impl_->keep_accepting();
     impl_->thread = std::thread([impl = impl_] {
         impl->io.run();
         std::lock_guard lock(impl->mutex);

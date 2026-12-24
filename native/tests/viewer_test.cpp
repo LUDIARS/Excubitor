@@ -2,6 +2,7 @@
 // Stage 5i: the combined viewer. native/tests/fixtures/viewer.json holds what the Node version made of made-up catalogs, pages and headers;
 // the worker answers over a real socket, in front of a small service of the test.
 #include "common/json_fields.hpp"
+#include "common/reverse_proxy.hpp"
 #include "support/test_support.hpp"
 #include "viewer/headers.hpp"
 #include "viewer/rewrite.hpp"
@@ -316,3 +317,27 @@ LAPILLI_TEST("a WebSocket goes through, and one to nowhere is refused") {
     worker.stop();
 }
 
+LAPILLI_TEST("what is thrown while a connection is served is told, and the next one is served") {
+    std::mutex mutex;
+    std::vector<std::string> told;
+    ReverseProxy proxy({.port = 0,
+                        .name = "test proxy",
+                        .decide = [](ProxyRequest request) -> ProxyDecision {
+                            if (request.target == "/broken") throw std::runtime_error("no answer to this");
+                            if (request.target == "/odd") throw 7;
+                            return bare_answer(204);
+                        },
+                        .on_failure = [&](const std::string& message) {
+                            std::lock_guard lock(mutex);
+                            told.push_back(message);
+                        }});
+    proxy.start();
+    LAPILLI_CHECK_EQ(ask(proxy.port(), get("/broken")), std::string());
+    LAPILLI_CHECK_EQ(ask(proxy.port(), get("/odd")), std::string());
+    LAPILLI_CHECK(begins(ask(proxy.port(), get("/")), 204));
+    proxy.stop();
+    std::lock_guard lock(mutex);
+    LAPILLI_CHECK_EQ(told.size(), std::size_t{2});
+    LAPILLI_CHECK_EQ(told.at(0), std::string("test proxy: serving a connection failed: no answer to this"));
+    LAPILLI_CHECK_EQ(told.at(1), std::string("test proxy: serving a connection failed: unknown error"));
+}

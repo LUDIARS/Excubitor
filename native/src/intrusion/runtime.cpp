@@ -126,6 +126,7 @@ void Runtime::start_parts() {
     gateway.now_ms = options_.now_ms;
     gateway.new_id = options_.new_id;
     gateway.on_access = [this](const Access& access, const Visitor& visitor) { visits_->record(access, visitor); };
+    gateway.on_failure = [this](const std::string& message) { options_.log(kLogger, 50, message, Json::object()); };
     gateway_ = std::make_unique<Gateway>(std::move(gateway));
     gateway_->start();
     guard_->start();

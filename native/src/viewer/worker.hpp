@@ -20,6 +20,8 @@ struct WorkerOptions {
     /** frontend/dist-dmz */
     std::string page_folder;
     std::function<long long()> now_ms;
+    /** Told what was thrown while a connection was served; only that connection ends. May be empty. */
+    std::function<void(const std::string& message)> on_failure = {};
 };
 
 class Worker {
