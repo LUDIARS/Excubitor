@@ -359,8 +359,9 @@ LAPILLI_TEST("ServiceExecutor start and restart: environment, build and spawn as
         return build;
     };
     sv::ServiceExecutor executor(executor_deps);
-    const auto value = [&](const std::string& action, const std::string& code = "svc") {
+    const auto value = [&](const std::string& action, const std::string& code = "svc", Json parameters = nullptr) {
         sv::Request request;
+        request.parameters = std::move(parameters);
         request.operation_id = "11111111-1111-4111-8111-111111111111";
         request.target_kind = "service";
         request.code = code;
@@ -378,9 +379,12 @@ LAPILLI_TEST("ServiceExecutor start and restart: environment, build and spawn as
     LAPILLI_CHECK_EQ(registry.managed_pid("svc"), std::optional<long long>(5001));
 
     build_ok = false;
+    // What the caller has built is not built again, so this one cannot fail on it.
+    LAPILLI_CHECK_EQ(value("restart", "svc", Json{{"build", "never"}}),
+                     std::string(R"({"ok":true,"stdout":"restarted pid=5002","stderr":"","exit_code":0,"command":"restart svc"})"));
     LAPILLI_CHECK_EQ(value("restart"),
                      std::string(R"({"ok":false,"stdout":"","stderr":"compile error","exit_code":2,"command":"npm run build"})"));
-    LAPILLI_CHECK_EQ(registry.managed_pid("svc"), std::optional<long long>(5001)); // a failed build leaves it running
+    LAPILLI_CHECK_EQ(registry.managed_pid("svc"), std::optional<long long>(5002)); // a failed build leaves it running
     build_ok = true;
 
     LAPILLI_CHECK_EQ(value("stop"), std::string(R"({"ok":true,"stdout":"stopped","stderr":"","exit_code":0,"command":"kill svc"})"));

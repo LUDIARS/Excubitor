@@ -113,6 +113,10 @@ std::optional<StepResult> UpdateSteps::build(const Json& service, const std::str
     return std::nullopt;
 }
 
+bool build_is_the_one_of_start(const Json& service) {
+    return !fields::text_or_empty(service, "build_command").empty() && !fields::text_or_empty(service, "cwd").empty();
+}
+
 StepResult UpdateSteps::npm_build(const std::string& dir, const std::string& prefix) const {
     const auto build = exec_("npm", {"run", "build"}, prefix.empty() ? dir : node_path::join(dir, prefix), kBuildTimeout, true);
     return {prefix.empty() ? "build" : "build:" + prefix, build.ok, output_tail(build.ok ? build.stdout_text : build.stderr_text)};

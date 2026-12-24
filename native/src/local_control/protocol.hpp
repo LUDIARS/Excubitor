@@ -43,6 +43,8 @@ struct RequestInput {
     std::optional<double> port;
     /** parameters.prompt (claude-port-fix from the Web UI). */
     std::optional<std::string> prompt;
+    /** parameters.build = "never" (a service's start / restart): the caller has just built the checkout. */
+    bool built = false;
 };
 
 /** A request LocalControlRequestSchema refuses; what() is zod's ZodError message. */

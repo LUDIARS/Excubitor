@@ -18,6 +18,7 @@ import { reconcileStatus, type VersionReconcileStatus } from '../../scanner/vers
 import { repoDirOf } from '../../update/checker.js';
 import { currentState } from '../../update/service-state.js';
 import {
+  buildIsTheOneOfStart,
   buildService,
   checkRepoReady,
   installDependencies,
@@ -30,7 +31,7 @@ import { fetchLatest, type FetchLatest } from './fetch-latest.js';
 /** @implements SPEC-FEDERATION-OPERATIONS */
 
 export interface ServiceOperationDeps {
-  control?: (svc: Service, action: 'start' | 'stop' | 'restart', actor: string) => Promise<StepResult>;
+  control?: (svc: Service, action: 'start' | 'stop' | 'restart', actor: string, build?: 'never') => Promise<StepResult>;
   checkRepo?: typeof checkRepoReady;
   fetch?: FetchLatest;
   install?: typeof installDependencies;
@@ -39,8 +40,8 @@ export interface ServiceOperationDeps {
   versionStatus?: (svc: Service) => Promise<VersionReconcileStatus>;
 }
 
-async function controlStep(svc: Service, action: 'start' | 'stop' | 'restart', actor: string): Promise<StepResult> {
-  const r = await controlServiceViaLocalTool(svc, action, actor);
+async function controlStep(svc: Service, action: 'start' | 'stop' | 'restart', actor: string, build?: 'never'): Promise<StepResult> {
+  const r = await controlServiceViaLocalTool(svc, action, actor, build);
   return { step: action, ok: r.ok, detail: tail(r.ok ? r.stdout : (r.stderr || r.stdout)) };
 }
 
@@ -124,8 +125,13 @@ async function reflect(
     ctx.record({ step: 'restart', ok: true, detail: '走っている版がディスクと一致しているため再起動しない' });
     return succeeded();
   }
-  const restarted = recordSteps(ctx, [await control(svc, 'restart', ctx.actor)]);
+  const restarted = recordSteps(ctx, [await restartAfterBuild(svc, ctx, control)]);
   return restarted ? failedAt(restarted) : succeeded();
+}
+
+/** ここで済ませた build_command を、supervisor の再起動にもう一度走らせない。 */
+function restartAfterBuild(svc: Service, ctx: OperationContext, control: NonNullable<ServiceOperationDeps['control']>): Promise<StepResult> {
+  return buildIsTheOneOfStart(svc) ? control(svc, 'restart', ctx.actor, 'never') : control(svc, 'restart', ctx.actor);
 }
 
 async function restartIfRunning(
@@ -138,6 +144,6 @@ async function restartIfRunning(
     ctx.record({ step: 'restart', ok: true, detail: '未起動のため再起動しない' });
     return succeeded();
   }
-  const bad = recordSteps(ctx, [await control(svc, 'restart', ctx.actor)]);
+  const bad = recordSteps(ctx, [await restartAfterBuild(svc, ctx, control)]);
   return bad ? failedAt(bad) : succeeded();
 }

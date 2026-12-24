@@ -18,8 +18,9 @@ class ServiceAdapter {
 public:
     explicit ServiceAdapter(Requester request = {});
 
-    /** controlServiceViaLocalTool: a LocalControlResult, with `local_control_error` when there was no answer. */
-    [[nodiscard]] Json control(const std::string& code, const std::string& action, const std::string& actor) const;
+    /** controlServiceViaLocalTool: a LocalControlResult, with `local_control_error` when there was no answer.
+        `built`: the caller has just run build_command here; start and restart do not run it again. */
+    [[nodiscard]] Json control(const std::string& code, const std::string& action, const std::string& actor, bool built = false) const;
     /** emergencyServiceViaLocalTool: a LocalEmergencyResult, likewise. */
     [[nodiscard]] Json emergency(const std::string& code, const std::string& action, const std::string& actor,
                                  const std::optional<double>& port, const std::optional<std::string>& prompt) const;

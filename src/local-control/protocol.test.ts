@@ -20,6 +20,20 @@ describe('local-control protocol', () => {
     expect(request.target).toEqual({ kind: 'service', code: 'concordia' });
   });
 
+  it('takes build only for the start and restart of a service', () => {
+    const issue = (action: string, parameters: unknown, target: unknown = { kind: 'service', code: 'concordia' }) =>
+      LocalControlRequestSchema.safeParse({
+        protocol_version: LOCAL_CONTROL_PROTOCOL_VERSION, operation_id: 'operation-001', target, action, actor: 'test', parameters,
+      }).error?.issues[0]?.message;
+
+    expect(issue('restart', { build: 'never' })).toBeUndefined();
+    expect(issue('start', { build: 'auto' })).toBeUndefined();
+    expect(issue('stop', { build: 'never' })).toBe('build is supported only for service start and restart');
+    expect(issue('restart', { build: 'never' }, { kind: 'excubitor' })).toBe('build is supported only for service start and restart');
+    expect(issue('restart', { build: 'never', port: 1 })).toBe('parameters are supported only for emergency actions');
+    expect(issue('restart', {})).toBe('parameters are supported only for emergency actions');
+  });
+
   it('rejects unknown versions and invalid response/error combinations', () => {
     expect(LocalControlRequestSchema.safeParse({
       protocol_version: 2,

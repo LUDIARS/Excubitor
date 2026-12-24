@@ -61,6 +61,9 @@ private:
 
 /** hasBuildScript */
 bool has_build_script(const std::string& dir);
+
+/** build() ran the build_command where a start or restart would: that one need not run it again. */
+bool build_is_the_one_of_start(const Json& service);
 /** tail: trimmed, the last 800 characters. */
 std::string output_tail(const std::string& text);
 

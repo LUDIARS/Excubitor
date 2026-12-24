@@ -27,7 +27,7 @@ std::vector<StepResult> run_steps(const Json& service, const std::string& actor,
         steps.push_back({"restart", true, running ? "skipped (restart=false)" : "未起動のため restart 不要"});
         return steps;
     }
-    const Json result = deps.control->control(code, "restart", actor);
+    const Json result = deps.control->control(code, "restart", actor, build_is_the_one_of_start(service));
     steps.push_back({"restart", fields::is_true(result, "ok"), output_tail(fields::text_or_empty(result, "stdout") + fields::text_or_empty(result, "stderr"))});
     return steps;
 }

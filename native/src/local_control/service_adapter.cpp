@@ -10,6 +10,11 @@ namespace {
 
 const char* failure_kind(const std::string& message) { return is_unavailable(message) ? "unavailable" : "invalid_response"; }
 
+std::string error_code_of(const Json& response) {
+    const Json* error = fields::member(response, "error");
+    return error == nullptr ? std::string() : fields::text_or_empty(*error, "code");
+}
+
 } // namespace
 
 ServiceAdapter::ServiceAdapter(Requester request)
@@ -39,7 +44,7 @@ std::optional<std::string> error_message_of(const Json& response) {
     return error == nullptr ? std::nullopt : fields::text(*error, "message");
 }
 
-Json ServiceAdapter::control(const std::string& code, const std::string& action, const std::string& actor) const {
+Json ServiceAdapter::control(const std::string& code, const std::string& action, const std::string& actor, bool built) const {
     const auto failure = [&](const std::string& message, const char* kind) {
         Json out = Json::object();
         out["ok"] = false;
@@ -55,7 +60,13 @@ Json ServiceAdapter::control(const std::string& code, const std::string& action,
         input.target = Target::service(code);
         input.action = action;
         input.actor = actor;
-        const Json response = request_(input, {});
+        input.built = built;
+        Json response = request_(input, {});
+        if (built && error_code_of(response) == "INVALID_REQUEST") {
+            // A supervisor from before `build` refuses the request without doing anything: one build too many, then.
+            input.built = false;
+            response = request_(input, {});
+        }
         if (const auto payload = payload_of(response, "control-result")) return (*payload)["value"];
         return failure(error_message_of(response).value_or("local-control returned no service result"), "invalid_response");
     } catch (const std::exception& error) {

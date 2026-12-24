@@ -131,6 +131,18 @@ LAPILLI_TEST("parse_request reports zod's first issue message") {
     LAPILLI_CHECK_EQ(issue(with(kill, "parameters", Json{{"port", 1.5}})), std::string("Expected integer, received float"));
     LAPILLI_CHECK_EQ(issue(with(kill, "parameters", Json{{"port", "80"}})),
                      std::string("Expected number, received string"));
+    const Json restart = with(base(), "action", "restart");
+    LAPILLI_CHECK_EQ(issue(with(restart, "parameters", Json{{"build", "never"}})), std::string("OK"));
+    LAPILLI_CHECK_EQ(issue(with(restart, "parameters", Json{{"build", "auto"}})), std::string("OK"));
+    LAPILLI_CHECK_EQ(issue(with(restart, "parameters", Json{{"build", "no"}})),
+                     std::string("Invalid enum value. Expected 'auto' | 'never', received 'no'"));
+    LAPILLI_CHECK_EQ(issue(with(restart, "parameters", Json{{"build", "never"}, {"port", 1}})),
+                     std::string("parameters are supported only for emergency actions"));
+    LAPILLI_CHECK_EQ(issue(with(restart, "parameters", Json::object())), std::string("parameters are supported only for emergency actions"));
+    LAPILLI_CHECK_EQ(issue(with(kill, "parameters", Json{{"build", "never"}})),
+                     std::string("build is supported only for service start and restart"));
+    LAPILLI_CHECK_EQ(issue(with(with(restart, "target", Json{{"kind", "excubitor"}}), "parameters", Json{{"build", "never"}})),
+                     std::string("build is supported only for service start and restart"));
     LAPILLI_CHECK_EQ(issue(with(kill, "target", Json{{"kind", "excubitor"}})),
                      std::string("emergency actions require a service target"));
     LAPILLI_CHECK_EQ(issue(with(with(base(), "extra", 1), "parameters", Json{{"port", 1}})),

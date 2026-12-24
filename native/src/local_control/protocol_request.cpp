@@ -109,6 +109,9 @@ Json build_request(const RequestInput& input) {
     if (!emergency && (input.port || input.prompt)) {
         issues.push_back(custom_issue("parameters are supported only for emergency actions"));
     }
+    if (input.built && !(input.target.kind == Target::Kind::service && (input.action == "start" || input.action == "restart"))) {
+        issues.push_back(custom_issue("build is supported only for service start and restart"));
+    }
     if (!issues.empty()) throw RequestValidationError(lapilli::json::stringify(issues, 2));
 
     Json request = Json::object();
@@ -125,10 +128,11 @@ Json build_request(const RequestInput& input) {
     request["action"] = input.action;
     request["actor"] = input.actor;
     request["dispatch"] = input.dispatch;
-    if (input.port || input.prompt) {
+    if (input.port || input.prompt || input.built) {
         Json parameters = Json::object();
         if (input.port) parameters["port"] = static_cast<long long>(*input.port);
         if (input.prompt) parameters["prompt"] = *input.prompt;
+        if (input.built) parameters["build"] = "never";
         request["parameters"] = std::move(parameters);
     }
     return request;

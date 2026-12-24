@@ -44,8 +44,8 @@ public:
     }
 
 private:
-    Outcome control(const std::string& action) const {
-        const Json result = deps_.control->control(code_, action, job_.actor);
+    Outcome control(const std::string& action, bool built = false) const {
+        const Json result = deps_.control->control(code_, action, job_.actor, built);
         const bool ok = fields::is_true(result, "ok");
         const std::string out = fields::text_or_empty(result, "stdout");
         const std::string err = fields::text_or_empty(result, "stderr");
@@ -75,7 +75,7 @@ private:
         if (const auto built = deps_.steps->build(service_, check.ready->repo_dir, true)) {
             if (const auto bad = job_.record_all({*built})) return Outcome::failed_at(*bad);
         }
-        return running() ? control("restart") : left_stopped();
+        return running() ? control("restart", update::build_is_the_one_of_start(service_)) : left_stopped();
     }
 
     Outcome reflect() const {
@@ -89,7 +89,7 @@ private:
             job_.record({"restart", true, "走っている版がディスクと一致しているため再起動しない"});
             return {};
         }
-        return control("restart");
+        return control("restart", update::build_is_the_one_of_start(service_));
     }
 
     [[nodiscard]] bool runs_what_is_on_disk() const {

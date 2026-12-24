@@ -28,9 +28,11 @@ struct Request {
     std::string action;
     std::string actor;
     std::string dispatch = "execute";
-    /** parameters as received (kill-port / claude-port-fix only), or null. */
+    /** parameters as received (port and prompt: kill-port / claude-port-fix; build: a service's start / restart), or null. */
     Json parameters;
 
+    /** parameters.build is "never": the caller has just built this checkout. */
+    [[nodiscard]] bool built() const;
     [[nodiscard]] bool is_service() const { return target_kind == "service"; }
     /** targetKey(): "service:<code>" or "excubitor". */
     [[nodiscard]] std::string target_key() const;

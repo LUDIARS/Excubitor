@@ -168,6 +168,8 @@ const FUNCTION_METRICS_TIMEOUT_MS = readPositiveIntEnv('EXCUBITOR_FUNCTION_METRI
 
 const ControlBodySchema = z.object({
   action: z.enum(['start', 'stop', 'restart']),
+  /** never: 呼び出し元がこの checkout をもうビルドした。stop では使わない。 */
+  build: z.enum(['auto', 'never']).optional(),
 });
 
 const ExcubitorControlBodySchema = z.object({
@@ -1388,7 +1390,10 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     }
     if (svc.disabled && parsed.data.action !== 'stop') return c.json({ error: 'service_disabled' }, 400);
     const actor = c.req.header('x-excubitor-actor') ?? 'anonymous';
-    const result = await controlServiceViaLocalTool(svc, parsed.data.action, actor);
+    const { action, build } = parsed.data;
+    const result = build === 'never' && action !== 'stop'
+      ? await controlServiceViaLocalTool(svc, action, actor, build)
+      : await controlServiceViaLocalTool(svc, action, actor);
     void syncDockerInstances(currentCatalog!).catch((error: unknown) =>
       logger.warn({ err: error instanceof Error ? error.message : String(error) }, 'post-control docker sync failed'),
     );

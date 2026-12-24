@@ -80,6 +80,18 @@ LAPILLI_TEST("request JSON follows the schema order") {
                      std::string(R"({"protocol_version":1,"operation_id":"a","target":{"kind":"excubitor"},"action":"status","actor":"excubitorctl","dispatch":"execute"})"));
 }
 
+LAPILLI_TEST("a restart after the caller's own build says so, and nothing else may") {
+    auto built = input(Target::service("demo"), "restart");
+    built.built = true;
+    LAPILLI_CHECK_EQ(stringify(build_request(built)),
+                     std::string(R"({"protocol_version":1,"operation_id":"a","target":{"kind":"service","code":"demo"},"action":"restart","actor":"excubitorctl","dispatch":"execute","parameters":{"build":"never"}})"));
+    built.action = "stop";
+    LAPILLI_CHECK(request_error(built).find("build is supported only for service start and restart") != std::string::npos);
+    built.action = "restart";
+    built.target = Target::excubitor();
+    LAPILLI_CHECK(request_error(built).find("build is supported only for service start and restart") != std::string::npos);
+}
+
 LAPILLI_TEST("request refusals carry zod's message") {
     LAPILLI_CHECK_EQ(request_error(input(Target::service("demo"), "start", 5)),
                      std::string("[\n  {\n    \"code\": \"custom\",\n    \"message\": \"parameters are supported only for emergency actions\",\n    \"path\": []\n  }\n]"));

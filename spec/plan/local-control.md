@@ -100,6 +100,11 @@ UI の lifecycle action は `/api/v1/services/:code/control` から local IPC �
 npm run ctl -- service <code> <start|stop|restart|status> --json
 ```
 
+`start` と `restart` は catalog の `build_command` を先に走らせる。呼び出し元が同じ checkout をもうビルドした
+ときは、本文に `"build":"never"` を足すと走らせない (IPC では `parameters.build`)。サービスの更新、`deploy`、
+`reflect` はこれを使い、ビルドは 1 回だけになる。`parameters.build` を知らない古い supervisor は
+`INVALID_REQUEST` で断るので、そのときだけ付けずに頼み直す。
+
 `/api/v1/services/:code/emergency` も `kill-port` / `claude-port-fix` を同じ service target queue へ
 proxyする。explicit emergency stop intent は pending auto-restart を取消してから実行する。
 

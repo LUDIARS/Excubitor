@@ -78,9 +78,10 @@ LocalResponse service_control(const ApiRequest& request, const ControlRoutesDeps
     if (service == nullptr) return json_response(Json{{"error", "not_found"}}, 404);
     fields::BodyReader body(request.json_or_empty());
     const auto action = body.choice("action", kLifecycle);
+    const auto build = body.given("build") == nullptr ? std::nullopt : body.choice("build", {"auto", "never"});
     if (!body.ok()) return invalid_body(body);
     if (fields::is_true(*service, "disabled") && *action != "stop") return json_response(Json{{"error", "service_disabled"}}, 400);
-    const Json result = deps.control->control(code, *action, request.actor());
+    const Json result = deps.control->control(code, *action, request.actor(), build == "never" && *action != "stop");
     deps.sync_docker();
     Json payload = Json::object();
     payload["ok"] = fields::is_true(result, "ok");

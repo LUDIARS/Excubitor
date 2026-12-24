@@ -58,15 +58,16 @@ public:
     /** The whole response for a service request (Host::execute_service). */
     Json execute(const Request& request);
 
-    /** controlService: the action on a catalog service, audited under `actor` (also the reaper's recovery start). */
-    ControlResult control(const Json& service, const std::string& action, const std::string& actor);
+    /** controlService: the action on a catalog service, audited under `actor` (also the reaper's recovery start).
+        `built`: the caller has just run build_command; a start or restart does not run it again. */
+    ControlResult control(const Json& service, const std::string& action, const std::string& actor, bool built = false);
 
 private:
     Json status(const Request& request, const Json& service);
-    ControlResult control_process(const Json& service, const std::string& action);
+    ControlResult control_process(const Json& service, const std::string& action, bool built);
     ControlResult control_compose(const Json& service, const std::string& action);
-    ControlResult start(const Json& service);
-    ControlResult restart(const Json& service);
+    ControlResult start(const Json& service, bool built);
+    ControlResult restart(const Json& service, bool built);
     ControlResult stop(const std::string& code);
     /** The environment and its check; an error result when the service must not start. */
     std::optional<ControlResult> prepare_env(const Json& service, process::EnvList& env);

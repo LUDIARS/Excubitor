@@ -138,6 +138,26 @@ LAPILLI_TEST("service adapter: a missing supervisor and a refusal keep the resul
     LAPILLI_CHECK_EQ(f.asked.back().input.prompt.value_or(""), std::string("why"));
 }
 
+LAPILLI_TEST("service control: what the caller has built is not built again, unless the supervisor is too old for that") {
+    Fixture f;
+    const std::string done = R"({"kind":"control-result","value":{"ok":true,"stdout":"back","stderr":"","exit_code":0,"command":"c"}})";
+    f.answer = [&done](const lc::RequestInput&) { return completed(parse(done)); };
+    LAPILLI_CHECK_EQ(f.call("POST", "/api/v1/services/alpha/control", R"({"action":"restart","build":"never"})").status, 200);
+    LAPILLI_CHECK(f.asked.size() == 1 && f.asked[0].input.built);
+    for (const char* body : {R"({"action":"restart"})", R"({"action":"restart","build":"auto"})", R"({"action":"stop","build":"never"})"}) {
+        LAPILLI_CHECK_EQ(f.call("POST", "/api/v1/services/alpha/control", body).status, 200);
+        LAPILLI_CHECK(!f.asked.back().input.built);
+    }
+    f.asked.clear();
+    LAPILLI_CHECK_EQ(f.call("POST", "/api/v1/services/alpha/control", R"({"action":"restart","build":"no"})").status, 400);
+    LAPILLI_CHECK(f.asked.empty());
+    f.answer = [&done](const lc::RequestInput& input) {
+        return input.built ? parse(R"({"ok":false,"state":"failed","error":{"code":"INVALID_REQUEST","message":"Unrecognized key(s) in object: 'build'"}})") : completed(parse(done));
+    };
+    LAPILLI_CHECK_EQ(f.control.control("alpha", "restart", "a", true)["ok"], Json(true));
+    LAPILLI_CHECK_EQ(f.asked.size(), std::size_t{2});
+}
+
 LAPILLI_TEST("service control: asks the supervisor, passes its result on, and looks at the containers again") {
     Fixture f;
     f.answer = [](const lc::RequestInput&) {

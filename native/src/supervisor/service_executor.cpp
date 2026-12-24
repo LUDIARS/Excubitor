@@ -111,7 +111,7 @@ Json ServiceExecutor::execute(const Request& request) {
         return failed_response(request.operation_id, "EMERGENCY_FAILED", message, payload);
     }
 
-    const ControlResult result = control(service, request.action, request.actor);
+    const ControlResult result = control(service, request.action, request.actor, request.built());
     Json payload = Json::object();
     payload["kind"] = "control-result";
     payload["value"] = bound_control_result(result);
@@ -145,12 +145,12 @@ Json ServiceExecutor::status(const Request& request, const Json& service) {
     return completed_response(request.operation_id, payload);
 }
 
-ControlResult ServiceExecutor::control(const Json& service, const std::string& action, const std::string& actor) {
+ControlResult ServiceExecutor::control(const Json& service, const std::string& action, const std::string& actor, bool built) {
     const std::string code = string_field(service, "code");
     const std::string runtime = string_field(service, "runtime");
     ControlResult result;
     if (process::is_local_process_runtime(runtime)) {
-        result = control_process(service, action);
+        result = control_process(service, action, built);
     } else if (runtime == "android") {
         result = control_android(service, action, deps_.android);
     } else if (runtime == "docker-compose") {
@@ -163,7 +163,7 @@ ControlResult ServiceExecutor::control(const Json& service, const std::string& a
     return result;
 }
 
-ControlResult ServiceExecutor::control_process(const Json& service, const std::string& action) {
+ControlResult ServiceExecutor::control_process(const Json& service, const std::string& action, bool built) {
     const std::string code = string_field(service, "code");
     if (action == "stop") return stop(code);
     if (deps_.manager == nullptr || !deps_.inject_env || !deps_.build) {
@@ -172,7 +172,7 @@ ControlResult ServiceExecutor::control_process(const Json& service, const std::s
         result.command = action == "start" ? "spawn " + code : "restart " + code;
         return result;
     }
-    return action == "start" ? start(service) : restart(service);
+    return action == "start" ? start(service, built) : restart(service, built);
 }
 
 ControlResult ServiceExecutor::control_compose(const Json& service, const std::string& action) {
@@ -228,6 +228,15 @@ std::optional<ControlResult> ServiceExecutor::prepare_env(const Json& service, p
 
 namespace {
 
+process::ServiceBuildResult built_already() {
+    process::ServiceBuildResult build;
+    build.result.ok = true;
+    build.result.code = 0;
+    build.command = "(built by the caller)";
+    build.skipped = true;
+    return build;
+}
+
 ControlResult build_failure(const process::ServiceBuildResult& build) {
     ControlResult result;
     result.stdout_text = build.result.stdout_text;
@@ -239,7 +248,7 @@ ControlResult build_failure(const process::ServiceBuildResult& build) {
 
 } // namespace
 
-ControlResult ServiceExecutor::start(const Json& service) {
+ControlResult ServiceExecutor::start(const Json& service, bool built) {
     const std::string code = string_field(service, "code");
     const std::string command = "spawn " + string_field(service, "runtime") + ":" + code;
     process::ProcessRegistry& registry = *deps_.registry;
@@ -251,7 +260,7 @@ ControlResult ServiceExecutor::start(const Json& service) {
         registry.mark_stopped(code);
         return *failure;
     }
-    const process::ServiceBuildResult build = deps_.build(service, "manual-start");
+    const process::ServiceBuildResult build = built ? built_already() : deps_.build(service, "manual-start");
     if (!build.result.ok) {
         registry.mark_stopped(code);
         return build_failure(build);
@@ -269,7 +278,7 @@ ControlResult ServiceExecutor::start(const Json& service) {
     }
 }
 
-ControlResult ServiceExecutor::restart(const Json& service) {
+ControlResult ServiceExecutor::restart(const Json& service, bool built) {
     const std::string code = string_field(service, "code");
     const std::string command = "restart " + code;
     process::ProcessRegistry& registry = *deps_.registry;
@@ -277,7 +286,7 @@ ControlResult ServiceExecutor::restart(const Json& service) {
     registry.wait_for_pending_spawn(code);
     process::EnvList env;
     if (auto failure = prepare_env(service, env)) return *failure;
-    const process::ServiceBuildResult build = deps_.build(service, "manual-restart");
+    const process::ServiceBuildResult build = built ? built_already() : deps_.build(service, "manual-restart");
     if (!build.result.ok) return build_failure(build);
     if (registry.validate(code)) {
         try {

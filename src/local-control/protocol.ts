@@ -24,6 +24,10 @@ export const LocalControlTargetSchema = z.discriminatedUnion('kind', [
 ]);
 export type LocalControlTarget = z.infer<typeof LocalControlTargetSchema>;
 
+/** `never`: the caller has just built this checkout; start and restart do not run build_command again. */
+export const LocalControlBuildSchema = z.enum(['auto', 'never']);
+export type LocalControlBuild = z.infer<typeof LocalControlBuildSchema>;
+
 const OperationIdSchema = z.string().min(1).max(128).regex(/^[A-Za-z0-9._:-]+$/);
 
 export const LocalControlRequestSchema = z.object({
@@ -36,14 +40,20 @@ export const LocalControlRequestSchema = z.object({
   parameters: z.object({
     port: z.number().int().min(1).max(65_535).optional(),
     prompt: z.string().max(4_096).optional(),
+    build: LocalControlBuildSchema.optional(),
   }).strict().optional(),
 }).strict().superRefine((value, context) => {
   const emergency = value.action === 'kill-port' || value.action === 'claude-port-fix';
   if (value.target.kind === 'excubitor' && emergency) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'emergency actions require a service target' });
   }
-  if (!emergency && value.parameters) {
+  const build = value.parameters?.build !== undefined;
+  const portOrPrompt = value.parameters?.port !== undefined || value.parameters?.prompt !== undefined;
+  if (!emergency && value.parameters && (portOrPrompt || !build)) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'parameters are supported only for emergency actions' });
+  }
+  if (build && !(value.target.kind === 'service' && (value.action === 'start' || value.action === 'restart'))) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'build is supported only for service start and restart' });
   }
 });
 export type LocalControlRequest = z.infer<typeof LocalControlRequestSchema>;
@@ -54,7 +64,7 @@ export interface LocalControlRequestInput {
   action: LocalControlAction;
   actor?: string;
   dispatch?: LocalControlDispatchMode;
-  parameters?: { port?: number; prompt?: string };
+  parameters?: { port?: number; prompt?: string; build?: LocalControlBuild };
 }
 
 export const ControlResultSchema = z.object({

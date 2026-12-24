@@ -176,7 +176,7 @@ LAPILLI_TEST("apply: stops at the first failure, restarts only a running service
     const up::UpdateSteps steps(checkouts, {});
     std::vector<std::string> asked;
     const lc::ServiceAdapter control([&asked](const lc::RequestInput& input, const lc::ClientOptions&) {
-        asked.push_back(input.action + " " + input.target.code + " by " + input.actor);
+        asked.push_back(input.action + " " + input.target.code + " by " + input.actor + (input.built ? " built" : ""));
         return lapilli::json::parse(R"({"payload":{"kind":"control-result","value":{"ok":true,"stdout":"back","stderr":"","exit_code":0,"command":"c"}}})");
     });
     const up::ApplyDeps deps{&database, &steps, &control, [] { return std::string("u1"); }};
@@ -189,10 +189,14 @@ LAPILLI_TEST("apply: stops at the first failure, restarts only a running service
     for (const Json& step : applied["steps"]) order += step["step"].get<std::string>() + " ";
     LAPILLI_CHECK_EQ(order, std::string("main fetch pull build restart "));
     LAPILLI_CHECK_EQ(applied["ok"], Json(true));
+    LAPILLI_CHECK_EQ(asked.size() == 1 ? asked[0] : "", std::string("restart s by me built"));
+    // Nothing was built here: the restart does it.
+    asked.clear();
+    LAPILLI_CHECK_EQ(up::apply_update(Json{{"code", "s"}, {"cwd", repos.work}}, "me", {}, deps)["ok"], Json(true));
     LAPILLI_CHECK_EQ(asked.size() == 1 ? asked[0] : "", std::string("restart s by me"));
     LAPILLI_CHECK_EQ(up::apply_update(service, "me", {true, false}, deps)["steps"].back()["detail"], Json("skipped (restart=false)"));
     const auto audits = database.with([](db::Database& db) { return db.all("SELECT payload FROM audit_log WHERE action = 'service.update' ORDER BY id"); });
-    LAPILLI_CHECK_EQ(audits.size(), std::size_t{3});
+    LAPILLI_CHECK_EQ(audits.size(), std::size_t{4});
     // Never beside the daily update, and the slot is given back each time.
     LAPILLI_CHECK(database.with([](db::Database& db) { return db.all("SELECT 1 FROM daily_manual_updates"); }).empty());
     database.with([](db::Database& db) { return daily::DailyStore(db).begin_run("2026-12-24", "r", "t").has_value(); });

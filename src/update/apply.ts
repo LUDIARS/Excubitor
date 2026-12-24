@@ -16,6 +16,7 @@ import { controlServiceViaLocalTool } from '../local-control/service-adapter.js'
 import { isManaged } from '../process/manager.js';
 import { currentState } from './service-state.js';
 import {
+  buildIsTheOneOfStart,
   buildService,
   checkRepoReady,
   fastForwardFromOrigin,
@@ -100,7 +101,7 @@ async function applyManualUpdate(
   // 4. 起動中なら restart (反映)。
   const running = isManaged(svc.code) || currentState(svc.code) === 'running';
   if (restart && running) {
-    const r = await controlServiceViaLocalTool(svc, 'restart', actor);
+    const r = await controlServiceViaLocalTool(svc, 'restart', actor, buildIsTheOneOfStart(svc) ? 'never' : 'auto');
     steps.push({ step: 'restart', ok: r.ok, detail: tail(r.stdout + r.stderr) });
     if (!r.ok) return finish(false);
   } else {

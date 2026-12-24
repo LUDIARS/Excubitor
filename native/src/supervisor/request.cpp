@@ -15,6 +15,7 @@ namespace {
 constexpr std::array<std::string_view, 6> kActions = {"start",  "stop",      "restart",
                                                       "status", "kill-port", "claude-port-fix"};
 constexpr std::array<std::string_view, 3> kDispatchModes = {"execute", "prepare", "commit"};
+constexpr std::array<std::string_view, 2> kBuildModes = {"auto", "never"};
 
 /** zod's getParsedType names for JSON values. */
 std::string parsed_type(const Json& value) {
@@ -166,13 +167,19 @@ void check_parameters(const Json* value, Request& request, Issues& issues) {
     }
     if (const Json* port = member(*value, "port")) check_port(*port, issues);
     if (const Json* prompt = member(*value, "prompt")) check_string(prompt, 0, 4096, false, issues);
-    unrecognized_keys(*value, {"port", "prompt"}, issues);
+    if (const Json* build = member(*value, "build")) (void)check_enum(build, kBuildModes, issues);
+    unrecognized_keys(*value, {"port", "prompt", "build"}, issues);
     request.parameters = *value;
 }
 
 bool is_emergency(const std::string& action) { return action == "kill-port" || action == "claude-port-fix"; }
 
 } // namespace
+
+bool Request::built() const {
+    const Json* build = parameters.is_object() ? member(parameters, "build") : nullptr;
+    return build != nullptr && *build == "never";
+}
 
 std::string Request::target_key() const { return is_service() ? "service:" + code : "excubitor"; }
 
@@ -198,8 +205,12 @@ std::variant<Request, std::string> parse_request(const Json& value) {
     if (!issues.aborted()) {
         const bool emergency = is_emergency(request.action);
         if (request.target_kind == "excubitor" && emergency) issues.add("emergency actions require a service target");
-        if (!emergency && !request.parameters.is_null()) {
+        const auto has = [&request](const char* key) { return !request.parameters.is_null() && request.parameters.contains(key); };
+        if (!emergency && !request.parameters.is_null() && (has("port") || has("prompt") || !has("build"))) {
             issues.add("parameters are supported only for emergency actions");
+        }
+        if (has("build") && !(request.is_service() && (request.action == "start" || request.action == "restart"))) {
+            issues.add("build is supported only for service start and restart");
         }
     }
     if (issues.any()) return issues.first();
