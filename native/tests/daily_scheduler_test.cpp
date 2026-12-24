@@ -188,7 +188,7 @@ LAPILLI_TEST("notify: the critical error task and the delivery outcome") {
     LAPILLI_CHECK(db::as_text(rows[0][0]) == std::string("daily-update:r1"));
     LAPILLI_CHECK(db::as_text(rows[0][1]) == std::string("critical"));
     LAPILLI_CHECK(db::as_text(rows[0][2]) == std::string("[MELPOT] Daily update recovery failed; automatic updates disabled"));
-    deps.discord = [] { return std::optional<dl::DiscordConfig>(dl::DiscordConfig{"https://discord.com/api/webhooks/1/t", true}); };
+    deps.discord = [] { return std::optional<dl::DiscordConfig>(dl::DiscordConfig{.webhook_url = "https://discord.com/api/webhooks/1/t"}); };
     deps.fetch = [](const lapilli::http::ClientRequest&) { return response(204); };
     dl::notify_daily_failure(run, "again", deps);
     LAPILLI_CHECK_EQ(run["notification"], Json("Discord delivered"));

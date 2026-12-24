@@ -96,7 +96,7 @@ LAPILLI_TEST("launch credential: the request, and the child env without the issu
         seen.push_back(request);
         return respond(200, lapilli::json::stringify(good_body()));
     }));
-    LAPILLI_CHECK_EQ(seen.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(seen.size(), std::size_t{1});
     LAPILLI_CHECK_EQ(seen[0].method, std::string("POST"));
     LAPILLI_CHECK_EQ(seen[0].url, std::string("https://cernere.example/api/auth/project-launch-credential"));
     LAPILLI_CHECK_EQ(seen[0].body,

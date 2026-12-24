@@ -411,7 +411,7 @@ LAPILLI_TEST("ServiceExecutor: compose gets the env and the version, claude-port
     const Json refused = executor.execute(request("stack", "restart"));
     LAPILLI_CHECK_EQ(lapilli::json::stringify(refused.at("payload").at("value")),
                      std::string(R"({"ok":false,"stdout":"","stderr":"vault unavailable","exit_code":-1,"command":"resolveStartupEnv"})"));
-    LAPILLI_CHECK_EQ(docker.size(), std::size_t(2));
+    LAPILLI_CHECK_EQ(docker.size(), std::size_t{2});
 
     const Json fixed = executor.execute(request("stack", "claude-port-fix", lapilli::json::parse(R"({"prompt":"note"})")));
     LAPILLI_CHECK(fixed.at("ok").get<bool>());

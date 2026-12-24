@@ -146,7 +146,7 @@ LAPILLI_TEST("service control: asks the supervisor, passes its result on, and lo
     const auto started = f.call("POST", "/api/v1/services/alpha/control", R"({"action":"start"})");
     LAPILLI_CHECK_EQ(started.status, 200);
     LAPILLI_CHECK_EQ(started.body, std::string(R"({"ok":true,"action":"start","exit_code":0,"command":"node x","stdout":"started","stderr":"","stdout_truncated":true,"cli":"npm run ctl -- service alpha start --json"})"));
-    LAPILLI_CHECK_EQ(f.asked.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(f.asked.size(), std::size_t{1});
     LAPILLI_CHECK_EQ(f.asked[0].input.actor, std::string("tester"));
     LAPILLI_CHECK(!f.asked[0].timeout.has_value());
     LAPILLI_CHECK_EQ(f.docker_syncs, 1);
@@ -154,7 +154,7 @@ LAPILLI_TEST("service control: asks the supervisor, passes its result on, and lo
     LAPILLI_CHECK_EQ(f.call("POST", "/api/v1/services/alpha/control", R"({"action":"stop"})").status, 502);
     // A disabled service can only be stopped.
     LAPILLI_CHECK_EQ(f.call("POST", "/api/v1/services/off/control", R"({"action":"restart"})").status, 400);
-    LAPILLI_CHECK_EQ(f.asked.size(), std::size_t(2));
+    LAPILLI_CHECK_EQ(f.asked.size(), std::size_t{2});
 }
 
 LAPILLI_TEST("excubitor control: a restart is prepared, and committed only once the answer reached the client") {
@@ -166,10 +166,10 @@ LAPILLI_TEST("excubitor control: a restart is prepared, and committed only once 
     LAPILLI_CHECK_EQ(lost.status, 202);
     LAPILLI_CHECK_EQ(lost.body, std::string(R"({"protocol_version":1,"operation_id":"op-7","ok":true,"state":"accepted","action":"restart"})"));
     lost.after(false);
-    LAPILLI_CHECK_EQ(f.asked.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(f.asked.size(), std::size_t{1});
     LAPILLI_CHECK_EQ(f.asked[0].input.dispatch, std::string("prepare"));
     f.call("POST", "/api/v1/excubitor/control", R"({"action":"stop"})").after(true);
-    LAPILLI_CHECK_EQ(f.asked.size(), std::size_t(3));
+    LAPILLI_CHECK_EQ(f.asked.size(), std::size_t{3});
     LAPILLI_CHECK_EQ(f.asked[2].input.dispatch, std::string("commit"));
     LAPILLI_CHECK_EQ(f.asked[2].input.operation_id, std::string("op-7"));
     LAPILLI_CHECK_EQ(f.asked[2].input.action, std::string("stop"));
@@ -190,11 +190,11 @@ LAPILLI_TEST("emergency: what was done is written to audit_log, also without a s
     LAPILLI_CHECK_EQ(parse(killed.body)["cli"], Json("npm run ctl -- service alpha kill-port --json --port=4000"));
     LAPILLI_CHECK(!f.asked[0].input.prompt.has_value());
     const auto rows = f.database->with([](db::Database& db) { return db.all("SELECT actor, action, target_id, payload FROM audit_log"); });
-    LAPILLI_CHECK_EQ(rows.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(rows.size(), std::size_t{1});
     LAPILLI_CHECK_EQ(db::as_text(rows[0][1]).value_or(""), std::string("service.emergency.kill-port"));
     const Json payload = parse(db::as_text(rows[0][3]).value_or(""));
     LAPILLI_CHECK_EQ(payload["pids"], Json::array({7}));
-    LAPILLI_CHECK_EQ(payload["stdout_tail"].get<std::string>().size(), std::size_t(500));
+    LAPILLI_CHECK_EQ(payload["stdout_tail"].get<std::string>().size(), std::size_t{500});
 }
 
 LAPILLI_TEST("android status: only for that runtime") {
@@ -233,7 +233,7 @@ LAPILLI_TEST("launcher: an override goes back to the catalog's value without los
     LAPILLI_CHECK_EQ(f.call("PUT", "/api/v1/services/alpha/corpus-pref", R"({"uses_corpus":null})").body, std::string(R"({"ok":true,"code":"alpha","uses_corpus":null})"));
     const auto rows = f.database->with([](db::Database& db) { return db.all("SELECT uses_corpus, autostart FROM service_prefs WHERE code = 'alpha'"); });
     LAPILLI_CHECK(!db::as_integer(rows[0][0]).has_value());
-    LAPILLI_CHECK_EQ(db::as_integer(rows[0][1]).value_or(0), std::int64_t(1));
+    LAPILLI_CHECK_EQ(db::as_integer(rows[0][1]).value_or(0), std::int64_t{1});
 }
 
 LAPILLI_TEST("project cards: complete ones first, then the one seen last, then the name") {
@@ -255,7 +255,7 @@ LAPILLI_TEST("project cards: complete ones first, then the one seen last, then t
     for (const Json& project : view) order += project["project_code"].get<std::string>() + " ";
     LAPILLI_CHECK_EQ(order, std::string("dd b a c "));
     LAPILLI_CHECK(!be::parse_tier_filter("x,").has_value());
-    LAPILLI_CHECK_EQ(be::parse_tier_filter(" infra,x")->size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(be::parse_tier_filter(" infra,x")->size(), std::size_t{1});
 }
 
 LAPILLI_TEST("catalog editor: only the service's own lines change, line ends kept") {

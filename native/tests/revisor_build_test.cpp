@@ -129,12 +129,12 @@ LAPILLI_TEST("sending a build: once, to one peer") {
     LAPILLI_CHECK(exchange.asked.empty());
     // Nobody knows whether it arrived: from now on only the result is asked for, and only there.
     const Json sent = exchange.dispatch();
-    LAPILLI_CHECK_EQ(exchange.asked.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(exchange.asked.size(), std::size_t{1});
     LAPILLI_CHECK_EQ(exchange.asked.at(0), std::string("POST macos ") + kBuildPath);
     LAPILLI_CHECK(sent.contains("status"));
     exchange.add_peer("other");
     (void)exchange.dispatch(false, "other");
-    LAPILLI_CHECK_EQ(exchange.asked.size(), std::size_t(2));
+    LAPILLI_CHECK_EQ(exchange.asked.size(), std::size_t{2});
     LAPILLI_CHECK_EQ(exchange.asked.at(1), std::string("GET macos ") + kBuildPath + "/" + operation_id_of("pr-head-run-1of1"));
 
     Exchange linux_build;

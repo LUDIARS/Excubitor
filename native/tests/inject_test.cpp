@@ -82,7 +82,7 @@ LAPILLI_TEST("topology: derived URL / PORT, provides on top, host override") {
     std::vector<std::string> warnings;
     const Json fallback = process::topology_from_catalog(catalog, bad, warnings);
     LAPILLI_CHECK_EQ(fallback["CERNERE_URL"].get<std::string>(), std::string("http://localhost:3000/api"));
-    LAPILLI_CHECK_EQ(warnings.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(warnings.size(), std::size_t{1});
 }
 
 LAPILLI_TEST("resolve_inject_env: priority, order, Vault, token and version") {

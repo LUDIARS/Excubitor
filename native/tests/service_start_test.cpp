@@ -31,6 +31,7 @@ namespace {
 
 Json service(const std::string& text) { return lapilli::json::parse(text); }
 
+#ifdef _WIN32
 pr::ResolveOptions resolve_options(std::map<std::string, std::string> env, std::set<std::string> files) {
     pr::ResolveOptions options;
     options.cwd = "C:\\work\\svc";
@@ -43,6 +44,7 @@ pr::ResolveOptions resolve_options(std::map<std::string, std::string> env, std::
     options.is_file = [files](const std::string& path) { return files.count(path) > 0; };
     return options;
 }
+#endif
 
 std::string throws_message(const std::function<void()>& action) {
     try {

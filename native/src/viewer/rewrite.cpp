@@ -38,8 +38,8 @@ bool at_word_edge(string_view text, std::size_t at) {
     return before != after;
 }
 
-/** name = "value" */
-struct Attribute {
+/** name = "value", as views into the tag it was found in. */
+struct AttributeView {
     std::size_t begin = 0;
     std::size_t end = 0;
     /** The name and the '=' as they were written. */
@@ -49,7 +49,7 @@ struct Attribute {
     string_view value;
 };
 
-std::optional<Attribute> attribute_at(string_view tag, std::size_t at, std::initializer_list<string_view> names) {
+std::optional<AttributeView> attribute_at(string_view tag, std::size_t at, std::initializer_list<string_view> names) {
     if (!at_word_edge(tag, at)) return std::nullopt;
     for (const string_view name : names) {
         if (!stands_at(tag, at, name)) continue;
@@ -61,12 +61,12 @@ std::optional<Attribute> attribute_at(string_view tag, std::size_t at, std::init
         const char stops[] = {tag[next], '\n', '\r', '\0'};
         const std::size_t end = tag.find_first_of(string_view(stops, 3), next + 1);
         if (end == npos || tag[end] != tag[next]) continue;
-        return Attribute{at, end + 1, tag.substr(at, name.size()), tag.substr(at, next - at), tag[next], tag.substr(next + 1, end - next - 1)};
+        return AttributeView{at, end + 1, tag.substr(at, name.size()), tag.substr(at, next - at), tag[next], tag.substr(next + 1, end - next - 1)};
     }
     return std::nullopt;
 }
 
-using Changed = std::function<string(const Attribute&)>;
+using Changed = std::function<string(const AttributeView&)>;
 
 string replace_attributes(string_view tag, std::initializer_list<string_view> names, const Changed& change, bool only_first = false) {
     string out;
@@ -136,17 +136,17 @@ string allow_nonce(const string& policy, const string& nonce) {
 }
 
 string rewrite_tag(string_view tag, const Target& target, const string& nonce) {
-    string out = replace_attributes(tag, {"src", "href", "action", "poster"}, [&target](const Attribute& found) {
+    string out = replace_attributes(tag, {"src", "href", "action", "poster"}, [&target](const AttributeView& found) {
         return quoted(string(found.name) + "=", found.quote, viewer_url(string(found.value), target));
     });
-    out = replace_attributes(out, {"style"}, [&target](const Attribute& found) { return quoted("style=", found.quote, rewrite_css(found.value, target)); });
+    out = replace_attributes(out, {"style"}, [&target](const AttributeView& found) { return quoted("style=", found.quote, rewrite_css(found.value, target)); });
     if (!stands_at(out, 0, "<meta") || !at_word_edge(out, 5)) return out;
     // Without a Referer the service's own requests would look like another one's (isolation).
     if (has_attribute(out, "name", "referrer")) {
-        out = replace_attributes(out, {"content"}, [](const Attribute& found) { return quoted(found.lead, found.quote, "same-origin"); }, true);
+        out = replace_attributes(out, {"content"}, [](const AttributeView& found) { return quoted(found.lead, found.quote, "same-origin"); }, true);
     }
     if (has_attribute(out, "http-equiv", "content-security-policy")) {
-        out = replace_attributes(out, {"content"}, [&nonce](const Attribute& found) { return quoted(found.lead, found.quote, allow_nonce(string(found.value), nonce)); }, true);
+        out = replace_attributes(out, {"content"}, [&nonce](const AttributeView& found) { return quoted(found.lead, found.quote, allow_nonce(string(found.value), nonce)); }, true);
     }
     return out;
 }

@@ -66,7 +66,7 @@ const Key& team_key() {
     return key;
 }
 
-const sec::AccessJwtConfig kConfig{"team.cloudflareaccess.com", std::string(64, 'a')};
+const sec::AccessJwtConfig kConfig{.team_domain = "team.cloudflareaccess.com", .audience = std::string(64, 'a')};
 
 Json good_claims() {
     return Json{{"iss", "https://team.cloudflareaccess.com"}, {"aud", Json::array({kConfig.audience})}, {"exp", kNow + 300},

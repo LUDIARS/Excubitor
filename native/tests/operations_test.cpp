@@ -167,7 +167,7 @@ LAPILLI_TEST("the queue: one at a time, in order, with the steps kept") {
     LAPILLI_CHECK_EQ(queue.state("three"), std::string("failed: build: no"));
     LAPILLI_CHECK_EQ(json::stringify(queue.store.get("one")->steps), std::string(R"([{"step":"fetch","ok":true,"detail":"got it"}])"));
     const auto recent = queue.store.recent(2);
-    LAPILLI_CHECK_EQ(recent.size(), std::size_t(2));
+    LAPILLI_CHECK_EQ(recent.size(), std::size_t{2});
     LAPILLI_CHECK_EQ(recent.at(0).id, std::string("three"));
 }
 
@@ -379,7 +379,7 @@ LAPILLI_TEST("the mesh as a source: names, hashes and the approved file") {
     MeshSourceDeps deps;
     deps.download = [](const federation::RemotePeer&, const std::string&, const std::string&) -> federation::MeshClient::Download { throw std::runtime_error("asked"); };
     const auto steps = fast_forward_from_mesh({}, "LUDIARS/Web", mesh.dir.str(), "topic", deps);
-    LAPILLI_CHECK_EQ(steps.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(steps.size(), std::size_t{1});
     LAPILLI_CHECK_EQ(steps.at(0).step, std::string("mesh_branch"));
 }
 

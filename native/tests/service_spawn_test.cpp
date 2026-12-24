@@ -79,9 +79,11 @@ void wait_exit(long long pid) {
 #endif
 }
 
+#ifdef _WIN32
 void wait_alive_gone(long long pid) {
     for (int i = 0; i < 400 && pr::is_pid_alive(pid); ++i) std::this_thread::sleep_for(50ms);
 }
+#endif
 
 std::string read_text(const std::string& path) {
     const auto read = lapilli::fs::read_file(lapilli::fs::from_utf8(path), 1 << 20);

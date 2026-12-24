@@ -6,6 +6,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 namespace excubitor {
 
@@ -20,6 +21,7 @@ public:
     [[nodiscard]] bool loaded() const { return handle_ != nullptr; }
     /** Points `target` at the function `name`. Throws std::runtime_error when there is none. */
     template <typename Function>
+        requires std::is_pointer_v<Function> && std::is_function_v<std::remove_pointer_t<Function>>
     void bind(const char* name, Function& target) const {
         void* const found = symbol(name);
         static_assert(sizeof found == sizeof target);

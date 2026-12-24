@@ -41,12 +41,14 @@ constexpr EpochMs kBreakawayStartToleranceMs = 30000;
 constexpr std::chrono::milliseconds kBreakawayIdentityWait{10000};
 constexpr std::chrono::milliseconds kBreakawayIdentityRetry{100};
 
+#ifdef _WIN32
 std::string upper_ascii(std::string text) {
     for (char& c : text) {
         if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
     }
     return text;
 }
+#endif
 
 bool same_name(const std::string& a, const std::string& b) {
 #ifdef _WIN32

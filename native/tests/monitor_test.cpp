@@ -68,7 +68,7 @@ ServiceHealth down(const std::string& detail = "HTTP 503") { return {false, "fai
 struct Discord {
     std::vector<std::string> sent;
     bool broken = false;
-    daily::DiscordConfig config{"https://discord.com/api/webhooks/123/token", true, 60, true, false};
+    daily::DiscordConfig config{.webhook_url = "https://discord.com/api/webhooks/123/token"};
     AlertDeps deps() {
         return {[this] { return std::optional(config); },
                 [this](const std::string&, const std::string& content) {

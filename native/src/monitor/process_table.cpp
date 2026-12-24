@@ -11,6 +11,7 @@
 #include <set>
 
 #ifdef _WIN32
+#include "common/wide_text.hpp"
 #include "process/describe.hpp"
 
 #include <windows.h>
@@ -64,14 +65,6 @@ struct SystemProcess {
     SIZE_T peak_working_set_size;
     SIZE_T working_set_size;
 };
-
-std::string narrow(const wchar_t* text, int length) {
-    if (length <= 0) return {};
-    const int size = WideCharToMultiByte(CP_UTF8, 0, text, length, nullptr, 0, nullptr, nullptr);
-    std::string out(static_cast<std::size_t>(size > 0 ? size : 0), '\0');
-    if (size > 0) WideCharToMultiByte(CP_UTF8, 0, text, length, out.data(), size, nullptr, nullptr);
-    return out;
-}
 #endif
 
 } // namespace
@@ -193,7 +186,7 @@ std::optional<std::vector<ProcEntry>> list_processes() {
         // Win32_Process names pid 0 "System Idle Process"; the kernel leaves it unnamed.
         entry.name = row->image_name.Buffer == nullptr
                          ? std::string("System Idle Process")
-                         : narrow(row->image_name.Buffer, static_cast<int>(row->image_name.Length / sizeof(wchar_t)));
+                         : narrow_utf8({row->image_name.Buffer, row->image_name.Length / sizeof(wchar_t)});
         constexpr long long kUnixEpochTicks = 116444736000000000LL;
         if (row->create_time.QuadPart > kUnixEpochTicks) {
             entry.started_at = static_cast<double>((row->create_time.QuadPart - kUnixEpochTicks) / 10000);

@@ -210,7 +210,7 @@ LAPILLI_TEST("reaper: errors are reported per service; close stops the periodic 
     };
     sv::AdoptedProcessReaper failing(opts);
     failing.run_once();
-    LAPILLI_CHECK_EQ(errors.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(errors.size(), std::size_t{1});
     LAPILLI_CHECK_EQ(errors[0], std::string("alpha:spawn failed"));
 
     std::atomic<int> refreshes{0};

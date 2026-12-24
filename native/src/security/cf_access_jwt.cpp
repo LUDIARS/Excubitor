@@ -97,8 +97,8 @@ std::optional<AccessJwtConfig> parse_access_jwt_config(const Json& value) {
     if (!team || !audience || team->size() > 512 || audience->size() > 512) return std::nullopt;
     static const std::regex team_domain(R"(^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.cloudflareaccess\.com$)");
     static const std::regex aud_tag("^[a-f0-9]{64}$");
-    AccessJwtConfig config{lapilli::text::ascii_lower(lapilli::text::js_trim(*team)),
-                           lapilli::text::ascii_lower(lapilli::text::js_trim(*audience))};
+    AccessJwtConfig config{.team_domain = lapilli::text::ascii_lower(lapilli::text::js_trim(*team)),
+                           .audience = lapilli::text::ascii_lower(lapilli::text::js_trim(*audience))};
     if (!std::regex_match(config.team_domain, team_domain) || !std::regex_match(config.audience, aud_tag)) return std::nullopt;
     return config;
 }

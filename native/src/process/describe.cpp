@@ -2,6 +2,7 @@
 // @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 #include "process/describe.hpp"
 
+#include "common/wide_text.hpp"
 #include "lapilli/fs.hpp"
 #include "lapilli/process.hpp"
 
@@ -18,14 +19,6 @@ namespace excubitor::process {
 namespace {
 
 #ifdef _WIN32
-std::string narrow(const wchar_t* text, int length) {
-    if (length <= 0) return {};
-    const int size = WideCharToMultiByte(CP_UTF8, 0, text, length, nullptr, 0, nullptr, nullptr);
-    std::string out(size > 0 ? size : 0, '\0');
-    if (size > 0) WideCharToMultiByte(CP_UTF8, 0, text, length, out.data(), size, nullptr, nullptr);
-    return out;
-}
-
 std::optional<std::string> snapshot_name(long long pid) {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) return std::nullopt;
@@ -34,7 +27,7 @@ std::optional<std::string> snapshot_name(long long pid) {
     entry.dwSize = sizeof entry;
     for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
         if (static_cast<long long>(entry.th32ProcessID) != pid) continue;
-        name = narrow(entry.szExeFile, static_cast<int>(wcslen(entry.szExeFile)));
+        name = narrow_utf8(entry.szExeFile);
         break;
     }
     CloseHandle(snapshot);
@@ -73,7 +66,7 @@ std::string process_command_line(long long pid) {
         if (query(handle, kProcessCommandLineInformation, buffer.data(), size, &size) >= 0) {
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the layout Windows writes into the buffer (§C2.5)
             const auto* text = reinterpret_cast<const UNICODE_STRING*>(buffer.data());
-            if (text->Buffer != nullptr) out = narrow(text->Buffer, static_cast<int>(text->Length / sizeof(wchar_t)));
+            if (text->Buffer != nullptr) out = narrow_utf8({text->Buffer, text->Length / sizeof(wchar_t)});
         }
     }
     CloseHandle(handle);

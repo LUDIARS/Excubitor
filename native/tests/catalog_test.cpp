@@ -121,12 +121,12 @@ LAPILLI_TEST("load_catalog: trust, worktrees, conflicts, broken files and the ru
     LAPILLI_CHECK_EQ(context.ars_root, root.str());
 
     const auto files = catalog::fragment_files(context);
-    LAPILLI_CHECK_EQ(files.size(), std::size_t(5));
+    LAPILLI_CHECK_EQ(files.size(), std::size_t{5});
     LAPILLI_CHECK_EQ(files.front(), root.str() + "/Alpha/excubitor.catalog.yaml");
 
     const catalog::LoadedCatalog loaded = catalog::load_catalog(context, root.file("Excubitor/excubitor.config.yaml"));
     const Json& services = loaded.catalog["services"];
-    LAPILLI_CHECK_EQ(services.size(), std::size_t(2));
+    LAPILLI_CHECK_EQ(services.size(), std::size_t{2});
     LAPILLI_CHECK_EQ(services[0]["code"].get<std::string>(), std::string("alpha"));
     LAPILLI_CHECK_EQ(services[0]["cwd"].get<std::string>(), root.str() + "/Alpha");
     LAPILLI_CHECK_EQ(services[0]["env"]["DOMAIN"].get<std::string>(), std::string("api.example.test"));
@@ -194,7 +194,7 @@ LAPILLI_TEST("fragments: a cache keeps a broken file's last good services, a one
     catalog::FragmentContext context = context_for(root, env);
     context.cache = &cache;
     LAPILLI_CHECK_EQ(codes_of(catalog::read_fragment_services(context)), std::string("alpha+,beta+,"));
-    LAPILLI_CHECK_EQ(cache.files.size(), std::size_t(2));
+    LAPILLI_CHECK_EQ(cache.files.size(), std::size_t{2});
 
     // An edit in progress: the YAML is broken, then the shape.
     root.write("Alpha/excubitor.catalog.yaml", "services:\n  - {code: alpha, name: [\n");
@@ -216,8 +216,8 @@ LAPILLI_TEST("fragments: a cache keeps a broken file's last good services, a one
     LAPILLI_CHECK_EQ(codes_of(catalog::read_fragment_services(context)), std::string("alpha2+,beta+,"));
     std::filesystem::remove(lapilli::fs::from_utf8(root.file("Beta/excubitor.catalog.yaml")));
     LAPILLI_CHECK_EQ(codes_of(catalog::read_fragment_services(context)), std::string("alpha2+,"));
-    LAPILLI_CHECK_EQ(cache.files.size(), std::size_t(1));
-    LAPILLI_CHECK_EQ(cache.trust.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(cache.files.size(), std::size_t{1});
+    LAPILLI_CHECK_EQ(cache.trust.size(), std::size_t{1});
 
     // A broken file that was never read whole gives nothing, and says so.
     root.write("Gamma/excubitor.catalog.yaml", "services: [\n");

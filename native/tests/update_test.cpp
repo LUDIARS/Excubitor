@@ -106,7 +106,7 @@ LAPILLI_TEST("update state: behind, ahead and dirty; a shared folder is read onc
     LAPILLI_CHECK(fetched.fetched && !fetched.note);
     repos.dir.write("work/new.txt", "x");
     const auto all = checkouts.check_all(Json{{"services", Json::array({service, Json{{"code", "none"}}, Json{{"code", "t"}, {"cwd", repos.work + "/server"}}})}}, false);
-    LAPILLI_CHECK_EQ(all.size(), std::size_t(3));
+    LAPILLI_CHECK_EQ(all.size(), std::size_t{3});
     LAPILLI_CHECK(all[0].dirty && all[2].dirty);
     LAPILLI_CHECK_EQ(all[1].note.value_or("") + all[2].code, std::string("no_repot"));
     LAPILLI_CHECK_EQ(checkouts.recent_commits(service, 5)[0]["subject"], Json("first"));
@@ -152,7 +152,7 @@ LAPILLI_TEST("update steps: submodules, install and build run what the catalog a
     LAPILLI_CHECK(!steps.build(Json::object(), dir.str(), false));
     LAPILLI_CHECK(steps.build(Json::object(), dir.str(), true)->ok);
     LAPILLI_CHECK(steps.build(Json{{"build_command", "make all"}}, dir.str(), false)->ok);
-    LAPILLI_CHECK_EQ(ran.size(), std::size_t(5));
+    LAPILLI_CHECK_EQ(ran.size(), std::size_t{5});
     LAPILLI_CHECK_EQ(ran[0] + "|" + ran[1], std::string("git submodule sync --recursive|git submodule update --init --recursive"));
     LAPILLI_CHECK_EQ(ran[2] + "|" + ran[3] + "|" + ran[4], std::string("npm install --include=dev --no-save [shell]|npm run build [shell]|make all [shell]"));
     ok = false;
@@ -192,7 +192,7 @@ LAPILLI_TEST("apply: stops at the first failure, restarts only a running service
     LAPILLI_CHECK_EQ(asked.size() == 1 ? asked[0] : "", std::string("restart s by me"));
     LAPILLI_CHECK_EQ(up::apply_update(service, "me", {true, false}, deps)["steps"].back()["detail"], Json("skipped (restart=false)"));
     const auto audits = database.with([](db::Database& db) { return db.all("SELECT payload FROM audit_log WHERE action = 'service.update' ORDER BY id"); });
-    LAPILLI_CHECK_EQ(audits.size(), std::size_t(3));
+    LAPILLI_CHECK_EQ(audits.size(), std::size_t{3});
     // Never beside the daily update, and the slot is given back each time.
     LAPILLI_CHECK(database.with([](db::Database& db) { return db.all("SELECT 1 FROM daily_manual_updates"); }).empty());
     database.with([](db::Database& db) { return daily::DailyStore(db).begin_run("2026-12-24", "r", "t").has_value(); });
@@ -240,7 +240,7 @@ LAPILLI_TEST("leftover lock: Structor is asked once and git is not run again") {
     LockRun linked;
     linked.results = {{true, 0, "C:/workspace/primary/.git/worktrees/example\nC:/workspace/primary/.git\n", ""}, {true, 0, "{}", ""}};
     (void)linked.recover({"update-ref"}, {false, 128, "", "fatal: update_ref failed for ref 'refs/heads/main': cannot lock ref 'refs/heads/main': unable to create 'C:/workspace/primary/.git/refs/heads/main.lock': File exists."});
-    LAPILLI_CHECK_EQ(linked.commands.size(), std::size_t(2));
+    LAPILLI_CHECK_EQ(linked.commands.size(), std::size_t{2});
 
     LockRun unset;
     unset.results = {kDirs};
@@ -255,13 +255,13 @@ LAPILLI_TEST("leftover lock: anything else is left alone") {
         LockRun run;
         run.results = {kDirs};
         LAPILLI_CHECK_EQ(run.recover({"fetch"}, {false, 128, "", "fatal: Unable to create 'C:/workspace/example/" + std::string(path) + "': File exists."}).code.value_or(0), 128LL);
-        LAPILLI_CHECK_EQ(run.commands.size(), std::size_t(1));
+        LAPILLI_CHECK_EQ(run.commands.size(), std::size_t{1});
     }
     LockRun gone;
     gone.results = {kDirs};
     gone.present = false;
     (void)gone.recover({"fetch"}, kLocked);
-    LAPILLI_CHECK_EQ(gone.commands.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(gone.commands.size(), std::size_t{1});
     LockRun none;
     (void)none.recover({"status"}, kLocked);
     (void)none.recover({"fetch"}, {false, 128, "", "remote: " + kLocked.stderr_text});

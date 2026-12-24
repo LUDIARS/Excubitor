@@ -428,7 +428,7 @@ LAPILLI_TEST("backend: readiness is extended once while alive, then ready; or it
     const Json running = controller.start();
     LAPILLI_CHECK_EQ(running.at("state").get<std::string>(), std::string("running"));
     LAPILLI_CHECK(fake->signals.empty());
-    LAPILLI_CHECK_EQ(fake->events.size(), std::size_t(2));
+    LAPILLI_CHECK_EQ(fake->events.size(), std::size_t{2});
     LAPILLI_CHECK_EQ(fake->events[0].kind, std::string("extended"));
     LAPILLI_CHECK_EQ(fake->events[0].timeout_ms, 40LL);
     LAPILLI_CHECK_EQ(fake->events[0].last_error, std::string("fetch failed"));
@@ -447,7 +447,7 @@ LAPILLI_TEST("backend: readiness is extended once while alive, then ready; or it
                      std::string("Excubitor backend health readiness timed out after 40ms (20ms extended once while the process was alive): "
                                  "fetch failed"));
     LAPILLI_CHECK(slow->signals.at(0) == std::make_pair(4003LL, false));
-    LAPILLI_CHECK_EQ(slow->events.size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(slow->events.size(), std::size_t{1});
     LAPILLI_CHECK(eventually([&] { return giving_up.status().at("state") == "crashed"; }));
     LAPILLI_CHECK(giving_up.status().at("last_startup_ms").is_null());
     giving_up.stop();

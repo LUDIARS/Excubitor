@@ -16,6 +16,8 @@
 #include <iphlpapi.h>
 #include <tlhelp32.h>
 #include <windows.h>
+
+#include "common/wide_text.hpp"
 #endif
 
 namespace excubitor::process {
@@ -121,9 +123,7 @@ std::optional<std::map<long long, std::string>> windows_process_names() {
     PROCESSENTRY32W entry{};
     entry.dwSize = sizeof entry;
     for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
-        const int length = WideCharToMultiByte(CP_UTF8, 0, entry.szExeFile, -1, nullptr, 0, nullptr, nullptr);
-        std::string name(length > 0 ? length - 1 : 0, '\0');
-        if (length > 1) WideCharToMultiByte(CP_UTF8, 0, entry.szExeFile, -1, name.data(), length, nullptr, nullptr);
+        const std::string name = narrow_utf8(entry.szExeFile);
         if (!name.empty()) names[entry.th32ProcessID] = name;
     }
     CloseHandle(snapshot);
