@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 namespace excubitor::backend {
@@ -24,15 +25,19 @@ LocalResponse invalid_body(const fields::BodyReader& body) {
     return json_response(Json{{"error", "invalid_body"}, {"detail", body.flatten()}}, 400);
 }
 
-/** {"ok":true,"<key>":status}, or 400 with why the settings were refused. */
+/** {"ok":true,"<key>":status}; 400 with why the settings were refused, or 500 when they were fine and could not be kept. */
 LocalResponse saved(const char* key, const char* error, const std::function<Json()>& save) {
     try {
         Json out = Json::object();
         out["ok"] = true;
         out[key] = save();
         return json_response(out);
-    } catch (const std::exception& refused) {
+    } catch (const SettingsError& refused) {
         return failed(error, refused.what());
+    } catch (const std::invalid_argument& refused) {
+        return failed(error, refused.what());
+    } catch (const std::exception& broken) {
+        return failed("config_save_failed", broken.what(), 500);
     }
 }
 
@@ -55,6 +60,8 @@ LocalResponse put_runtime_config(Settings& settings, const ApiRequest& request) 
     try {
         return json_response(Json{{"ok", true}, {"code", code}, {"runtime_config", settings.save_runtime_config(code, config.value)}});
     } catch (const ServiceRuntimeConfigValidationError& refused) {
+        return failed("invalid_runtime_config", refused.what());
+    } catch (const SettingsError& refused) {
         return failed("invalid_runtime_config", refused.what());
     } catch (const std::exception&) {
         return json_response(Json{{"error", "runtime_config_save_failed"}}, 500);
@@ -144,11 +151,22 @@ void add_config_routes(ApiRouter& router, ConfigRoutesDeps deps) {
         fields::BodyReader body(request.json_or_empty());
         const auto root = body.text("domain_root", {.min = 1});
         if (!body.ok()) return invalid_body(body);
-        return saved("domain_root", "invalid_domain_root", [&] {
+        // The setting is kept even where the catalog cannot be read again: that is told beside it.
+        std::optional<std::string> not_reloaded;
+        LocalResponse answer = saved("domain_root", "invalid_domain_root", [&] {
             settings.set_domain_root(*root);
-            reload("domain root change");
+            try {
+                reload("domain root change");
+            } catch (const std::exception& error) {
+                not_reloaded = error.what();
+            }
             return settings.domain_root_status();
         });
+        if (!not_reloaded) return answer;
+        Json body_with_warning = lapilli::json::parse(answer.body);
+        body_with_warning["warning"] = "catalog_reload_failed";
+        body_with_warning["message"] = *not_reloaded;
+        return json_response(body_with_warning);
     });
     router.add("GET", "/api/v1/config/notifications", [&settings](const ApiRequest&) {
         return json_response(Json{{"discord", settings.discord_status()},

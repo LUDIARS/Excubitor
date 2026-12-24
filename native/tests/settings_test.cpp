@@ -31,13 +31,17 @@ struct Fixture {
     std::unique_ptr<secrets::Settings> settings;
     std::vector<std::string> sent;
     std::vector<std::string> reloads;
+    bool reload_fails = false;
     be::ApiRouter router{be::ApiRouterOptions{{}, {}, [](int, const std::string&, const Json&) {}, [] { return std::string("id"); }, [] { return 0LL; }}};
 
     Fixture() {
         env.set("EXCUBITOR_CONFIG_PATH", dir.file("config/config.enc"));
         env.set("EXCUBITOR_MASTER_KEY_DIR", dir.file("keys"));
         open();
-        be::add_config_routes(router, {settings.get(), [this](const std::string& reason) { reloads.push_back(reason); },
+        be::add_config_routes(router, {settings.get(), [this](const std::string& reason) {
+                                           reloads.push_back(reason);
+                                           if (reload_fails) throw std::runtime_error("catalog.yaml cannot be read");
+                                       },
                                        [this](const std::string& url, const std::string& content) {
                                            if (url == kOtherWebhook) throw std::runtime_error("Discord webhook failed: HTTP 404");
                                            sent.push_back(url + " " + content);
@@ -255,6 +259,47 @@ LAPILLI_TEST("routes: the domain root reloads the catalog and the webhook tests 
     LAPILLI_CHECK_EQ(test.sent.size(), std::size_t{1});
     test.call("PUT", "/api/v1/config/notifications/package-audit/discord", Json{{"webhook_url", kOtherWebhook}, {"enabled", true}});
     LAPILLI_CHECK_EQ(test.call("POST", "/api/v1/config/notifications/package-audit/discord/test").first, 502);
+}
+
+LAPILLI_TEST("routes: a setting that is fine and cannot be kept is not told as a wrong one") {
+    Fixture test;
+    // The catalog cannot be read again: the setting is kept, and that is said beside it.
+    test.reload_fails = true;
+    const auto kept = test.call("PUT", "/api/v1/config/domain-root", Json{{"domain_root", "site.test"}});
+    LAPILLI_CHECK_EQ(kept.first, 200);
+    LAPILLI_CHECK_EQ(kept.second["ok"], Json(true));
+    LAPILLI_CHECK_EQ(kept.second["warning"], Json("catalog_reload_failed"));
+    LAPILLI_CHECK_EQ(kept.second["message"], Json("catalog.yaml cannot be read"));
+    LAPILLI_CHECK_EQ(test.settings->domain_root_status()["value"], Json(".site.test"));
+    test.reload_fails = false;
+    LAPILLI_CHECK(!test.call("PUT", "/api/v1/config/domain-root", Json{{"domain_root", "site.test"}}).second.contains("warning"));
+
+    // A directory in the place of the file: nothing can be written there.
+    test::TempDir other;
+    test.env.set("EXCUBITOR_CONFIG_PATH", other.file(""));
+    test.open();
+    be::ApiRouter router{be::ApiRouterOptions{{}, {}, [](int, const std::string&, const Json&) {}, [] { return std::string("id"); }, [] { return 0LL; }}};
+    be::add_config_routes(router, {test.settings.get(), [](const std::string&) {}, [](const std::string&, const std::string&) {}});
+    be::LocalRequest request;
+    request.method = "PUT";
+    request.target = request.path = "/api/v1/config/notifications/discord";
+    request.headers = {{"Host", "127.0.0.1:17332"}, {"Content-Type", "application/json"}};
+    request.body = lapilli::json::stringify(Json{{"webhook_url", kWebhook}, {"enabled", true}});
+    const auto broken = router.handle(request);
+    LAPILLI_CHECK_EQ(broken->status, 500);
+    LAPILLI_CHECK_EQ(lapilli::json::parse(broken->body)["error"], Json("config_save_failed"));
+}
+
+LAPILLI_TEST("routes: a runtime config has a limit, and what was there stays") {
+    Fixture test;
+    const std::string path = "/api/v1/config/services/demo/runtime-config";
+    LAPILLI_CHECK_EQ(test.call("PUT", path, Json{{"config", Json{{"list", Json::array({Json{{"id", "a"}}})}}}}).first, 200);
+    const std::string large(std::size_t{1} << 20, 'x');
+    const auto refused = test.call("PUT", path, Json{{"config", Json{{"text", large}}}});
+    LAPILLI_CHECK_EQ(refused.first, 400);
+    LAPILLI_CHECK_EQ(refused.second["error"], Json("invalid_runtime_config"));
+    LAPILLI_CHECK_EQ(test.call("PATCH", path + "/elements", Json{{"key", "list"}, {"match", Json{{"id", "a"}}}, {"set", Json{{"text", large}}}}).first, 400);
+    LAPILLI_CHECK_EQ((*test.settings->runtime_config("demo"))["list"][0], Json({{"id", "a"}}));
 }
 
 LAPILLI_TEST("agent tokens: made once, and a service's own names its service") {

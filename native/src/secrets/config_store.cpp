@@ -14,8 +14,6 @@ namespace excubitor::secrets {
 
 namespace {
 
-constexpr std::size_t kMaxConfigBytes = 16u << 20;
-
 const Json* own_object_member(const Json& object, const char* key) {
     if (!object.is_object()) return nullptr;
     const auto found = object.find(key);

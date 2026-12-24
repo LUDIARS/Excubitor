@@ -19,6 +19,8 @@ namespace excubitor::secrets {
 namespace {
 
 constexpr const char* kDiscordEnv = "EXCUBITOR_DISCORD_WEBHOOK_URL";
+/** A service gets its runtime config as one environment variable; far less than this fits there. */
+constexpr std::size_t kMaxRuntimeConfigBytes = 1u << 20;
 constexpr const char* kPackageAuditEnv = "EXCUBITOR_PACKAGE_AUDIT_DISCORD_WEBHOOK_URL";
 
 /** config.settings.<key>, or an empty object. */
@@ -95,6 +97,10 @@ Json config_status(const std::optional<Json>& config) {
     return Json{{"configured", config.has_value()}, {"keys", keys}};
 }
 
+void check_size(const Json& config) {
+    if (lapilli::json::stringify(config).size() > kMaxRuntimeConfigBytes) throw ServiceRuntimeConfigValidationError("runtime config must be at most 1 MiB of JSON");
+}
+
 /** The stored config of one service. */
 std::optional<Json> runtime_config_of(const Json& config, const std::string& code) {
     const Json* configs = fields::member(config, "serviceRuntimeConfigs");
@@ -168,7 +174,9 @@ void Settings::write(const Json& config) {
     MasterKeys keys(env_);
     const Json blob = seal_encrypted_blob(config, keys.current());
     if (!open_encrypted_blob(blob, keys.current())) throw std::runtime_error("config.enc could not be sealed");
-    replace_private_file(path, lapilli::json::stringify(blob));
+    const std::string text = lapilli::json::stringify(blob);
+    if (text.size() > kMaxConfigBytes) throw SettingsError("the settings would be larger than config.enc may be (16 MiB)");
+    replace_private_file(path, text);
     loaded_.reset();
 }
 
@@ -357,7 +365,10 @@ std::pair<Json, int> Settings::update_runtime_config(const std::string& code,
         auto [next, changed] = change(current);
         count = changed;
         status = config_status(changed == 0 ? current : std::optional(next));
-        if (changed != 0) object_at(config, "serviceRuntimeConfigs")[code] = std::move(next);
+        if (changed != 0) {
+            check_size(next);
+            object_at(config, "serviceRuntimeConfigs")[code] = std::move(next);
+        }
         return changed != 0;
     });
     if (count != 0) log_saved_runtime_config(code, status);
@@ -369,6 +380,7 @@ Json Settings::runtime_config_status(const std::string& code) { return config_st
 Json Settings::save_runtime_config(const std::string& code, const std::optional<Json>& value) {
     checked_code(code);
     if (value && !value->is_object()) throw ServiceRuntimeConfigValidationError("runtime config must be a JSON object");
+    if (value) check_size(*value);
     update([&](Json& config) {
         Json& configs = object_at(config, "serviceRuntimeConfigs");
         if (value) configs[code] = *value;

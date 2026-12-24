@@ -18,6 +18,9 @@ namespace excubitor::secrets {
 
 using Json = lapilli::Json;
 
+/** A larger config.enc is not read, so a larger one is not written either. */
+inline constexpr std::size_t kMaxConfigBytes = 16u << 20;
+
 class ServiceRuntimeConfigValidationError : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
