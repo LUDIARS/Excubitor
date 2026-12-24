@@ -120,7 +120,7 @@ std::string shown(const Json* value) {
 std::string failure_status(const PeerCallResult& result) {
     const auto code = fields::text(result.data, "error");
     if (!result.status) return is_local_monitoring_block(result.error) ? "unauthorized" : "down";
-    if (*result.status == 503 && code == "mesh_security_unavailable") return "unauthorized";
+    if (*result.status == 503 && (code == "mesh_security_unavailable" || code == "authority_unavailable")) return "unauthorized";
     if (*result.status == 403 && code == "peer_not_registered") return "unregistered";
     return *result.status == 401 || *result.status == 403 ? "unauthorized" : "down";
 }

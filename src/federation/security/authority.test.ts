@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { introspectWorkload, issueWorkloadToken } from './authority.js';
+import { AuthorityUnavailableError, introspectWorkload, issueWorkloadToken } from './authority.js';
 import { securityConfig, workloadClaims } from './test-fixtures.js';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -20,4 +20,18 @@ it('rejects inactive or malformed authority responses without returning a token'
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{"active":false}')));
   await expect(introspectWorkload(securityConfig(), 'opaque')).rejects.toThrow();
   await expect(issueWorkloadToken(securityConfig(), 'b/ex', 'vault', 'service:demo')).rejects.toThrow();
+});
+it('tells an authority without a verdict from one that refuses', async () => {
+  vi.stubEnv('TEST_CLIENT', 'client'); vi.stubEnv('TEST_SECRET', 'secret');
+  const introspect = () => introspectWorkload(securityConfig(), 'opaque');
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+  await expect(introspect()).rejects.toBeInstanceOf(AuthorityUnavailableError);
+  for (const status of [500, 503, 408, 429]) {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status })));
+    await expect(introspect()).rejects.toBeInstanceOf(AuthorityUnavailableError);
+  }
+  for (const status of [400, 401, 403]) {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status })));
+    await expect(introspect()).rejects.not.toBeInstanceOf(AuthorityUnavailableError);
+  }
 });

@@ -115,8 +115,11 @@ std::variant<Caller, Refusal> InboundAuth::workload(const backend::LocalRequest&
     try {
         const Json current = deps_.client->introspect(config, token);
         claims = validate_claims(current, audience, subject, deps_.now_ms());
+    } catch (const AuthorityUnavailable&) {
+        // Refused all the same, but not as revoked: the caller would drop what it keeps for an outage.
+        return Refusal{503, "authority_unavailable"};
     } catch (const std::exception&) {
-        // Revoked, false or Cernere is away: no other way in.
+        // Revoked or false: no other way in.
         return Refusal{401, "workload_authentication_failed"};
     }
     if (!verify_proof(claims.public_key, parts, audience, token, signature)) return Refusal{401, "invalid_workload_proof"};

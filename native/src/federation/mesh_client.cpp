@@ -43,6 +43,8 @@ Json MeshClient::ask_authority(const MeshConfig& config, const std::string& endp
     request.max_body = 128u << 10;
     request.user_agent = "excubitor";
     const auto response = options_.fetch(request);
+    // A 4xx is a verdict of its own kind and must not read as an outage.
+    if (response.status >= 500 || response.status == 408 || response.status == 429) throw AuthorityUnavailable();
     if (!response.ok()) throw MeshError("authority_unavailable");
     auto answer = lapilli::json::try_parse(response.body);
     if (!answer || !answer->is_object()) throw MeshError("authority_unavailable");
@@ -50,7 +52,12 @@ Json MeshClient::ask_authority(const MeshConfig& config, const std::string& endp
 }
 
 Json MeshClient::introspect(const MeshConfig& config, const std::string& token) const {
-    const Json answer = ask_authority(config, config.introspection_url, Json{{"token", token}, {"audience", config.subject}});
+    Json answer;
+    try {
+        answer = ask_authority(config, config.introspection_url, Json{{"token", token}, {"audience", config.subject}});
+    } catch (const http::FetchError&) {
+        throw AuthorityUnavailable();
+    }
     if (!fields::is_true(answer, "active") || !answer.contains("claims") || answer.size() != 2) throw MeshError("workload_inactive");
     return answer["claims"];
 }

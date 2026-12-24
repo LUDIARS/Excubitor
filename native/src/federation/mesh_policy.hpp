@@ -28,6 +28,12 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+/** Cernere gave no verdict (no answer, a timeout, 5xx): neither a yes nor a revocation. */
+class AuthorityUnavailable : public MeshError {
+public:
+    AuthorityUnavailable() : MeshError("authority_unavailable") {}
+};
+
 struct PeerPolicy {
     /** disabled, legacy-monitor or cr-v1 */
     std::string mode;

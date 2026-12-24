@@ -41,6 +41,8 @@ struct ServiceFixture : test::MeshFixture {
     std::unique_ptr<MeshService> service;
     std::shared_ptr<monitor::HealthRound> round = std::make_shared<monitor::HealthRound>();
     std::vector<std::string> told;
+    /** What Cernere answers an introspection with; 0 = no answer. */
+    int authority_status = 200;
     /** Who asked for what: "peer grant POST /path". */
     std::vector<std::string> operations;
     be::ApiRouter router{be::ApiRouterOptions{{}, {}, [](int, const std::string&, const Json&) {}, [] { return std::string("id"); }, [] { return 0LL; }}};
@@ -64,6 +66,8 @@ struct ServiceFixture : test::MeshFixture {
         const auto quiet = [](const std::string&, int, const std::string&, const Json&) {};
         node = std::make_unique<MeshNode>(env, *database, quiet, [this](const http::ClientRequest& request) {
             if (request.url == "https://cr.test/token") return answer(200, R"({"access_token":"cr-token"})");
+            if (request.url == "https://cr.test/introspect" && authority_status == 0) throw http::FetchError(http::FetchErrorKind::timeout, "timeout");
+            if (request.url == "https://cr.test/introspect" && authority_status != 200) return answer(authority_status, "{}");
             if (request.url == "https://cr.test/introspect") return answer(200, lapilli::json::stringify(Json{{"active", true}, {"claims", claims}}));
             return peer(request);
         });
@@ -244,6 +248,16 @@ LAPILLI_TEST("a workload proves itself with its own key, over HTTPS") {
     LAPILLI_CHECK_EQ(mesh.ask(mesh.proven("GET", path)), std::string(R"(403 {"error":"forbidden"})"));
     mesh.claims["exp"] = "2026-01-02T00:00:09.000Z";
     LAPILLI_CHECK_EQ(mesh.ask(mesh.proven("GET", path)), std::string(R"(401 {"error":"workload_authentication_failed"})"));
+    // Cernere without a verdict is no revocation; its refusal is.
+    mesh.claims = test::mesh_claims(Json::array({grant("monitor", "node:a/excubitor")}));
+    for (const auto& [status, told] : std::vector<std::pair<int, std::string>>{{0, R"(503 {"error":"authority_unavailable"})"},
+                                                                                {500, R"(503 {"error":"authority_unavailable"})"},
+                                                                                {429, R"(503 {"error":"authority_unavailable"})"},
+                                                                                {401, R"(401 {"error":"workload_authentication_failed"})"}}) {
+        mesh.authority_status = status;
+        LAPILLI_CHECK_EQ(mesh.ask(mesh.proven("GET", path)), told);
+    }
+    mesh.authority_status = 200;
     // A request goes on with the caller checked here, who can be asked about again; Colab's likewise, and only its own routes.
     mesh.claims = test::mesh_claims(Json::array({grant("operation:restart", "service:web")}));
     (void)mesh.ask(mesh.proven("POST", "/api/v1/federation/operations", R"({"a":1})"));
@@ -315,6 +329,7 @@ LAPILLI_TEST("a peer's answer is trusted no further than the contract") {
     LAPILLI_CHECK_EQ(status({false, 403, Json{{"error", "peer_not_registered"}}, "x"}), std::string("unregistered"));
     LAPILLI_CHECK_EQ(status({false, 401, nullptr, "x"}), std::string("unauthorized"));
     LAPILLI_CHECK_EQ(status({false, 503, Json{{"error", "mesh_security_unavailable"}}, "x"}), std::string("unauthorized"));
+    LAPILLI_CHECK_EQ(status({false, 503, Json{{"error", "authority_unavailable"}}, "x"}), std::string("unauthorized"));
     LAPILLI_CHECK_EQ(status({false, 502, nullptr, "x"}), std::string("down"));
     const auto old = classify_peer_response({true, 200, Json{{"schema", 1}}, std::nullopt}, 5);
     LAPILLI_CHECK_EQ(*old.error, std::string("incompatible health schema (peer=1, local=2) — 両拠点の Excubitor を同じ版へ更新してください"));
