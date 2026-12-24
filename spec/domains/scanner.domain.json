@@ -30,6 +30,9 @@
     },
     {
       "pathPattern": "(^|/)src/overview/"
+    },
+    {
+      "pathPattern": "^native/tests/monitor_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"scanner\" domain: Periodic scanning of docker, host processes, git, versions, and ports to derive liveness/death state for each service.",

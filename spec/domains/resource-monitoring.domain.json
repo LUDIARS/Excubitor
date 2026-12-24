@@ -24,6 +24,9 @@
     },
     {
       "pathPattern": "(^|/)src/process-snapshot/[^/]+$"
+    },
+    {
+      "pathPattern": "^native/tests/memory_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"resource-monitoring\" domain: Memory and CPU sampling across process trees, docker stats, WSL, and host, with time-series and leak detection.",

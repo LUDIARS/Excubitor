@@ -5,7 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/log/[^/]+$"
+      "pathPattern": "(^|/)src/log/[^/]+\\.ts$"
     },
     {
       "pathPattern": "(^|/)src/shared/logger\\.ts$"

@@ -21,6 +21,9 @@
     },
     {
       "namePattern": "SSE"
+    },
+    {
+      "pathPattern": "^native/tests/log_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"logging\" domain: Docker/file/process log tailing into a log bus, error detection against rules, and SSE fan-out for single and cross-service log streams.",

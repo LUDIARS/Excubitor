@@ -1,0 +1,18 @@
+{
+  "name": "operator-cli",
+  "description": "The ex-native command line: what an operator, a scheduled task or a catalog entry starts by hand or by schedule (agent tokens, release builds, the databases of this PC, ergo-watch and package-audit), its shared option parsing and console output. The work itself belongs to the domain each command calls.",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    {
+      "pathPattern": "(^|/)native/src/cli/"
+    },
+    {
+      "pathPattern": "(^|/)native/src/tools/ex_native_main\\.cpp$"
+    }
+  ],
+  "cardTemplate": "Summarise the \"operator-cli\" domain: which ex-native command changed, who starts it, which domain does the work, and its exit codes and output.",
+  "specRefs": [
+    "spec/plan/native-migration.md"
+  ]
+}

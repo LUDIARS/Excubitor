@@ -45,6 +45,12 @@
     },
     {
       "pathPattern": "(^|/)src/mcp/site-tools\\.ts$"
+    },
+    {
+      "pathPattern": "^native/tests/(?:mesh|mesh_service|operations|revisor_build)_test\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/support/mesh_fixture\\.hpp$"
     }
   ],
   "cardTemplate": "Summarise the \"federation\" domain: Cross-node peering: stores remote peers, aggregates local + peer service/host state, and proxies remote control/update under agent-token auth.",

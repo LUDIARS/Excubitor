@@ -1,0 +1,18 @@
+{
+  "name": "shared-primitives",
+  "description": "Feature-independent C++ helpers that several native domains use: environment and path handling, UTF-8 / text and time formats that match Node, JSON field reads, private and temporary files, digests, HTTP heads and bodies, static files and the reverse proxy, background jobs and shared libraries. It holds no service state and knows no other domain.",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    {
+      "pathPattern": "(^|/)native/src/common/"
+    },
+    {
+      "pathPattern": "^native/tests/common_test\\.cpp$"
+    }
+  ],
+  "cardTemplate": "Summarise the \"shared-primitives\" domain: which helper changed, which native domains use it, and whether its behaviour still matches the Node version it was written against.",
+  "specRefs": [
+    "spec/plan/native-migration.md"
+  ]
+}

@@ -21,6 +21,12 @@
     },
     {
       "pathPattern": "(^|/)src/remote[-_]mcp/"
+    },
+    {
+      "pathPattern": "(^|/)native/src/tools/excubitor_remote_mcp_main\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/(?:mcp|remote_mcp)_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"mcp-server\" domain: Stdio MCP server exposing the running backend's logs/liveness/ports/memory plus control/update/branch/federation operations.",

@@ -27,6 +27,9 @@
     },
     {
       "pathPattern": "(^|/)src/update/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "^native/tests/(?:daily|daily_scheduler|update|watch)_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"update\" domain: Git pull/status workflows and scheduled package update, vulnerability, and release-note auditing.",

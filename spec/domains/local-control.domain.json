@@ -14,13 +14,13 @@
       "pathPattern": "(^|/)src/control/"
     },
     {
-      "pathPattern": "(^|/)src/process/"
+      "pathPattern": "(^|/)src/process/(?:.*/)?[^/]+\\.ts$"
     },
     {
       "pathPattern": "(^|/)src/process-snapshot/"
     },
     {
-      "pathPattern": "(^|/)native/src/supervisor/"
+      "pathPattern": "(^|/)native/src/supervisor/(?!(?:launch|preflight)\\.)"
     },
     {
       "namePattern": "[Ss]upervisor"
@@ -39,6 +39,18 @@
     },
     {
       "pathPattern": "(^|/)src/local-control/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/src/local_control/"
+    },
+    {
+      "pathPattern": "(^|/)native/src/tools/(?:excubitorctl|excubitor_supervisor)_main\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/(?:adopted_reaper|catalog_runtime|control_runtimes|ctl|endpoint|excubitor_backend|framer|protocol|supervisor|supervisor_ipc|supervisor_runner|transport)_test\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/ipc_echo_server\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"local-control\" domain: Versioned IPC, the persistent supervisor, excubitorctl client, and state persistence — the owner of service lifecycle outside the backend.",

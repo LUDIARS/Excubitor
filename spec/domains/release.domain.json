@@ -21,6 +21,9 @@
     },
     {
       "namePattern": "manifest"
+    },
+    {
+      "pathPattern": "^native/tests/release_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"release\" domain: Bakes self-contained runnable distribution artifacts from release manifests (build → assemble → launcher → archive).",

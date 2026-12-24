@@ -5,16 +5,16 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/auto_fix/[^/]+$"
+      "pathPattern": "(^|/)src/auto_fix/[^/]+\\.ts$"
     },
     {
       "pathPattern": "(^|/)src/reviews/[^/]+$"
     },
     {
-      "pathPattern": "(^|/)src/update/[^/]+$"
+      "pathPattern": "(^|/)src/update/[^/]+\\.ts$"
     },
     {
-      "pathPattern": "(^|/)src/release/[^/]+$"
+      "pathPattern": "(^|/)src/release/[^/]+\\.ts$"
     },
     {
       "pathPattern": "(^|/)src/discovery/[^/]+$"

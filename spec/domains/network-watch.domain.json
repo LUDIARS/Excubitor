@@ -6,6 +6,9 @@
   "membership": [
     {
       "pathPattern": "(^|/)src/netwatch/"
+    },
+    {
+      "pathPattern": "^native/tests/netwatch_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the network-watch domain: tshark capture lifecycle, metadata-only observations, IP-to-domain mapping from captured DNS answers, foreign/domestic/unknown classification, read-only API, and the TELA_LIST_VIEW overlay file.",

@@ -6,6 +6,9 @@
   "membership": [
     {
       "pathPattern": "(^|/)src/cf[-_]tunnel/"
+    },
+    {
+      "pathPattern": "^native/tests/cf_tunnel_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"cf-tunnel\" domain: narrow Cloudflare Tunnel route broker (allowlisted hostnames only) keeping the CF API token inside Excubitor.",

@@ -8,7 +8,7 @@
       "pathPattern": "(^|/)src/log/error-detector\\.ts$"
     },
     {
-      "pathPattern": "(^|/)src/db/[^/]+$"
+      "pathPattern": "(^|/)src/db/[^/]+\\.ts$"
     },
     {
       "pathPattern": "(^|/)src/ops/[^/]+$"

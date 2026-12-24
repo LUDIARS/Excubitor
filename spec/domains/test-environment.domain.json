@@ -30,6 +30,12 @@
     },
     {
       "pathPattern": "(^|/)spec/verification/vite-security/"
+    },
+    {
+      "pathPattern": "(^|/)native/src/dump/"
+    },
+    {
+      "pathPattern": "^native/tests/support/test_support\\.hpp$"
     }
   ],
   "cardTemplate": "Summarise the test-environment domain: automated coverage, fixture boundaries, local specs, and review artifacts.",

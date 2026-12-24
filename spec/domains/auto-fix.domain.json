@@ -21,6 +21,9 @@
     },
     {
       "namePattern": "trigger"
+    },
+    {
+      "pathPattern": "^native/tests/auto_fix_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"auto-fix\" domain: Spawns Claude Code CLI from error tasks to investigate and produce repair PRs, with human-escalation and read-only contract checks.",

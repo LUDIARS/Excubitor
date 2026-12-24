@@ -6,6 +6,12 @@
   "membership": [
     {
       "pathPattern": "(^|/)src/(intrusion|security[-_]defense)/"
+    },
+    {
+      "pathPattern": "^native/tests/(?:intrusion|security_defense)_test\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/support/guard_fixture\\.hpp$"
     }
   ],
   "cardTemplate": "Summarise the intrusion domain: trusted Cloudflare ingress, deterministic local detection, immediate connection cutoff, durable incident state, remote tunnel containment, and explicit recovery.",
