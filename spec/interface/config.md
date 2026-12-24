@@ -14,7 +14,7 @@ status: draft
 [Ergo の更新の配信](../feature/ergo-watch-delivery.md) に置く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 ## この文書で共通のこと
 
@@ -22,11 +22,12 @@ status: draft
 - `source` は `env`、`config`、`unset` のどれか。環境変数があれば、保存した値より優先する。
 - `storePath` は `config.enc` の場所 (文字列)。
 - 要求の本文が JSON として読めないときは `{}` として扱う。書いていない key は、特に断らない限り無視する。
-- 本文の大きさは共通の上限だけで、項目ごとの上限は書いたものに限る。`config.enc` は 16MiB までしか読めない。
+- 本文の大きさは共通の上限だけで、項目ごとの上限は書いたものに限る。`config.enc` は 16MiB までで、超える保存は 400 で断る。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
 | 400 | `invalid_body` | 不可 | 本文が要求の表に合わない。`detail` は `{formErrors:文字列[], fieldErrors:{項目:文字列[]}}` | 要求を直す |
+| 500 | `config_save_failed` | 可 | 値は正しいが、保存できない。`message` に理由。`runtime-config` の口は `runtime_config_save_failed` を返す | 主鍵と `config.enc` を確かめる |
 
 PUT は全体を置き換える。同じ内容なら、何度送っても結果は同じになる。
 
@@ -89,13 +90,12 @@ scheme、path、`,`、空白は拒否する。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
-| 400 | `invalid_domain_root` | 条件による | 値が host 名の形でない | 値を直す |
-| 400 | `invalid_domain_root` | 条件による | 保存できない、または保存した後にカタログを読み直せない | `config.domain-root.read` で、保存されたかを確かめる |
+| 400 | `invalid_domain_root` | 不可 | 値が host 名の形でない | 値を直す |
 
 | 現在状態 | 操作・事前条件 | 処理と副作用 | 遷移先 | 応答・エラー | 再実行・復旧 |
 |---|---|---|---|---|---|
 | 任意の値 | 正しい値 | 保存してから、カタログを読み直す | 新しい値 | 200 | 同じ値で再実行してよい |
-| 任意の値 | 保存の後、カタログの読み直しに失敗 | 保存は済んでいる。前のカタログを使い続ける | 新しい値 | 400 `invalid_domain_root` | カタログを直し、同じ値を送り直す |
+| 任意の値 | 保存の後、カタログの読み直しに失敗 | 保存は済んでいる。前のカタログを使い続ける | 新しい値 | 200。`warning` は `catalog_reload_failed`、`message` に理由 | カタログを直し、同じ値を送り直す |
 | 任意の値 | 不正な値 | 無し | 変更なし | 400 | 値を直す |
 
 Node の子が残っている間は、子のカタログの読み直しも待つ (上限 60 秒。失敗しても応答は 200)。移行が終われば無くなるので、単発とする。
@@ -137,7 +137,7 @@ Node の子が残っている間は、子のカタログの読み直しも待つ
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
-| 400 | `invalid_cf_tunnel_settings` | 条件による | scheme、path、`,`、空白を含む host 名、または保存できない | `message` を見て値を直すか、`config.enc` を確かめる |
+| 400 | `invalid_cf_tunnel_settings` | 不可 | scheme、path、`,`、空白を含む host 名 | `message` を見て値を直す |
 
 | 入力・状況 | 期待結果 |
 |---|---|
@@ -176,12 +176,12 @@ Node の子が残っている間は、子のカタログの読み直しも待つ
 | 副作用 | あり。`config.enc` に保存する。効くのは、次にサービスを起動したとき |
 | 使う相手 | `browser` |
 
-要求: `code` は `config.runtime-config.read` と同じ。`config:object か null` 必須。null で消す。object の中身は確かめない。
+要求: `code` は `config.runtime-config.read` と同じ。`config:object か null` 必須。null で消す。object の中身は確かめない。大きさは JSON で 1MiB まで。
 成功の `data`: `ok:true`、`code`、`runtime_config` (`config.runtime-config.read` と同じ)。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
-| 400 | `invalid_runtime_config` | 不可 | `code` の形が違う | `code` を直す |
+| 400 | `invalid_runtime_config` | 不可 | `code` の形が違う、1MiB を超える | `message` を見て直す |
 | 500 | `runtime_config_save_failed` | 可 | 保存できない。`message` は無い | 主鍵と `config.enc` を確かめる |
 
 | 入力・状況 | 期待結果 |
@@ -211,7 +211,7 @@ Node の子が残っている間は、子のカタログの読み直しも待つ
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
-| 400 | `invalid_runtime_config_update` | 不可 | `code` の形が違う、設定が無い、`key` が配列でない、`set` と `remove` が両方あるか両方無い、`match` か `set` が空 | `message` を見て直す |
+| 400 | `invalid_runtime_config_update` | 不可 | `code` の形が違う、設定が無い、`key` が配列でない、`set` と `remove` が両方あるか両方無い、`match` か `set` が空、書いた後の設定が 1MiB を超える | `message` を見て直す |
 | 500 | `runtime_config_save_failed` | 可 | 保存できない | `config.runtime-config.update` と同じ |
 
 読んで書くまでを一つの排他の中で行う。
@@ -267,7 +267,7 @@ Node の子が残っている間は、子のカタログの読み直しも待つ
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
-| 400 | `invalid_discord_webhook` | 条件による | URL の形か host が違う、有効なのに webhook が無い、または保存できない | `message` を見て直す |
+| 400 | `invalid_discord_webhook` | 不可 | URL の形か host が違う、有効なのに webhook が無い | `message` を見て直す |
 
 | 入力・状況 | 期待結果 |
 |---|---|

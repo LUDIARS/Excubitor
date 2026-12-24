@@ -12,7 +12,7 @@ status: draft
 検知は logging、修正の実行は auto-fix の領域に属する ([領域の分け方](../feature/domain-taxonomy.excubitor.md))。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 時刻は、応答ではどれもミリ秒の整数である。
 
@@ -70,19 +70,21 @@ status: draft
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
 | 400 | `invalid_body` | 0 | 項目の表に合わない。`detail` に `formErrors` と `fieldErrors` | 要求を直す |
+| 404 | `not_found` | 0 | `id` の行が無い | 一覧を読み直す |
 
 | 現在状態 | 操作・事前条件 | 処理と副作用 | 遷移先 | 応答・エラー | 再実行・復旧 |
 |---|---|---|---|---|---|
 | どれでも | `state` を付けた要求 | 行を書く。前の状態は見ない | 渡した `state` | 200 | 可。同じ要求は同じ結果で、時刻だけ進む |
-| 行が無い | どの要求でも | 無し | 変更なし | **200 `{"ok":true}`** | 一覧を読み直して確かめる |
+| 行が無い | 形の合う要求 | 無し | 変更なし | 404 `not_found` | 一覧を読み直す |
+| `snoozed` で `snooze_until` がある | その時刻が過ぎる | 1 分ごとに見て、`open` に戻す | `open` | - | - |
 | `open`、`ack`、`snoozed` | 同じエラーがまた起きる | `occurrence_count` を増やす。`state` は変えない | 変更なし | - | - |
 | `resolved`、`dismissed` | 同じエラーがまた起きる | 新しい行を作る | 新しい行が `open` | - | - |
 
-`snooze_until` は記録するだけで、時刻が来ても `open` へ戻す処理は無い。
+`snooze_until` を付けずに `snoozed` にすると、前の時刻は消え、自分では `open` に戻らない。
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| `{"state":"snoozed","snooze_until":"2026-12-31T00:00:00Z"}` | 200。時刻を過ぎても `snoozed` のまま |
+| `{"state":"snoozed","snooze_until":"2026-12-31T00:00:00Z"}` | 200。時刻を過ぎると、1 分以内に `open` に戻る |
 | `{"state":"closed"}` | 400 `invalid_body` |
 
 ## error.rule.list
@@ -160,7 +162,7 @@ status: draft
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| 修正の途中で本体が落ちた | `state` は `running` のまま残る。終わりにする処理は無い |
+| 修正の途中で本体が落ちた | 次の起動で `state` を `failed` にする。`error_message` は `interrupted: …` で始まる |
 
 ## 自動修正の二つに共通のこと
 
@@ -181,6 +183,7 @@ status: draft
 | 400 | `no_service` | 0 | どのサービスのものか分からない | 直接調べる |
 | 400 | `service_not_in_catalog` | 0 | サービスが catalog から外れた | catalog を直す |
 | 400 | `auto_fix_disabled` | 0 | catalog で許していない | catalog で許す |
+| 409 | `checkout_dirty` | 0 | 自動修正だけ。対象の checkout に、commit していない変更がある。何も変えない | 変更を commit か stash してから出す |
 | 500 | `auto_fix_failed`、`investigate_failed` | 下 | 作業フォルダが決まらない (再試行不可)、同じサービスで動いている (目標は `CHAIN_BUSY`、再試行可) | `message` を読む |
 
 根の失敗は `child-failed` とする。`data` は `pending` の間は入れない。`failed` でも `runId` だけは入れ、後から `auto-fix.run.list` で追えるようにする。

@@ -12,7 +12,7 @@ status: draft
 ツールは同じ。claude.ai から来る口は別で、[remote-mcp.md](remote-mcp.md) に書く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 ツールはどれも、Excubitor 自身の HTTP の口 (`127.0.0.1:17332`) を呼ぶ薄い窓口である。状態、認可、副作用は口の側が持ち、
 ここでは重ねて定めない。
@@ -135,8 +135,8 @@ HTTP の口と違う点:
 - 使う相手は、どれも AI のセッション。本文を送るツールと `mcp.site-coverage` は、`x-excubitor-actor: mcp` を付ける。SSH と AWS の
   ツールは付けない。
 - `mcp.site-coverage` は、応答を `{ "status", "data" }` に包む。ほかは口の応答の本文をそのまま文字列にする。
-- SSH・AWS・担保のツールは、口が 2xx 以外で答えると、本文に `isError: true` を付けて返す。SSH は、応答を受け取れなければ
-  「相手での完了は不明。自動で送り直さない」と返す。
+- 変える口を呼ぶツールは、口が 2xx 以外で答えると、本文に `isError: true` を付けて返す。応答を受け取れなければ、
+  つながらなかったとき (「接続できません」) と、結果が不明なとき (「答えを受け取れませんでした」) を分けて返す。後のときは、出し直す前に状態を確かめる。
 - ほかの GET のツールは、口が 2xx 以外で答えると、本文を捨てて `error: GET <path> → <番号>` だけを返す。
 
 ### cf_tunnel_routes の呼び方
@@ -147,8 +147,9 @@ HTTP の口と違う点:
 | `add` | [`POST /api/v1/cf-tunnel/routes`](cloudflare.md#cf-tunnelrouteadd)。`hostname` と `service` が必須 |
 | `remove` | [`POST /api/v1/cf-tunnel/routes/remove`](cloudflare.md#cf-tunnelrouteremove) → `remove_dns` なら [`POST /api/v1/cf-tunnel/dns/remove`](cloudflare.md#cf-tunneldnsremove) → `remove_access` なら [`POST /api/v1/cf-access/apps/remove`](cloudflare.md#cf-accessappremove) |
 
-`remove` は `{ route, dns?, access? }` を返す。前の口が 4xx・5xx で断っても次へ進む。接続できなかったときだけ、そこで止まり、
-済んだ分の結果は返らない。
+`remove` は `{ route, dns?, access? }` を返す。前の口が 2xx 以外で断ったら、そこで止まり、
+呼ばなかった残りの名前を `skipped` (文字列の配列) に入れて、`isError: true` で返す。経路が残ったまま保護だけを外さないためである。
+応答を受け取れなかったときも止まるが、済んだ分の結果は返らない。
 
 ### 切り替え
 
