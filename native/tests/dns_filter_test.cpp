@@ -68,11 +68,32 @@ Packet answer_to(const Packet& request, const std::string& name) {
 
 int code_of(const Packet& packet) { return packet.at(3) & 0x0f; }
 
+/** One port of 127.0.0.1 for UDP and TCP. The number given for UDP can be taken or reserved for TCP (Windows does that), so it asks again. */
+struct SharedPort {
+    udp::socket datagrams;
+    tcp::acceptor acceptor;
+
+    explicit SharedPort(asio::io_context& io) : datagrams(io), acceptor(io) {
+        const auto here = asio::ip::make_address("127.0.0.1");
+        boost::system::error_code ec;
+        for (int attempt = 0; attempt < 50; ++attempt) {
+            datagrams = udp::socket(io, udp::endpoint(here, 0));
+            acceptor = tcp::acceptor(io, tcp::v4());
+            acceptor.bind(tcp::endpoint(here, number()), ec);
+            if (!ec) acceptor.listen(asio::socket_base::max_listen_connections, ec);
+            if (!ec) return;
+        }
+        throw boost::system::system_error(ec, "no port is free for UDP and TCP");
+    }
+    [[nodiscard]] unsigned short number() const { return datagrams.local_endpoint().port(); }
+};
+
 /** Answers every UDP and TCP query with 203.0.113.5; "slow.example" is never answered, "wrong.example" with another name. */
 struct Upstream {
     asio::io_context io;
-    udp::socket datagrams{io, udp::endpoint(asio::ip::make_address("127.0.0.1"), 0)};
-    tcp::acceptor acceptor{io, tcp::endpoint(asio::ip::make_address("127.0.0.1"), datagrams.local_endpoint().port())};
+    SharedPort port{io};
+    udp::socket& datagrams = port.datagrams;
+    tcp::acceptor& acceptor = port.acceptor;
     std::atomic<bool> done{false};
     std::thread by_datagram{[this] { serve_datagrams(); }};
     std::thread by_stream{[this] { serve_streams(); }};
@@ -123,7 +144,7 @@ struct Upstream {
 /** A port that was free a moment ago for UDP and TCP. */
 int free_port() {
     asio::io_context io;
-    return udp::socket(io, udp::endpoint(asio::ip::make_address("127.0.0.1"), 0)).local_endpoint().port();
+    return SharedPort(io).number();
 }
 
 struct Client {
