@@ -105,8 +105,9 @@ npm run ctl -- service <code> <start|stop|restart|status> --json
 `reflect` はこれを使い、ビルドは 1 回だけになる。`parameters.build` を知らない古い supervisor は
 `INVALID_REQUEST` で断るので、そのときだけ付けずに頼み直す。
 
-`/api/v1/services/:code/emergency` も `kill-port` / `claude-port-fix` を同じ service target queue へ
-proxyする。explicit emergency stop intent は pending auto-restart を取消してから実行する。
+`/api/v1/services/:code/emergency` も `kill-port` / `claude-port-fix` を supervisor へ
+proxyする。同じサービスのビルドや再起動の終わりは待たない (緊急の操作どうしだけが順に走る)。explicit emergency stop
+intent は pending auto-restart を取消してから実行し、そのとき進んでいた再起動はサービスを起こさずに失敗で終わる。
 
 backend 自身を復旧する場合:
 

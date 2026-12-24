@@ -85,6 +85,7 @@ Json ServiceExecutor::execute(const Request& request) {
                                    "Host port operations do not apply to Android services");
         }
         // An explicit stop intent: no automatic recovery may bring the process back behind it.
+        begin_emergency(code);
         deps_.registry->mark_stopped(code);
         EmergencyResult result;
         if (request.action == "kill-port") {
@@ -248,6 +249,17 @@ ControlResult build_failure(const process::ServiceBuildResult& build) {
 
 } // namespace
 
+void ServiceExecutor::begin_emergency(const std::string& code) {
+    std::lock_guard lock(mutex_);
+    ++emergencies_[code];
+}
+
+std::uint64_t ServiceExecutor::emergencies(const std::string& code) const {
+    std::lock_guard lock(mutex_);
+    const auto found = emergencies_.find(code);
+    return found == emergencies_.end() ? 0 : found->second;
+}
+
 ControlResult ServiceExecutor::start(const Json& service, bool built) {
     const std::string code = string_field(service, "code");
     const std::string command = "spawn " + string_field(service, "runtime") + ":" + code;
@@ -282,12 +294,15 @@ ControlResult ServiceExecutor::restart(const Json& service, bool built) {
     const std::string code = string_field(service, "code");
     const std::string command = "restart " + code;
     process::ProcessRegistry& registry = *deps_.registry;
+    const std::uint64_t emergencies_before = emergencies(code);
     registry.cancel_restart(code);
     registry.wait_for_pending_spawn(code);
     process::EnvList env;
     if (auto failure = prepare_env(service, env)) return *failure;
     const process::ServiceBuildResult build = built ? built_already() : deps_.build(service, "manual-restart");
     if (!build.result.ok) return build_failure(build);
+    const ControlResult overtaken{false, "", "service " + code + " was stopped by an emergency action during the restart", -1, command};
+    if (emergencies(code) != emergencies_before) return overtaken;
     if (registry.validate(code)) {
         try {
             if (!deps_.manager->kill_service(code)) return {false, "", "service " + code + " stopped before restart", -1, command};
@@ -296,6 +311,11 @@ ControlResult ServiceExecutor::restart(const Json& service, bool built) {
         }
     }
     const std::uint64_t generation = registry.set_desired(code, process::ProcessRegistry::DesiredState::running);
+    // An emergency from here on makes the generation an old one, and the start refuses it.
+    if (emergencies(code) != emergencies_before) {
+        registry.mark_stopped(code);
+        return overtaken;
+    }
     process::SpawnOptions options;
     options.env = env;
     options.expected_generation = generation;

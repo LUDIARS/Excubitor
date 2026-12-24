@@ -99,6 +99,13 @@ export async function controlService(
   return result;
 }
 
+const emergencies = new Map<string, number>();
+
+/** Call before an emergency action touches the service: a restart under way must not bring it back afterwards. */
+export function beginEmergency(code: string): void {
+  emergencies.set(code, (emergencies.get(code) ?? 0) + 1);
+}
+
 /** `never`: the caller has just built this checkout. */
 async function buildUnlessDone(svc: Service, reason: string, mode: 'auto' | 'never'): Promise<ServiceBuildResult> {
   if (mode === 'auto') return runServiceBuild(svc, reason);
@@ -170,6 +177,11 @@ async function controlProcess(
       }
     }
     case 'restart': {
+      const emergenciesBefore = emergencies.get(svc.code);
+      const overtaken = (): boolean => emergencies.get(svc.code) !== emergenciesBefore;
+      const stoppedMeanwhile: ControlResult = {
+        ok: false, stdout: '', stderr: `service ${svc.code} was stopped by an emergency action during the restart`, exit_code: -1, command: `restart ${svc.code}`,
+      };
       cancelServiceRestart(svc.code);
       await waitForPendingSpawn(svc.code);
       let env: Record<string, string>;
@@ -183,6 +195,7 @@ async function controlProcess(
       if (!build.ok) {
         return { ok: false, stdout: build.stdout, stderr: build.stderr, exit_code: build.code ?? -1, command: build.command };
       }
+      if (overtaken()) return stoppedMeanwhile;
       if (await validateManagedProcess(svc.code)) {
         try {
           if (!(await killService(svc.code))) {
@@ -197,6 +210,10 @@ async function controlProcess(
             command: `restart ${svc.code}`,
           };
         }
+      }
+      if (overtaken()) {
+        markServiceStopped(svc.code);
+        return stoppedMeanwhile;
       }
       const generation = markServiceRunning(svc.code);
       let spawnError: string | null = null;

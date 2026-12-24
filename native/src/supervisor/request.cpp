@@ -172,8 +172,6 @@ void check_parameters(const Json* value, Request& request, Issues& issues) {
     request.parameters = *value;
 }
 
-bool is_emergency(const std::string& action) { return action == "kill-port" || action == "claude-port-fix"; }
-
 } // namespace
 
 bool Request::built() const {
@@ -203,7 +201,7 @@ std::variant<Request, std::string> parse_request(const Json& value) {
     unrecognized_keys(value, {"protocol_version", "operation_id", "target", "action", "actor", "dispatch", "parameters"},
                       issues);
     if (!issues.aborted()) {
-        const bool emergency = is_emergency(request.action);
+        const bool emergency = request.is_emergency();
         if (request.target_kind == "excubitor" && emergency) issues.add("emergency actions require a service target");
         const auto has = [&request](const char* key) { return !request.parameters.is_null() && request.parameters.contains(key); };
         if (!emergency && !request.parameters.is_null() && (has("port") || has("prompt") || !has("build"))) {

@@ -350,7 +350,10 @@ LAPILLI_TEST("ServiceExecutor start and restart: environment, build and spawn as
     executor_deps.manager = &manager;
     pr::EnvList inject{{"TOKEN", "t"}};
     executor_deps.inject_env = [&inject](const Json&) { return inject; };
-    executor_deps.build = [&build_ok](const Json&, const std::string&) {
+    std::function<void()> while_building = [] {};
+    executor_deps.kill_port.listeners = [] { return std::vector<pr::PortListener>{}; };
+    executor_deps.build = [&build_ok, &while_building](const Json&, const std::string&) {
+        while_building();
         pr::ServiceBuildResult build;
         build.result.ok = build_ok;
         build.result.code = build_ok ? 0 : 2;
@@ -386,6 +389,15 @@ LAPILLI_TEST("ServiceExecutor start and restart: environment, build and spawn as
                      std::string(R"({"ok":false,"stdout":"","stderr":"compile error","exit_code":2,"command":"npm run build"})"));
     LAPILLI_CHECK_EQ(registry.managed_pid("svc"), std::optional<long long>(5002)); // a failed build leaves it running
     build_ok = true;
+
+    // An emergency during the build is a wish to stop: the restart does not bring the service back.
+    while_building = [&value] { (void)value("kill-port", "svc", Json{{"port", 3000}}); };
+    const int spawned = recorder.spawns;
+    LAPILLI_CHECK_EQ(value("restart"),
+                     std::string(R"({"ok":false,"stdout":"","stderr":"service svc was stopped by an emergency action during the restart","exit_code":-1,"command":"restart svc"})"));
+    LAPILLI_CHECK_EQ(recorder.spawns, spawned);
+    LAPILLI_CHECK(registry.desired("svc") == pr::ProcessRegistry::DesiredState::stopped);
+    while_building = [] {};
 
     LAPILLI_CHECK_EQ(value("stop"), std::string(R"({"ok":true,"stdout":"stopped","stderr":"","exit_code":0,"command":"kill svc"})"));
     inject = {};

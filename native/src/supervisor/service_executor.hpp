@@ -17,7 +17,10 @@
 #include "supervisor/emergency.hpp"
 #include "supervisor/request.hpp"
 
+#include <cstdint>
 #include <functional>
+#include <map>
+#include <mutex>
 #include <optional>
 #include <string>
 
@@ -51,6 +54,8 @@ struct ServiceExecutorDeps {
     std::function<void(const std::string&)> log_error = [](const std::string&) {};
 };
 
+/** Thread-safety: thread-safe as long as the dispatcher runs one start, stop or restart of a service at a time; an emergency may run beside it.
+    Reentrancy: ServiceExecutorDeps must not call execute() or control(). */
 class ServiceExecutor {
 public:
     explicit ServiceExecutor(ServiceExecutorDeps deps);
@@ -73,7 +78,13 @@ private:
     std::optional<ControlResult> prepare_env(const Json& service, process::EnvList& env);
     void audit(const std::string& code, const std::string& action, const std::string& actor, const ControlResult& result);
 
+    /** Counts an emergency on the service, before its processes are touched. */
+    void begin_emergency(const std::string& code);
+    [[nodiscard]] std::uint64_t emergencies(const std::string& code) const;
+
     ServiceExecutorDeps deps_;
+    mutable std::mutex mutex_;
+    std::map<std::string, std::uint64_t> emergencies_;
 };
 
 } // namespace excubitor::supervisor

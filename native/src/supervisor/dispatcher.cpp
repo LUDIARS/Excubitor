@@ -163,7 +163,9 @@ Dispatch Dispatcher::begin_dispatch(const Request& request, const std::string& k
     state_.record_accepted(request.operation_id, key, request.action, host_.now(), accepted, request.actor,
                            request.dispatch);
     if (is_deferred_excubitor(request) && request.dispatch == "prepare") return {accepted, {}};
-    return {operations_.run(key, [&] { return execute_recorded(request); }), {}};
+    // An emergency is for a service that is stuck: it does not wait behind that service's build. Its own come one by one.
+    const std::string lane = request.is_emergency() ? key + ":emergency" : key;
+    return {operations_.run(lane, [&] { return execute_recorded(request); }), {}};
 }
 
 Dispatch Dispatcher::commit_deferred(const Request& request, const std::string& key) {

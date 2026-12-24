@@ -393,6 +393,46 @@ LAPILLI_TEST("Dispatcher: Excubitor status is answered while a restart holds the
     LAPILLI_CHECK(dispatcher.drain_for(1s));
 }
 
+LAPILLI_TEST("Dispatcher: an emergency does not wait behind the service's own build, other operations do") {
+    StateStore store("unused.json", memory_store());
+    store.initialize(1, "t");
+    std::promise<void> building;
+    std::promise<void> release;
+    std::shared_future<void> released = release.get_future().share();
+    std::atomic<bool> stopped = false;
+    Host host = host_with([](const std::string&) { return status("running"); });
+    host.execute_service = [&](const Request& request) {
+        if (request.action == "restart") {
+            building.set_value();
+            released.wait();
+        }
+        if (request.action == "stop") stopped = true;
+        return sv::completed_response(request.operation_id, Json{{"kind", "service-status"}});
+    };
+    Dispatcher dispatcher(store, host);
+    dispatcher.mark_ready();
+    dispatcher.mark_catalog_ready();
+    const auto ask = [&dispatcher](const std::string& action) {
+        Request request = excubitor_request("op-" + action, action, "execute");
+        request.target_kind = "service";
+        request.code = "web";
+        return dispatcher.dispatch(request);
+    };
+    auto restart = std::async(std::launch::async, ask, "restart");
+    building.get_future().wait();
+    auto stop = std::async(std::launch::async, ask, "stop");
+    auto killed = std::async(std::launch::async, ask, "kill-port");
+    const bool answered = killed.wait_for(1s) == std::future_status::ready;
+    const bool waited = !stopped;
+    release.set_value();
+    LAPILLI_CHECK(answered);
+    LAPILLI_CHECK(waited);
+    LAPILLI_CHECK_EQ(killed.get().response["state"], Json("completed"));
+    LAPILLI_CHECK_EQ(restart.get().response["state"], Json("completed"));
+    LAPILLI_CHECK_EQ(stop.get().response["state"], Json("completed"));
+    LAPILLI_CHECK(dispatcher.drain_for(1s));
+}
+
 LAPILLI_TEST("Dispatcher: operation id reuse, unsupported phases and closing") {
     StateStore store("unused.json", memory_store());
     store.initialize(1, "t");

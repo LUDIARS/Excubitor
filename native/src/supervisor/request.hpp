@@ -33,6 +33,8 @@ struct Request {
 
     /** parameters.build is "never": the caller has just built this checkout. */
     [[nodiscard]] bool built() const;
+    /** kill-port or claude-port-fix. */
+    [[nodiscard]] bool is_emergency() const { return action == "kill-port" || action == "claude-port-fix"; }
     [[nodiscard]] bool is_service() const { return target_kind == "service"; }
     /** targetKey(): "service:<code>" or "excubitor". */
     [[nodiscard]] std::string target_key() const;

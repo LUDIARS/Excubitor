@@ -12,6 +12,7 @@ import {
 import type { LocalControlDispatch } from './server.js';
 import { LocalControlStateStore } from './state-store.js';
 import { LocalControlSupervisor } from './supervisor.js';
+import type { TargetOperationQueue } from './target-queue.js';
 
 vi.mock('../ops/emergency.js', () => ({
   runEmergencyAction: vi.fn(async (_catalog, service: Service, action: string, prompt?: string, port?: number) => ({
@@ -38,7 +39,7 @@ afterEach(async () => {
 });
 
 describe('LocalControlSupervisor emergency operations', () => {
-  it('executes emergency actions inside the service target control plane', async () => {
+  it('executes emergency actions without waiting for a build of the same service', async () => {
     const rootDir = await mkdtemp(join(tmpdir(), 'excubitor-emergency-test-'));
     temporaryDirectories.push(rootDir);
     const service = {
@@ -59,6 +60,7 @@ describe('LocalControlSupervisor emergency operations', () => {
       resolveCatalogReady: () => void;
       catalog: { refresh: () => Promise<Catalog>; service: (code: string) => Service | undefined };
       dispatch: (request: LocalControlRequest) => Promise<LocalControlDispatch>;
+      operations: TargetOperationQueue;
     };
     internals.catalog = {
       refresh: async () => catalog,
@@ -67,6 +69,9 @@ describe('LocalControlSupervisor emergency operations', () => {
     await internals.stateStore.initialize({ pid: process.pid, startedAt: '2026-07-12T00:00:00.000Z' });
     internals.resolveReady();
     internals.resolveCatalogReady();
+
+    let finishBuild: () => void = () => {};
+    const build = internals.operations.run(`service:${service.code}`, () => new Promise<void>((resolve) => { finishBuild = resolve; }));
 
     const dispatch = await internals.dispatch({
       protocol_version: LOCAL_CONTROL_PROTOCOL_VERSION,
@@ -90,5 +95,7 @@ describe('LocalControlSupervisor emergency operations', () => {
       undefined,
       32124,
     );
+    finishBuild();
+    await build;
   });
 });

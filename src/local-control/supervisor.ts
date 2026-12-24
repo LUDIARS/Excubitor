@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { closeDb, openDb } from '../db/index.js';
-import { controlService } from '../control/manager.js';
+import { beginEmergency, controlService } from '../control/manager.js';
 import {
   getManagedPid,
   isServiceDesiredRunning,
@@ -365,8 +365,10 @@ export class LocalControlSupervisor {
       if (request.dispatch === 'prepare') return { response: accepted };
     }
 
+    // An emergency is for a service that is stuck: it does not wait behind that service's build. Its own come one by one.
+    const emergency = request.action === 'kill-port' || request.action === 'claude-port-fix';
     return {
-      response: await this.operations.run(key, () => this.executeRecorded(request)),
+      response: await this.operations.run(emergency ? `${key}:emergency` : key, () => this.executeRecorded(request)),
     };
   }
 
@@ -475,6 +477,7 @@ export class LocalControlSupervisor {
       // Emergency kill/fix is an explicit stop intent. Cancel automatic
       // process recovery before touching a listener so it cannot immediately
       // resurrect the process behind the operator's back.
+      beginEmergency(service.code);
       markServiceStopped(service.code);
       const result = boundEmergencyResult(await runEmergencyAction(
         catalog,
