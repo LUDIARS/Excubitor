@@ -90,5 +90,5 @@ status: draft
 | サービス間で運ぶとき | `Execute` で運ぶ操作だけ、[service-control.md](service-control.md) の表のとおりに番号のある `code` へ直す |
 | 子の終わり方 | 書いていない単位は必須。並列の兄弟は、一つが失敗しても最後まで進める |
 | `trace` に入れないもの | 秘密の値、資格、環境変数の値、コマンドの出力の全体、手元の path。出力は末尾の決めた長さだけを、秘密を伏せてから入れる |
-| 台帳 | `durable` が `true` の API は、`data/excubitor.sqlite` に単位の行を書いてから封筒を送る。保存してはいけない `data` を持つ API は定義に書き、単位の状態だけを残す |
+| 台帳 | `durable` が `true` の API は、`data/excubitor.sqlite` に単位の行を書いてから封筒を送る。保存してはいけない値を返す API は `status-only` とし、識別と単位の状態だけを残す |
 | 本体の再起動 | 続きを進める API は定義に書く。ほかは、動いていた単位を `failed` (`interrupted`、`effect` は `unknown`) で終える |

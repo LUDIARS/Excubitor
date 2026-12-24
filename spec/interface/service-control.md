@@ -26,6 +26,21 @@ status: draft
 | Concordia (サービス間) | [サービス共通操作契約](https://github.com/LUDIARS/AIFormat/blob/main/protocol/service-operations.md)の `Execute` (`0x0302`)。`target.pin` は `service: excubitor` と、下の `subject`、`version: 1.0.0`。操作の番号は増やさない |
 | 画面、MCP、CLI | `POST /api/v1/services/:code/control`。チェーン (運び方は未確定)。決まるまで[今の口](#今の口)のまま動かす |
 
+### `Execute` の始まり方
+
+`origin` の形の正本は、サービス共通操作契約の[始まり方](https://github.com/LUDIARS/AIFormat/blob/main/protocol/service-operations.md#始まり方)である。`contractVersion` は 2。ここには、受ける側の扱いだけを書く。
+
+| `by` | `by` のほかに受ける項目 | 例 |
+|---|---|---|
+| `flow`、`session` | `root, parent?, run, step, flow, flowRev` | 運営の flow の工程 |
+| `person` | `root, parent?, run, step, entry` | 人が始めた確認、`/ex-run`、`/ex-reboot` |
+| `service` | `root, parent?, run, step, entry` | 配備の知らせを受けた再起動 |
+
+- 項目が足りない、`by` に合わない項目がある、知らない `by` は、`INVALID_ARGUMENT` で断る。何も始めない。
+- `by` は Concordia の申告である。動かしてよいかは、相互認証の相手と `target` だけで決め、`by` では変えない。
+- 操作の記録には `run` を残す。誰が頼んだかは Concordia の記録から引く。`x-excubitor-actor` は HTTP の口だけのもので、`Execute` には無い。
+- 同じ識別での出し直しは、`origin` の全体も同じでなければ同じ内容とみなさない。
+
 ### 値
 
 | 項目 | 内容 |
@@ -146,6 +161,7 @@ service-start                                service-restart                    
 | `build` が失敗 | `build` が `failed`、後の単位は `skipped`、根は `failed`。前のプロセスは動いたまま |
 | 起動の直後にプロセスが落ちる | `health-check` が `failed` (`exited`)、根は `failed` |
 | 応答を受け取れず、同じ `chain` と `call` で出し直す | ビルドは一回。今の封筒が返る |
+| `origin` の `by` が `person` で、`flow` も付いている | `INVALID_ARGUMENT`。何も始めない |
 | 操作の途中で、別の相手が同じサービスを再起動 | `service_busy`。ビルドは重ならない |
 
 ### 今の口

@@ -207,7 +207,7 @@ terminal-inspect
 | `waitMs` | 1000 |
 | `timeoutMs` | 125000。要求の `timeoutMs` の上限 120 秒 (接続とコマンドの合計) に、名前解決の 5 秒 (案) を足した |
 | `retainMs` | 3600000 |
-| `durable` | `true`。台帳に残すのは単位の状態、`operationId`、終了コードだけとする (案)。出力とコマンドは残さない決まりなので、再起動の後は `interrupted` で終える |
+| `durable` | [`status-only`](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#呼ばれた側が再起動したとき)。コマンド、出力、終了コードは保存しない。再起動したら、途中のものは `interrupted` で終え、終わったものは `CHAIN_GONE` を返す |
 | `cancel` | `cooperative`。接続を閉じる。接続先のコマンドが止まったことは確かめられない |
 | 同時に進める数 | `terminal.host-key.inspect` と合わせて 4。超えたら `terminal_busy` |
 
