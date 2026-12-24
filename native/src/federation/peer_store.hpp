@@ -13,6 +13,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -53,6 +54,12 @@ struct PeerPatch {
     std::optional<bool> enabled;
 };
 
+/** Another peer has this address already: one node would be asked, and shown, twice. */
+class PeerExists : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
 /**
  * Safe for several threads.
  * Thread-safety: thread-safe (mutex_ guards the copies, SharedDatabase the rows). Reentrancy: calls nothing back.
@@ -68,9 +75,9 @@ public:
     /** cachedAuthenticationPeers: the last list() or change, so that authenticating reads no database. */
     std::vector<RemotePeer> cached() const;
 
-    /** `given` has a name, an address and a token. */
+    /** `given` has a name, an address and a token. Throws PeerExists. */
     RemotePeer create(const std::string& id, const PeerPatch& given);
-    /** nullopt when there is no such peer. */
+    /** nullopt when there is no such peer. Throws PeerExists when the new address is another peer's. */
     std::optional<RemotePeer> update(const std::string& id, const PeerPatch& patch);
     bool remove(const std::string& id);
     void mark_result(const std::string& id, bool ok, const std::optional<std::string>& error);

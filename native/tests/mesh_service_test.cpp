@@ -465,13 +465,16 @@ LAPILLI_TEST("the listener answers over TLS and refuses other sources") {
     mesh.env.set("EXCUBITOR_FEDERATION_TLS_KEY_FILE", mesh.dir.file("key.pem"));
     MeshListener listener(options());
     listener.start();
+    LAPILLI_CHECK(listener.status().tls);
     LAPILLI_CHECK_EQ(lapilli::json::stringify(listener.status().json()), std::string(R"({"enabled":true,"listening":["127.0.0.1:39411"],"error":null})"));
     const auto ask = [](const std::string& path, std::size_t bytes) { return ask_tls(39411, path, std::string(bytes, 'x')); };
     LAPILLI_CHECK_EQ(ask("/small", 16), std::string(R"(200 {"https":true,"bytes":16})"));
     LAPILLI_CHECK_EQ(ask("/small", 17), std::string("413 Payload Too Large"));
     LAPILLI_CHECK_EQ(ask("/big", 4000), std::string(R"(200 {"https":true,"bytes":4000})"));
     listener.stop();
+    test::FakeEnv clear({{"EXCUBITOR_FEDERATION_LISTEN", "127.0.0.1:39412"}});
     mesh.env.set("EXCUBITOR_FEDERATION_ALLOW_CIDRS", "10.0.0.0/8");
+    LAPILLI_CHECK(!MeshListener([&] { auto out = options(); out.env = &clear; return out; }()).status().tls);
     MeshListener guarded(options());
     guarded.start();
     LAPILLI_CHECK_EQ(ask("/small", 1), std::string(R"(403 {"error":"forbidden"})"));
@@ -483,6 +486,13 @@ LAPILLI_TEST("the peers' routes check what they are given and never show a secre
                      std::string(R"x(400 {"error":"invalid_body","detail":{"formErrors":[],"fieldErrors":{"name":["String must contain at least 1 character(s)"],"base_url":["Invalid url"],"token":["Required"]}}})x"));
     const std::string added = mesh.call("POST", "/api/v1/peers", Json{{"name", "支社"}, {"base_url", "https://b.test/"}, {"token", "peer-token-1234"}});
     LAPILLI_CHECK(added.starts_with(R"(201 {"ok":true,"peer":{"id":"new-id","name":"支社","base_url":"https://b.test","token_hint":"…1234")"));
+    // The same address is the same node: it is not registered twice, whatever its name.
+    LAPILLI_CHECK_EQ(mesh.call("POST", "/api/v1/peers", Json{{"name", "again"}, {"base_url", "https://b.test"}, {"token", "other"}}),
+                     std::string(R"(409 {"error":"peer_exists","message":"a peer with the address https://b.test exists"})"));
+    mesh.node->peers().create("p9", {"別", "https://c.test", "third", {}, {}, {}});
+    LAPILLI_CHECK_EQ(mesh.call("PATCH", "/api/v1/peers/p9", Json{{"base_url", "https://b.test/"}}).substr(0, 4), std::string("409 "));
+    LAPILLI_CHECK_EQ(mesh.call("PATCH", "/api/v1/peers/p9", Json{{"base_url", "https://c.test/"}, {"name", "別の名"}}).substr(0, 4), std::string("200 "));
+    LAPILLI_CHECK(mesh.node->peers().remove("p9"));
     LAPILLI_CHECK(mesh.call("GET", "/api/v1/peers").find("peer-token") == std::string::npos);
     LAPILLI_CHECK_EQ(mesh.call("PATCH", "/api/v1/peers/none", Json::object()), std::string(R"(404 {"error":"not_found"})"));
     LAPILLI_CHECK(mesh.call("PATCH", "/api/v1/peers/new-id", Json{{"enabled", false}}).find(R"("enabled":false)") != std::string::npos);

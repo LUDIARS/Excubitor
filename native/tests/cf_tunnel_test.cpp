@@ -7,6 +7,11 @@
 #include <lapilli/test/check.hpp>
 #include <lapilli/text.hpp>
 
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <thread>
+
 using namespace excubitor;
 using lapilli::Json;
 namespace json = lapilli::json;
@@ -29,6 +34,8 @@ struct Site {
     Json stored = Json::object();
     std::map<std::string, Json> runtime;
     std::string route_refusal;
+    std::string runtime_refusal;
+    std::function<void()> on_answer;
     backend::ApiRouter router{router_options()};
 
     Site() {
@@ -36,7 +43,10 @@ struct Site {
         deps.env = &env;
         deps.vault_values = [this](const std::vector<std::string>&) { return stored; };
         deps.allowed = [] { return std::vector<std::string>{"app.example.com", "deep.sub.example.com"}; };
-        deps.runtime_config = [this](const std::string& service) { return runtime.contains(service) ? std::optional(runtime[service]) : std::nullopt; };
+        deps.runtime_config = [this](const std::string& service) {
+            if (!runtime_refusal.empty()) throw std::runtime_error(runtime_refusal);
+            return runtime.contains(service) ? std::optional(runtime[service]) : std::nullopt;
+        };
         deps.save_runtime_config = [this](const std::string& service, const std::optional<Json>& value) {
             if (value) runtime[service] = *value;
             else runtime.erase(service);
@@ -55,6 +65,7 @@ struct Site {
     }
 
     lapilli::http::ClientResponse answer(const lapilli::http::ClientRequest& request) {
+        if (on_answer) on_answer();
         LAPILLI_CHECK_EQ(lapilli::http::header_value(request.headers, "authorization").value_or(""), "Bearer made-up-token");
         const std::string base = "https://api.cloudflare.com/client/v4";
         LAPILLI_CHECK(request.url.starts_with(base));
@@ -140,4 +151,37 @@ LAPILLI_TEST("what a service has beside Access stays") {
                                                                std::string(64, 'b') + "\"}}");
     LAPILLI_CHECK_EQ(site.ask("POST", "/api/v1/cf-access/apps/remove", R"({"hostname":"app.example.com","service":"web"})").status, 200);
     LAPILLI_CHECK_EQ(json::stringify(site.runtime["web"]), std::string("{\"other\":1}"));
+}
+
+LAPILLI_TEST("an application is neither made nor removed for a service that can have no settings") {
+    const Json fixture = json::parse(test::fixture("cloudflare.json"));
+    Site site;
+    site.answers = fixture["base"];
+    site.runtime_refusal = "service code must contain lowercase letters, digits, and hyphens only";
+    const auto changed = [&site] {
+        return std::any_of(site.calls.begin(), site.calls.end(), [](const Json& call) { return !call["call"].get<std::string>().starts_with("GET "); });
+    };
+    LAPILLI_CHECK_EQ(site.ask("POST", "/api/v1/cf-access/apps", R"({"hostname":"app.example.com","name":"App","policy_id":"p1","service":"We b"})").status, 502);
+    LAPILLI_CHECK(!changed());
+    LAPILLI_CHECK_EQ(site.ask("POST", "/api/v1/cf-access/apps/remove", R"({"hostname":"app.example.com","service":"We b"})").status, 502);
+    LAPILLI_CHECK(!changed());
+}
+
+LAPILLI_TEST("two changes are made one after the other") {
+    const Json fixture = json::parse(test::fixture("cloudflare.json"));
+    Site site;
+    site.answers = fixture["base"];
+    std::atomic<int> inside{0};
+    std::atomic<bool> together{false};
+    site.on_answer = [&] {
+        if (++inside > 1) together = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        --inside;
+    };
+    std::vector<std::thread> threads;
+    for (int i = 0; i < 4; ++i) {
+        threads.emplace_back([&site] { (void)site.ask("POST", "/api/v1/cf-tunnel/routes", R"({"hostname":"app.example.com","service":"http://127.0.0.1:1","path":"/a"})"); });
+    }
+    for (auto& thread : threads) thread.join();
+    LAPILLI_CHECK(!together);
 }

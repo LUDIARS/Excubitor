@@ -106,6 +106,7 @@ ListenerStatus MeshListener::status() const {
     ListenerStatus out;
     out.enabled = !config_.addresses.empty();
     out.error = config_.error;
+    out.tls = tls_ != nullptr;
     std::lock_guard lock(mutex_);
     for (const auto& [key, server] : servers_) out.listening.push_back(key);
     return out;

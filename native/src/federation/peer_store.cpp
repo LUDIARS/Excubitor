@@ -126,6 +126,12 @@ std::vector<PeerIdentity> PeerStore::enabled() {
     return out;
 }
 
+namespace {
+
+PeerExists taken(const PeerPatch& given) { return PeerExists("a peer with the address " + without_trailing_slashes(given.base_url.value_or("")) + " exists"); }
+
+} // namespace
+
 RemotePeer PeerStore::create(const std::string& id, const PeerPatch& given) {
     const bool has_secret = given.cf_access_secret && !given.cf_access_secret->empty();
     const std::vector<db::Value> values{
@@ -137,9 +143,12 @@ RemotePeer PeerStore::create(const std::string& id, const PeerPatch& given) {
         has_secret ? db::Value(seal_secret(*given.cf_access_secret)) : db::Value(),
         std::int64_t{given.enabled.value_or(true) ? 1 : 0},
     };
-    database_.with([&values](db::Database& db) {
-        return db.run("INSERT INTO remote_peers (id, name, base_url, token, cf_access_id, cf_access_secret, enabled) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", values);
+    const int added = database_.with([&values](db::Database& db) {
+        return db.run("INSERT INTO remote_peers (id, name, base_url, token, cf_access_id, cf_access_secret, enabled) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7"
+                      " WHERE NOT EXISTS (SELECT 1 FROM remote_peers WHERE base_url = ?3)",
+                      values);
     });
+    if (added == 0) throw taken(given);
     (void)list();
     return get(id).value();
 }
@@ -157,13 +166,15 @@ std::optional<RemotePeer> PeerStore::update(const std::string& id, const PeerPat
         secret,
         patch.enabled ? db::Value(std::int64_t{*patch.enabled ? 1 : 0}) : db::Value(),
     };
-    database_.with([&values](db::Database& db) {
+    const int changed = database_.with([&values](db::Database& db) {
         return db.run("UPDATE remote_peers SET name = COALESCE(?2, name), base_url = COALESCE(?3, base_url), token = COALESCE(?4, token),"
                       " cf_access_id = COALESCE(?5, cf_access_id),"
                       " cf_access_secret = CASE WHEN ?6 IS NULL THEN cf_access_secret WHEN ?6 = '' THEN NULL ELSE ?6 END,"
-                      " enabled = COALESCE(?7, enabled), updated_at = unixepoch() * 1000 WHERE id = ?1",
+                      " enabled = COALESCE(?7, enabled), updated_at = unixepoch() * 1000 WHERE id = ?1"
+                      " AND (?3 IS NULL OR base_url = ?3 OR NOT EXISTS (SELECT 1 FROM remote_peers WHERE base_url = ?3))",
                       values);
     });
+    if (changed == 0 && get(id)) throw taken(patch);
     {
         std::lock_guard lock(mutex_);
         cached_.clear();  // should reading them again fail, nobody gets in with the old credentials

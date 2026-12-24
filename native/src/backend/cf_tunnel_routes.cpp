@@ -7,6 +7,7 @@
 #include <lapilli/text.hpp>
 
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 
 namespace excubitor::backend {
@@ -42,6 +43,12 @@ public:
     Json read_token_header(const ApiRequest& request) const;
     Json change_token_header(const ApiRequest& request) const;
 
+    /**
+     * Held by every route that changes something. Cloudflare takes a tunnel's routes, a policy and an application
+     * only as a whole, so of two changes at once the first would be lost.
+     */
+    [[nodiscard]] std::unique_lock<std::mutex> one_change_at_a_time() const { return std::unique_lock(changing_); }
+
     void log(int level, const std::string& message, const Json& fields) const { deps_.log("excubitor.cf-tunnel", level, message, fields); }
 
 private:
@@ -57,6 +64,7 @@ private:
     [[nodiscard]] static Zone find_zone(const Cloudflare& api, const std::string& hostname);
 
     CfTunnelDeps deps_;
+    mutable std::mutex changing_;
 };
 
 /** A filled text of the body. */
@@ -260,6 +268,8 @@ Json Broker::ensure_app(const ApiRequest& request) const {
     const auto api = cloudflare();
     auto app = find_app(api.apps(), domain);
     const bool created = !app;
+    // Throws for a service that can have no settings, before there is an application it would not know of.
+    (void)deps_.runtime_config(service);
     if (created) app = api.create_app(name, domain, require_allow_policy(api.policies(), policy));
     const AccessIdentity identity = access_identity(api.auth_domain(), *app);
     const Json runtime = deps_.save_runtime_config(service, with_access(deps_.runtime_config(service), identity));
@@ -277,6 +287,8 @@ Json Broker::remove_app(const ApiRequest& request) const {
     const auto api = cloudflare();
     const auto app = find_app(api.apps(), domain);
     if (!app) throw Rejected("\"" + domain + "\" と domain が一致する Access アプリが無い");
+    // Throws for a service that can have no settings, while the application is still there.
+    if (!service.empty()) (void)deps_.runtime_config(service);
     api.delete_app(app->id);
     const Json runtime = service.empty() ? Json(nullptr) : deps_.save_runtime_config(service, without_access(deps_.runtime_config(service)));
     log(30, "cf-access app removed", Json{{"domain", domain}, {"service", or_null(service)}, {"appId", app->id}});
@@ -323,11 +335,12 @@ Json Broker::change_token_header(const ApiRequest& request) const {
 void add_cf_tunnel_routes(ApiRouter& router, CfTunnelDeps deps) {
     const auto broker = std::make_shared<const Broker>(std::move(deps));
     const auto add = [&router, &broker](const char* method, const char* path, const char* code, Json (Broker::*work)(const ApiRequest&) const) {
-        router.add(method, path, [broker, code, work](const ApiRequest& request) {
+        router.add(method, path, [broker, code, work, changes = std::string(method) != "GET"](const ApiRequest& request) {
             const auto refuse = [&](int status, const char* error, const std::string& message) {
                 return json_response(Json{{"error", error}, {"message", message}}, status);
             };
             try {
+                const auto turn = changes ? broker->one_change_at_a_time() : std::unique_lock<std::mutex>();
                 return json_response((*broker.*work)(request));
             } catch (const BadRequest& error) {
                 return refuse(400, "bad_request", error.what());

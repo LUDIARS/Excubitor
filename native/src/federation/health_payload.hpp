@@ -35,6 +35,8 @@ struct ListenerStatus {
     /** "host:port" of every address in use. */
     std::vector<std::string> listening;
     std::optional<std::string> error;
+    /** Whether they answer in HTTPS. */
+    bool tls = false;
 
     [[nodiscard]] Json json() const;
 };

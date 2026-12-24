@@ -37,6 +37,8 @@ PeerPatch read_peer(fields::BodyReader& body, bool partial) {
     return patch;
 }
 
+LocalResponse peer_exists(const federation::PeerExists& error) { return json_response(Json{{"error", "peer_exists"}, {"message", error.what()}}, 409); }
+
 void add_peer_routes(ApiRouter& router, const FederationRoutesDeps& deps) {
     router.add("GET", "/api/v1/peers", [deps](const ApiRequest&) {
         Json peers = Json::array();
@@ -47,16 +49,24 @@ void add_peer_routes(ApiRouter& router, const FederationRoutesDeps& deps) {
         fields::BodyReader body(request.json_or_empty());
         const PeerPatch given = read_peer(body, false);
         if (!body.ok()) return invalid(body);
-        const auto peer = deps.peers->create(deps.new_id(), given);
-        deps.log(30, "peer added", Json{{"id", peer.id}, {"name", peer.name}, {"base_url", peer.base_url}});
-        return json_response(Json{{"ok", true}, {"peer", peer.view()}}, 201);
+        try {
+            const auto peer = deps.peers->create(deps.new_id(), given);
+            deps.log(30, "peer added", Json{{"id", peer.id}, {"name", peer.name}, {"base_url", peer.base_url}});
+            return json_response(Json{{"ok", true}, {"peer", peer.view()}}, 201);
+        } catch (const federation::PeerExists& error) {
+            return peer_exists(error);
+        }
     });
     router.add("PATCH", "/api/v1/peers/:id", [deps](const ApiRequest& request) {
         fields::BodyReader body(request.json_or_empty());
         const PeerPatch patch = read_peer(body, true);
         if (!body.ok()) return invalid(body);
-        const auto peer = deps.peers->update(request.param("id"), patch);
-        return peer ? json_response(Json{{"ok", true}, {"peer", peer->view()}}) : not_found();
+        try {
+            const auto peer = deps.peers->update(request.param("id"), patch);
+            return peer ? json_response(Json{{"ok", true}, {"peer", peer->view()}}) : not_found();
+        } catch (const federation::PeerExists& error) {
+            return peer_exists(error);
+        }
     });
     router.add("DELETE", "/api/v1/peers/:id", [deps](const ApiRequest& request) {
         return deps.peers->remove(request.param("id")) ? json_response(Json{{"ok", true}}) : not_found();
@@ -79,7 +89,7 @@ void add_peer_routes(ApiRouter& router, const FederationRoutesDeps& deps) {
 LocalResponse self(const FederationRoutesDeps& deps) {
     const auto listener = deps.listener();
     Json urls = Json::array();
-    for (const auto& address : listener.listening) urls.push_back("http://" + address);
+    for (const auto& address : listener.listening) urls.push_back((listener.tls ? "https://" : "http://") + address);
     Json out = Json::object();
     out["node"] = deps.node;
     // Loopback reaches other users of this machine too: the token itself is shown by this command only.
