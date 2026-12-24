@@ -237,7 +237,7 @@ struct ReverseProxy::Impl : std::enable_shared_from_this<ReverseProxy::Impl> {
     void open();
     /** Runs `work` on its own (RULE_CODE_CPP C1.7): what it throws is told, and `after` follows either way. `work` holds what it uses;
      *  this object outlives it, because stop() ends the io_context and joins its thread. */
-    void spawn(awaitable<void> work, const char* what, std::function<void()> after);
+    void run_apart(awaitable<void> work, const char* what, std::function<void()> after);
     void report(const char* what, const std::exception_ptr& failure) const noexcept;
     void keep_accepting();
     awaitable<void> accept();
@@ -283,11 +283,13 @@ void ReverseProxy::Impl::report(const char* what, const std::exception_ptr& fail
             message += "unknown error";
         }
         options.on_failure(message);
-    } catch (...) {  // NOLINT(bugprone-empty-catch): nobody is left to tell
+    } catch (...) {
+        // Telling it failed as well: nobody is left to tell.
+        return;
     }
 }
 
-void ReverseProxy::Impl::spawn(awaitable<void> work, const char* what, std::function<void()> after) {
+void ReverseProxy::Impl::run_apart(awaitable<void> work, const char* what, std::function<void()> after) {
     asio::co_spawn(io, std::move(work), [this, what, after = std::move(after)](const std::exception_ptr& failure) {
         if (failure) report(what, failure);
         if (after) after();
@@ -296,7 +298,7 @@ void ReverseProxy::Impl::spawn(awaitable<void> work, const char* what, std::func
 
 void ReverseProxy::Impl::keep_accepting() {
     // It ends by itself only when the acceptor is closed.
-    spawn(accept(), "accepting a connection", [this] {
+    run_apart(accept(), "accepting a connection", [this] {
         if (acceptor.is_open()) keep_accepting();
     });
 }
@@ -316,7 +318,7 @@ awaitable<void> ReverseProxy::Impl::accept() {
         socket.set_option(tcp::no_delay(true), ignored);
         const auto client = std::make_shared<Client>(std::move(socket));
         clients.insert(client);
-        spawn(serve(client), "serving a connection", [this, client] {
+        run_apart(serve(client), "serving a connection", [this, client] {
             client->close();
             clients.erase(client);
         });
@@ -563,7 +565,7 @@ awaitable<void> ReverseProxy::Impl::upgrade(ClientPtr client, ProxyForward& forw
 awaitable<void> ReverseProxy::Impl::tunnel(ClientPtr client, UpstreamPtr upstream) {
     // Either side's end is the end of both.
     const std::shared_ptr<tcp::socket> socket(client, &client->socket);
-    spawn(pump(socket, upstream), "passing on a WebSocket", [client] { client->close(); });
+    run_apart(pump(socket, upstream), "passing on a WebSocket", [client] { client->close(); });
     co_await pump(upstream, socket);
     client->close();
 }
