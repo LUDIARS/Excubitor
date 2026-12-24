@@ -142,7 +142,7 @@ std::optional<ExecutorPlace> executor_place(const env::Reader& env, bool is_mac)
 }
 
 SiteConfig read_site_config(const std::string& path) {
-    constexpr double kMostMs = 60.0 * 60'000;
+    static constexpr double kMostMs = 60.0 * 60'000;
     static const zod::SchemaPtr kSchema = [] {
         const auto test = zod::object({{"name", zod::string({.min = 1})},
                                        {"cwd", zod::string()},
