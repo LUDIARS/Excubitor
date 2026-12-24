@@ -144,7 +144,8 @@ LAPILLI_TEST("this machine can be read") {
 }
 
 LAPILLI_TEST("WSL is asked, and left alone when it does not answer") {
-    LAPILLI_CHECK_EQ(memory::parse_distro_list(std::string("* U\0buntu\r\n\0docker-desktop-data\nDebian\n\nrancher-desktop\n", 58)).size(), std::size_t{2});
+    constexpr char kListed[] = "* U\0buntu\r\n\0docker-desktop-data\nDebian\n\nrancher-desktop\n";
+    LAPILLI_CHECK_EQ(memory::parse_distro_list(std::string(kListed, sizeof(kListed) - 1)).size(), std::size_t{2});
     LAPILLI_CHECK_EQ(memory::parse_proc_stat("cpu  10 0 10 70 10 0\ncpu0 1 1 1 1\n").value_or(std::pair{0.0, 0.0}).first, 20.0);
     LAPILLI_CHECK(!memory::parse_meminfo("MemTotal: 5 kB\n"));
     long long now = kNow;
