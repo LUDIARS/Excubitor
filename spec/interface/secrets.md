@@ -38,7 +38,7 @@ status: draft
 | `waitMs` | 1000 |
 | `timeoutMs` | 9000。本社への認可の問い合わせと値の取得を合わせた上限 8 秒に、結果をまとめる 1 秒 (案) を足した。待つ側 (Actio、Ostiarius) の 10 秒より短い |
 | `retainMs` | 60000。値を長く持たないため、既定より短くする。接続を張り直して読み直す分だけ残す |
-| `durable` | `true`。保存するのは単位の状態と件数だけで、`data` は保存しない。再起動したら `interrupted` で終える |
+| `durable` | [`status-only`](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#呼ばれた側が再起動したとき)。値は保存しない。再起動したら、途中のものは `interrupted` で終え、終わったものは `CHAIN_GONE` を返す |
 | `cancel` | `none` |
 | 同時に進める数 | サービスごとに 2。超えたら `CHAIN_BUSY` |
 
@@ -137,7 +137,7 @@ secret-resolve
   `serviceAuth` に `exsa1` を入れるか。Cernere に替えるなら、Cernere を起動する値をどう渡すか (Cernere 自身の起動が先になる)。
 - `service` の項目を残すか。`serviceAuth` で相手が決まれば要らない。残すなら、`ostiarius-acme` のような道具の名前を誰の資格で許すか。
 - 旧い共有 token をやめる時期。共有 token のままでは、transport の「呼び出し元のサービス」が決まらない。
-- `ReadChain` で値を読み直せる時間 (`retainMs`) と、`durable` でも `data` を保存しない扱い。チェーンの仕様には、値を保存しない印が無い。
+- `ReadChain` で値を読み直せる時間 (`retainMs`)。
 - Excubitor の外で動く道具 (Ostiarius の証明書のコマンド) に、鍵をどう配るか。
 
 ### 切り替え

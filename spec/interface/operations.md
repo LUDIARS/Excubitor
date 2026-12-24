@@ -311,7 +311,7 @@ peer-operation
 | 副作用 | あり。頼んだ記録を使う。Cernere が短い許可を出す |
 | 使う相手 | `excubitor` (ほかの拠点) |
 | `waitMs` / `timeoutMs` | 1000 / 15000。頼まれた側が待つ 15 秒と同じ |
-| `retainMs` / `durable` / `cancel` | 60000 / `true` / `none`。資格は保存しない。封筒には単位の状態だけを残し、再起動したら `interrupted` |
+| `retainMs` / `durable` / `cancel` | 60000 / [`status-only`](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#呼ばれた側が再起動したとき) / `none`。資格は保存しない |
 | 同時に進める数 | 相手ごとに 4 |
 
 要求は `operation_id` (100 文字まで)、`action` (100 文字まで)、`resource` (400 文字まで)、`request_digest` (SHA-256)。全部必須。木は根 `reauthorize` の下に単位 `issue` が一つ (`cernere`、上限 13 秒、失敗は `authority-unavailable`、再試行可)。
