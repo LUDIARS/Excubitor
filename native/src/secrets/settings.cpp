@@ -1,4 +1,5 @@
 // Domain: secrets
+// @spec 13.1 設定ストア
 #include "secrets/settings.hpp"
 
 #include "common/json_fields.hpp"

@@ -1,4 +1,5 @@
 // Domain: secrets
+// @spec 13. v0.4 — 設定ファイル
 #include "secrets/cipher.hpp"
 
 #include <openssl/evp.h>

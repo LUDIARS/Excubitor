@@ -1,4 +1,5 @@
 // Domain: shared-primitives
+// @spec Excubitor の C++ 移行 (native/) / 段4以降の分け方
 // mkdtemp(join(tmpdir(), prefix)): a new folder only this user may enter, removed with everything in it at the end.
 #pragma once
 

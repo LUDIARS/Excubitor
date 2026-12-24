@@ -1,4 +1,5 @@
 // Domain: dns-filter
+// @spec DNS filter (DNS フィルタ)
 #include "dnsfilter/settings.hpp"
 
 #include "common/node_path.hpp"

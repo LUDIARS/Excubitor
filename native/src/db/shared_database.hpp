@@ -1,4 +1,5 @@
 // Domain: persistence
+// @spec Excubitor の C++ 移行 (native/) / 段4以降の分け方
 // One connection used by several threads of excubitor-backend.exe: every use holds the lock, so a
 // transaction never mixes with another thread's statements.
 #pragma once

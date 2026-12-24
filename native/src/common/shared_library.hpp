@@ -1,4 +1,5 @@
 // Domain: shared-primitives
+// @spec Excubitor の C++ 移行 (native/) / 段4以降の分け方
 // A library that is loaded while running and never linked: DuckDB's and PostgreSQL's come with their own installations.
 #pragma once
 

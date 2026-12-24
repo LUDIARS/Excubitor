@@ -1,4 +1,5 @@
 // Domain: compute
+// @spec 実行と解放
 #include "colab/files.hpp"
 
 #include "colab/cli.hpp"

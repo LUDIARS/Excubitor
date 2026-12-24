@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Local control operations and test plan
 #include "local_control/ctl.hpp"
 
 #include "lapilli/js_math.hpp"

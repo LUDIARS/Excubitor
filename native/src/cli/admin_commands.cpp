@@ -1,4 +1,5 @@
 // Domain: operator-cli
+// @spec Excubitor の C++ 移行 (native/) / 段6g で変えたもの
 #include "cli/admin_commands.hpp"
 
 #include "catalog/root_catalog.hpp"

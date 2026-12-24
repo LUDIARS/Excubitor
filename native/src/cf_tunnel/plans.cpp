@@ -1,4 +1,5 @@
 // Domain: cf-tunnel
+// @spec cf-tunnel-routes — Cloudflare Tunnel ルート管理ブローカー
 #include "cf_tunnel/plans.hpp"
 
 #include "common/json_fields.hpp"

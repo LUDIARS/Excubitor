@@ -1,4 +1,5 @@
 // Domain: federation
+// @spec Revisor の OS 別ビルド依頼
 #include "revisor_build/exchange.hpp"
 
 #include "common/json_fields.hpp"

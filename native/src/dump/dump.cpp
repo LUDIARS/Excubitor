@@ -1,4 +1,5 @@
 // Domain: test-environment
+// @spec Excubitor の C++ 移行 (native/) / 段と完了条件
 #include "dump/dump.hpp"
 
 #include "catalog/loader.hpp"

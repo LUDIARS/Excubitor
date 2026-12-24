@@ -1,4 +1,5 @@
 // Domain: catalog
+// @spec Excubitor の C++ 移行 (native/) / 段と完了条件
 #include "catalog/loader.hpp"
 
 #include "catalog/catalog_schema.hpp"

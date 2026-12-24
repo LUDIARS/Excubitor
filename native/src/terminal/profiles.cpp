@@ -1,4 +1,5 @@
 // Domain: terminal-connections
+// @spec Terminal connections
 #include "terminal/profiles.hpp"
 
 #include "catalog/zod.hpp"

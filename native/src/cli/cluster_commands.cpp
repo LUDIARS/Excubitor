@@ -1,4 +1,5 @@
 // Domain: operator-cli
+// @spec Excubitor の C++ 移行 (native/) / 段6f で変えたもの
 #include "cli/cluster_commands.hpp"
 
 #include "cli/console.hpp"

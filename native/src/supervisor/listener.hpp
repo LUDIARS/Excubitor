@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 // The accepting side of the local-control endpoint: a named pipe on Windows (every instance
 // overlapped, the first with FILE_FLAG_FIRST_PIPE_INSTANCE so a second owner fails like libuv's
 // EADDRINUSE, remote clients refused) and a 0600 Unix socket elsewhere (with server.ts's startup

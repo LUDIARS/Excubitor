@@ -1,4 +1,5 @@
 // Domain: http-api
+// @spec Excubitor の C++ 移行 (native/) / 段4以降の分け方
 #include "backend/boot_mode.hpp"
 
 #include <algorithm>

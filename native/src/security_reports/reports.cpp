@@ -1,4 +1,5 @@
 // Domain: http-api
+// @spec Service security reports
 #include "security_reports/reports.hpp"
 
 #include "catalog/zod.hpp"

@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Local control operations and test plan
 // render_response(): the non-JSON output of excubitorctl (renderResponse in cli.ts).
 #include "local_control/protocol.hpp"
 

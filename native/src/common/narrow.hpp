@@ -1,4 +1,5 @@
 // Domain: shared-primitives
+// @spec Excubitor の C++ 移行 (native/) / 段4以降の分け方
 // A size or count in the narrower type a C API or a wire format takes (RULE_CODE_CPP C2.6).
 #pragma once
 

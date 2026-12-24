@@ -1,4 +1,5 @@
 // Domain: federation
+// @spec Revisor の OS 別ビルド依頼
 #include "revisor_build/executor.hpp"
 
 #include "backend/catalog_state.hpp"

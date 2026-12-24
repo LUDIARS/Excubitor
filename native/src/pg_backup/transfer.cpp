@@ -1,4 +1,5 @@
 // Domain: pg-backup
+// @spec 管制の Postgres のバックアップ
 #include "pg_backup/transfer.hpp"
 
 #include "common/file_digest.hpp"

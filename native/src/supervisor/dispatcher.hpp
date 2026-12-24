@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 // LocalControlSupervisor.dispatch (src/local-control/supervisor.ts) for threads: readiness and
 // closing gates, the daily-update exclusion, operation_id replay from the state file, one
 // in-flight execution per operation_id, per-target serialisation, and the prepare/commit split

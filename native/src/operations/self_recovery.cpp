@@ -1,4 +1,5 @@
 // Domain: federation
+// @spec federation-mesh — 
 #include "operations/self_recovery.hpp"
 
 #include "backend/catalog_state.hpp"

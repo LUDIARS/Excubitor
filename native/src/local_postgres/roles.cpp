@@ -1,4 +1,5 @@
 // Domain: local-postgres
+// @spec 管制の PC の Postgres
 #include "local_postgres/roles.hpp"
 
 #include "local_postgres/credentials.hpp"

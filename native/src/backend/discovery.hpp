@@ -1,4 +1,5 @@
 // Domain: http-api
+// @spec Server installation candidates
 // New services to take in (src/discovery/): the git repositories next to this one that no catalog entry
 // covers, and the catalog's folders that are not here. Read only.
 //   GET /api/v1/discovery   the last scan; an old one is replaced in the background

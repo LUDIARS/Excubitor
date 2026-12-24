@@ -1,4 +1,5 @@
 // Domain: http-api
+// @spec Excubitor の C++ 移行 (native/) / 段5h で変えたもの
 #include "backend/guards.hpp"
 
 #include "backend/cf_tunnel_routes.hpp"

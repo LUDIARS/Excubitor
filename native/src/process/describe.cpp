@@ -1,4 +1,5 @@
 // Domain: service-startup
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 #include "process/describe.hpp"
 
 #include "lapilli/fs.hpp"

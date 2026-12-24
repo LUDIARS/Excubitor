@@ -1,4 +1,5 @@
 // Domain: network-watch
+// @spec Network watch (通信監視)
 #include "netwatch/destinations.hpp"
 
 #include <lapilli/text.hpp>

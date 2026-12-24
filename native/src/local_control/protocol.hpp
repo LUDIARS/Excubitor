@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Local control operations and test plan
 // local-control IPC v1 messages (src/local-control/protocol.ts).
 //
 // The Node client sends `LocalControlRequestSchema.parse(...)` and prints

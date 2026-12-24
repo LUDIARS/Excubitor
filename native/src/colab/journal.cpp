@@ -1,4 +1,5 @@
 // Domain: compute
+// @spec 実行と解放
 #include "colab/journal.hpp"
 
 #include "common/json_fields.hpp"

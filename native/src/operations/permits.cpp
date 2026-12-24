@@ -1,4 +1,5 @@
 // Domain: federation
+// @spec federation-mesh — 
 #include "operations/permits.hpp"
 
 #include <algorithm>

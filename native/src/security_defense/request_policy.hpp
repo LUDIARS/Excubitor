@@ -1,4 +1,5 @@
 // Domain: intrusion
+// @spec Security defense and daily reporting
 // How often one address may ask one service, be refused a sign-in there or ask for what is not there (src/security-defense/
 // request-policy.ts). Only in the enforcing mode is anything refused, and then for a short while.
 #pragma once

@@ -1,4 +1,5 @@
 // Domain: garnet-app
+// @spec 管制の PC のアプリ用 KVS
 #include "garnet/users.hpp"
 
 #include <lapilli/crypto.hpp>

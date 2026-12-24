@@ -1,4 +1,5 @@
 // Domain: secret-launcher
+// @spec native exe へ秘密を渡す起動ラッパー
 #include "secret_launcher/redactor.hpp"
 
 #include <algorithm>

@@ -1,4 +1,5 @@
 // Domain: network-watch
+// @spec Network watch (通信監視)
 // What this node watches (src/netwatch/settings.ts): the shared `netwatch` part of the catalog and two variables of this
 // machine. No reason to capture is told as such; no other interface or tshark is looked for.
 #pragma once

@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Local control operations and test plan
 #include "local_control/activation.hpp"
 
 #include "lapilli/process.hpp"

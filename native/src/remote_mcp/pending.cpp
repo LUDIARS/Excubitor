@@ -1,4 +1,5 @@
 // Domain: mcp-server
+// @spec Duet 向けリモート MCP サーバ (OAuth)
 #include "remote_mcp/pending.hpp"
 
 #include "remote_mcp/token_store.hpp"

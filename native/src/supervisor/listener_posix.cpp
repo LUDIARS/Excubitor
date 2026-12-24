@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 // Unix-socket listener, following server.ts: a mkdir startup lock (owner pid + token; a dead
 // owner's or a 30 s old ownerless lock is moved aside and removed) serialises stale-socket
 // probing, unlink and bind; an existing socket that still accepts connections (or does not

@@ -1,4 +1,5 @@
 // Domain: http-api
+// @spec Service security reports
 // The security reports people and agents write about a service (src/security-reports/schema.ts, store.ts): one JSON file each under
 // data/security-reports/<service>, never changed afterwards. The newest is shown.
 #pragma once

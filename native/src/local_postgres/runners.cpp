@@ -1,4 +1,5 @@
 // Domain: local-postgres
+// @spec 管制の PC の Postgres
 #include "local_postgres/runners.hpp"
 
 #include "common/node_path.hpp"

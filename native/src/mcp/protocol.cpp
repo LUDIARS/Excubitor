@@ -1,4 +1,5 @@
 // Domain: mcp-server
+// @spec Excubitor の C++ 移行 (native/) / 段6a で変えたもの
 #include "mcp/protocol.hpp"
 
 #include <array>

@@ -1,4 +1,5 @@
 // Domain: intrusion
+// @spec Existing public origin adoption
 // Which origins the gateway may lead to (src/intrusion/origin-policy.ts, origin-adoption.ts, origin-approvals.ts). A route goes to a
 // port its catalog service has; any other origin, this Excubitor's own page among them, only when a tunnel already led there and
 // that was proven once. The proof is kept, and any later change of the route or the tunnel's rule stops the start.

@@ -1,4 +1,5 @@
 // Domain: compute
+// @spec AWS 計算ジョブ
 #include "aws_compute/credentials.hpp"
 
 #include "common/json_fields.hpp"

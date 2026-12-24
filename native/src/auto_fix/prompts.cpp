@@ -1,4 +1,5 @@
 // Domain: auto-fix
+// @spec Excubitor の C++ 移行 (native/) / 段6c で変えたもの
 #include "auto_fix/prompts.hpp"
 
 #include "common/json_fields.hpp"

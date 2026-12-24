@@ -1,4 +1,5 @@
 // Domain: operator-cli
+// @spec Excubitor の C++ 移行 (native/) / 段6g で変えたもの
 // What the commands of ex-native share: their options, and words on the terminal.
 #pragma once
 

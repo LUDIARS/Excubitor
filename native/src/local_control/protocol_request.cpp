@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Local control operations and test plan
 // build_request(): LocalControlRequestSchema.parse() for the requests the CLI builds.
 #include "local_control/protocol.hpp"
 

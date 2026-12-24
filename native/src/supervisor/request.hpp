@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 // The supervisor's side of local-control IPC v1 (src/local-control/protocol.ts and server.ts):
 // a received request is checked like LocalControlRequestSchema.safeParse, and a refusal carries
 // zod's first issue message, so the Node and C++ supervisors answer bad requests with the same

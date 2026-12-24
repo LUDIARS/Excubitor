@@ -1,4 +1,5 @@
 // Domain: shared-primitives
+// @spec Excubitor の C++ 移行 (native/) / 段4以降の分け方
 #include "common/shared_library.hpp"
 
 #include <lapilli/fs.hpp>

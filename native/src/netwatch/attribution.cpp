@@ -1,4 +1,5 @@
 // Domain: network-watch
+// @spec Network watch (通信監視)
 #include "netwatch/attribution.hpp"
 
 #include <lapilli/js_math.hpp>

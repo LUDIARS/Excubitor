@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 #include "supervisor/request.hpp"
 
 #include "lapilli/text.hpp"

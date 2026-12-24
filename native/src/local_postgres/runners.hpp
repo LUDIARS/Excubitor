@@ -1,4 +1,5 @@
 // Domain: local-postgres
+// @spec 管制の PC の Postgres
 // The Postgres programs Excubitor starts, each through the secret launcher (src/local-postgres/runners.ts): a password is in a
 // file only this user can read, never an argument or a variable. What they answer is told as an SQLSTATE only, because a server's
 // message can quote a value.

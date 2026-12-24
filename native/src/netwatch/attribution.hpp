@@ -1,4 +1,5 @@
 // Domain: network-watch
+// @spec Network watch (通信監視)
 // Which process a packet belongs to (src/netwatch/connection-table.ts, owner-resolver.ts, owner-attribution.ts). The
 // OS's connection table (`netstat -ano`) is read every few seconds; a packet whose connection is not in it waits
 // for the next few readings and is then left without an owner. Nothing is guessed.

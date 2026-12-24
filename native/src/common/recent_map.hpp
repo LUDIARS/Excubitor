@@ -1,4 +1,5 @@
 // Domain: shared-primitives
+// @spec Excubitor の C++ 移行 (native/) / 段4以降の分け方
 // A map that remembers in which order its entries were last touched and lets go of the oldest ones (what the Node code
 // does with Map: delete, set, and dropping keys().next()).
 #pragma once

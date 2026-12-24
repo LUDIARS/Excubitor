@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Local control operations and test plan
 #include "local_control/framer.hpp"
 
 namespace excubitor::local_control {

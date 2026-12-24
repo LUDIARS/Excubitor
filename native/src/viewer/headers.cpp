@@ -1,4 +1,5 @@
 // Domain: viewer
+// @spec Ex Viewer
 #include "viewer/headers.hpp"
 
 #include "common/node_base64.hpp"

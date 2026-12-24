@@ -1,4 +1,5 @@
 // Domain: env-management-and-injection
+// @spec Excubitor の C++ 移行 (native/) / 段と完了条件
 #include "process/topology.hpp"
 
 #include <lapilli/text.hpp>

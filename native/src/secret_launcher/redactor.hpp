@@ -1,4 +1,5 @@
 // Domain: secret-launcher
+// @spec native exe へ秘密を渡す起動ラッパー
 // Takes secret values out of what a started program prints (src/secret-launcher/redactor.ts), so that one that echoes its
 // settings cannot put a password into a log.
 #pragma once

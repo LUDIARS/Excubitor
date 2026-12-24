@@ -1,4 +1,5 @@
 // Domain: scanner
+// @spec 18. v0.9 — 監視ループの軽量化と拠点メッシュ
 #include "monitor/inventory.hpp"
 
 #include "common/json_fields.hpp"

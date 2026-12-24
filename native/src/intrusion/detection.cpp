@@ -1,4 +1,5 @@
 // Domain: intrusion
+// @spec Public ingress intrusion monitoring
 #include "intrusion/detection.hpp"
 
 #include <lapilli/text.hpp>

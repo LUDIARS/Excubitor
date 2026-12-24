@@ -1,4 +1,5 @@
 // Domain: federation
+// @spec federation-mesh — 
 #include "federation/alerts.hpp"
 
 #include "common/json_fields.hpp"
