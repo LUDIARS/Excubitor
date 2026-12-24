@@ -5,22 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/log/"
-    },
-    {
-      "namePattern": "[Ll]og"
-    },
-    {
-      "namePattern": "tail"
-    },
-    {
-      "namePattern": "errorDetector"
-    },
-    {
-      "namePattern": "logBus"
-    },
-    {
-      "namePattern": "SSE"
+      "pathPattern": "^(?:native/)?src/log/"
     },
     {
       "pathPattern": "^native/tests/log_test\\.cpp$"

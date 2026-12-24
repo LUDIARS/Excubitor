@@ -4,11 +4,15 @@
   "presetRules": [],
   "templateRules": [],
   "membership": [
-    { "pathPattern": "(^|/)src/pg-test/" },
-    { "pathPattern": "(^|/)native/src/test_clusters/" },
-    { "pathPattern": "(^|/)src/garnet-test/" },
-    { "pathPattern": "(^|/)src/test-clusters/" },
-    { "pathPattern": "(^|/)packages/test-db/" }
+    {
+      "pathPattern": "^src/(?:pg-test|garnet-test|test-clusters)/"
+    },
+    {
+      "pathPattern": "^native/src/test_clusters/"
+    },
+    {
+      "pathPattern": "^packages/test-db/"
+    }
   ],
   "cardTemplate": "Summarise the test-clusters domain: the pg-test start sequence (leftover stop, wipe, initdb with a throwaway superuser, settings, CREATEDB-only role), the garnet-test instance on the shared Garnet start path, Vault entries and bindings with rotation, the @ludiars/test-db guards and APIs (databases, templates, sweep, key prefixes, runner hooks), vendoring, and the CI template.",
   "specRefs": [

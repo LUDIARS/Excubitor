@@ -5,25 +5,10 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/catalog/"
+      "pathPattern": "^(?:native/)?src/catalog/"
     },
     {
-      "pathPattern": "(^|/)catalog/"
-    },
-    {
-      "namePattern": "[Cc]atalog"
-    },
-    {
-      "namePattern": "loadServices"
-    },
-    {
-      "namePattern": "mergeFragments"
-    },
-    {
-      "namePattern": "serviceTier"
-    },
-    {
-      "namePattern": "ServiceSchema"
+      "pathPattern": "^catalog/"
     },
     {
       "pathPattern": "^native/tests/catalog_test\\.cpp$"

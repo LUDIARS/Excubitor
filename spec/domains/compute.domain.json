@@ -4,8 +4,18 @@
   "presetRules": [],
   "templateRules": [],
   "membership": [
-    { "pathPattern": "(^|/)src/(?:aws[-_]compute|colab)/" },
-    { "pathPattern": "^native/tests/(?:aws_compute|colab)_test\\.cpp$" }
+    {
+      "pathPattern": "^(?:native/)?src/(?:aws[-_]compute|colab)/"
+    },
+    {
+      "pathPattern": "^native/tests/(?:aws_compute|colab)_test\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/colab-parity\\.mjs$"
+    },
+    {
+      "pathPattern": "^scripts/native/make-aws-compute-fixtures\\.ts$"
+    }
   ],
   "cardTemplate": "Summarise the compute domain: the targets and their limits, how a job is submitted, watched, collected and released on AWS and on Colab, what is written down so that a restart goes on, and which requests come from the head office.",
   "specRefs": [

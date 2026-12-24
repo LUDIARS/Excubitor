@@ -5,25 +5,13 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/release/"
-    },
-    {
-      "namePattern": "[Rr]elease"
-    },
-    {
-      "namePattern": "assemble"
-    },
-    {
-      "namePattern": "launcher"
-    },
-    {
-      "namePattern": "archive"
-    },
-    {
-      "namePattern": "manifest"
+      "pathPattern": "^(?:native/)?src/release/"
     },
     {
       "pathPattern": "^native/tests/release_test\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/release-parity\\.mjs$"
     }
   ],
   "cardTemplate": "Summarise the \"release\" domain: Bakes self-contained runnable distribution artifacts from release manifests (build → assemble → launcher → archive).",

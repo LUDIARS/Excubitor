@@ -1,41 +1,41 @@
 {
   "name": "test-environment",
-  "description": "Automated tests, test fixtures, and local specs used to verify Excubitor behavior.",
+  "description": "What the tests of several domains share: test support code, the read-only dump used by the parity checks, stand-in databases and sites, local specs and review documents. The tests of one domain belong to that domain.",
   "presetRules": [],
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/.+\\.test\\.ts$"
+      "pathPattern": "^src/test-support/"
     },
     {
-      "pathPattern": "(^|/)src/[^/]+\\.test\\.ts$"
+      "pathPattern": "^vitest\\.config\\.ts$"
     },
     {
-      "pathPattern": "(^|/)workers/[^/]+/test/[^/]+\\.test\\.js$"
+      "pathPattern": "^scripts/runtime-smoke\\.mjs$"
     },
     {
-      "pathPattern": "(^|/)scripts/runtime-smoke\\.mjs$"
+      "pathPattern": "^scripts/native/(?:dump\\.ts|sync-praesidium\\.mjs)$"
     },
     {
-      "pathPattern": "(^|/)spec/verification/qs-security/"
-    },
-    {
-      "pathPattern": "(^|/)spec/[^/]+/[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)review/[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)review/[^/]+/[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)spec/verification/vite-security/"
-    },
-    {
-      "pathPattern": "(^|/)native/src/dump/"
+      "pathPattern": "^native/src/dump/"
     },
     {
       "pathPattern": "^native/tests/support/test_support\\.hpp$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/common-parity\\.mjs$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/support/(?:postgres|two-sites)\\.mjs$"
+    },
+    {
+      "pathPattern": "^spec/[^/]+/[^/]+$"
+    },
+    {
+      "pathPattern": "^spec/verification/(?:qs|vite)-security/"
+    },
+    {
+      "pathPattern": "^review/(?:[^/]+/)?[^/]+$"
     }
   ],
   "cardTemplate": "Summarise the test-environment domain: automated coverage, fixture boundaries, local specs, and review artifacts.",

@@ -5,52 +5,19 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/federation/"
-    },
-    {
-      "pathPattern": "(^|/)src/revisor-build/"
-    },
-    {
-      "pathPattern": "(^|/)native/src/(operations|revisor_build)/"
-    },
-    {
-      "pathPattern": "(^|/)src/federation/[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)src/hub/[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)src/mcp/server\\.ts$"
-    },
-    {
-      "pathPattern": "(^|/)frontend/src/pages/Federation\\.tsx$"
-    },
-    {
-      "pathPattern": "(^|/)frontend/src/components/federation/"
-    },
-    {
-      "namePattern": "[Ff]ederation"
-    },
-    {
-      "namePattern": "remotePeers"
-    },
-    {
-      "namePattern": "peer"
-    },
-    {
-      "namePattern": "agentToken"
-    },
-    {
-      "namePattern": "nodeName"
-    },
-    {
-      "pathPattern": "(^|/)src/mcp/site-tools\\.ts$"
+      "pathPattern": "^(?:native/)?src/(?:federation|operations|hub|revisor[-_]build)/"
     },
     {
       "pathPattern": "^native/tests/(?:mesh|mesh_service|operations|revisor_build)_test\\.cpp$"
     },
     {
       "pathPattern": "^native/tests/support/mesh_fixture\\.hpp$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/(?:mesh|operations)-parity\\.mjs$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/support/mesh\\.mjs$"
     }
   ],
   "cardTemplate": "Summarise the \"federation\" domain: Cross-node peering: stores remote peers, aggregates local + peer service/host state, and proxies remote control/update under agent-token auth.",

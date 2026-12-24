@@ -5,22 +5,13 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)native/src/backend/(launch_routes|project_view)\\."
+      "pathPattern": "^src/launch/"
     },
     {
-      "pathPattern": "(^|/)native/src/supervisor/(launch|preflight)\\."
+      "pathPattern": "^native/src/backend/(?:launch_routes|project_view)\\."
     },
     {
-      "pathPattern": "(^|/)src/launch/"
-    },
-    {
-      "namePattern": "launchPlan"
-    },
-    {
-      "namePattern": "planTier"
-    },
-    {
-      "namePattern": "launch"
+      "pathPattern": "^native/src/supervisor/(?:launch|preflight)\\."
     }
   ],
   "cardTemplate": "Summarise the \"launch\" domain: Launcher plan generation and tier-based filtering for SaaS/infra startup sets.",

@@ -5,31 +5,19 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/db/"
+      "pathPattern": "^(?:native/)?src/db/"
     },
     {
-      "pathPattern": "(^|/)migrations/"
+      "pathPattern": "^migrations/"
     },
     {
-      "namePattern": "drizzle"
-    },
-    {
-      "namePattern": "sqlite"
-    },
-    {
-      "namePattern": "migration"
-    },
-    {
-      "namePattern": "dbClient"
-    },
-    {
-      "namePattern": "schema"
-    },
-    {
-      "pathPattern": "(^|/)src/shared/redis-cache\\.ts$"
+      "pathPattern": "^src/shared/redis-cache\\.ts$"
     },
     {
       "pathPattern": "^native/tests/backend_db_test\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/schema-(?:parity\\.mjs|dump\\.ts)$"
     }
   ],
   "cardTemplate": "Summarise the \"persistence\" domain: SQLite (better-sqlite3 + drizzle-orm) schema, migrations, and DB client used as the observability store.",

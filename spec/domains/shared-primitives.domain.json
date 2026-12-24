@@ -1,11 +1,14 @@
 {
   "name": "shared-primitives",
-  "description": "Feature-independent C++ helpers that several native domains use: environment and path handling, UTF-8 / text and time formats that match Node, JSON field reads, private and temporary files, digests, HTTP heads and bodies, static files and the reverse proxy, background jobs and shared libraries. It holds no service state and knows no other domain.",
+  "description": "Feature-independent helpers. C++ (native/src/common): environment and path handling, UTF-8 / text and time formats that match Node, JSON field reads, private and temporary files, digests, HTTP heads and bodies, static files and the reverse proxy, background jobs and shared libraries. Node (src/shared): running commands, periodic work, bounded parallel maps, build version. It holds no service state and knows no other domain.",
   "presetRules": [],
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)native/src/common/"
+      "pathPattern": "^native/src/common/"
+    },
+    {
+      "pathPattern": "^src/shared/(?!(?:logger|diagnostic-log|redis-cache|roots)(?:\\.test)?\\.ts$)"
     },
     {
       "pathPattern": "^native/tests/common_test\\.cpp$"

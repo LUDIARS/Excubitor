@@ -5,52 +5,31 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/local-control/"
+      "pathPattern": "^src/(?:local-control|control|android)/"
     },
     {
-      "pathPattern": "(^|/)src/service-runner"
+      "pathPattern": "^src/service-runner[^/]*\\.ts$"
     },
     {
-      "pathPattern": "(^|/)src/control/"
+      "pathPattern": "^native/src/local_control/"
     },
     {
-      "pathPattern": "(^|/)src/process/(?:.*/)?[^/]+\\.ts$"
+      "pathPattern": "^native/src/supervisor/(?!(?:launch|preflight)\\.)"
     },
     {
-      "pathPattern": "(^|/)src/process-snapshot/"
-    },
-    {
-      "pathPattern": "(^|/)native/src/supervisor/(?!(?:launch|preflight)\\.)"
-    },
-    {
-      "namePattern": "[Ss]upervisor"
-    },
-    {
-      "namePattern": "excubitorctl"
-    },
-    {
-      "namePattern": "reconcile"
-    },
-    {
-      "namePattern": "IPC"
-    },
-    {
-      "namePattern": "serviceRunner"
-    },
-    {
-      "pathPattern": "(^|/)src/local-control/(?:.*/)?[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)native/src/local_control/"
-    },
-    {
-      "pathPattern": "(^|/)native/src/tools/(?:excubitorctl|excubitor_supervisor)_main\\.cpp$"
+      "pathPattern": "^native/src/tools/(?:excubitorctl|excubitor_supervisor)_main\\.cpp$"
     },
     {
       "pathPattern": "^native/tests/(?:adopted_reaper|catalog_runtime|control_runtimes|ctl|endpoint|excubitor_backend|framer|protocol|supervisor|supervisor_ipc|supervisor_runner|transport)_test\\.cpp$"
     },
     {
-      "pathPattern": "^native/tests/parity/ipc_echo_server\\.cpp$"
+      "pathPattern": "^native/tests/parity/(?:ctl|supervisor-ipc)-parity\\.mjs$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/ipc[-_]echo[-_]server\\.(?:ts|cpp)$"
+    },
+    {
+      "pathPattern": "^scripts/windows-hidden-launcher\\.(?:cs|ps1)$"
     }
   ],
   "cardTemplate": "Summarise the \"local-control\" domain: Versioned IPC, the persistent supervisor, excubitorctl client, and state persistence — the owner of service lifecycle outside the backend.",

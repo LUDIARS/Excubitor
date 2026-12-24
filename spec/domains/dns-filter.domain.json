@@ -5,7 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/dnsfilter/"
+      "pathPattern": "^(?:native/)?src/dnsfilter/"
     },
     {
       "pathPattern": "^native/tests/dns_filter_test\\.cpp$"

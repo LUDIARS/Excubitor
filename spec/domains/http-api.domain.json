@@ -5,40 +5,22 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/server"
+      "pathPattern": "^src/(?:index|server|api-routes\\.test)\\.ts$"
     },
     {
-      "pathPattern": "(^|/)src/index"
+      "pathPattern": "^native/src/backend/(?!(?:launch_routes|project_view)\\.)"
     },
     {
-      "pathPattern": "(^|/)native/src/backend/(?!(?:launch_routes|project_view)\\.)"
+      "pathPattern": "^(?:native/)?src/security(?:[-_]reports)?/"
     },
     {
-      "pathPattern": "(^|/)native/src/security/"
-    },
-    {
-      "pathPattern": "(^|/)src/shared/"
-    },
-    {
-      "namePattern": "bootObservability"
-    },
-    {
-      "namePattern": "server"
-    },
-    {
-      "namePattern": "route"
-    },
-    {
-      "namePattern": "hono"
-    },
-    {
-      "pathPattern": "(^|/)src/security[-_]reports/"
-    },
-    {
-      "pathPattern": "(^|/)native/src/tools/excubitor_backend_main\\.cpp$"
+      "pathPattern": "^native/src/tools/excubitor_backend_main\\.cpp$"
     },
     {
       "pathPattern": "^native/tests/(?:api_router|backend_boot|backend_relay|catalog_watch|control_routes|security)_test\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/backend-parity\\.mjs$"
     }
   ],
   "cardTemplate": "Summarise the \"http-api\" domain: The Hono backend entrypoint, observability bootstrap, and HTTP routes that proxy local-control IPC and expose all subsystems.",

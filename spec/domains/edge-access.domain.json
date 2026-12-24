@@ -5,7 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)workers/passphrase-gate/(src/[^/]+\\.js|README\\.md|package\\.json|wrangler\\.toml)$"
+      "pathPattern": "^workers/passphrase-gate/"
     }
   ],
   "cardTemplate": "Summarise the edge-access domain: a fail-closed Cloudflare Worker gate using a shared passphrase, signed session cookies, privacy-minimized audit events, and authenticated origin forwarding.",

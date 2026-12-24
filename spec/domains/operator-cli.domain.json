@@ -5,10 +5,10 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)native/src/cli/"
+      "pathPattern": "^native/src/cli/"
     },
     {
-      "pathPattern": "(^|/)native/src/tools/ex_native_main\\.cpp$"
+      "pathPattern": "^native/src/tools/ex_native_main\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"operator-cli\" domain: which ex-native command changed, who starts it, which domain does the work, and its exit codes and output.",

@@ -5,31 +5,13 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)native/src/monitor/"
+      "pathPattern": "^src/(?:scanner|process-snapshot)/"
     },
     {
-      "pathPattern": "(^|/)src/scanner/"
+      "pathPattern": "^native/src/monitor/"
     },
     {
-      "namePattern": "[Ss]canner"
-    },
-    {
-      "namePattern": "scanLoop"
-    },
-    {
-      "namePattern": "hostProcess"
-    },
-    {
-      "namePattern": "portsScan"
-    },
-    {
-      "namePattern": "liveness"
-    },
-    {
-      "pathPattern": "(^|/)src/scanner/(?:.*/)?[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)src/overview/"
+      "pathPattern": "^(?:native/)?src/overview/"
     },
     {
       "pathPattern": "^native/tests/monitor_test\\.cpp$"

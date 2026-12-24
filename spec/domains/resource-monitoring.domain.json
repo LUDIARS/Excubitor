@@ -5,25 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/memory/"
-    },
-    {
-      "namePattern": "memorySummary"
-    },
-    {
-      "namePattern": "cpuRate"
-    },
-    {
-      "namePattern": "leak"
-    },
-    {
-      "namePattern": "sample"
-    },
-    {
-      "namePattern": "rss"
-    },
-    {
-      "pathPattern": "(^|/)src/process-snapshot/[^/]+$"
+      "pathPattern": "^(?:native/)?src/memory/"
     },
     {
       "pathPattern": "^native/tests/memory_test\\.cpp$"

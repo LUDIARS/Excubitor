@@ -5,7 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/netwatch/"
+      "pathPattern": "^(?:native/)?src/netwatch/"
     },
     {
       "pathPattern": "^native/tests/netwatch_test\\.cpp$"

@@ -4,14 +4,31 @@
   "presetRules": [],
   "templateRules": [],
   "membership": [
-    { "pathPattern": "(^|/)src/viewer/" },
-    { "pathPattern": "(^|/)frontend/src/viewer/" },
-    { "pathPattern": "(^|/)frontend/public/viewer/" },
-    { "pathPattern": "(^|/)frontend/dmz/" },
-    { "pathPattern": "(^|/)frontend/vite\\.dmz\\.config\\.ts$" },
-    { "pathPattern": "(^|/)native/src/tools/excubitor_viewer_main\\.cpp$" },
-    { "pathPattern": "^native/tests/viewer_test\\.cpp$" }
+    {
+      "pathPattern": "^(?:native/)?src/viewer/"
+    },
+    {
+      "pathPattern": "^frontend/(?:dmz|public/viewer|src/viewer)/"
+    },
+    {
+      "pathPattern": "^frontend/vite\\.dmz\\.config\\.ts$"
+    },
+    {
+      "pathPattern": "^native/src/tools/excubitor_viewer_main\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/viewer_test\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/pages-parity\\.mjs$"
+    },
+    {
+      "pathPattern": "^scripts/native/make-viewer-fixtures\\.ts$"
+    }
   ],
-  "specRefs": ["spec/feature/unified-viewer.md", "spec/feature/viewer-dmz.md"],
+  "specRefs": [
+    "spec/feature/unified-viewer.md",
+    "spec/feature/viewer-dmz.md"
+  ],
   "rationale": "The Viewer domain owns manifest publication, the isolated DMZ worker and bundle, catalog-gated browser embedding, and its HTTP, WebSocket, URL-rewrite, storage, and cookie boundaries."
 }

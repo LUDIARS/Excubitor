@@ -4,10 +4,16 @@
   "presetRules": [],
   "templateRules": [],
   "membership": [
-    { "pathPattern": "(^|/)src/terminal/" },
-    { "pathPattern": "^native/tests/terminal_test\\.cpp$" }
+    {
+      "pathPattern": "^(?:native/)?src/terminal/"
+    },
+    {
+      "pathPattern": "^native/tests/terminal_test\\.cpp$"
+    }
   ],
   "cardTemplate": "Summarise the terminal-connections boundary: profile metadata, independent credentials using Vault encryption, explicit legacy import, DNS pinning, host key verification and SSH channel lifetime.",
-  "specRefs": ["spec/feature/terminal-connections.md#SPEC-TERMINAL-CONNECTIONS"],
+  "specRefs": [
+    "spec/feature/terminal-connections.md#SPEC-TERMINAL-CONNECTIONS"
+  ],
   "rationale": "Remote terminal access has its own credential, target validation and resource lifetime contract; it does not own service supervision."
 }
