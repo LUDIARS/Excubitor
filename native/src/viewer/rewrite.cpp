@@ -1,5 +1,6 @@
 // Domain: viewer
 #include "viewer/rewrite.hpp"
+#include "common/number_text.hpp"
 
 #include <lapilli/text.hpp>
 
@@ -370,7 +371,7 @@ string rewrite_html(string_view text, const Target& target, HttpHead& head, cons
             done = at + 1;
             continue;
         }
-        const auto index = static_cast<std::size_t>(std::stoul(number));
+        const auto index = static_cast<std::size_t>(require_integer<unsigned long>(number));
         out.append(html, done, at - done).append(index < scripts.size() ? scripts[index] : "");
         done = end + 1;
     }

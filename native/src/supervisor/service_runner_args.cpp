@@ -1,5 +1,6 @@
 // Domain: local-control
 #include "supervisor/service_runner_args.hpp"
+#include "common/number_text.hpp"
 
 #include <stdexcept>
 
@@ -32,7 +33,7 @@ std::string valid_port(const std::string& value) {
     if (first == std::string::npos) throw invalid();
     const std::string digits = value.substr(first);
     if (digits.size() > 5) throw invalid();
-    const long port = std::stol(digits);
+    const long port = require_integer<long>(digits);
     if (port < 1 || port > 65535) throw invalid();
     return std::to_string(port);
 }

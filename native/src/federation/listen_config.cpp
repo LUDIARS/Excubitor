@@ -1,5 +1,6 @@
 // Domain: federation
 #include "federation/listen_config.hpp"
+#include "common/number_text.hpp"
 
 #include <lapilli/text.hpp>
 
@@ -44,7 +45,7 @@ std::vector<std::string> split_list(const std::string& raw) {
 /** A number of plain digits, at most `max`; nullopt otherwise. */
 std::optional<int> small_number(const std::string& text, int max) {
     if (text.empty() || text.size() > 6 || !std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; })) return std::nullopt;
-    const int value = std::stoi(text);
+    const int value = require_integer<int>(text);
     return value <= max ? std::optional(value) : std::nullopt;
 }
 

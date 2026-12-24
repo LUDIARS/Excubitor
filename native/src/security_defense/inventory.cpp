@@ -4,6 +4,7 @@
 #include "common/iso_datetime.hpp"
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
+#include "common/number_text.hpp"
 #include "secrets/config_paths.hpp"
 
 #include <lapilli/crypto.hpp>
@@ -237,7 +238,7 @@ std::optional<std::vector<AuthSignal>> read_journal(const std::string& text, lon
         const auto message = fields::text(*row, "MESSAGE");
         const std::string micros = fields::text_or_empty(*row, "__REALTIME_TIMESTAMP");
         if (!message || micros.empty() || micros.size() > 18 || micros.find_first_not_of("0123456789") != std::string::npos) continue;
-        const auto signal = parse_ssh_message(*message, std::stoll(micros) / 1000);
+        const auto signal = parse_ssh_message(*message, require_integer<long long>(micros) / 1000);
         if (signal && signal->at > since) out.push_back(*signal);
     }
     return out;

@@ -1,5 +1,6 @@
 // Domain: compute
 #include "aws_compute/aws_xml.hpp"
+#include "common/number_text.hpp"
 
 #include <boost/regex.hpp>
 #include <lapilli/text.hpp>
@@ -43,7 +44,7 @@ std::string entity(const std::string& name) {
     if (digits.empty() || digits.size() > (hexadecimal ? 6u : 7u) || digits.find_first_not_of(allowed) != std::string::npos) {
         throw std::runtime_error("invalid_aws_xml_entity");
     }
-    const unsigned long code = std::stoul(digits, nullptr, hexadecimal ? 16 : 10);
+    const unsigned long code = require_integer<unsigned long>(digits, hexadecimal ? 16 : 10);
     const bool control = code < 0x20 && code != 9 && code != 10 && code != 13;
     if (control || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) || code == 0xfffe || code == 0xffff) throw std::runtime_error("invalid_aws_xml_character");
     return encoded(code);

@@ -5,6 +5,7 @@
 #include "catalog/root_catalog.hpp"
 #include "catalog/roots.hpp"
 #include "common/node_path.hpp"
+#include "common/number_text.hpp"
 #include "process/breakaway.hpp"
 #include "daily/daily_runtime.hpp"
 #include "daily/daily_scheduler.hpp"
@@ -116,7 +117,7 @@ std::optional<int> backend_port(const env::Reader& env) {
         if (c < '0' || c > '9') return std::nullopt;
     }
     if (text.size() > 5) return std::nullopt;
-    const int port = std::stoi(text);
+    const int port = require_integer<int>(text);
     if (port < 1 || port > 65535) return std::nullopt;
     return port;
 }

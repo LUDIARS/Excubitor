@@ -1,5 +1,6 @@
 // Domain: service-startup
 #include "process/port_rules.hpp"
+#include "common/number_text.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -72,7 +73,7 @@ bool is_tailscale_address(std::string_view address) {
             !std::all_of(part.begin(), part.end(), [](char c) { return c >= '0' && c <= '9'; })) {
             return false;
         }
-        const int value = std::stoi(part);
+        const int value = require_integer<int>(part);
         if (value > 255) return false;
         parts.push_back(value);
         if (dot == std::string::npos) break;

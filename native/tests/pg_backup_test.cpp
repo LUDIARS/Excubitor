@@ -3,6 +3,7 @@
 // version: tests/parity/pg-backup-parity.mjs.
 #include "backend/cluster_routes.hpp"
 #include "common/node_path.hpp"
+#include "common/number_text.hpp"
 #include "local_postgres/roles.hpp"
 #include "pg_backup/admin.hpp"
 #include "pg_backup/format.hpp"
@@ -119,7 +120,7 @@ struct FakeServer {
             for (const auto& item : lapilli::text::split(dump, ';')) {
                 if (item.empty()) continue;
                 const auto at = item.find('=');
-                databases[request.database][item.substr(0, at)] = std::stoll(item.substr(at + 1)) - (restore_loses_a_row && item.starts_with("chat") ? 1 : 0);
+                databases[request.database][item.substr(0, at)] = require_integer<long long>(item.substr(at + 1)) - (restore_loses_a_row && item.starts_with("chat") ? 1 : 0);
             }
         };
         return tools;

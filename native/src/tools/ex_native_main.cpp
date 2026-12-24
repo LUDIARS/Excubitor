@@ -22,6 +22,7 @@
 #include "cli/cluster_commands.hpp"
 #include "cli/watch_commands.hpp"
 #include "common/env.hpp"
+#include "common/number_text.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/sqlite.hpp"
 #include "dump/dump.hpp"
@@ -169,7 +170,7 @@ int debug_listeners() {
 int debug_identity(const std::vector<std::string>& pids) {
     lapilli::Json out = lapilli::Json::object();
     for (const std::string& text : pids) {
-        const auto identity = excubitor::process::read_identity(std::stoll(text));
+        const auto identity = excubitor::process::read_identity(excubitor::require_integer<long long>(text));
         out[text] = identity ? lapilli::Json(identity->started_at) : lapilli::Json(nullptr);
     }
     write_out(lapilli::json::stringify(out, 2) + "\n");
@@ -179,7 +180,7 @@ int debug_identity(const std::vector<std::string>& pids) {
 int debug_describe(const std::vector<std::string>& pids) {
     lapilli::Json out = lapilli::Json::object();
     for (const std::string& text : pids) {
-        const auto description = excubitor::process::describe_process(std::stoll(text));
+        const auto description = excubitor::process::describe_process(excubitor::require_integer<long long>(text));
         if (!description) {
             out[text] = nullptr;
             continue;

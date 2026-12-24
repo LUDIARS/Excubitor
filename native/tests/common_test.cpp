@@ -4,10 +4,14 @@
 #include "common/js_object.hpp"
 #include "common/node_base64.hpp"
 #include "common/node_path.hpp"
+#include "common/number_text.hpp"
 
 #include <lapilli/test/check.hpp>
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -62,4 +66,26 @@ LAPILLI_TEST("node_base64 decodes like Buffer.from(text, 'base64')") {
     LAPILLI_CHECK_EQ(node_base64::decode("+/8="), std::string("\xfb\xff"));
     LAPILLI_CHECK_EQ(node_base64::decode("aGk=aGk="), std::string("hi"));
     LAPILLI_CHECK_EQ(node_base64::decode(""), std::string());
+}
+
+LAPILLI_TEST("parse_integer takes the whole text or nothing") {
+    LAPILLI_CHECK(parse_integer<int>("17332") == 17332);
+    LAPILLI_CHECK(parse_integer<int>("007") == 7);
+    LAPILLI_CHECK(parse_integer<int>("-5") == -5);
+    LAPILLI_CHECK(parse_integer<unsigned long>("ff", 16) == 255UL);
+    LAPILLI_CHECK(parse_integer<long long>("9223372036854775807") == 9223372036854775807LL);
+    for (const char* text : {"", " 1", "1 ", "+1", "0x10", "12a", "1.5", "-"}) LAPILLI_CHECK(parse_integer<int>(text) == std::nullopt);
+    LAPILLI_CHECK(parse_integer<std::uint8_t>("256") == std::nullopt);
+    LAPILLI_CHECK(parse_integer<unsigned>("-1") == std::nullopt);
+}
+
+LAPILLI_TEST("require_integer throws for what parse_integer refuses") {
+    LAPILLI_CHECK_EQ(require_integer<int>("42"), 42);
+    bool refused = false;
+    try {
+        static_cast<void>(require_integer<int>("99999999999"));
+    } catch (const std::out_of_range&) {
+        refused = true;
+    }
+    LAPILLI_CHECK(refused);
 }

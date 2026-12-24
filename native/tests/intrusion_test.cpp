@@ -2,6 +2,7 @@
 // Stage 5h: the guard of the public entrance. native/tests/fixtures/intrusion.json holds made-up settings, requests and tunnels
 // with what the Node version made of them; the gateway is played byte by byte between a client and an origin of the test.
 #include "backend/intrusion_routes.hpp"
+#include "common/number_text.hpp"
 #include "intrusion/access_log.hpp"
 #include "intrusion/gateway.hpp"
 #include "common/http_head.hpp"
@@ -180,7 +181,7 @@ std::string normal(const std::string& answer) {
         if (field == "transfer-encoding: chunked") {
             std::string whole;
             for (std::size_t at = 0; at < body.size();) {
-                const auto size = std::stoul(body.substr(at), nullptr, 16);
+                const auto size = require_integer<unsigned long>(body.substr(at, body.find("\r\n", at) - at), 16);
                 at = body.find("\r\n", at) + 2;
                 whole += body.substr(at, size);
                 at += size + 2;

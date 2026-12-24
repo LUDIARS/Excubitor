@@ -4,6 +4,7 @@
 #include "catalog/zod.hpp"
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
+#include "common/number_text.hpp"
 #include "netwatch/address.hpp"
 
 #include <lapilli/fs.hpp>
@@ -51,7 +52,7 @@ bool is_narrow_range(const Json& value) {
     const auto slash = text.find('/');
     const std::string digits = slash == std::string::npos ? "" : text.substr(slash + 1);
     if (digits.empty() || digits.size() > 3 || digits.find_first_not_of("0123456789") != std::string::npos) return false;
-    const int prefix = std::stoi(digits);
+    const int prefix = require_integer<int>(digits);
     const int family = netwatch::ip_family(text.substr(0, slash));
     return (family == 4 && prefix >= 16 && prefix <= 32) || (family == 6 && prefix >= 32 && prefix <= 128);
 }
@@ -159,7 +160,7 @@ std::optional<int> private_http_port(const std::string& origin) {
     std::smatch parts;
     if (!std::regex_match(origin, parts, kHttp)) return std::nullopt;
     const auto address = netwatch::parse_ipv4(parts[1].str());
-    const int port = std::stoi(parts[2].str());
+    const int port = require_integer<int>(parts[2].str());
     if (!address || port < 1 || port > 65535) return std::nullopt;
     const int a = (*address)[0];
     const int b = (*address)[1];

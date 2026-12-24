@@ -2,6 +2,7 @@
 #include "federation/inbound_auth.hpp"
 
 #include "common/json_fields.hpp"
+#include "common/number_text.hpp"
 #include "federation/mesh_policy.hpp"
 #include "federation/mesh_proof.hpp"
 
@@ -28,7 +29,7 @@ bool is_nonce(const std::string& text) {
 std::optional<long long> timestamp_of(const std::string& text) {
     constexpr std::size_t kMaxDigits = 15;
     if (text.empty() || text.size() > kMaxDigits || !std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; })) return std::nullopt;
-    return std::stoll(text);
+    return require_integer<long long>(text);
 }
 
 } // namespace

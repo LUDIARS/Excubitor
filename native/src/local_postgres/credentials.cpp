@@ -1,5 +1,6 @@
 // Domain: local-postgres
 #include "local_postgres/credentials.hpp"
+#include "common/number_text.hpp"
 
 #include <lapilli/crypto.hpp>
 #include <lapilli/url.hpp>
@@ -65,7 +66,7 @@ bool verifier_matches(const std::string& verifier, const std::string& password) 
     if (!std::regex_match(verifier, parts, kShape)) return false;
     try {
         ScramOptions options;
-        options.iterations = std::stoi(parts[1].str());
+        options.iterations = require_integer<int>(parts[1].str());
         options.salt = lapilli::crypto::base64_decode(parts[2].str());
         return options.salt && scram_verifier(password, options) == verifier;
     } catch (const std::exception&) {

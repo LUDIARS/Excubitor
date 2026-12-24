@@ -2,6 +2,7 @@
 // Stage 3d-3a: the daily update's parts. schedule.test.ts, store.test.ts and transaction.test.ts
 // transcribed, plus the repository walk, prepare / assertExpected and the build plan over a fake
 // command runner.
+#include "common/number_text.hpp"
 #include "lapilli/crypto.hpp"
 #include "lapilli/test/check.hpp"
 
@@ -31,11 +32,11 @@ namespace {
 
 std::chrono::system_clock::time_point at(const std::string& iso) {
     // "YYYY-MM-DDTHH:MM:SSZ"
-    const int year = std::stoi(iso.substr(0, 4));
-    const unsigned month = static_cast<unsigned>(std::stoi(iso.substr(5, 2)));
-    const unsigned day = static_cast<unsigned>(std::stoi(iso.substr(8, 2)));
+    const int year = excubitor::require_integer<int>(iso.substr(0, 4));
+    const unsigned month = static_cast<unsigned>(excubitor::require_integer<int>(iso.substr(5, 2)));
+    const unsigned day = static_cast<unsigned>(excubitor::require_integer<int>(iso.substr(8, 2)));
     const auto date = std::chrono::sys_days{std::chrono::year{year} / std::chrono::month{month} / std::chrono::day{day}};
-    return date + std::chrono::hours{std::stoi(iso.substr(11, 2))} + std::chrono::minutes{std::stoi(iso.substr(14, 2))};
+    return date + std::chrono::hours{excubitor::require_integer<int>(iso.substr(11, 2))} + std::chrono::minutes{excubitor::require_integer<int>(iso.substr(14, 2))};
 }
 
 std::string throws(const std::function<void()>& action) {

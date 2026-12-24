@@ -2,6 +2,7 @@
 // excubitor-viewer: the combined viewer's worker (dist/viewer/worker.js in Node), started by the supervisor from the checkout as
 // catalog service excubitor-viewer-dmz. The port comes from EXCUBITOR_VIEWER_DMZ_PORT, which the supervisor takes from the catalog.
 #include "common/env.hpp"
+#include "common/number_text.hpp"
 #include "viewer/worker.hpp"
 
 #include <lapilli/fs.hpp>
@@ -40,7 +41,7 @@ int fail(const std::string& why) {
 int catalog_port() {
     const std::string text = excubitor::env::get("EXCUBITOR_VIEWER_DMZ_PORT").value_or("");
     if (text.empty() || text.size() > 5 || text.find_first_not_of("0123456789") != std::string::npos) return 0;
-    const int port = std::stoi(text);
+    const int port = excubitor::require_integer<int>(text);
     return port <= 65535 ? port : 0;
 }
 

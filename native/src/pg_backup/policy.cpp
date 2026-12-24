@@ -3,6 +3,7 @@
 
 #include "common/iso_datetime.hpp"
 #include "common/local_time.hpp"
+#include "common/number_text.hpp"
 #include "process/process_log.hpp"
 
 #include <lapilli/url.hpp>
@@ -21,7 +22,7 @@ constexpr int kSweepEnd = 180;
 /** Whole days written as digits. */
 std::optional<long long> positive_days(const std::string& text) {
     if (text.empty() || text[0] == '0' || text.size() > 15 || text.find_first_not_of("0123456789") != std::string::npos) return std::nullopt;
-    return std::stoll(text);
+    return require_integer<long long>(text);
 }
 
 std::vector<RetentionViolation> periods(const env::Reader& env) {
@@ -95,7 +96,7 @@ int schedule_minute(const env::Reader& env) {
     if (raw.empty()) raw = "03:30";
     std::smatch parts;
     if (!std::regex_match(raw, parts, kTime)) throw std::runtime_error("PG_BACKUP_AT must be HH:MM");
-    const int minute = std::stoi(parts[1]) * 60 + std::stoi(parts[2]);
+    const int minute = require_integer<int>(parts[1].str()) * 60 + require_integer<int>(parts[2].str());
     if (minute >= kSweepStart && minute < kSweepEnd) throw std::runtime_error("PG_BACKUP_AT falls in the retention sweep window (01:00-02:59); take the backup after it");
     return minute;
 }
@@ -128,11 +129,11 @@ ReaderConnection parse_reader_url(const std::string& url) {
     if (parts[1] != "postgres" && parts[1] != "postgresql") throw std::runtime_error(name + " is not a postgres URL");
     if (parts[4] != "127.0.0.1") throw std::runtime_error(name + " must point at 127.0.0.1");
     if (parts[2] != kReaderRole) throw std::runtime_error(name + " must use the " + kReaderRole + " role");
-    const std::string port = parts[5];
-    if (port.empty() || port.size() > 5 || std::stoi(port) < 1 || std::stoi(port) > 65535) throw std::runtime_error(name + " has no port");
+    const auto port = parts[5].length() > 5 ? std::nullopt : parse_integer<int>(parts[5].str());
+    if (!port || *port < 1 || *port > 65535) throw std::runtime_error(name + " has no port");
     const std::string password = lapilli::url::percent_decode(parts[3].str());
     if (password.empty()) throw std::runtime_error(name + " has no password");
-    return {password, std::stoi(port)};
+    return {password, *port};
 }
 
 const std::string& ident(const std::string& name) {

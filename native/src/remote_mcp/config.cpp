@@ -2,6 +2,7 @@
 #include "remote_mcp/config.hpp"
 
 #include "catalog/zod.hpp"
+#include "common/number_text.hpp"
 #include "security/cf_access_jwt.hpp"
 
 #include <lapilli/text.hpp>
@@ -150,11 +151,12 @@ Config load_config(const Json& raw, const env::Reader& env) {
     Config out = parse_section(raw, env);
     out.client_secret = env.get("EXCUBITOR_REMOTE_MCP_CLIENT_SECRET").value_or("");
     if (lapilli::text::to_utf16(out.client_secret).size() < 32) throw std::runtime_error("EXCUBITOR_REMOTE_MCP_CLIENT_SECRET must be set (32+ chars, from Vault)");
-    const std::string port = env.get("EXCUBITOR_REMOTE_MCP_PORT").value_or("");
-    if (port.empty() || port.size() > 5 || port.find_first_not_of("0123456789") != std::string::npos || std::stoi(port) < 1 || std::stoi(port) > 65535) {
+    const std::string port_text = env.get("EXCUBITOR_REMOTE_MCP_PORT").value_or("");
+    const auto port = port_text.size() > 5 ? std::nullopt : parse_integer<int>(port_text);
+    if (!port || *port < 1 || *port > 65535) {
         throw std::runtime_error("EXCUBITOR_REMOTE_MCP_PORT is not set (Excubitor injects it from the catalog)");
     }
-    out.listen_port = std::stoi(port);
+    out.listen_port = *port;
     out.excubitor_url = loopback_url("EXCUBITOR_URL", env);
     if (!out.spawn_templates.empty()) {
         const std::string token = lapilli::text::js_trim(env.get("CONCORDIA_REMOTE_CALLER_TOKEN").value_or(""));

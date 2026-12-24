@@ -3,6 +3,7 @@
 
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
+#include "common/number_text.hpp"
 #include "log/file_range.hpp"
 #include "log/vestigium.hpp"
 
@@ -141,17 +142,17 @@ std::optional<double> parse_timestamp(const std::string& text) {
     static const std::regex kIso(R"((\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?)?)");
     std::smatch match;
     if (text.size() > 64 || !std::regex_match(text, match, kIso)) return std::nullopt;
-    const auto part = [&match](std::size_t index) { return match[index].matched ? std::stoi(match[index].str()) : 0; };
+    const auto part = [&match](std::size_t index) { return match[index].matched ? require_integer<int>(match[index].str()) : 0; };
     const std::chrono::year_month_day day{std::chrono::year(part(1)), std::chrono::month(static_cast<unsigned>(part(2))),
                                           std::chrono::day(static_cast<unsigned>(part(3)))};
     const int hour = part(4);
     const int minute = part(5);
     const int second = part(6);
     if (!day.ok() || hour > 24 || minute > 59 || second > 59 || (hour == 24 && (minute > 0 || second > 0))) return std::nullopt;
-    const double millis = match[7].matched ? std::stoi((match[7].str() + "00").substr(0, 3)) : 0;
+    const double millis = match[7].matched ? require_integer<int>((match[7].str() + "00").substr(0, 3)) : 0;
     double seconds = static_cast<double>(std::chrono::sys_days(day).time_since_epoch().count()) * 86400.0 + hour * 3600 + minute * 60 + second;
     if (const std::string zone = match[8].str(); !zone.empty() && zone != "Z") {
-        const int offset = std::stoi(zone.substr(1, 2)) * 60 + std::stoi(zone.substr(zone.size() - 2));
+        const int offset = require_integer<int>(zone.substr(1, 2)) * 60 + require_integer<int>(zone.substr(zone.size() - 2));
         seconds -= (zone[0] == '-' ? -60 : 60) * offset;
     } else if (zone.empty() && match[4].matched) {
         std::tm local{};

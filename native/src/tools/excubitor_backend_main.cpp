@@ -81,6 +81,7 @@
 #include "common/env.hpp"
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
+#include "common/number_text.hpp"
 #include "common/static_files.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/retention.hpp"
@@ -215,7 +216,7 @@ void log_by_name(const std::string& logger, int level, const std::string& messag
 long long positive_env(const char* name, long long fallback) {
     const std::string text = excubitor::env::get(name).value_or("");
     if (text.empty() || text.size() > 15 || text.find_first_not_of("0123456789") != std::string::npos) return fallback;
-    const long long value = std::stoll(text);
+    const long long value = excubitor::require_integer<long long>(text);
     return value > 0 ? value : fallback;
 }
 
@@ -429,7 +430,7 @@ int main(int argc, char** argv) {
         [](int level, const std::string& message, const std::string& detail) {
             Json fields = Json::object();
             if (level >= 40) fields["err"] = detail;
-            else fields["liveness_deleted"] = std::stoll(detail);
+            else fields["liveness_deleted"] = excubitor::require_integer<long long>(detail);
             log_line(level, message, fields);
         },
     });

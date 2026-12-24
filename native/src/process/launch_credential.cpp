@@ -1,5 +1,6 @@
 // Domain: secrets
 #include "process/launch_credential.hpp"
+#include "common/number_text.hpp"
 
 #include <lapilli/crypto.hpp>
 #include <lapilli/url.hpp>
@@ -130,10 +131,10 @@ bool is_tailscale_ipv4(const std::string& hostname) {
     }
     if (parts.size() != 4) return false;
     for (const std::string& part : parts) {
-        if (!std::regex_match(part, octet) || std::stoi(part) > 255) return false;
+        if (!std::regex_match(part, octet) || require_integer<int>(part) > 255) return false;
     }
-    const int first = std::stoi(parts[0]);
-    const int second = std::stoi(parts[1]);
+    const int first = require_integer<int>(parts[0]);
+    const int second = require_integer<int>(parts[1]);
     return first == 100 && second >= 64 && second <= 127;
 }
 

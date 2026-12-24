@@ -1,6 +1,7 @@
 // Domain: local-control
 #include "supervisor/excubitor_backend.hpp"
 
+#include "common/number_text.hpp"
 #include "process/breakaway.hpp"
 #include "process/identity.hpp"
 #include "process/lifecycle.hpp"
@@ -51,7 +52,7 @@ std::optional<long long> parse_readiness_timeout(const Json& raw) {
         static const std::regex digits("^\\d+$");
         const std::string text = lapilli::text::js_trim(raw.get<std::string>());
         if (!std::regex_match(text, digits) || text.size() > 16) return std::nullopt;
-        value = std::stod(text);
+        value = static_cast<double>(require_integer<long long>(text));
     } else {
         return std::nullopt;
     }

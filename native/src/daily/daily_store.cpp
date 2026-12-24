@@ -1,5 +1,6 @@
 // Domain: update
 #include "daily/daily_store.hpp"
+#include "common/number_text.hpp"
 
 #include <cstdio>
 #include <stdexcept>
@@ -72,8 +73,8 @@ std::optional<std::string> due_daily_date(const DailySettings& settings, std::ch
     const auto day = std::chrono::floor<std::chrono::days>(local);
     const std::chrono::year_month_day ymd{day};
     const long long minute = std::chrono::duration_cast<std::chrono::minutes>(local - day).count();
-    const int hour = std::stoi(settings.time.substr(0, 2));
-    const int min = std::stoi(settings.time.substr(3, 2));
+    const int hour = require_integer<int>(settings.time.substr(0, 2));
+    const int min = require_integer<int>(settings.time.substr(3, 2));
     const long long scheduled = hour * 60LL + min;
     if (minute < scheduled || minute >= scheduled + 60) return std::nullopt;
     char text[16];

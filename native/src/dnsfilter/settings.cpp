@@ -2,6 +2,7 @@
 #include "dnsfilter/settings.hpp"
 
 #include "common/node_path.hpp"
+#include "common/number_text.hpp"
 
 #include <lapilli/text.hpp>
 
@@ -97,7 +98,7 @@ Endpoint read_endpoint(const std::string& input) {
     out.family = netwatch::ip_family(host);
     if (out.family == 0) throw std::runtime_error(text + ": IP アドレス (と :port) で書く (名前は使えない)");
     if (host.find('%') != std::string::npos) throw std::runtime_error(text + ": スコープ付きの IPv6 は使えない");
-    if (port) out.port = std::regex_match(*port, kPort) ? std::stoi(*port) : 0;
+    if (port) out.port = std::regex_match(*port, kPort) ? require_integer<int>(*port) : 0;
     if (out.port < 1 || out.port > 65535) throw std::runtime_error(text + ": ポートが不正");
     out.host = lapilli::text::ascii_lower(host);
     return out;

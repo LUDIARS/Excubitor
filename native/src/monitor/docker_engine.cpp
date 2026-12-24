@@ -2,6 +2,7 @@
 #include "monitor/docker_engine.hpp"
 
 #include "common/json_fields.hpp"
+#include "common/number_text.hpp"
 #include "local_control/connection.hpp"
 #include "local_control/transport.hpp"
 #include "monitor/periodic.hpp"
@@ -90,7 +91,7 @@ std::optional<EngineEndpoint> parse_engine_host(const std::string& raw, bool win
     if (std::regex_match(value, match, kTcp6) || std::regex_match(value, match, kTcp)) {
         const std::string port_text = match[2].str();
         if (port_text.size() > 6) return std::nullopt;
-        const int port = port_text.empty() ? 2375 : std::stoi(port_text);
+        const int port = port_text.empty() ? 2375 : require_integer<int>(port_text);
         if (port <= 0 || port > 65535) return std::nullopt;
         EngineEndpoint endpoint;
         endpoint.host = match[1].str();

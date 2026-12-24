@@ -3,6 +3,7 @@
 
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
+#include "common/number_text.hpp"
 #include "common/shared_library.hpp"
 #include "pg_backup/policy.hpp"
 
@@ -185,7 +186,7 @@ std::vector<TableRows> count_tables(Client& client, const std::vector<std::strin
         TableRows count{schema + "." + name, std::nullopt};
         if (table.at(2) != "t") {
             const auto rows = client.query("SELECT count(*)::text AS count FROM ONLY " + quote_qualified(schema, name));
-            count.rows = std::stoll(rows.at(0).at(0).value_or("0"));
+            count.rows = require_integer<long long>(rows.at(0).at(0).value_or("0"));
         }
         counts.push_back(std::move(count));
     }
