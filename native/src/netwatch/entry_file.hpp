@@ -65,6 +65,7 @@ struct EntryFileDeps {
     std::function<long long()> now_ms;
 };
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: EntryFileDeps is called with the lock held and must not call back. */
 class EntryFile {
 public:
     EntryFile(EntryFileFormat format, EntryFileDeps deps) : format_(std::move(format)), deps_(std::move(deps)) {}

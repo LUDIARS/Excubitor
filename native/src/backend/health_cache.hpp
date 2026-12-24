@@ -38,6 +38,7 @@ struct HealthIdentity {
     std::string started_at;
 };
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back. */
 class HealthCache {
 public:
     /** `now_iso` stamps each poll. */

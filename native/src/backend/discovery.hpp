@@ -26,6 +26,7 @@ struct DiscoveryDeps {
     std::function<void(int level, const std::string& message, const lapilli::Json& fields)> log;
 };
 
+/** Thread-safety: thread-safe, except stop(), which is the owner's. Reentrancy: now_ms is called with the lock held and must not call back. */
 class Discovery {
 public:
     explicit Discovery(DiscoveryDeps deps);

@@ -40,6 +40,7 @@ struct GuardOptions {
     std::function<void(const std::string& logger, int level, const std::string& message, const lapilli::Json& fields)> log;
 };
 
+/** Thread-safety: thread-safe (the routes), except add_routes(), start() and stop(), which are the owner's. Reentrancy: never stop() from `failed`, it waits for that thread. */
 class Guards {
 public:
     /** Throws when the settings of the public entrance are wrong. */

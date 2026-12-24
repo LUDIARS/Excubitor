@@ -25,6 +25,7 @@ struct RetentionLoopDeps {
     std::function<void(int level, const std::string& message, const std::string& detail)> log;
 };
 
+/** Thread-safety: thread-compatible (the owner's thread; tick() belongs to the loop thread after start()). Reentrancy: never stop() from RetentionLoopDeps, it waits for that thread. */
 class RetentionLoop {
 public:
     explicit RetentionLoop(RetentionLoopDeps deps);

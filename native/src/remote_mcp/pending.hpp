@@ -17,7 +17,10 @@ namespace excubitor::remote_mcp {
 
 using Clock = std::function<long long()>;
 
-/** Requests a minute for each kind (read / control / spawn / oauth). */
+/**
+ * Requests a minute for each kind (read / control / spawn / oauth).
+ * Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: now_ms is called with the lock held and must not call back.
+ */
 class RateLimiter {
 public:
     RateLimiter(const RateLimits& limits, Clock now_ms);
@@ -35,7 +38,10 @@ private:
     Clock now_ms_;
 };
 
-/** Values handed out under a random name, good once and for a time; the oldest go when there are too many. */
+/**
+ * Values handed out under a random name, good once and for a time; the oldest go when there are too many.
+ * Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: now_ms is called with the lock held and must not call back.
+ */
 template <class T>
 class OnceStore {
 public:

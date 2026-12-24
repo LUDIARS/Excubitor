@@ -43,6 +43,7 @@ struct Host {
     std::function<void(const std::string&)> log_error = [](const std::string&) {};
 };
 
+/** Thread-safety: thread-safe. Reentrancy: Host runs without the lock held but, status of Excubitor aside, inside its target's turn: it must not dispatch() to that target. */
 class Dispatcher {
 public:
     Dispatcher(StateStore& state, Host host);

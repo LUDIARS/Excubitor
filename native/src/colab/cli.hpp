@@ -13,7 +13,10 @@
 
 namespace excubitor::colab {
 
-/** When to give up: asked to stop, or a point in time (now_ms). */
+/**
+ * When to give up: asked to stop, or a point in time (now_ms).
+ * Thread-safety: thread-compatible (a value; `stop` belongs to someone else and may be set from any thread). Reentrancy: calls nothing back.
+ */
 struct Signal {
     const std::atomic<bool>* stop = nullptr;
     std::optional<long long> until;

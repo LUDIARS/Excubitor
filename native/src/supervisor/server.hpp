@@ -32,6 +32,7 @@ struct ServerOptions {
 /** processLine: the dispatch for one received line (never throws). */
 Dispatch handle_line(const std::string& line, const ServerOptions& options);
 
+/** Thread-safety: thread-compatible (listen() and close() from the owner's thread; ServerOptions is called from one thread a connection). Reentrancy: never close() from an answer, it waits for that thread. */
 class Server {
 public:
     explicit Server(ServerOptions options);

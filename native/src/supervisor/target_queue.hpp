@@ -13,6 +13,7 @@
 
 namespace excubitor::supervisor {
 
+/** Thread-safety: thread-safe (one operation a target at a time, in the order asked). Reentrancy: an operation must not run() on its own target or drain(). */
 class TargetQueue {
 public:
     template <typename Operation>

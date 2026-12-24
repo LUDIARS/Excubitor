@@ -39,6 +39,7 @@ struct CatalogRuntimeDeps {
     std::function<void(const Json& catalog)> publish;
 };
 
+/** Thread-safety: thread-safe (one refresh() at a time). Reentrancy: CatalogRuntimeDeps runs inside refresh(): it may call service(), but not refresh(). */
 class CatalogRuntime {
 public:
     explicit CatalogRuntime(CatalogRuntimeDeps deps);

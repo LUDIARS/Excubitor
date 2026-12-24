@@ -26,7 +26,10 @@ namespace excubitor::backend {
 /** (logger, level, message, fields) */
 using NamedLog = std::function<void(const std::string& logger, int level, const std::string& message, const lapilli::Json& fields)>;
 
-/** One operation at a time: 409 "busy" for the next, 500 with the reason when it fails. */
+/**
+ * One operation at a time: 409 "busy" for the next, 500 with the reason when it fails.
+ * Thread-safety: thread-safe. Reentrancy: run() from inside the operation is not allowed (it holds busy_).
+ */
 class OneAtATime {
 public:
     OneAtATime(std::string name, NamedLog log) : name_(std::move(name)), log_(std::move(log)) {}

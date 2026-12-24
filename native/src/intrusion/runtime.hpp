@@ -43,6 +43,7 @@ struct RuntimeOptions {
     std::function<void(const std::string& logger, int level, const std::string& message, const Json& fields)> log;
 };
 
+/** Thread-safety: thread-safe (the reads, once started() is true, and cancel()), except start() and stop(), which are the owner's. Reentrancy: never stop() from RuntimeOptions, it waits for those threads. */
 class Runtime {
 public:
     /** Reads the settings. Throws when they are wrong. */

@@ -20,6 +20,7 @@ struct Fingerprint {
     std::optional<std::string> path;
 };
 
+/** Thread-safety: thread-safe (mutex_ guards candidate_, DefenseStore its own rows). Reentrancy: calls nothing back. */
 class Baseline {
 public:
     explicit Baseline(DefenseStore& store) : store_(store) {}

@@ -52,7 +52,10 @@ AccessJwtResult verify_access_jwt(std::string_view token, const AccessJwtConfig&
 using CertsFetch = std::function<std::optional<std::string>(const std::string& url)>;
 std::optional<std::string> fetch_certs(const std::string& url);
 
-/** createAccessKeySource + createAdminAccessVerifier. Thread safe. */
+/**
+ * createAccessKeySource + createAdminAccessVerifier. Thread safe.
+ * Thread-safety: thread-safe. Reentrancy: fetch and now_ms are called with the lock held and must not call back.
+ */
 class AdminAccessVerifier {
 public:
     explicit AdminAccessVerifier(AccessJwtConfig config, CertsFetch fetch = fetch_certs,

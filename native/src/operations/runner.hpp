@@ -60,6 +60,7 @@ struct RunnerDeps {
     std::chrono::milliseconds daily_retry{30'000};
 };
 
+/** Thread-safety: thread-safe (wake() and idle()), except start() and stop(), which are the owner's. Reentrancy: RunnerDeps is called without the lock held and may wake(), but never stop(): it waits for that thread. */
 class OperationRunner {
 public:
     explicit OperationRunner(RunnerDeps deps) : deps_(std::move(deps)) {}

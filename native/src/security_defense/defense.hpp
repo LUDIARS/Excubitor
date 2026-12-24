@@ -26,6 +26,7 @@ struct DefenseOptions {
     std::function<void(int level, const std::string& message, const Json& fields)> log;
 };
 
+/** Thread-safety: thread-safe (the reads and the policy), except start() and stop(), which are the owner's. Reentrancy: never stop() from DefenseOptions, it waits for that thread. */
 class Defense {
 public:
     /** Throws when the database cannot be opened. */

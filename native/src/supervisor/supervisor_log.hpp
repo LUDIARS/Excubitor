@@ -34,6 +34,7 @@ struct SupervisorLogOptions {
     long long pid = 0;
 };
 
+/** Thread-safety: thread-safe (one line at a time). Reentrancy: calls only now_ms, without the lock held. */
 class SupervisorLog {
 public:
     /** Creates the folder and opens the file for appending. Throws std::runtime_error. */

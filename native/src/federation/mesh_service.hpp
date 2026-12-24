@@ -45,6 +45,7 @@ struct MeshServiceOptions {
     std::function<void(const std::string& logger, int level, const std::string& message, const Json& fields)> log;
 };
 
+/** Thread-safety: thread-safe (the reads and routes), except start() and stop(), which are the owner's. Reentrancy: never stop() from MeshServiceOptions, it waits for that thread. */
 class MeshService {
 public:
     explicit MeshService(MeshServiceOptions options);

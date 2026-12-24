@@ -58,6 +58,7 @@ struct MonitorOptions {
     std::chrono::milliseconds recheck_delay{5000};
 };
 
+/** Thread-safety: thread-safe (the reads and use_catalog()), except start() and stop(), which are the owner's. Reentrancy: never stop() from MonitorOptions, it waits for those threads. */
 class Monitor {
 public:
     explicit Monitor(MonitorOptions options);

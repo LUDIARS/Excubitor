@@ -42,6 +42,7 @@ struct MemoryMonitorOptions {
     std::function<void(const std::string& logger, int level, const std::string& message, const lapilli::Json& fields)> log;
 };
 
+/** Thread-safety: thread-safe (resource_alerts()), except start() and stop(), which are the owner's; the rest belongs to the round thread. Reentrancy: never stop() from MemoryMonitorOptions, it waits for that thread. */
 class MemoryMonitor {
 public:
     explicit MemoryMonitor(MemoryMonitorOptions options);

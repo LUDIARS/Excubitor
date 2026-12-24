@@ -28,7 +28,10 @@ struct UpdatesDeps {
     std::function<void(int level, const std::string& message, const lapilli::Json& fields)> log;
 };
 
-/** The list of every service's update state. */
+/**
+ * The list of every service's update state.
+ * Thread-safety: thread-safe, except stop(), which is the owner's. Reentrancy: now_ms is called with the lock held and must not call back.
+ */
 class Updates {
 public:
     explicit Updates(UpdatesDeps deps) : deps_(std::move(deps)) {}

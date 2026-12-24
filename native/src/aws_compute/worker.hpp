@@ -30,6 +30,7 @@ private:
     std::function<long long()> now_ms_;
 };
 
+/** Thread-safety: thread-compatible (step() from one thread; report() from any). Reentrancy: calls back without the lock held. */
 class OrphanSweep {
 public:
     OrphanSweep(ComputeRegistry& registry, JobJournal& journal, ProviderFactory provider, std::function<long long()> now_ms)

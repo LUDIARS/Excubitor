@@ -70,7 +70,10 @@ struct PortReportDeps {
     std::chrono::milliseconds max_age{5000};
 };
 
-/** createPortReportProvider, without the Redis copy: this process is the only reader. */
+/**
+ * createPortReportProvider, without the Redis copy: this process is the only reader.
+ * Thread-safety: thread-safe (snapshot()), except start() and stop(), which are the owner's. Reentrancy: PortReportDeps is called without the lock held; never stop() from it.
+ */
 class PortReportCache {
 public:
     explicit PortReportCache(PortReportDeps deps);

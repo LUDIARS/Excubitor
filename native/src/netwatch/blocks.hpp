@@ -73,6 +73,7 @@ struct BlockOptions {
 #endif
 };
 
+/** Thread-safety: thread-safe, except start() and stop(), which are the owner's. Reentrancy: never stop() from BlockOptions, it waits for that thread. */
 class Blocks {
 public:
     explicit Blocks(BlockOptions options);

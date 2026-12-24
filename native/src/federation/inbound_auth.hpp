@@ -19,7 +19,10 @@
 
 namespace excubitor::federation {
 
-/** createNonceCache: remembers a nonce for `retention_ms`, in memory. */
+/**
+ * createNonceCache: remembers a nonce for `retention_ms`, in memory.
+ * Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back.
+ */
 class NonceCache {
 public:
     explicit NonceCache(long long retention_ms) : retention_ms_(retention_ms) {}

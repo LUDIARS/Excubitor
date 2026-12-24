@@ -26,6 +26,7 @@ struct ProcessSnapshot {
 };
 using ProcessSnapshotPtr = std::shared_ptr<const ProcessSnapshot>;
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: now_ms is called with the lock held and must not call back. */
 class ProcessSnapshotStore {
 public:
     explicit ProcessSnapshotStore(std::function<long long()> now_ms) : now_ms_(std::move(now_ms)) {}

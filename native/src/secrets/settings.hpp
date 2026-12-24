@@ -49,7 +49,10 @@ struct ErgoWatchInput {
     bool clear_private_webhook = false;
 };
 
-/** Safe for several threads. */
+/**
+ * Safe for several threads.
+ * Thread-safety: thread-safe. Reentrancy: the change passed to update() runs with the lock held and must not call back.
+ */
 class Settings {
 public:
     Settings(const env::Reader& env, SettingsLog log);

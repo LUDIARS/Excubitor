@@ -38,6 +38,7 @@ struct LogServiceOptions {
     bool safe_mode = false;
 };
 
+/** Thread-safety: thread-safe (bus(), duckdb(), use_catalog()), except start() and stop(), which are the owner's. Reentrancy: never stop() from LogServiceOptions, it waits for that thread. */
 class LogService {
 public:
     explicit LogService(LogServiceOptions options);

@@ -15,6 +15,7 @@
 
 namespace excubitor::daily {
 
+/** Thread-safety: thread-safe, except stop(), which is the owner's. Reentrancy: Deps is called without the lock held and may post(), but never stop(): it waits for that thread. */
 class DiscordQueue {
 public:
     struct Deps {

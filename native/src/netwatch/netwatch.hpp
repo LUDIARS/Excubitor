@@ -39,6 +39,7 @@ struct NetwatchOptions {
     std::chrono::milliseconds reconcile_every{5000};
 };
 
+/** Thread-safety: thread-safe, except start() and stop(), which are the owner's. Reentrancy: now_ms is called with the lock held; NetwatchOptions must not call back. */
 class Netwatch {
 public:
     explicit Netwatch(NetwatchOptions options);

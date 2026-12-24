@@ -129,7 +129,10 @@ private:
     std::optional<std::string> project_id_;
 };
 
-/** The Vault of this process, one thread at a time. */
+/**
+ * The Vault of this process, one thread at a time.
+ * Thread-safety: thread-safe (one caller at a time). Reentrancy: `work` runs with the lock held and must not call with() of the same object.
+ */
 class SharedVault {
 public:
     explicit SharedVault(std::string dir) : vault_(std::move(dir)) {}

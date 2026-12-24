@@ -61,7 +61,10 @@ PeerOutcome classify_peer_response(const PeerCallResult& result, long long laten
 /** isLocalMonitoringBlock: this node's own configuration kept it from asking. */
 bool is_local_monitoring_block(const std::optional<std::string>& error);
 
-/** Safe for several threads. */
+/**
+ * Safe for several threads.
+ * Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back.
+ */
 class PeerStates {
 public:
     void record(const RemotePeer& peer, const PeerOutcome& outcome, long long now_ms);

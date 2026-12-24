@@ -47,6 +47,7 @@ struct ActiveTokens {
     long long refresh = 0;
 };
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: now_ms is called with the lock held and must not call back. */
 class TokenStore {
 public:
     /** Creates the file and its folder when they are missing. */

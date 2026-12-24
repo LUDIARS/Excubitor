@@ -32,6 +32,7 @@ struct MeshListenerOptions {
     std::chrono::milliseconds retry{30'000};
 };
 
+/** Thread-safety: thread-safe (status() and the answers), except start() and stop(), which are the owner's. Reentrancy: never stop() from an answer, it waits for that thread. */
 class MeshListener {
 public:
     explicit MeshListener(MeshListenerOptions options);

@@ -15,6 +15,7 @@ namespace excubitor::backend {
 
 using CatalogPtr = std::shared_ptr<const lapilli::Json>;
 
+/** Thread-safety: thread-safe (get() and set()), except on_change(), which comes before the threads start. Reentrancy: listeners run without the lock held and may call get(). */
 class CatalogState {
 public:
     /** The current catalog; an empty `{"services":[]}` before the first set(). Never null. */

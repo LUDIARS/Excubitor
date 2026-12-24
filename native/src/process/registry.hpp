@@ -48,6 +48,7 @@ struct ChildEntry {
     std::uint64_t token = 0;
 };
 
+/** Thread-safety: thread-safe. Reentrancy: RegistryHooks is called without the lock held and may call back. */
 class ProcessRegistry {
 public:
     explicit ProcessRegistry(RegistryHooks hooks = {});

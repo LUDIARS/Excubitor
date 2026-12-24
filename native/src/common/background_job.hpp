@@ -10,6 +10,7 @@
 
 namespace excubitor {
 
+/** Thread-safety: thread-safe. Reentrancy: never start() or stop() from `work`, they wait for it. */
 class BackgroundJob {
 public:
     BackgroundJob() = default;

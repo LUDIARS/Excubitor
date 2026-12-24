@@ -41,6 +41,7 @@ struct StateStoreOptions {
     std::function<void(const Json&)> persist;
 };
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: StateStoreOptions is called with the lock held and must not call back. */
 class StateStore {
 public:
     explicit StateStore(std::filesystem::path path, StateStoreOptions options = {});

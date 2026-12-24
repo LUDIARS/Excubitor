@@ -11,6 +11,7 @@
 
 namespace excubitor::db {
 
+/** Thread-safety: thread-safe (one caller at a time). Reentrancy: `work` runs with the lock held and must not call with() or transaction() of the same object. */
 class SharedDatabase {
 public:
     explicit SharedDatabase(const std::string& path, bool create = false) : database_(path, create) {}

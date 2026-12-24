@@ -13,6 +13,7 @@
 
 namespace excubitor::security_defense {
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back. */
 class RequestPolicy {
 public:
     explicit RequestPolicy(const Config& config) : config_(config) {}

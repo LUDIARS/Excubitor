@@ -23,6 +23,7 @@ struct RequestFilterDeps {
     std::function<long long()> now_ms;
 };
 
+/** Thread-safety: thread-safe, except stop(), which is the owner's. Reentrancy: RequestFilterDeps is called with the lock held and must not call back. */
 class RequestFilter final : public Guard {
 public:
     RequestFilter(const Config& config, RequestFilterDeps deps);

@@ -42,6 +42,7 @@ struct AdoptedReaperOptions {
     std::function<void(const std::string& message, const std::optional<std::string>& code)> on_error;
 };
 
+/** Thread-safety: thread-safe (retry_count()), except start() and close(), which are the owner's. Reentrancy: AdoptedReaperOptions is called without the lock held; never close() from it. */
 class AdoptedProcessReaper {
 public:
     explicit AdoptedProcessReaper(AdoptedReaperOptions options);

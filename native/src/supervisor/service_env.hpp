@@ -18,6 +18,7 @@ namespace excubitor::supervisor {
 
 using lapilli::Json;
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back. */
 class ServiceEnv {
 public:
     using Log = std::function<void(int level, const std::string& message, const Json& fields)>;

@@ -35,6 +35,7 @@ struct CatalogWatchDeps {
 /** size and last write time of a file, "missing" when it is not there, "error:<text>" otherwise. */
 std::string file_signature(const std::string& path);
 
+/** Thread-safety: thread-compatible (the owner's thread; prime() and step() belong to the watch thread after start()). Reentrancy: never stop() from CatalogWatchDeps, it waits for that thread. */
 class CatalogWatch {
 public:
     using Clock = std::chrono::steady_clock;

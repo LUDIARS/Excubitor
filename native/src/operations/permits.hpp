@@ -21,6 +21,7 @@ namespace excubitor::operations {
 /** Why something may not run; unset when it may. */
 using Denial = std::optional<std::string>;
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back. */
 class Permits {
 public:
     /** Throws std::runtime_error("operation_permit_capacity") when too many are waiting. */
@@ -48,6 +49,7 @@ struct ApprovedScope {
     bool operator==(const ApprovedScope&) const = default;
 };
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back. */
 class Approvals {
 public:
     void record(const std::string& peer_id, const ApprovedScope& approved, long long now_ms);
@@ -64,6 +66,7 @@ private:
     std::list<Approval> approvals_;
 };
 
+/** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back. */
 class SiteTokens {
 public:
     void hold(const std::string& operation_id, const std::string& token);

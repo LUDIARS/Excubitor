@@ -81,6 +81,7 @@ struct DailySchedulerOptions {
     std::function<std::unique_ptr<DailyTransaction>()> transaction;
 };
 
+/** Thread-safety: thread-safe (one tick at a time), except start() and close(), which are the owner's. Reentrancy: DailySchedulerOptions is called with tick_mutex_ held and must not call tick(), start() or close(). */
 class DailyScheduler {
 public:
     explicit DailyScheduler(DailySchedulerOptions options);

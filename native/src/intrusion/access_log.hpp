@@ -34,7 +34,10 @@ struct Visitor {
 /** From the headers as text; control characters taken out, cut to length. */
 Visitor visitor_of(const std::string& cf_ray, const std::string& user_agent, const std::string& accept_language);
 
-/** <logs>/excubitor-user-access-<service>/<UTC day>.jsonl: once per service and visitor, and again after 30 quiet minutes. */
+/**
+ * <logs>/excubitor-user-access-<service>/<UTC day>.jsonl: once per service and visitor, and again after 30 quiet minutes.
+ * Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: write and warn are called with the lock held and must not call back.
+ */
 class UserAccessLog {
 public:
     /** Writes a text into a service's folder; throws when it cannot. */

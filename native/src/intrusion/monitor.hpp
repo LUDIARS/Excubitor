@@ -28,6 +28,7 @@ struct MonitorDeps {
     std::chrono::milliseconds retry{30000};
 };
 
+/** Thread-safety: thread-safe, except start() and stop(), which are the owner's. Reentrancy: MonitorDeps is called with the lock held and must not call back. */
 class SiteCutoff final : public Guard {
 public:
     /** Throws when the stored incident cannot be read. */

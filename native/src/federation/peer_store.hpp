@@ -53,7 +53,10 @@ struct PeerPatch {
     std::optional<bool> enabled;
 };
 
-/** Safe for several threads. */
+/**
+ * Safe for several threads.
+ * Thread-safety: thread-safe (mutex_ guards the copies, SharedDatabase the rows). Reentrancy: calls nothing back.
+ */
 class PeerStore {
 public:
     PeerStore(db::SharedDatabase& database, const env::Reader& env);

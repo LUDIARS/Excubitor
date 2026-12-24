@@ -38,7 +38,10 @@ struct DowntimeSummary {
 /** computeDowntimeSummary. The samples may come in any order; one before `since` carries the state in. */
 DowntimeSummary compute_downtime(std::vector<LivenessSample> samples, long long since, long long now, long long window_ms);
 
-/** downtimeSummariesForServices with its 5-second cache. */
+/**
+ * downtimeSummariesForServices with its 5-second cache.
+ * Thread-safety: thread-safe (mutex_ guards the cache, SharedDatabase the rows). Reentrancy: calls only now_ms, without the lock held.
+ */
 class DowntimeReader {
 public:
     DowntimeReader(db::SharedDatabase& database, std::function<long long()> now_ms) : database_(database), now_ms_(std::move(now_ms)) {}

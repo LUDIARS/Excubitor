@@ -45,6 +45,7 @@ struct RunEnd {
     std::string state;
 };
 
+/** Thread-safety: thread-safe (one repair a service at a time; RunnerDeps is called from several threads at once). Reentrancy: a run of the same service from inside RunnerDeps is refused, not waited for. */
 class RepairRunner {
 public:
     explicit RepairRunner(RunnerDeps deps) : deps_(std::move(deps)) {}

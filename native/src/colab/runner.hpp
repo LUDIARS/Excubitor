@@ -32,6 +32,7 @@ struct RunnerOptions {
     std::chrono::milliseconds recover_every{15'000};
 };
 
+/** Thread-safety: thread-safe (submit(), cancel(), ready()), except start() and stop(), which are the owner's. Reentrancy: RunnerOptions is called with turn_ held and must not call back. */
 class Runner {
 public:
     explicit Runner(RunnerOptions options);

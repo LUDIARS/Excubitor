@@ -20,6 +20,7 @@ struct PeriodicOptions {
     std::chrono::milliseconds initial_delay{0};
 };
 
+/** Thread-safety: thread-safe (wake()), except start() and stop(), which are the owner's. Reentrancy: run is called without the lock held and may wake(), but never stop(): it waits for that thread. */
 class PeriodicTask {
 public:
     explicit PeriodicTask(PeriodicOptions options);

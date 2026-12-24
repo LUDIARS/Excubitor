@@ -44,6 +44,7 @@ struct RingSizes {
     std::size_t global = 20000;
 };
 
+/** Thread-safety: thread-safe. Reentrancy: a listener runs with listener_mutex_ held; it may read, but must not publish(), subscribe() or unsubscribe(). */
 class LogBus {
 public:
     using Listener = std::function<void(const LogLine&)>;

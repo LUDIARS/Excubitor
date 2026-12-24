@@ -15,7 +15,10 @@
 
 namespace excubitor::backend {
 
-/** The versions, resolved in the background (git) and read by the requests. */
+/**
+ * The versions, resolved in the background (git) and read by the requests.
+ * Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back.
+ */
 class VersionState {
 public:
     /** Once at startup: what EXCUBITOR_SERVICE_VERSION would hold. */

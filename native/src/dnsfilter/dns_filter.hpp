@@ -45,6 +45,7 @@ struct DnsFilterStatus {
     std::size_t allowed_rules = 0;
 };
 
+/** Thread-safety: thread-safe, except start() and stop(), which are the owner's. Reentrancy: never stop() from DnsFilterOptions, it waits for that thread. */
 class DnsFilter {
 public:
     explicit DnsFilter(DnsFilterOptions options);
