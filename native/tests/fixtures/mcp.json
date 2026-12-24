@@ -2070,7 +2070,7 @@
   "answer": {
    "status": 200,
    "type": "text/event-stream",
-   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services/refused/control\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}]},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/services/refused/control\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
   },
   "calls": [
    {
@@ -2581,6 +2581,99 @@
     "terminal": null,
     "type": "application/json",
     "body": "{\"hostname\":\"h\",\"service\":\"a\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "remove",
+     "hostname": "refused",
+     "remove_dns": true,
+     "remove_access": true
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"route\\\": {\\n    \\\"path\\\": \\\"/api/v1/cf-tunnel/routes/remove\\\",\\n    \\\"list\\\": [\\n      1,\\n      {\\n        \\\"a\\\": null\\n      }\\n    ]\\n  },\\n  \\\"skipped\\\": [\\n    \\\"dns\\\",\\n    \\\"access\\\"\\n  ]\\n}\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/cf-tunnel/routes/remove",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"hostname\":\"refused\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "remove",
+     "hostname": "refused"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"route\\\": {\\n    \\\"path\\\": \\\"/api/v1/cf-tunnel/routes/remove\\\",\\n    \\\"list\\\": [\\n      1,\\n      {\\n        \\\"a\\\": null\\n      }\\n    ]\\n  }\\n}\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/cf-tunnel/routes/remove",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"hostname\":\"refused\"}"
+   }
+  ]
+ },
+ {
+  "body": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tools/call",
+   "params": {
+    "name": "excubitor_cf_tunnel_routes",
+    "arguments": {
+     "action": "add",
+     "hostname": "refused",
+     "service": "s"
+    }
+   }
+  },
+  "headers": {},
+  "answer": {
+   "status": 200,
+   "type": "text/event-stream",
+   "body": "event: message\ndata: {\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"path\\\": \\\"/api/v1/cf-tunnel/routes\\\",\\n  \\\"list\\\": [\\n    1,\\n    {\\n      \\\"a\\\": null\\n    }\\n  ]\\n}\"}],\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+  },
+  "calls": [
+   {
+    "method": "POST",
+    "path": "/api/v1/cf-tunnel/routes",
+    "actor": "mcp",
+    "terminal": null,
+    "type": "application/json",
+    "body": "{\"hostname\":\"refused\",\"service\":\"s\"}"
    }
   ]
  },

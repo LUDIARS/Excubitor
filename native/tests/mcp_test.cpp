@@ -235,3 +235,21 @@ LAPILLI_TEST(".mcp.json gets this backend's entry and keeps the others") {
     LAPILLI_CHECK(!broken.changed && broken.reason == "parse_error");
     LAPILLI_CHECK(text() == "{ no");
 }
+
+LAPILLI_TEST("a change that got no answer is unknown; only one that never left is a failed connection") {
+    const auto say = [](lapilli::http::FetchErrorKind kind, const std::string& name, const Json& arguments) {
+        mcp::ToolOptions options;
+        options.base_url = "http://127.0.0.1:17332";
+        options.fetch = [kind](const lapilli::http::ClientRequest&) -> lapilli::http::ClientResponse { throw lapilli::http::FetchError(kind, "x"); };
+        const Json said = mcp::Tools(std::move(options)).call(name, &arguments, nullptr);
+        LAPILLI_CHECK_EQ(said["isError"], Json(true));
+        return said["content"][0]["text"].get<std::string>();
+    };
+    const Json restart{{"code", "web"}, {"action", "restart"}};
+    using Kind = lapilli::http::FetchErrorKind;
+    for (const Kind kind : {Kind::timeout, Kind::protocol}) {
+        LAPILLI_CHECK(say(kind, "excubitor_control_service", restart).find("結果は不明") != std::string::npos);
+        LAPILLI_CHECK(say(kind, "excubitor_ports", Json::object()).find("時間内に答えがありません") != std::string::npos);
+    }
+    LAPILLI_CHECK(say(Kind::connect, "excubitor_control_service", restart).find("接続できません") != std::string::npos);
+}

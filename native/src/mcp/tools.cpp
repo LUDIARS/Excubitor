@@ -14,6 +14,7 @@
 #include <optional>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 namespace excubitor::mcp {
 namespace {
@@ -35,6 +36,12 @@ Json body_json(const ClientResponse& response) {
     return std::move(*parsed);
 }
 
+/** The request did not reach the backend, so nothing can have come of it (cancelled: nobody is left to read this). */
+bool never_sent(lapilli::http::FetchErrorKind kind) {
+    using enum lapilli::http::FetchErrorKind;
+    return kind != timeout && kind != too_large && kind != header_too_large && kind != protocol;
+}
+
 /** One call: its checked arguments and the way to the API. */
 class Call {
 public:
@@ -53,7 +60,8 @@ public:
         }
         if (tool.starts_with("aws_compute_")) return aws_compute(tool);
         try {
-            return text_result(lapilli::json::stringify(answer_of(tool), 2));
+            const Json answer = answer_of(tool);
+            return text_result(lapilli::json::stringify(answer, 2), refused_);
         } catch (const std::exception& error) {
             return text_result(std::string("error: ") + error.what(), true);
         }
@@ -64,6 +72,8 @@ private:
     const std::string& name_;
     Json arguments_;
     const std::atomic<bool>* cancel_;
+    /** A change was answered with something other than 2xx. */
+    bool refused_ = false;
 
     /** The argument as text; "" when it is not given. */
     [[nodiscard]] std::string word(const char* key) const { return arguments_.contains(key) ? arguments_[key].get<std::string>() : std::string(); }
@@ -97,8 +107,10 @@ private:
         if (body != nullptr) headers = {{"content-type", "application/json"}, {"x-excubitor-actor", "mcp"}};
         try {
             return options_.fetch(request(method, path, body, std::move(headers), std::chrono::minutes(5)));
-        } catch (const lapilli::http::FetchError&) {
-            throw std::runtime_error("Excubitor backend (" + options_.base_url + ") に接続できません: fetch failed");
+        } catch (const lapilli::http::FetchError& error) {
+            if (never_sent(error.kind())) throw std::runtime_error("Excubitor backend (" + options_.base_url + ") に接続できません: fetch failed");
+            if (body == nullptr) throw std::runtime_error("GET " + path + " → 時間内に答えがありません (接続はできています)");
+            throw std::runtime_error("POST " + path + " → 答えを受け取れませんでした。結果は不明で、操作は続いている可能性があります。出し直す前に状態を確かめてください");
         }
     }
 
@@ -108,9 +120,10 @@ private:
         return body_json(response);
     }
 
-    /** The answer's body whatever the status: the client is shown why an operation was refused. */
-    Json post(const std::string& path, const Json& body) const {
+    /** The answer's body whatever the status: the client is shown why an operation was refused, and that it was. */
+    Json post(const std::string& path, const Json& body) {
         const ClientResponse response = api("POST", path, &body);
+        refused_ = !response.ok();
         auto parsed = lapilli::json::try_parse(response.body, {}, nullptr);
         if (parsed) return std::move(*parsed);
         Json plain = Json::object();
@@ -137,7 +150,7 @@ private:
         return query.empty() ? path : path + "?" + lapilli::url::serialize_query(query);
     }
 
-    Json answer_of(const std::string& tool) const {
+    Json answer_of(const std::string& tool) {
         static const std::map<std::string, std::string> plain = {
             {"list_services", "/api/v1/services"},
             {"ports", "/api/v1/ports"},
@@ -177,7 +190,7 @@ private:
 
     [[nodiscard]] std::string peer_path() const { return word("peer_id").empty() ? "/api/v1" : "/api/v1/peers/" + part("peer_id"); }
 
-    Json tunnel_routes() const {
+    Json tunnel_routes() {
         const std::string routes = "/api/v1/cf-tunnel/routes";
         const std::string action = word("action");
         if (action == "list") return get(routes + (word("tunnel").empty() ? "" : "?tunnel=" + part("tunnel")));
@@ -186,15 +199,25 @@ private:
             if (word("service").empty()) throw std::runtime_error("action=add には service が必須");
             return post(routes, given({"tunnel", "hostname", "service", "path"}));
         }
-        // The route, then DNS, then Access: where one cannot be asked the rest stays undone.
-        Json out = Json::object();
-        out["route"] = post(routes + "/remove", given({"tunnel", "hostname", "path"}));
-        if (flag("remove_dns")) out["dns"] = post("/api/v1/cf-tunnel/dns/remove", given({"tunnel", "hostname"}));
+        // The route, then DNS, then Access. A refusal ends it: a route that is still there must not lose its protection.
+        struct Step {
+            const char* name;
+            std::string path;
+            Json body;
+        };
+        std::vector<Step> steps{{"route", routes + "/remove", given({"tunnel", "hostname", "path"})}};
+        if (flag("remove_dns")) steps.push_back({"dns", "/api/v1/cf-tunnel/dns/remove", given({"tunnel", "hostname"})});
         if (flag("remove_access")) {
-            Json body = given({"hostname"});
-            if (arguments_.contains("access_service")) body["service"] = arguments_["access_service"];
-            out["access"] = post("/api/v1/cf-access/apps/remove", body);
+            steps.push_back({"access", "/api/v1/cf-access/apps/remove", given({"hostname"})});
+            if (arguments_.contains("access_service")) steps.back().body["service"] = arguments_["access_service"];
         }
+        Json out = Json::object();
+        Json skipped = Json::array();
+        for (const Step& step : steps) {
+            if (refused_) skipped.push_back(step.name);
+            else out[step.name] = post(step.path, step.body);
+        }
+        if (!skipped.empty()) out["skipped"] = std::move(skipped);
         return out;
     }
 
