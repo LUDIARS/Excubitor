@@ -17,6 +17,8 @@ export interface RestoreRecord {
   steps: { id: string; description: string; doneAt: string | null }[];
   /** Row counts of the restored database matched the generation's manifest. */
   countsMatched: boolean;
+  /** A publish began to swap the databases. Without `publishedAt` it may have ended half-way: publish again finishes it. */
+  swapStartedAt?: string;
   publishedAt?: string;
   /** Name the database in use before publishing was renamed to (dropped by discard or by age). */
   replaced?: string | null;

@@ -146,6 +146,7 @@ catalog の `pg-backup` は `node dist/pg-backup/run.js` を起動する。catal
 4. `npm run pg-backup -- publish <id>` — 手順がすべて済み、行数が一致し、どちらの DB にも接続が無いときだけ、
    使っている DB を `<db>_replaced_<時刻>` に、戻した DB を `<db>` に名前を変える (1 つのトランザクション)。
    接続の権利 (PUBLIC を外し、アプリのロールと backup_reader に CONNECT) を付け直す。
+   入れ替えの後で途切れたら、もう一度 `publish` する。残り (権利と記録) だけを済ませる。それまで `discard` は断る。
 5. 応答の `restart` に出たサービスを起動する。
 6. 確かめたら `npm run pg-backup -- discard <id>` で入れ替わった前の DB を消す (消さなくても世代の日数で消える)。
 

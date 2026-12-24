@@ -46,6 +46,9 @@ std::optional<std::string> id_of_key(const std::string& value) {
     }
 }
 
+/** A publish began to swap the databases; the record does not say whether it got through. */
+bool swap_begun(const Json& record) { return fields::text(record, "swapStartedAt").has_value(); }
+
 Json with(Json record, const char* key, const Json& value) {
     record[key] = value;
     return record;
@@ -296,6 +299,22 @@ Json Admin::publish(const std::string& id) {
     const std::string& now_used = ident(database.name);
     const std::string restored = ident(fields::text_or_empty(record, "id"));
     const auto client = as_admin(deps_.tools, connection());
+    const auto exists = [&client](const std::string& name) { return !client->query("SELECT 1 FROM pg_database WHERE datname = $1", {name}).empty(); };
+    const auto finish = [&](const std::optional<std::string>& replaced) {
+        if (replaced) (void)client->query("REVOKE CONNECT, TEMPORARY ON DATABASE " + *replaced + " FROM PUBLIC");
+        for (const auto& known : local_postgres::databases()) {
+            if (known.name != now_used) continue;
+            for (const auto& statement : local_postgres::database_access_statements(known)) (void)client->query(statement);
+        }
+        save_record(deps_.paths.restores_dir, with(with(with(record, "state", "published"), "publishedAt", process::iso_time(deps_.now_ms())), "replaced", fields::or_null(replaced)));
+        Json result = Json::object();
+        result["database"] = database.name;
+        result["replaced"] = fields::or_null(replaced);
+        result["restart"] = std::vector<std::string>{database.service};
+        return result;
+    };
+    // An earlier publish ended between the swap and its record: the rest of it is done, whoever is connected by now.
+    if (swap_begun(record) && !exists(restored) && exists(now_used)) return finish(fields::text(record, "replaced"));
     const auto busy = client->query("SELECT DISTINCT datname FROM pg_stat_activity WHERE datname = ANY($1::text[]) AND pid <> pg_backend_pid()", {"{" + now_used + "," + restored + "}"});
     if (!busy.empty()) {
         std::vector<std::string> names;
@@ -303,7 +322,8 @@ Json Admin::publish(const std::string& id) {
         throw std::runtime_error("stop the service first: " + lapilli::text::js_join(names, ", ") + " still has connections");
     }
     std::optional<std::string> replaced;
-    if (!client->query("SELECT 1 FROM pg_database WHERE datname = $1", {now_used}).empty()) replaced = restored_name(now_used, "replaced", deps_.now_ms());
+    if (exists(now_used)) replaced = restored_name(now_used, "replaced", deps_.now_ms());
+    save_record(deps_.paths.restores_dir, with(with(record, "swapStartedAt", process::iso_time(deps_.now_ms())), "replaced", fields::or_null(replaced)));
     (void)client->query("BEGIN");
     try {
         if (replaced) (void)client->query("ALTER DATABASE " + now_used + " RENAME TO " + *replaced);
@@ -317,17 +337,7 @@ Json Admin::publish(const std::string& id) {
         }
         throw;
     }
-    if (replaced) (void)client->query("REVOKE CONNECT, TEMPORARY ON DATABASE " + *replaced + " FROM PUBLIC");
-    for (const auto& known : local_postgres::databases()) {
-        if (known.name != now_used) continue;
-        for (const auto& statement : local_postgres::database_access_statements(known)) (void)client->query(statement);
-    }
-    save_record(deps_.paths.restores_dir, with(with(with(record, "state", "published"), "publishedAt", process::iso_time(deps_.now_ms())), "replaced", fields::or_null(replaced)));
-    Json result = Json::object();
-    result["database"] = database.name;
-    result["replaced"] = fields::or_null(replaced);
-    result["restart"] = std::vector<std::string>{database.service};
-    return result;
+    return finish(replaced);
 }
 
 Json Admin::discard(const std::string& id) {
@@ -338,6 +348,9 @@ Json Admin::discard(const std::string& id) {
     const std::string replaced = fields::text_or_empty(record, "replaced");
     if (state == "restored") {
         const std::string name = fields::text_or_empty(record, "id");
+        if (swap_begun(record) && as_admin(deps_.tools, admin)->query("SELECT 1 FROM pg_database WHERE datname = $1", {name}).empty()) {
+            throw std::runtime_error("the publish of this restore was interrupted; run publish again first");
+        }
         drop_database(deps_.tools, admin, name);
         save_record(deps_.paths.restores_dir, with(with(record, "state", "discarded"), "discardedAt", now));
         return Json{{"dropped", name}};

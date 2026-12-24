@@ -64,6 +64,8 @@ struct FakeServer {
     std::set<std::string> connected;
     std::vector<std::string> statements;
     bool up = true;
+    /** The connection breaks at the statement that has this in it. */
+    std::string breaks_at;
     bool dump_fails = false;
     bool restore_loses_a_row = false;
 
@@ -86,6 +88,7 @@ struct FakeServer {
             return rows;
         }
         if (has(sql, "SELECT 1 FROM pg_database")) return databases.contains(parameters.at(0)) ? std::vector<Row>{{"1"}} : std::vector<Row>{};
+        if (!breaks_at.empty() && has(sql, breaks_at)) throw std::runtime_error("the connection broke");
         statements.push_back(sql);
         if (match("CREATE DATABASE (\\w+) .*")) databases[found[1]] = {};
         if (match("DROP DATABASE IF EXISTS (\\w+) .*")) databases.erase(found[1].str());
@@ -409,6 +412,32 @@ LAPILLI_TEST("a restore goes into use only after its steps, in order, with nobod
     LAPILLI_CHECK_EQ(f.admin->discard(id).dump(), "{\"dropped\":\"" + replaced + "\"}");
     LAPILLI_CHECK_EQ(f.admin->discard(id).dump(), R"({"dropped":null})");
     LAPILLI_CHECK_EQ(failure([&] { (void)f.admin->discard("concordia_restore_20200101000000"); }), "no restore concordia_restore_20200101000000");
+}
+
+LAPILLI_TEST("a publish that broke off after the swap is finished by the next one") {
+    Fixture f;
+    (void)f.admin->apply_key(false);
+    (void)f.back_up();
+    f.server.databases.at("revisor").at("jobs") = 99;
+    const std::string id = f.admin->restore("revisor", "")["id"].get<std::string>();
+    (void)f.admin->mark_step(id, "retention-sweep");
+    // Before the swap: nothing has changed, and it can be tried again or given up.
+    f.server.breaks_at = "ALTER DATABASE";
+    LAPILLI_CHECK_EQ(failure([&] { (void)f.admin->publish(id); }), "the connection broke");
+    LAPILLI_CHECK_EQ(f.server.databases.at("revisor").at("jobs"), 99);
+    // After it.
+    f.server.breaks_at = "REVOKE CONNECT, TEMPORARY";
+    LAPILLI_CHECK_EQ(failure([&] { (void)f.admin->publish(id); }), "the connection broke");
+    LAPILLI_CHECK_EQ(f.server.databases.at("revisor").at("jobs"), 7);
+    LAPILLI_CHECK_EQ(failure([&] { (void)f.admin->discard(id); }), "the publish of this restore was interrupted; run publish again first");
+    f.server.breaks_at.clear();
+    f.server.connected = {"revisor"};
+    f.now += 1000;
+    const std::string replaced = f.admin->publish(id)["replaced"].get<std::string>();
+    LAPILLI_CHECK_EQ(f.server.databases.at(replaced).at("jobs"), 99);
+    LAPILLI_CHECK_EQ(f.server.databases.at("revisor").at("jobs"), 7);
+    LAPILLI_CHECK_EQ(load_record(f.folders.restores_dir, id)["state"].get<std::string>(), "published");
+    LAPILLI_CHECK_EQ(f.admin->discard(id).dump(), "{\"dropped\":\"" + replaced + "\"}");
 }
 
 LAPILLI_TEST("copies of a database go by their age, and those of others stay") {
