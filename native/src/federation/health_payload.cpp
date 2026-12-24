@@ -249,6 +249,7 @@ Json platform_info(const std::string& hostname, const std::string& node_version)
     OSVERSIONINFOW version{};
     version.dwOSVersionInfoSize = sizeof version;
     if (const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll")) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): GetProcAddress returns an untyped function (§C2.5)
         const auto get_version = reinterpret_cast<GetVersionFn>(reinterpret_cast<void*>(GetProcAddress(ntdll, "RtlGetVersion")));
         if (get_version != nullptr && get_version(&version) == 0) {
             release = std::to_string(version.dwMajorVersion) + "." + std::to_string(version.dwMinorVersion) + "." + std::to_string(version.dwBuildNumber);

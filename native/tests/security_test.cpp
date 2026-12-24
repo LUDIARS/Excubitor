@@ -38,6 +38,7 @@ struct Key {
         BIGNUM* number = nullptr;
         EVP_PKEY_get_bn_param(pkey.get(), name, &number);
         std::string raw(static_cast<std::size_t>(BN_num_bytes(number)), '\0');
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
         BN_bn2bin(number, reinterpret_cast<unsigned char*>(raw.data()));
         BN_free(number);
         return lapilli::crypto::base64url_encode(raw);
@@ -48,10 +49,12 @@ struct Key {
     std::string sign(const std::string& text) const {
         std::unique_ptr<EVP_MD_CTX, void (*)(EVP_MD_CTX*)> context(EVP_MD_CTX_new(), EVP_MD_CTX_free);
         EVP_DigestSignInit(context.get(), nullptr, EVP_sha256(), nullptr, pkey.get());
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
         const auto* data = reinterpret_cast<const unsigned char*>(text.data());
         std::size_t size = 0;
         EVP_DigestSign(context.get(), nullptr, &size, data, text.size());
         std::string out(size, '\0');
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
         EVP_DigestSign(context.get(), reinterpret_cast<unsigned char*>(out.data()), &size, data, text.size());
         out.resize(size);
         return out;

@@ -98,6 +98,7 @@ bool connect_error(Socket socket) {
     int error = 0;
 #ifdef _WIN32
     int length = sizeof(error);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Winsock takes the option as char* (§C2.5)
     if (getsockopt(socket, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&error), &length) != 0) return true;
 #else
     socklen_t length = sizeof(error);
@@ -255,6 +256,7 @@ bool loopback_tcp_connect(int port, std::chrono::milliseconds timeout) {
     address.sin_family = AF_INET;
     address.sin_port = htons(static_cast<unsigned short>(port));
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
     if (::connect(socket.get(), reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0) return true;
     return would_block() && wait_socket(socket.get(), true, deadline) && !connect_error(socket.get());
 }
@@ -282,6 +284,7 @@ std::optional<LoopbackResponse> loopback_request(int port, const std::string& me
     address.sin_family = AF_INET;
     address.sin_port = htons(static_cast<unsigned short>(port));
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
     if (::connect(socket.get(), reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0) {
         if (!would_block()) return failed("connect ECONNREFUSED 127.0.0.1:" + std::to_string(port));
         if (!wait_socket(socket.get(), true, deadline)) return failed("The operation was aborted due to timeout");

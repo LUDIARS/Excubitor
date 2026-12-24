@@ -56,7 +56,9 @@ std::optional<std::string> read_small(const std::string& path) {
 /** ProcessCommandLineInformation (60): a UNICODE_STRING followed by its buffer. */
 std::string process_command_line(long long pid) {
     using QueryFn = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): GetProcAddress returns an untyped function (§C2.5)
     static const auto query = reinterpret_cast<QueryFn>(
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): GetProcAddress returns an untyped function (§C2.5)
         reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationProcess")));
     if (query == nullptr) return {};
     HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
@@ -68,6 +70,7 @@ std::string process_command_line(long long pid) {
     if (size >= sizeof(UNICODE_STRING)) {
         std::vector<unsigned char> buffer(size);
         if (query(handle, kProcessCommandLineInformation, buffer.data(), size, &size) >= 0) {
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the layout Windows writes into the buffer (§C2.5)
             const auto* text = reinterpret_cast<const UNICODE_STRING*>(buffer.data());
             if (text->Buffer != nullptr) out = narrow(text->Buffer, static_cast<int>(text->Length / sizeof(wchar_t)));
         }

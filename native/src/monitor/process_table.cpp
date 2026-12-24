@@ -161,7 +161,9 @@ TreeUsage sum_tree(const std::vector<ProcEntry>& processes, long long root_pid) 
 std::optional<std::vector<ProcEntry>> list_processes() {
 #ifdef _WIN32
     using QueryFn = LONG(NTAPI*)(ULONG, PVOID, ULONG, PULONG);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): GetProcAddress returns an untyped function (§C2.5)
     static const auto query = reinterpret_cast<QueryFn>(
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): GetProcAddress returns an untyped function (§C2.5)
         reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation")));
     if (query == nullptr) return std::nullopt;
     constexpr ULONG kSystemProcessInformation = 5;
@@ -179,9 +181,12 @@ std::optional<std::vector<ProcEntry>> list_processes() {
     std::vector<ProcEntry> entries;
     std::size_t offset = 0;
     while (offset + sizeof(SystemProcess) <= buffer.size()) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the layout Windows writes into the buffer (§C2.5)
         const auto* row = reinterpret_cast<const SystemProcess*>(buffer.data() + offset);
         ProcEntry entry;
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Windows gives a pid as a HANDLE (§C2.5)
         entry.pid = static_cast<long long>(reinterpret_cast<ULONG_PTR>(row->unique_process_id));
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Windows gives a pid as a HANDLE (§C2.5)
         entry.ppid = static_cast<long long>(reinterpret_cast<ULONG_PTR>(row->inherited_from_unique_process_id));
         entry.rss = static_cast<double>(row->working_set_size);
         entry.cpu_ms = (static_cast<double>(row->kernel_time.QuadPart) + static_cast<double>(row->user_time.QuadPart)) / 10000;

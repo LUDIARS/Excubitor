@@ -51,7 +51,9 @@ std::string scram_verifier(const std::string& password, const ScramOptions& opti
     if (password.size() < 16 || !printable) throw std::runtime_error("password must be at least 16 printable ASCII characters without spaces");
     const std::string salt = options.salt.value_or(lapilli::crypto::random_bytes(options.salt ? 0 : 16));
     std::string salted(32, '\0');
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
     if (PKCS5_PBKDF2_HMAC(password.data(), narrow<int>(password.size()), reinterpret_cast<const unsigned char*>(salt.data()), narrow<int>(salt.size()),
+                          // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
                           options.iterations, EVP_sha256(), narrow<int>(salted.size()), reinterpret_cast<unsigned char*>(salted.data())) != 1) {
         throw std::runtime_error("the SCRAM verifier could not be made");
     }

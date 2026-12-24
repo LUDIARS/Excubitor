@@ -55,6 +55,7 @@ std::string canonical_proof(const SignedRequest& request, const std::string& aud
                                                           lapilli::crypto::sha256_hex(token)}));
 }
 
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
 const unsigned char* bytes(const std::string& text) { return reinterpret_cast<const unsigned char*>(text.data()); }
 
 } // namespace
@@ -77,6 +78,7 @@ std::string sign_proof(const std::string& private_key_pem, const SignedRequest& 
     std::string signature(kSignatureBytes, '\0');
     std::size_t length = signature.size();
     const bool ok = digest && EVP_DigestSignInit(digest.get(), nullptr, nullptr, nullptr, key.get()) == 1 &&
+                    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
                     EVP_DigestSign(digest.get(), reinterpret_cast<unsigned char*>(signature.data()), &length, bytes(text), text.size()) == 1;
     ERR_clear_error();
     if (!ok || length != kSignatureBytes) throw MeshError("mesh_proof_failed");

@@ -68,6 +68,7 @@ Bn bignum_of(const Json& jwk, const char* key) {
     const auto text = string_of(jwk, key);
     const auto raw = text ? lapilli::crypto::base64url_decode(*text) : std::nullopt;
     if (!raw || raw->empty() || raw->size() > 2048) return nullptr;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
     return Bn(BN_bin2bn(reinterpret_cast<const unsigned char*>(raw->data()), static_cast<int>(raw->size()), nullptr));
 }
 
@@ -75,7 +76,9 @@ bool verify_rs256(std::string_view signed_text, const std::string& signature, ev
     const MdCtx context(EVP_MD_CTX_new());
     if (!context) return false;
     if (EVP_DigestVerifyInit(context.get(), nullptr, EVP_sha256(), nullptr, key) != 1) return false;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
     return EVP_DigestVerify(context.get(), reinterpret_cast<const unsigned char*>(signature.data()), signature.size(),
+                            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
                             reinterpret_cast<const unsigned char*>(signed_text.data()), signed_text.size()) == 1;
 }
 

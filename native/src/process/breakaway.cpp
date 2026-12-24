@@ -343,6 +343,7 @@ WmiCreateResult wmi_create_process(const std::string& command_line, const std::o
     {
         ComPtr<IWbemLocator> locator;
         check(CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER, IID_IWbemLocator,
+                               // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the COM API takes void** (§C2.5)
                                reinterpret_cast<void**>(locator.GetAddressOf())),
               "CoCreateInstance(WbemLocator)");
         ComPtr<IWbemServices> services;

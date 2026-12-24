@@ -99,6 +99,7 @@ std::vector<RawListener> windows_listeners() {
         status = GetExtendedTcpTable(buffer.data(), &size, FALSE, AF_INET, TCP_TABLE_OWNER_PID_LISTENER, 0);
     }
     if (status != NO_ERROR) return out;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the layout GetExtendedTcpTable writes into the buffer (§C2.5)
     const auto* table = reinterpret_cast<const MIB_TCPTABLE_OWNER_PID*>(buffer.data());
     for (DWORD i = 0; i < table->dwNumEntries; ++i) {
         const MIB_TCPROW_OWNER_PID& row = table->table[i];

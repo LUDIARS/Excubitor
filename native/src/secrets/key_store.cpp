@@ -72,11 +72,13 @@ std::string load_or_create_key(const KeyLocation& location) {
 
 std::string dpapi_unprotect(const std::string& blob) {
 #ifdef _WIN32
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): DPAPI takes and returns BYTE* (§C2.5)
     DATA_BLOB in{narrow<DWORD>(blob.size()), reinterpret_cast<BYTE*>(const_cast<char*>(blob.data()))};
     DATA_BLOB out{};
     if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
         throw KeyStoreError("DPAPI Unprotect failed");
     }
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): DPAPI takes and returns BYTE* (§C2.5)
     std::string plain(reinterpret_cast<const char*>(out.pbData), out.cbData);
     SecureZeroMemory(out.pbData, out.cbData);
     LocalFree(out.pbData);
@@ -89,11 +91,13 @@ std::string dpapi_unprotect(const std::string& blob) {
 
 std::string dpapi_protect(const std::string& plain) {
 #ifdef _WIN32
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): DPAPI takes and returns BYTE* (§C2.5)
     DATA_BLOB in{narrow<DWORD>(plain.size()), reinterpret_cast<BYTE*>(const_cast<char*>(plain.data()))};
     DATA_BLOB out{};
     if (!CryptProtectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
         throw KeyStoreError("DPAPI Protect failed");
     }
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): DPAPI takes and returns BYTE* (§C2.5)
     std::string blob(reinterpret_cast<const char*>(out.pbData), out.cbData);
     LocalFree(out.pbData);
     return blob;

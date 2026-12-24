@@ -190,6 +190,7 @@ void PipedChild::Impl::spawn() {
     SIZE_T attribute_size = 0;
     InitializeProcThreadAttributeList(nullptr, 1, 0, &attribute_size);
     std::vector<unsigned char> storage(attribute_size);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Windows takes a raw buffer as the attribute list (§C2.5)
     auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
     if (!InitializeProcThreadAttributeList(attributes, 1, 0, &attribute_size)) throw fail_with_code();
     STARTUPINFOEXW startup{};

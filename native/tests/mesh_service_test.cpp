@@ -161,6 +161,7 @@ void write_certificate(const test::TempDir& dir) {
     X509_set_pubkey(certificate, key);
     // A name of its own: OpenSSL 4 gives the certificate's one out for reading only.
     X509_NAME* name = X509_NAME_new();
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
     X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC, reinterpret_cast<const unsigned char*>("mesh"), -1, -1, 0);
     X509_set_subject_name(certificate, name);
     X509_set_issuer_name(certificate, name);

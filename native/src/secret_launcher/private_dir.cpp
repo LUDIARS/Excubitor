@@ -56,6 +56,7 @@ std::string access_problem(std::wstring path, PSID user) {
 /** No inherited entries, and everything for this user only, also for files made later. Returns the error. */
 DWORD give_to_user_only(std::wstring path, PSID user) {
     std::vector<DWORD> storage((sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(user)) / sizeof(DWORD) + 1);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Windows takes a raw buffer as the ACL (§C2.5)
     auto* const list = reinterpret_cast<PACL>(storage.data());
     if (!InitializeAcl(list, static_cast<DWORD>(storage.size() * sizeof(DWORD)), ACL_REVISION) ||
         !AddAccessAllowedAceEx(list, ACL_REVISION, OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE, FILE_ALL_ACCESS, user)) {

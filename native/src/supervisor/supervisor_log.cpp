@@ -123,6 +123,7 @@ void SupervisorLog::write(int level, const std::string& name, const Json& fields
     std::fflush(file_);
 #ifdef _WIN32
     // The fatal line must survive the process exit right after it.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the CRT returns a HANDLE as an integer (§C2.5)
     if (level >= 60) FlushFileBuffers(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(file_))));
 #else
     if (level >= 60) fsync(fileno(file_));

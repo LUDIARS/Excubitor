@@ -55,6 +55,7 @@ Value column(sqlite3_stmt* statement, int index) {
     case SQLITE_NULL:
         return std::monostate{};
     default: {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): SQLite returns UTF-8 as unsigned char* (§C2.5)
         const auto* text = reinterpret_cast<const char*>(sqlite3_column_text(statement, index));
         return std::string(text ? text : "", static_cast<std::size_t>(sqlite3_column_bytes(statement, index)));
     }

@@ -66,6 +66,7 @@ std::string sqlite_probe() {
     std::string value = "query failed";
     if (sqlite3_prepare_v2(db, "select sqlite_version()", -1, &statement, nullptr) == SQLITE_OK &&
         sqlite3_step(statement) == SQLITE_ROW) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): SQLite returns UTF-8 as unsigned char* (§C2.5)
         value = reinterpret_cast<const char*>(sqlite3_column_text(statement, 0));
     }
     sqlite3_finalize(statement);

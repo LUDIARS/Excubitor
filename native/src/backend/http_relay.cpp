@@ -99,6 +99,7 @@ void drop_native_headers(Fields& fields) {
 void set_receive_timeout(tcp::socket& socket, std::chrono::milliseconds timeout) {
 #ifdef _WIN32
     const DWORD value = static_cast<DWORD>(timeout.count());
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Winsock takes the option as char* (§C2.5)
     setsockopt(socket.native_handle(), SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&value), sizeof value);
 #else
     timeval value{};

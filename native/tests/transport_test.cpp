@@ -84,6 +84,7 @@ public:
         sockaddr_un address{};
         address.sun_family = AF_UNIX;
         std::memcpy(address.sun_path, endpoint.c_str(), endpoint.size() + 1);
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
         bind(listener_, reinterpret_cast<sockaddr*>(&address), sizeof address);
         listen(listener_, 1);
         thread_ = std::thread([this, script] {

@@ -143,6 +143,7 @@ std::string system_message(DWORD code) {
     wchar_t* buffer = nullptr;
     const DWORD length = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
                                             FORMAT_MESSAGE_IGNORE_INSERTS,
+                                        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): FormatMessageW takes the address of the pointer as LPWSTR (§C2.5)
                                         nullptr, code, 0, reinterpret_cast<LPWSTR>(&buffer), 0, nullptr);
     std::string message;
     if (length > 0 && buffer != nullptr) {
@@ -192,6 +193,7 @@ long long spawn_service_process(const SpawnRequest& request) {
     SIZE_T size = 0;
     InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
     std::vector<unsigned char> storage(size);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Windows takes a raw buffer as the attribute list (§C2.5)
     auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
     if (!InitializeProcThreadAttributeList(attributes, 1, 0, &size)) throw fail("InitializeProcThreadAttributeList");
     struct AttributeGuard {

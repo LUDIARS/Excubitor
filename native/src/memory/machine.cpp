@@ -50,6 +50,7 @@ MachineMemory machine_memory() {
     vm_statistics64_data_t stats{};
     mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
     if (sysctlbyname("hw.memsize", &total, &size, nullptr, 0) != 0 || host_page_size(mach_host_self(), &page) != KERN_SUCCESS ||
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the Mach API takes host_info_t (§C2.5)
         host_statistics64(mach_host_self(), HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&stats), &count) != KERN_SUCCESS) {
         return {};
     }
@@ -62,6 +63,7 @@ int cpu_count() { return static_cast<int>(std::max(1u, std::thread::hardware_con
 std::optional<CpuTimes> cpu_times() {
     host_cpu_load_info_data_t load{};
     mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the Mach API takes host_info_t (§C2.5)
     if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, reinterpret_cast<host_info_t>(&load), &count) != KERN_SUCCESS) return std::nullopt;
     CpuTimes times;
     for (const natural_t ticks : load.cpu_ticks) times.total += ticks;

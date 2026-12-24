@@ -74,6 +74,7 @@ bool endpoint_accepts(const std::string& endpoint) {
     if (fd < 0) fail("socket", errno, endpoint);
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
     const sockaddr_un address = address_of(endpoint);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
     int result = connect(fd, reinterpret_cast<const sockaddr*>(&address), sizeof address);
     bool active = true;
     if (result != 0) {
@@ -241,6 +242,7 @@ public:
         fd_ = socket(AF_UNIX, SOCK_STREAM, 0);
         if (fd_ < 0) fail("socket", errno, endpoint_);
         const sockaddr_un address = address_of(endpoint_);
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
         if (bind(fd_, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0) fail("listen", errno, endpoint_);
         owns_ = true;
         if (::listen(fd_, 511) != 0) fail("listen", errno, endpoint_);
