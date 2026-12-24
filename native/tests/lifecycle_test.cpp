@@ -15,6 +15,7 @@
 #include <lapilli/fs.hpp>
 #include <lapilli/json.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <map>
@@ -215,12 +216,14 @@ LAPILLI_TEST("deploy notice: only another commit than last time is told, and it 
     excubitor::db::ensure_excubitor_schema(database);
     excubitor::test::FakeEnv env({{"EXCUBITOR_CONCORDIA_URL", "http://127.0.0.1:9/base"}, {"EXCUBITOR_CONCORDIA_DISPATCH_TOKEN", "t"}});
     Recorder recorder;
-    bool offline = false;
+    std::atomic<bool> offline = false;
     sv::DeployNotifier notifier(
         database, env,
         [&](const lapilli::http::ClientRequest& request) {
+            // Read before the row that lets the test go on and change it.
+            const bool away = offline;
             recorder.add_row(request.method + " " + request.url + " " + request.body);
-            if (offline) throw std::runtime_error("offline");
+            if (away) throw std::runtime_error("offline");
             lapilli::http::ClientResponse response;
             response.status = 200;
             return response;
