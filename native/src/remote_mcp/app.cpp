@@ -279,6 +279,14 @@ LocalResponse App::answer(const LocalRequest& request) {
         body["started_at"] = process::iso_time(started_at_);
         return json_response(body);
     }
+    // The public entrance does not get it: the version is nobody's business there (AIFormat RULE_SRE §2.1).
+    if (is("GET", "/api/health") && !request.header("cf-connecting-ip") && !request.header("cf-ray")) {
+        Json body = Json::object();
+        body["ok"] = true;
+        body["service"] = "excubitor-remote-mcp";
+        body["version"] = deps_.version;
+        return json_response(body);
+    }
     if (request.body.size() > kMostBody) return backend::mcp_error(413, -32000, "request body too large");
     if (is("GET", kResourcePath) || is("GET", std::string(kResourcePath) + "/mcp")) return json_response(resource_metadata(deps_.config));
     if (is("GET", kServerPath)) return json_response(server_metadata(deps_.config));

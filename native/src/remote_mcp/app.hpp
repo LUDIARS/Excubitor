@@ -1,6 +1,7 @@
 // Domain: mcp-server
 // The remote MCP server's HTTP side (src/remote-mcp/app.ts and its routers): what Duet (claude.ai) reaches through Excubitor's public entrance.
 //   GET  /health                                         without the database
+//   GET  /api/health                                     {ok, service, version}; not for who comes through Cloudflare
 //   GET  /.well-known/oauth-protected-resource[/mcp]     RFC 9728
 //   GET  /.well-known/oauth-authorization-server         RFC 8414
 //   GET, POST /oauth/authorize                           the owner alone (Cloudflare Access), then the consent page
@@ -35,6 +36,8 @@ struct AppDeps {
     TokenStore* store = nullptr;
     IdentityCheck identity;
     AuditLog audit;
+    /** What /api/health says is running: EXCUBITOR_SERVICE_VERSION as Excubitor gave it. */
+    std::string version = "unknown";
     Clock now_ms;
     std::function<lapilli::http::ClientResponse(const lapilli::http::ClientRequest&)> fetch;
 };

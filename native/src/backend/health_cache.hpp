@@ -11,6 +11,9 @@
 // Until the child has answered once, and after `failure_limit` failed polls in a row, the answer is
 // 503 with ok=false and error=node_backend_not_ready: the routes still in Node do not work then, and
 // the supervisor waits for readiness or counts a failed health check. That ends with stage 7.
+//
+// /api/health (AIFormat RULE_SRE §2) is the same state with {ok, service, version} alone: nothing in it
+// is for this process's supervisor only.
 #pragma once
 
 #include "backend/boot_mode.hpp"
@@ -51,6 +54,8 @@ public:
     /** A health round ended at this time (ISO). */
     void set_monitor_checked_at(const std::string& time);
     [[nodiscard]] HealthAnswer answer() const;
+    /** /api/health: ok, service and version, with the status of answer(). */
+    [[nodiscard]] HealthAnswer liveness() const;
 
 private:
     HealthIdentity identity_;

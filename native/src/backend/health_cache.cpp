@@ -52,4 +52,13 @@ HealthAnswer HealthCache::answer() const {
     return {ready_ ? 200 : 503, lapilli::json::stringify(body)};
 }
 
+HealthAnswer HealthCache::liveness() const {
+    std::lock_guard lock(mutex_);
+    Json body = Json::object();
+    body["ok"] = ready_;
+    body["service"] = "excubitor";
+    body["version"] = version_;
+    return {ready_ ? 200 : 503, lapilli::json::stringify(body)};
+}
+
 } // namespace excubitor::backend

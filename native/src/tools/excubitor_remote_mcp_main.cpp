@@ -9,6 +9,7 @@
 #include "catalog/roots.hpp"
 #include "common/env.hpp"
 #include "common/node_path.hpp"
+#include "process/service_version.hpp"
 #include "remote_mcp/app.hpp"
 
 #include <lapilli/fs.hpp>
@@ -110,6 +111,9 @@ int serve(const std::string& root) {
     deps.store = &store;
     deps.identity = rm::access_identity(deps.config);
     deps.now_ms = epoch_ms;
+    if (const auto given = excubitor::env::process_reader().get("EXCUBITOR_SERVICE_VERSION")) {
+        deps.version = excubitor::process::normalized_version_component(lapilli::Json(*given)).value_or(deps.version);
+    }
     deps.audit = [](const Json& event) {
         Json line = Json::object();
         line["audit"] = true;

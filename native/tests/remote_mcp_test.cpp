@@ -35,6 +35,7 @@ public:
         deps.config.concordia_url = "http://127.0.0.1:1";
         deps.config.concordia_caller_token = std::string(32, 'c');
         deps.store = &store_;
+        deps.version = "1.2.3";
         deps.identity = [](const std::optional<std::string>& jwt) {
             if (jwt == "owner-jwt") return Identity{"owner@example.com", ""};
             return Identity{std::nullopt, jwt ? "access_jwt_bad_signature" : "access_jwt_missing"};
@@ -254,6 +255,16 @@ LAPILLI_TEST("the overview counts and names what should run; the problems carry 
     const Json problems = call_tool(session, token, "ex_recent_problems");
     LAPILLI_CHECK_EQ(lapilli::json::stringify(problems), std::string("{\"open\":1,\"problems\":[{\"service\":\"b-api\",\"severity\":\"critical\",\"count\":3,"
                                                                      "\"first_seen_at\":\"2026-01-01T00:00:00.000Z\",\"last_seen_at\":\"2026-01-01T00:00:01.000Z\"}]}"));
+}
+
+LAPILLI_TEST("/api/health says ok, service and version, and is not there for the public entrance") {
+    Session session(kSection);
+    const auto answer = session.ask("GET", "/api/health");
+    LAPILLI_CHECK_EQ(answer.status, 200);
+    LAPILLI_CHECK_EQ(answer.body, std::string(R"({"ok":true,"service":"excubitor-remote-mcp","version":"1.2.3"})"));
+    LAPILLI_CHECK_EQ(session.ask("GET", "/api/health", {{"CF-Ray", "8f0"}}).status, 404);
+    LAPILLI_CHECK_EQ(session.ask("GET", "/api/health", {{"cf-connecting-ip", "203.0.113.9"}}).status, 404);
+    LAPILLI_CHECK_EQ(session.ask("GET", "/health", {{"cf-ray", "8f0"}}).status, 200);
 }
 
 LAPILLI_TEST("a body over 1 MiB is refused") {

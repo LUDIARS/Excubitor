@@ -367,7 +367,8 @@ int main(int argc, char** argv) {
             response.body = R"({"error":"not_found"})";
             return response;
         }
-        if (request.path != "/health" || (request.method != "GET" && request.method != "HEAD")) {
+        const bool liveness = request.path == "/api/health";
+        if ((request.path != "/health" && !liveness) || (request.method != "GET" && request.method != "HEAD")) {
             auto answer = router.handle(request);
             if (answer || (request.method != "GET" && request.method != "HEAD")) return answer;
             // The built page. A path without a file may be a route that Node still has.
@@ -379,7 +380,7 @@ int main(int argc, char** argv) {
             page.headers = {{"Cache-Control", "no-cache"}};
             return page;
         }
-        const auto answer = health.answer();
+        const auto answer = liveness ? health.liveness() : health.answer();
         be::LocalResponse response;
         response.status = answer.status;
         response.body = answer.body;

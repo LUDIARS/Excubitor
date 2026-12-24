@@ -82,9 +82,13 @@ LAPILLI_TEST("health: 503 until Node answers, then 200 with this process's own f
                      std::string(R"({"ok":false,"service":"excubitor","version":"unknown","pid":42,"instance_token":"tok",)"
                                  R"("safe_mode":false,"log_safe_mode":true,"started_at":"2026-12-24T00:00:00.000Z","node_pid":null,)"
                                  R"("node_ready":false,"node_checked_at":null,"monitor_checked_at":null,"error":"node_backend_not_ready"})"));
+    LAPILLI_CHECK_EQ(cache.liveness().status, 503);
+    LAPILLI_CHECK_EQ(cache.liveness().body, std::string(R"({"ok":false,"service":"excubitor","version":"unknown"})"));
     cache.set_version("1.4.812");
     cache.record(true, 7);
     cache.set_monitor_checked_at("T");
+    LAPILLI_CHECK_EQ(cache.liveness().status, 200);
+    LAPILLI_CHECK_EQ(cache.liveness().body, std::string(R"({"ok":true,"service":"excubitor","version":"1.4.812"})"));
     answer = cache.answer();
     LAPILLI_CHECK_EQ(answer.status, 200);
     LAPILLI_CHECK_EQ(answer.body,
