@@ -143,6 +143,14 @@ export async function buildService(svc: Service, repoDir: string, mode: 'catalog
   return null;
 }
 
+/**
+ * buildService が build_command を start / restart と同じ場所で走らせたか。
+ * true のときの再起動は `build: never` で頼み、同じビルドを二度走らせない。
+ */
+export function buildIsTheOneOfStart(svc: Service): boolean {
+  return Boolean(svc.build_command && svc.cwd);
+}
+
 /** `npm run build` (prefix 指定でサブディレクトリ)。 */
 export async function runNpmBuild(dir: string, prefix?: string): Promise<StepResult> {
   const cwd = prefix ? join(dir, prefix) : dir;

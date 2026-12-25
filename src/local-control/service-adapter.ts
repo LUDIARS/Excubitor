@@ -6,6 +6,7 @@ import {
 } from './client.js';
 import type {
   ExcubitorStatusPayload,
+  LocalControlBuild,
   LocalControlResult,
   LocalEmergencyResult,
 } from './protocol.js';
@@ -22,13 +23,13 @@ export async function controlServiceViaLocalTool(
   service: Service,
   action: ControlAction,
   actor: string,
+  build: LocalControlBuild = 'auto',
 ): Promise<LocalToolControlResult> {
   try {
-    const response = await requestLocalControl({
-      target: { kind: 'service', code: service.code },
-      action,
-      actor,
-    });
+    const request = { target: { kind: 'service' as const, code: service.code }, action, actor };
+    let response = await requestLocalControl(build === 'never' ? { ...request, parameters: { build } } : request);
+    // A supervisor from before `build` refuses the request without doing anything: one build too many, then.
+    if (build === 'never' && response.error?.code === 'INVALID_REQUEST') response = await requestLocalControl(request);
     if (response.payload?.kind === 'control-result') return response.payload.value;
     return adapterFailure(
       service.code,
