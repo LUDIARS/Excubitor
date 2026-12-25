@@ -6,6 +6,7 @@
 #   - SQLite amalgamation 3.47.2 (stage 2: the excubitor.sqlite tables).
 #   - yaml-cpp 0.8.0 (stage 2: excubitor.catalog.yaml and excubitor.config.yaml).
 #   - libssh2 (stage 5i: the terminal page), its main branch of 2026-12-21: the last release, 1.11.1, is without the security fixes of 2025 and 2026.
+#   - Portus: the ledger and the messages of a chain (AIFormat protocol/stateful-process-chain.md), shared by the C++ services.
 # FETCHCONTENT_SOURCE_DIR_<NAME> points a declaration at a local copy, as FetchContent allows.
 include_guard(GLOBAL)
 include(FetchContent)
@@ -65,3 +66,17 @@ FetchContent_Declare(excubitor_libssh2
   URL_HASH SHA256=469851b29b7b6263fde8974d9cfc0528317e95396e4b7240d60cd656b3463283)
 FetchContent_MakeAvailable(excubitor_libssh2)
 unset(BUILD_TESTING)
+
+# --- Portus ------------------------------------------------------------------------------------
+# Portus asks for an installed Lorica package; Lapilli already brought the targets, so that find_package() finds this empty one.
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/lorica-config.cmake" "")
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/lorica-config-version.cmake" "set(PACKAGE_VERSION_COMPATIBLE TRUE)\n")
+set(PORTUS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(PORTUS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(PORTUS_BUILD_WEB OFF CACHE BOOL "" FORCE)
+set(PORTUS_WITH_POSTGRES OFF CACHE STRING "" FORCE)
+FetchContent_Declare(excubitor_portus
+  URL https://github.com/LUDIARS/Portus/archive/2753196cbdb1b20716553c546e0a4fad67d35eb8.tar.gz
+  URL_HASH SHA256=d6ea44d76bb111053e5fe9663f67756f7b9a4a5c5beb43a77211b708263541d5
+  SOURCE_SUBDIR cpp)
+FetchContent_MakeAvailable(excubitor_portus)

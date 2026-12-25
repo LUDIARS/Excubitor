@@ -1,0 +1,116 @@
+// Domain: service-chain
+// @spec サービスの作業チェーン / 受け付けてから答えるまで
+// The chains other services and the screens asked this service for. portus::ChainHost decides what to answer and when; this
+// class gives it a lock, a clock, the ledger and one thread of its own:
+//   - what a `durable` chain says is saved first, and only then answered, pushed or started
+//   - answers, pushes, starts and stops leave from that thread, in the order they came up
+// The connection (Celeritas, HTTPS, WebSocket) stays outside: it calls accept(), read() and cancel(), and gets `send`.
+#pragma once
+
+#include "chain/ledger.hpp"
+
+#include <lapilli/json.hpp>
+#include <portus/chain_host.hpp>
+
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace excubitor::chain {
+
+struct ServiceChainsDeps {
+    ChainLedger* ledger = nullptr;
+    /** One answer, push or refusal for a connection. */
+    std::function<void(const portus::ChainOutgoing&)> send;
+    /** The request number is free again: everything for it was sent. */
+    std::function<void(const portus::ChainDestination&)> release;
+    /** These units are to stop. The work then calls confirm_cancelled, or finish when it was done first. */
+    std::function<void(const portus::ChainKey&, const std::vector<std::string>& units)> stop_units;
+    /** Milliseconds since the UNIX epoch. */
+    std::function<std::int64_t()> now_ms;
+    std::function<void(int level, const std::string& message, const lapilli::Json& fields)> log;
+    portus::ChainHostOptions options;
+    /** The wait before the ledger is tried again. */
+    std::chrono::milliseconds save_retry{1'000};
+};
+
+/** Thread-safety: thread-safe, except start() and stop(), which are the owner's. Reentrancy: ServiceChainsDeps, `run` and `reply` are called without the lock held and may call back, but never stop(); the work given to change() runs with the lock held and must not. */
+class ServiceChains {
+public:
+    /** Starts the work of a chain that was taken. It must come back soon: the work itself runs elsewhere and tells what it did through change(). */
+    using Run = std::function<void(const portus::ChainKey&)>;
+    using Reply = std::function<void(const portus::CancelChainReply&)>;
+
+    ServiceChains(ServiceChainsDeps deps, std::vector<portus::ChainOperation> operations);
+    ~ServiceChains();
+    ServiceChains(const ServiceChains&) = delete;
+    ServiceChains& operator=(const ServiceChains&) = delete;
+
+    /** Once, before the first request: what was under way when the service stopped ends as `interrupted`. Throws SqliteError. */
+    void start();
+    /** What is still to be saved and sent goes out once; a chain under way stays in the ledger and ends as `interrupted` after the next start. */
+    void stop();
+
+    /** The peer, its rights and `params` were checked. `run` is called for a new chain, once it is saved; never for one that ended before that. */
+    [[nodiscard]] portus::ChainAdmission accept(const portus::ChainPeer& peer, std::uint16_t operation, std::uint16_t contract_version, const portus::ChainContext& context,
+                                                std::string digest, const portus::ChainDestination& from, Run run);
+    [[nodiscard]] std::optional<portus::ChainError> read(const portus::ChainPeer& peer, const portus::ReadChainRequest& request, const portus::ChainDestination& from);
+    /** `reply` once the cancel is saved; the error at once. */
+    [[nodiscard]] std::optional<portus::ChainError> cancel(const portus::ChainPeer& peer, const portus::CancelChainRequest& request, Reply reply);
+
+    /** The work went on. False: the chain is not kept any more. */
+    bool change(const portus::ChainKey& key, const std::function<void(portus::ChainTree&, std::int64_t now_ms)>& work);
+    /** The `ctx` for a unit that calls another service. */
+    [[nodiscard]] std::optional<portus::ChainContext> child_context(const portus::ChainKey& key, const std::string& unit) const;
+
+    void set_writable(std::uint64_t connection, bool writable);
+    void drop_connection(std::uint64_t connection);
+    void revoke_subject(const std::string& subject);
+    void revoke_all_subjects();
+
+private:
+    /** What waits for a chain's next save. */
+    using Waiting = std::vector<std::function<void()>>;
+    using Clock = std::chrono::steady_clock;
+
+    [[nodiscard]] const portus::ChainOperation* declared(std::uint16_t operation, std::uint16_t contract_version) const;
+    [[nodiscard]] std::int64_t now() const { return deps_.now_ms(); }
+    /** Turns what the host said into work for the thread. The lock is held. */
+    void take(portus::ChainHostOutput&& out);
+    void after_save(const portus::ChainKey& key, bool durable, std::function<void()> work);
+    void loop();
+    /** Saves one chain and gives the lock back meanwhile. False: the ledger refused. */
+    bool save_one(const portus::ChainKey& key, std::unique_lock<std::mutex>& lock);
+    bool save_all(std::unique_lock<std::mutex>& lock);
+    void send_all(std::unique_lock<std::mutex>& lock);
+    void warn(const std::string& message, const portus::ChainKey& key, const std::string& reason) const;
+
+    ServiceChainsDeps deps_;
+    const std::vector<portus::ChainOperation> operations_;
+    mutable std::mutex mutex_;
+    std::condition_variable changed_;
+    portus::ChainHost host_;
+    /** Rows the ledger could not read: refused until they are too old. */
+    std::set<portus::ChainKey> unreadable_;
+    std::deque<std::function<void()>> outbox_;
+    std::set<portus::ChainKey> unsaved_;
+    std::map<portus::ChainKey, Waiting> waiting_;
+    std::optional<Clock::time_point> retry_at_;
+    /** The last save failed; only the first failure is logged. Only the thread uses it. */
+    bool retrying_ = false;
+    /** Something changed since the thread last looked. */
+    bool woken_ = false;
+    bool stopping_ = false;
+    std::thread thread_;
+};
+
+} // namespace excubitor::chain

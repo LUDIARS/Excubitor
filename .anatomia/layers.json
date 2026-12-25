@@ -87,6 +87,7 @@
     { "glob": "native/src/monitor/**", "layer": "application" },
     { "glob": "native/src/netwatch/**", "layer": "application" },
     { "glob": "native/src/notify/**", "layer": "application" },
+    { "glob": "native/src/chain/**", "layer": "application" },
     { "glob": "native/src/operations/**", "layer": "application" },
     { "glob": "native/src/overview/**", "layer": "application" },
     { "glob": "native/src/pg_backup/**", "layer": "application" },

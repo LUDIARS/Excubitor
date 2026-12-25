@@ -245,6 +245,14 @@ add_executable(excubitor-viewer src/tools/excubitor_viewer_main.cpp)
 target_link_libraries(excubitor-viewer PRIVATE excubitor_native_viewer)
 excubitor_configure_target(excubitor-viewer)
 
+# The chains other services and the screens ask for (AIFormat protocol/stateful-process-chain.md). No endpoint uses it yet.
+add_library(excubitor_native_chain STATIC
+  src/chain/ledger.cpp
+  src/chain/service_chains.cpp)
+target_include_directories(excubitor_native_chain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_chain PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process portus::portus)
+excubitor_configure_target(excubitor_native_chain)
+
 # Stage 5i: SSH for the terminal page.
 add_library(excubitor_native_terminal STATIC
   src/terminal/credentials.cpp
@@ -608,6 +616,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_watch PRIVATE excubitor_native_watch)
   excubitor_add_core_test(remote_mcp)
   target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
+  excubitor_add_core_test(chain)
+  target_link_libraries(excubitor_native_test_chain PRIVATE excubitor_native_chain)
   excubitor_add_core_test(terminal)
   target_link_libraries(excubitor_native_test_terminal PRIVATE excubitor_native_backend)
   excubitor_add_core_test(catalog_watch)

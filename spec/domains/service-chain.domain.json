@@ -1,0 +1,19 @@
+{
+  "name": "service-chain",
+  "description": "The chains other services and the screens ask this service for: taking a request once, answering in time or with pending, pushing the rest, and the ledger that survives a restart.",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    {
+      "pathPattern": "^native/src/chain/"
+    },
+    {
+      "pathPattern": "^native/tests/chain_test\\.cpp$"
+    }
+  ],
+  "cardTemplate": "Summarise the service-chain boundary: portus::ChainHost decides, ServiceChains saves before it answers or starts, ChainLedger keeps one row a chain; the connection and the work itself stay outside.",
+  "specRefs": [
+    "spec/feature/service-chain.md#SPEC-EX-SERVICE-CHAIN"
+  ],
+  "rationale": "The state of a chain has one owner whatever carries it (Celeritas, HTTPS, WebSocket) and whatever does the work (supervisor, updates, builds)."
+}
