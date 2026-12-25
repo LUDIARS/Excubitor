@@ -391,6 +391,26 @@
       ]
     },
     {
+      "file": "native/src/backend/chain_routes.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "portus-2753196"
+      ]
+    },
+    {
       "file": "native/src/backend/cluster_routes.cpp",
       "standard": "c++23",
       "includes": [
@@ -463,7 +483,8 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "portus-2753196"
       ]
     },
     {
@@ -618,7 +639,8 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "portus-2753196"
       ]
     },
     {
@@ -637,7 +659,8 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "odeum-boost-1-87-0"
       ]
     },
     {
@@ -1159,6 +1182,106 @@
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/chain/http_chains.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "portus-2753196"
+      ]
+    },
+    {
+      "file": "native/src/chain/ledger.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "portus-2753196"
+      ]
+    },
+    {
+      "file": "native/src/chain/service_chains.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "portus-2753196"
+      ]
+    },
+    {
+      "file": "native/src/chain/service_launch.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "portus-2753196"
+      ]
+    },
+    {
+      "file": "native/src/chain/service_lifecycle.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "portus-2753196"
       ]
     },
     {
@@ -2986,7 +3109,8 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "odeum-boost-1-87-0"
       ]
     },
     {
@@ -5787,6 +5911,63 @@
       ]
     },
     {
+      "file": "native/src/supervisor/unit_log.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/supervisor/unit_operations.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/supervisor/unit_store.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/terminal/credentials.cpp",
       "standard": "c++23",
       "includes": [
@@ -5926,7 +6107,9 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "portus-2753196",
+        "odeum-boost-1-87-0"
       ]
     },
     {
@@ -6718,6 +6901,30 @@
       ]
     },
     {
+      "file": "native/tests/chain_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0",
+        "portus-2753196"
+      ]
+    },
+    {
       "file": "native/tests/clusters_test.cpp",
       "standard": "c++23",
       "includes": [
@@ -6806,7 +7013,8 @@
         "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
-        "excubitor-yaml-cpp-0-8-0"
+        "excubitor-yaml-cpp-0-8-0",
+        "portus-2753196"
       ]
     },
     {
@@ -7099,7 +7307,8 @@
         "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
-        "excubitor-yaml-cpp-0-8-0"
+        "excubitor-yaml-cpp-0-8-0",
+        "odeum-boost-1-87-0"
       ]
     },
     {
@@ -7535,6 +7744,30 @@
       ]
     },
     {
+      "file": "native/tests/service_chain_routes_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0",
+        "portus-2753196"
+      ]
+    },
+    {
       "file": "native/tests/service_control_test.cpp",
       "standard": "c++23",
       "includes": [
@@ -7582,6 +7815,29 @@
     },
     {
       "file": "native/tests/service_start_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-8ca65b83061d",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/tests/service_units_test.cpp",
       "standard": "c++23",
       "includes": [
         "native/src",
