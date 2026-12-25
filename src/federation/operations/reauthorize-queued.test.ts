@@ -1,3 +1,4 @@
+import { AuthorityUnavailableError } from '../security/authority.js';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reauthorizeQueuedOperation, requestDigest, type ReauthorizeQueuedDeps } from './reauthorize-queued.js';
@@ -48,6 +49,8 @@ describe('queued operation reauthorization (receiver)', () => {
       .toEqual({ ok: false, reason: 'requester_refused: HTTP 404 approval_not_found' });
     expect(await reauthorizeQueuedOperation(op, deps({ introspect: async () => { throw new Error('inactive'); } })))
       .toEqual({ ok: false, reason: 'reauthorization_rejected: workload_authentication_failed' });
+    expect(await reauthorizeQueuedOperation(op, deps({ introspect: async () => { throw new AuthorityUnavailableError(); } })))
+      .toEqual({ ok: false, reason: 'reauthorization_rejected: authority_unavailable' });
     expect(await reauthorizeQueuedOperation(op, deps({ policy: () => { throw new Error('mesh_security_not_configured'); } })))
       .toEqual({ ok: false, reason: 'mesh_security_unavailable' });
     expect(await reauthorizeQueuedOperation({ ...op, meta: {} }, deps())).toEqual({ ok: false, reason: 'reauthorization_scope_unknown' });

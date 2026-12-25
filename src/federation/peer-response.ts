@@ -57,7 +57,7 @@ export function classifyPeerResponse(
 function failureStatus(result: PeerCallResult<unknown>): PeerLinkStatus {
   const code = (result.data as { error?: unknown } | null)?.error;
   if (result.status === null && isLocalMonitoringBlock(result.error)) return 'unauthorized';
-  if (result.status === 503 && code === 'mesh_security_unavailable') return 'unauthorized';
+  if (result.status === 503 && (code === 'mesh_security_unavailable' || code === 'authority_unavailable')) return 'unauthorized';
   if (result.status === 403 && code === NOT_REGISTERED) return 'unregistered';
   if (result.status === 401 || result.status === 403) return 'unauthorized';
   return 'down';
