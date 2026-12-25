@@ -449,3 +449,45 @@ LAPILLI_TEST("units: version 2 over the endpoint, and only for a service's start
     LAPILLI_CHECK_EQ(refused.at("error").at("message"), Json("protocol version 2 is for a service's start, stop and restart"));
     server.close();
 }
+
+LAPILLI_TEST("units: a client that waits on hears a supervisor that is silent for longer than its timeout") {
+    sv::StateStoreOptions memory;
+    memory.persist = [](const Json&) {};
+    sv::StateStore state("unused", memory);
+    state.initialize(1, "2026-12-25T00:00:00.000Z");
+    sv::Host host;
+    host.operate = [](const sv::Request& request, sv::TargetQueue&, const sv::TellUnits& tell) {
+        std::this_thread::sleep_for(350ms);
+        (void)tell(Json::array({Json{{"name", "check"}, {"status", "running"}}}));
+        std::this_thread::sleep_for(350ms);
+        return sv::completed_response(request.operation_id, Json{{"kind", "service-operation"}});
+    };
+    host.now = [] { return std::string("2026-12-25T00:00:00.000Z"); };
+    sv::Dispatcher dispatcher(state, host);
+    dispatcher.mark_ready();
+    dispatcher.mark_catalog_ready();
+    sv::ServerOptions options;
+    const std::string name = "excubitor-native-test-" + lapilli::crypto::random_hex(8);
+#ifdef _WIN32
+    options.endpoint = "\\\\.\\pipe\\" + name;
+#else
+    options.endpoint = (std::filesystem::temp_directory_path() / (name + ".sock")).string();
+#endif
+    options.handler = [&dispatcher](const sv::Request& request) { return dispatcher.dispatch(request); };
+    options.unit_handler = [&dispatcher](const sv::Request& request, const sv::TellUnits& tell) { return dispatcher.dispatch(request, tell); };
+    sv::Server server(options);
+    server.listen();
+    lc::ClientOptions client;
+    client.endpoint = options.endpoint;
+    client.timeout = 100ms;
+    int waited = 0;
+    client.keep_waiting = [&waited] { return ++waited > 0; };
+    int lines = 0;
+    const Json answer = lc::request_service_units({"op-1", "svc", "start", "test"}, [&lines](const Json&) { ++lines; }, client);
+    LAPILLI_CHECK_EQ(answer.at("state"), Json("completed"));
+    LAPILLI_CHECK_EQ(lines, 1);
+    LAPILLI_CHECK(waited >= 2);
+    client.keep_waiting = [] { return false; };
+    LAPILLI_CHECK_THROWS((void)lc::request_service_units({"op-2", "svc", "start", "test"}, [](const Json&) {}, client));
+    server.close();
+}
