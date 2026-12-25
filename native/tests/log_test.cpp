@@ -400,7 +400,9 @@ LAPILLI_TEST("an error task that was put off is open again when its time has com
         }
     });
     const auto put_off = [&f](const std::string& id, const std::string& until) {
-        LAPILLI_CHECK_EQ(f.ask("/api/v1/error-tasks/" + id, "PATCH", R"({"state":"snoozed")" + (until.empty() ? "" : R"(,"snooze_until":")" + until + "\"") + "}").status, 200);
+        Json change{{"state", "snoozed"}};
+        if (!until.empty()) change["snooze_until"] = until;
+        LAPILLI_CHECK_EQ(f.ask("/api/v1/error-tasks/" + id, "PATCH", lapilli::json::stringify(change)).status, 200);
     };
     put_off("due", "2026-01-02T00:00:09Z");
     put_off("later", "2026-01-03T00:00:00Z");
