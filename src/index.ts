@@ -41,7 +41,7 @@ import { requestLocalControl } from './local-control/client.js';
 import { startFileTail, type FileTailHandle } from './log/file-tail.js';
 import { startErrorDetector, setCatalogProvider } from './log/error-detector.js';
 import { seedDefaultRules } from './auto_fix/seed.js';
-import { runAutoFix } from './auto_fix/runner.js';
+import { CheckoutDirtyError, runAutoFix } from './auto_fix/runner.js';
 import { runInvestigation } from './auto_fix/investigate.js';
 import { startConcordiaDispatchLoop } from './auto_fix/concordia-dispatch-loop.js';
 import { buildReviewsRouter } from './reviews/router.js';
@@ -1253,6 +1253,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       });
       return c.json({ ok: true, ...result });
     } catch (err) {
+      if (err instanceof CheckoutDirtyError) return c.json({ error: 'checkout_dirty', message: err.message }, 409);
       return c.json({ error: 'auto_fix_failed', message: (err as Error).message }, 500);
     }
   });
