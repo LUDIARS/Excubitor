@@ -24,7 +24,7 @@ status: draft
 | 相手 | 口 |
 |---|---|
 | Concordia (サービス間) | [サービス共通操作契約](https://github.com/LUDIARS/AIFormat/blob/main/protocol/service-operations.md)の `Execute` (`0x0302`)。`target.pin` は `service: excubitor` と、下の `subject`、`version: 1.0.0`。操作の番号は増やさない |
-| 画面、MCP、CLI | `POST /api/v1/services/:code/control`。本文に `ctx` があればチェーン ([画面からの始まり方](#画面からの始まり方))、無ければ[今の口](#今の口)。画面、MCP、CLI は、まだ `ctx` を送っていない |
+| 画面、MCP、CLI | `POST /api/v1/services/:code/control`。本文に `ctx` があればチェーン ([画面からの始まり方](#画面からの始まり方))、無ければ[今の口](#今の口)。画面は `ctx` を送る (Node 版は見ずに、今の口として答える)。MCP と CLI は、まだ送っていない |
 
 ### `Execute` の始まり方
 
@@ -54,6 +54,7 @@ status: draft
 - 表に無い項目と、合わない値は `invalid_body` で断る。`ctx` の形が合わなければ `CHAIN_INVALID_ARGUMENT`。
 - 受付の後に監督役が断ったものは、拒否ではなく、始まらなかったチェーンになる。根の `failed` の `error.kind` は `service-busy`、`daily-update-active`、
   `supervisor-unavailable`、`catalog-changed` (どれも `none`、新しいチェーンで出し直せる)、`supervisor-outdated` (監督役が古い。`none`)、`supervisor-failed` (`unknown`)。
+- 画面は、`supervisor-outdated` のときだけ、同じ操作を `ctx` 無しで頼み直す。何も始まっていないので、二度は動かない。
 - 監督役との接続が切れたら、同じ名前で 2 秒おきに 30 回までつなぎ直す。だめなら `interrupted` (`unknown`)。
 - **本体が再起動したら、途中のチェーンは `interrupted` で終わる。** 監督役の仕事は続く。結果は `service.detail.read` で確かめる。
   監督役の記録から木を続けるのは、まだ作っていない。
@@ -356,7 +357,7 @@ launch-preflight
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、選んだサービスを依存の順にまとめて起動する |
-| 口 | `POST /api/v1/launch/start`。本文に `ctx` があればチェーン ([画面からの始まり方](#画面からの始まり方)と同じ)、無ければ今の口。画面はまだ `ctx` を送っていない |
+| 口 | `POST /api/v1/launch/start`。本文に `ctx` があればチェーン ([画面からの始まり方](#画面からの始まり方)と同じ)、無ければ今の口。画面は `ctx` を送る |
 | 版 | 1 |
 | 認証と認可 | 共通。操作者が無いときは `launcher` |
 | 副作用 | あり。サービスのビルドと起動 |

@@ -1,4 +1,5 @@
-import { EMPTY_JSON_BODY } from './json-request';
+import { chainFailure, chainReason, postChain } from './chain';
+import { EMPTY_JSON_BODY, responseErrorMessage } from './json-request';
 
 // ─────────────── Types ───────────────
 export interface Host {
@@ -253,11 +254,6 @@ export interface LaunchItemResult {
   message: string;
 }
 
-export interface LaunchResult {
-  preflight: PreflightReport;
-  results: LaunchItemResult[];
-}
-
 // ─────────────── Config ───────────────
 export interface DomainRootStatus {
   value: string;
@@ -317,31 +313,6 @@ async function getJSON<T>(path: string): Promise<T> {
   const res = await fetch(path);
   if (!res.ok) throw new Error(await responseErrorMessage(path, res));
   return (await res.json()) as T;
-}
-
-async function responseErrorMessage(path: string, res: Response): Promise<string> {
-  let message = `${path} ${res.status}`;
-  try {
-    const body = await res.clone().json() as {
-      error?: unknown;
-      message?: unknown;
-      stderr?: unknown;
-      cli?: unknown;
-    };
-    const detail = typeof body.stderr === 'string' && body.stderr.trim()
-      ? body.stderr.trim()
-      : typeof body.message === 'string'
-        ? body.message
-        : typeof body.error === 'string'
-          ? body.error
-          : null;
-    if (detail) message += `: ${detail}`;
-    if (typeof body.cli === 'string' && body.cli.trim()) message += `\nRun locally: ${body.cli.trim()}`;
-  } catch {
-    const text = await res.text().catch(() => '');
-    if (text) message += `: ${text.slice(0, 200)}`;
-  }
-  return message;
 }
 
 async function postJSON<T>(path: string, body: unknown): Promise<T> {
@@ -406,10 +377,15 @@ export function serviceControlCliCommand(code: string, action: ControlAction): s
 
 export async function controlService(code: string, action: ControlAction): Promise<ServiceControlResult> {
   try {
-    const result = await postJSON<ServiceControlResult>(
+    const answer = await postChain<ServiceControlResult>(
       `/api/v1/services/${encodeURIComponent(code)}/control`,
       { action },
     );
+    if (answer.kind === 'chain') {
+      if (answer.state !== 'succeeded') throw new Error(chainFailure(answer));
+      return { ok: true, exit_code: 0, command: '', stdout: '', stderr: '' };
+    }
+    const result = answer.body;
     if (!result.ok) {
       throw new Error(result.stderr.trim() || result.stdout.trim() || `exit code ${result.exit_code}`);
     }
@@ -575,12 +551,25 @@ export function runPreflight(codes?: string[]): Promise<PreflightReport> {
   return postJSON<PreflightReport>('/api/v1/launch/preflight', codes ? { codes } : {});
 }
 
-export function launchStart(codes?: string[]): Promise<LaunchResult> {
-  return postJSON<LaunchResult>('/api/v1/launch/start', codes ? { codes } : {});
+/** まとめての操作。サービスごとの結果を返す。一部が動かなくても例外にはしない。 */
+async function launch(path: string, codes?: string[]): Promise<{ results: LaunchItemResult[] }> {
+  const answer = await postChain<{ results: LaunchItemResult[] }>(path, codes ? { codes } : {});
+  if (answer.kind === 'body') return answer.body;
+  const results = answer.data?.results;
+  // 始める前に終わったときは、サービスごとの結果が無い。
+  if (!Array.isArray(results) || (results.length === 0 && answer.state !== 'succeeded')) throw new Error(chainFailure(answer));
+  return {
+    results: (results as Array<{ code: string; ok: boolean; skipped: boolean; reason: string | null }>)
+      .map(({ code, ok, skipped, reason }) => ({ code, ok, skipped, message: reason === null ? '' : chainReason(reason) })),
+  };
+}
+
+export function launchStart(codes?: string[]): Promise<{ results: LaunchItemResult[] }> {
+  return launch('/api/v1/launch/start', codes);
 }
 
 export function launchStop(codes?: string[]): Promise<{ results: LaunchItemResult[] }> {
-  return postJSON<{ results: LaunchItemResult[] }>('/api/v1/launch/stop', codes ? { codes } : {});
+  return launch('/api/v1/launch/stop', codes);
 }
 
 export function fetchConfig(): Promise<OperationalConfig> {
