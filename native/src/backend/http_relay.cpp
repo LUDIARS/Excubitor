@@ -13,6 +13,8 @@
 #include <list>
 #include <mutex>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <thread>
 
 #ifdef _WIN32
@@ -311,7 +313,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
             reap_finished();
             std::lock_guard lock(mutex);
             if (connections.size() >= options.max_connections) {
-                socket.close(ec);
+                refuse(socket);
                 continue;
             }
             auto connection = std::make_shared<Connection>(std::move(socket));
@@ -325,6 +327,23 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
                 connection->done = true;
             });
         }
+    }
+
+    /** One too many: says so and closes, without waiting for the client. Over TLS there is nothing it could read yet. */
+    void refuse(tcp::socket& socket) const {
+        beast::error_code ec;
+        socket.non_blocking(true, ec);
+        if (!options.tls && !ec) {
+            static constexpr std::string_view kBody = R"({"error":"too_many_connections"})";
+            const std::string answer = "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nRetry-After: 1\r\nConnection: close\r\nContent-Length: " +
+                                       std::to_string(kBody.size()) + "\r\n\r\n" + std::string(kBody);
+            (void)socket.write_some(asio::buffer(answer), ec);
+            (void)socket.shutdown(tcp::socket::shutdown_send, ec);
+            // What the client sent and nobody read would turn the close into a reset, which can take the answer with it.
+            char unread[4096];
+            (void)socket.read_some(asio::buffer(unread), ec);
+        }
+        socket.close(ec);
     }
 
     void serve(Connection& connection) {

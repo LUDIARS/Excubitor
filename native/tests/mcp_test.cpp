@@ -173,10 +173,12 @@ LAPILLI_TEST("a tool that takes long keeps the stream alive, and a client that l
 
 LAPILLI_TEST("over stdio every request gets one line, notifications none, a cancelled one none") {
     std::atomic<bool> go{false};
+    std::atomic<int> stopped{0};
     mcp::ToolOptions options;
     options.base_url = "http://127.0.0.1:17332";
-    options.fetch = [&go](const lapilli::http::ClientRequest&) -> lapilli::http::ClientResponse {
-        while (!go) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    options.fetch = [&go, &stopped](const lapilli::http::ClientRequest& request) -> lapilli::http::ClientResponse {
+        while (!go && !*request.cancel) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        if (*request.cancel) ++stopped;
         throw lapilli::http::FetchError(lapilli::http::FetchErrorKind::connect, "refused");
     };
     const mcp::Tools tools(std::move(options));
@@ -203,6 +205,7 @@ LAPILLI_TEST("over stdio every request gets one line, notifications none, a canc
         ++count;
     });
     LAPILLI_CHECK(written.size() == 2);
+    LAPILLI_CHECK_EQ(stopped.load(), 1);
     LAPILLI_CHECK(written[0] == "{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}\n");
     LAPILLI_CHECK(written[1].find("Excubitor backend (http://127.0.0.1:17332) に接続できません: fetch failed") != std::string::npos);
     LAPILLI_CHECK(written[1].ends_with("\"isError\":true},\"jsonrpc\":\"2.0\",\"id\":\"slow\"}\n"));

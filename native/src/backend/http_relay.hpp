@@ -7,7 +7,7 @@
 //
 // One thread per client connection (the backend has few clients: the WebUI, MCP, the CLIs), each
 // request on its own upstream connection. Limits: request head `header_bytes` (431), request body
-// `body_bytes` (413), `max_connections` (more are closed unread), the request read `read_timeout`
+// `body_bytes` (413), `max_connections` (one more gets 503, over TLS nothing), the request read `read_timeout`
 // (idle keep-alive included). The upstream answer has no deadline: Node keeps its own timeouts and
 // SSE streams stay open.
 #pragma once

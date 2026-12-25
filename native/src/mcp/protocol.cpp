@@ -248,7 +248,7 @@ Json answer_request(const ToolHost& tools, const Json& request, const std::atomi
 void serve_lines(const ToolHost& tools, const std::function<std::optional<std::string>()>& read_line, const std::function<void(const std::string&)>& write) {
     struct Running {
         std::future<void> done;
-        /** Set by notifications/cancelled: the answer is dropped. */
+        /** Set by notifications/cancelled: the request to the backend ends and the answer is dropped. */
         std::shared_ptr<std::atomic<bool>> dropped;
     };
     std::mutex writing;
@@ -274,7 +274,7 @@ void serve_lines(const ToolHost& tools, const std::function<std::optional<std::s
         running.erase(id);
         const auto dropped = std::make_shared<std::atomic<bool>>(false);
         const auto work = [&tools, &writing, &write, dropped, request = Json(*message)] {
-            const std::string answer = lapilli::json::stringify(answer_request(tools, request, nullptr)) + "\n";
+            const std::string answer = lapilli::json::stringify(answer_request(tools, request, dropped.get())) + "\n";
             if (*dropped) return;
             const std::lock_guard lock(writing);
             write(answer);

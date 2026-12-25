@@ -178,6 +178,27 @@ LAPILLI_TEST("relay: a streamed answer goes out piece by piece, and the handler 
     LAPILLI_CHECK(left);
 }
 
+LAPILLI_TEST("relay: a connection too many is told so") {
+    be::RelayOptions options;
+    options.max_connections = 1;
+    options.local = [](const be::LocalRequest&) -> std::optional<be::LocalResponse> { return be::LocalResponse{}; };
+    be::RelayServer relay(options);
+    const auto port = relay.listen();
+    relay.start();
+    asio::io_context io;
+    asio::ip::tcp::socket first(io);
+    first.connect({asio::ip::make_address_v4("127.0.0.1"), port});
+    for (int i = 0; i < 500 && relay.open_connections() == 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    asio::ip::tcp::socket second(io);
+    second.connect({asio::ip::make_address_v4("127.0.0.1"), port});
+    std::string out;
+    char buffer[1024];
+    boost::system::error_code ec;
+    while (!ec) out.append(buffer, second.read_some(asio::buffer(buffer), ec));
+    LAPILLI_CHECK(out.starts_with("HTTP/1.1 503 "));
+    LAPILLI_CHECK(out.ends_with(R"({"error":"too_many_connections"})"));
+}
+
 LAPILLI_TEST("system and topology: the modes, the versions and the environment of the current catalog") {
     Lines lines;
     be::ApiRouter router(options_with(lines));
