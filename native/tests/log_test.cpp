@@ -386,6 +386,10 @@ LAPILLI_TEST("error tasks and rules are kept through the routes") {
     LAPILLI_CHECK_EQ(f.ask("/api/v1/error-tasks/t", "PATCH", R"({"snooze_until":"soon"})").status, 400);
     LAPILLI_CHECK_EQ(f.text("/api/v1/error-rules", "POST", R"({"name":"n","pattern":"p","service_codes":["a"]})"), R"(200 {"ok":true,"id":"id-1"})");
     LAPILLI_CHECK_EQ(f.ask("/api/v1/error-rules", "POST", R"({"name":"n"})").status, 400);
+    // A pattern that cannot be read would be kept and never used.
+    LAPILLI_CHECK_EQ(f.text("/api/v1/error-rules", "POST", R"({"name":"n","pattern":"(open"})"),
+                     R"(400 {"error":"invalid_body","detail":{"formErrors":[],"fieldErrors":{"pattern":["Invalid regular expression"]}}})");
+    LAPILLI_CHECK_EQ(f.value("SELECT COUNT(*) AS n FROM error_rules"), R"([{"n":1}])");
     // Named first: MSVC cannot turn a raw string with a backslash into the text of a failed check.
     const std::string saved = R"([{"name":"n","pattern":"p","pattern_type":"regex","severity":"error","service_codes":"[\"a\"]"}])";
     LAPILLI_CHECK_EQ(f.value("SELECT name, pattern, pattern_type, severity, service_codes FROM error_rules"), saved);

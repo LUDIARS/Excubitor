@@ -7,7 +7,7 @@ export function registerTerminalTools(server: McpServer, baseUrl: string): void 
     try {
       const response = await fetch(`${baseUrl}/api/v1/terminal${path}`, {
         method: body === undefined ? 'GET' : 'POST',
-        headers: { 'content-type': 'application/json', 'x-excubitor-terminal': '1' },
+        headers: { 'content-type': 'application/json', 'x-excubitor-terminal': '1', 'x-excubitor-actor': 'mcp' },
         body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(130_000),
       });
       return { content: [{ type: 'text' as const, text: JSON.stringify(await response.json()) }], ...(!response.ok ? { isError: true } : {}) };

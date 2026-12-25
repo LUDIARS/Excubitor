@@ -9,6 +9,7 @@
 #include "monitor/health_probe.hpp"
 #include "monitor/health_state.hpp"
 #include "monitor/inventory.hpp"
+#include "monitor/monitor.hpp"
 #include "monitor/periodic.hpp"
 #include "monitor/port_report.hpp"
 #include "monitor/process_snapshot.hpp"
@@ -476,4 +477,51 @@ LAPILLI_TEST("inventory: container states and the versions on disk") {
                      "running|c1|5432|host-1");
     LAPILLI_CHECK_EQ(store.text("SELECT package_version, disk_version FROM service_instances WHERE id = 'i'"), "3.2.1|3.2.1");
     LAPILLI_CHECK_EQ(store.text("SELECT COUNT(*) FROM hosts"), "1");
+}
+
+LAPILLI_TEST("the service routes: gone services are marked, the newest checks are kept, command lines stay on this machine") {
+    Store store({"web", "old"});
+    store.database->with([](db::Database& db) {
+        db.run("UPDATE services SET is_active = 0 WHERE code = 'old'");
+        db.run("INSERT INTO service_instances (id, service_id, state) VALUES ('i', 'web', 'running')");
+        db.run("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2005) "
+               "INSERT INTO liveness_history (service_instance_id, ok, probed_at) SELECT 'i', 1, i FROM n");
+    });
+    const test::FakeEnv env;
+    MonitorOptions options;
+    options.db_path = store.dir.file("excubitor.sqlite");
+    options.root = store.dir.str();
+    options.hostname = "pc";
+    options.env = &env;
+    options.catalog = [] { return std::make_shared<const Json>(Json{{"services", Json::array()}}); };
+    options.now_ms = [] { return 3000LL; };
+    options.new_id = [] { return std::string("id"); };
+    options.excubitor_disk_version = [](const Json&) { return std::string("1"); };
+    options.discord = [] { return std::optional<daily::DiscordConfig>(); };
+    options.push = [](const std::string&, const Json&) {};
+    options.log = [](const std::string&, int, const std::string&, const Json&) {};
+    Monitor monitor(options);
+    const backend::CatalogState catalog;
+    backend::ApiRouter router{backend::ApiRouterOptions{{{}, {"console.example.test"}, {"console.example.test"}}, [](const std::string&) { return true; }, [](int, const std::string&, const Json&) {}, [] { return std::string("id"); }, [] { return 0LL; }}};
+    backend::add_service_routes(router, monitor, catalog, {"pc", [] { return 3000LL; }, 1000, [](const std::string&) { return Json(nullptr); }});
+    const auto ask = [&router](const std::string& path, const std::string& host = "127.0.0.1:17332") {
+        backend::LocalRequest request;
+        request.method = "GET";
+        request.target = request.path = path;
+        request.headers = {{"Host", host}, {"cf-access-jwt-assertion", "made-up"}};
+        const auto answer = router.handle(request).value();
+        return std::pair(answer.status, lapilli::json::parse(answer.body));
+    };
+    LAPILLI_CHECK_EQ(ask("/api/v1/services").second["services"].size(), std::size_t{1});
+    LAPILLI_CHECK_EQ(ask("/api/v1/services/web").second["is_active"], Json(true));
+    LAPILLI_CHECK_EQ(ask("/api/v1/services/old").second["is_active"], Json(false));
+    const Json series = ask("/api/v1/services/web/liveness").second["series"];
+    LAPILLI_CHECK_EQ(series.size(), std::size_t{2000});
+    LAPILLI_CHECK_EQ(series.front()["t"], Json(6));
+    LAPILLI_CHECK_EQ(series.back()["t"], Json(2005));
+    // Not refused; nothing is sampled here, as the monitor does not run.
+    LAPILLI_CHECK_EQ(ask("/api/v1/processes/snapshot").first, 503);
+    const auto outside = ask("/api/v1/processes/snapshot", "console.example.test");
+    LAPILLI_CHECK_EQ(outside.first, 403);
+    LAPILLI_CHECK_EQ(outside.second["error"], Json("local_only"));
 }

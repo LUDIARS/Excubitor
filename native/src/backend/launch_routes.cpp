@@ -24,8 +24,8 @@ LocalResponse invalid_body() { return json_response(Json{{"error", "invalid_body
 LocalResponse not_found() { return json_response(Json{{"error", "not_found"}}, 404); }
 
 Json profile_json(const sv::LaunchProfile& profile) {
-    return Json{{"configured", profile.configured}, {"autoLaunch", profile.auto_launch}, {"selection", profile.selection},
-                {"updatedAt", fields::or_null(profile.updated_at)}};
+    return Json{{"configured", profile.configured}, {"auto_launch", profile.auto_launch}, {"selection", profile.selection},
+                {"updated_at", fields::or_null(profile.updated_at)}};
 }
 
 Json results_json(const std::vector<sv::LaunchItemResult>& results) {
@@ -55,8 +55,7 @@ public:
         const auto profile = read_profile();
         const Json projects = plan_json(profile, parse_tier_filter(request.query_value("tier").value_or("")));
         Json body = Json::object();
-        body["profile"] = Json{{"configured", profile.configured}, {"auto_launch", profile.auto_launch}, {"selection", profile.selection},
-                               {"updated_at", fields::or_null(profile.updated_at)}};
+        body["profile"] = profile_json(profile);
         body["tiers"] = tier_order();
         body["projects"] = projects;
         return json_response(body);
@@ -148,9 +147,17 @@ public:
             if (frontend_url.present) patch.emplace_back("frontend_url", clean_frontend_url(frontend_url.value));
             if (subdomain.present) patch.emplace_back("domain", label ? std::optional(*label + "${DOMAIN_ROOT}") : std::nullopt);
             const Json updated = catalog::update_service_catalog_info(code, patch, deps_.fragments());
-            deps_.reload_catalog("catalog info edit");
             deps_.log(30, "catalog info update complete", Json{{"code", code}, {"updated", updated}});
-            return json_response(Json{{"ok", true}, {"code", code}, {"updated", updated}});
+            Json answer{{"ok", true}, {"code", code}, {"updated", updated}};
+            try {
+                deps_.reload_catalog("catalog info edit");
+            } catch (const std::exception& error) {
+                // The file is written; that it could not be read again is told beside it.
+                deps_.log(40, "catalog reload after an info update failed", Json{{"code", code}, {"err", error.what()}});
+                answer["warning"] = "catalog_reload_failed";
+                answer["message"] = error.what();
+            }
+            return json_response(answer);
         } catch (const std::exception& error) {
             deps_.log(50, "catalog info update failed", Json{{"code", code}, {"err", error.what()}});
             return json_response(Json{{"error", "catalog_info_update_failed"}, {"message", error.what()}}, 400);

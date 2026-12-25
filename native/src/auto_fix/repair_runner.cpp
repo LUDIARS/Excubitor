@@ -69,7 +69,7 @@ std::optional<std::string> working_directory(const Json& service) {
 struct RepairRunner::Turn {
     Turn(std::mutex& mutex, std::set<std::string>& running, std::string code, const char* refusal) : mutex_(mutex), running_(running), code_(std::move(code)) {
         std::lock_guard lock(mutex_);
-        if (!running_.insert(code_).second) throw std::runtime_error(refusal);
+        if (!running_.insert(code_).second) throw InFlight(refusal);
     }
     ~Turn() {
         std::lock_guard lock(mutex_);

@@ -113,11 +113,7 @@ void add_security_report_routes(ApiRouter& router, SecurityReportDeps given) {
     router.add("POST", "/api/v1/services/:code/security-report", [deps, refused, report_json](const ApiRequest& request) {
         if (auto answer = refused(request.param("code"))) return std::move(*answer);
         if (request.http.body.size() > kMostReportBytes) {
-            LocalResponse large;
-            large.status = 413;
-            large.content_type = "text/plain;charset=UTF-8";
-            large.body = "Payload Too Large";
-            return large;
+            return json_response(error_json("payload_too_large"), 413);
         }
         const auto input = security_reports::parse_input(request.json_or_null());
         if (!input) return json_response(error_json("invalid_report"), 400);

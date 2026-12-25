@@ -154,12 +154,12 @@ export interface ErrorTask {
   summary: string;
   log_excerpt: string | null;
   occurrence_count: number;
-  first_seen_at: string;
-  last_seen_at: string;
+  first_seen_at: number;
+  last_seen_at: number;
   state: string;
-  snooze_until: string | null;
+  snooze_until: number | null;
   triaged_by: string | null;
-  triaged_at: string | null;
+  triaged_at: number | null;
   note: string | null;
   auto_fix_state: string | null;
   auto_fix_attempts: number;
@@ -185,8 +185,8 @@ export interface AutoFixRun {
   stdout_tail: string | null;
   stderr_tail: string | null;
   prompt: string | null;
-  started_at: string | null;
-  finished_at: string | null;
+  started_at: number | null;
+  finished_at: number | null;
 }
 
 // ─────────────── Launcher (起動セット) ───────────────
@@ -637,8 +637,21 @@ export function testPackageAuditDiscord() {
 }
 
 // ─── updates / discovery ───
-export function fetchUpdates(fetch = false): Promise<UpdateStatus[]> {
-  return getJSON<{ updates: UpdateStatus[] }>(`/api/v1/updates${fetch ? '?fetch=1' : ''}`).then((d) => d.updates);
+interface UpdatesAnswer { updates: UpdateStatus[]; fetched?: boolean; refreshing?: boolean }
+
+/**
+ * `fetch`: origin に取りに行かせ、終わるまで待つ。答えは手元の控えなので、取りに行っている間 (`refreshing`) は古い。
+ * 3 分で諦め、そのときの控えを返す。
+ */
+export async function fetchUpdates(fetch = false): Promise<UpdateStatus[]> {
+  const read = (query: string) => getJSON<UpdatesAnswer>(`/api/v1/updates${query}`);
+  let answer = await read(fetch ? '?fetch=1' : '');
+  const until = Date.now() + 180_000;
+  while (fetch && answer.refreshing && Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    answer = await read('');
+  }
+  return answer.updates;
 }
 
 export function applyUpdate(code: string, opts: { install?: boolean; restart?: boolean } = {}) {

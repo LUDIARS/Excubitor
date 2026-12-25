@@ -92,7 +92,9 @@ public:
     void delete_app(const std::string& id) const;
 
 private:
-    [[nodiscard]] Json call(const std::string& method, const std::string& path, const std::optional<Json>& body = std::nullopt) const;
+    [[nodiscard]] Json call(const std::string& method, const std::string& path, const std::optional<Json>& body = std::nullopt, long long* pages = nullptr) const;
+    /** A list of the account's, every page of it. */
+    [[nodiscard]] Json listed(const std::string& path) const;
     [[nodiscard]] Json account(const std::string& method, const std::string& path, const std::optional<Json>& body = std::nullopt) const;
 
     Credentials credentials_;

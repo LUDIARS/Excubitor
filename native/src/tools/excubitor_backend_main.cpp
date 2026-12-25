@@ -693,10 +693,10 @@ int main(int argc, char** argv) {
     backup_deps.now_ms = epoch_ms;
     backup_deps.tools = excubitor::pg_backup::real_tools({backup_deps.paths.bin_dir});
     excubitor::pg_backup::Admin pg_backup(std::move(backup_deps));
-    be::add_pg_backup_routes(router, pg_backup, log_by_name);
-    // The copies go by their age also while the nightly job is stopped.
+    const auto pg_backup_turn = be::add_pg_backup_routes(router, pg_backup, log_by_name);
+    // The copies go by their age also while the nightly job is stopped; not beside a restore or a publish, the next hour will do.
     excubitor::monitor::PeriodicTask pg_backup_prune({
-        [&pg_backup] { (void)pg_backup.prune(); },
+        [&pg_backup, pg_backup_turn] { (void)pg_backup_turn->run("prune", [&pg_backup] { return pg_backup.prune(); }, false); },
         [] { return std::chrono::milliseconds(std::chrono::hours(1)); },
         [](const std::string& error) { log_line(40, "pg-backup prune failed", Json{{"err", error}}); },
         std::chrono::minutes(2),

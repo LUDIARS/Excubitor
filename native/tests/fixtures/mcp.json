@@ -838,7 +838,7 @@
    {
     "method": "GET",
     "path": "/api/v1/terminal/profiles",
-    "actor": null,
+    "actor": "mcp",
     "terminal": "1",
     "type": "application/json",
     "body": ""
@@ -2865,7 +2865,7 @@
    {
     "method": "POST",
     "path": "/api/v1/terminal/profiles/0f0e0d0c-0b0a-4908-8706-050403020100/exec",
-    "actor": null,
+    "actor": "mcp",
     "terminal": "1",
     "type": "application/json",
     "body": "{\"command\":\"ls\",\"timeoutMs\":30000}"
@@ -2896,7 +2896,7 @@
    {
     "method": "POST",
     "path": "/api/v1/terminal/profiles/0f0e0d0c-0b0a-4908-8706-050403020100/exec",
-    "actor": null,
+    "actor": "mcp",
     "terminal": "1",
     "type": "application/json",
     "body": "{\"command\":\"refused\",\"timeoutMs\":1000}"
@@ -2947,7 +2947,7 @@
    {
     "method": "POST",
     "path": "/api/v1/terminal/profiles/0f0e0d0c-0b0a-4908-8706-050403020100/exec",
-    "actor": null,
+    "actor": "mcp",
     "terminal": "1",
     "type": "application/json",
     "body": "{\"command\":\"text\",\"timeoutMs\":30000}"
@@ -3004,7 +3004,7 @@
    {
     "method": "POST",
     "path": "/api/v1/aws-compute/jobs",
-    "actor": null,
+    "actor": "mcp",
     "terminal": null,
     "type": "application/json",
     "body": "{\"target_id\":\"main\",\"job_id\":\"job-1\",\"runner\":\"r\",\"inputs\":{\"a\":\"b\"},\"deadline\":\"2026-01-01T00:00:00+09:00\"}"
@@ -3108,7 +3108,7 @@
    {
     "method": "POST",
     "path": "/api/v1/aws-compute/jobs/0f0e0d0c-0b0a-4908-8706-050403020100/cancel",
-    "actor": null,
+    "actor": "mcp",
     "terminal": null,
     "type": "application/json",
     "body": "{}"

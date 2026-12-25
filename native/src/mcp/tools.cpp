@@ -246,7 +246,7 @@ private:
     Json terminal(const std::string& path, const Json* body) const {
         try {
             const ClientResponse response = options_.fetch(request(body == nullptr ? "GET" : "POST", "/api/v1/terminal" + path, body,
-                                                                   {{"content-type", "application/json"}, {"x-excubitor-terminal", "1"}}, std::chrono::seconds(130)));
+                                                                   {{"content-type", "application/json"}, {"x-excubitor-terminal", "1"}, {"x-excubitor-actor", "mcp"}}, std::chrono::seconds(130)));
             return text_result(lapilli::json::stringify(body_json(response)), !response.ok());
         } catch (const std::exception&) {
             return text_result("Terminal request failed; remote completion is unknown. Do not retry automatically.", true);
@@ -272,7 +272,7 @@ private:
         }
         try {
             lapilli::http::Headers headers;
-            if (body) headers = {{"content-type", "application/json"}};
+            if (body) headers = {{"content-type", "application/json"}, {"x-excubitor-actor", "mcp"}};
             ClientRequest wanted = request(body ? "POST" : "GET", "/api/v1/aws-compute/jobs" + path, body ? &*body : nullptr, std::move(headers), std::chrono::seconds(10));
             wanted.redirect = lapilli::http::RedirectMode::error;
             const ClientResponse response = options_.fetch(wanted);

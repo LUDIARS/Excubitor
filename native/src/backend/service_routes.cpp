@@ -1,6 +1,7 @@
 // Domain: http-api
 #include "backend/service_routes.hpp"
 
+#include "backend/terminal_routes.hpp"
 #include "common/json_fields.hpp"
 #include "process/port_rules.hpp"
 
@@ -28,7 +29,7 @@ constexpr const char* kSelect = R"SQL(
            si.git_branch, si.git_hash, si.git_dirty, si.package_version, si.disk_version, si.reported_version, si.port,
            lh.ok, lh.probed_at, lh.detail,
            h.hostname, h.name,
-           si.exit_code, si.updated_at, has.down_since
+           si.exit_code, si.updated_at, has.down_since, s.is_active
     FROM services s
     LEFT JOIN service_instances si ON si.service_id = s.id
     LEFT JOIN liveness_history lh ON lh.id = (
@@ -40,7 +41,7 @@ constexpr const char* kSelect = R"SQL(
 enum Column {
     kId, kCode, kName, kSnapshot, kUpdatedAt, kInstanceId, kState, kPid, kDockerId, kLastSeenAt, kGitBranch, kGitHash, kGitDirty,
     kPackageVersion, kDiskVersion, kReportedVersion, kPort, kHealthOk, kHealthAt, kHealthDetail, kHostname, kHostName, kExitCode,
-    kInstanceUpdatedAt, kDownSince,
+    kInstanceUpdatedAt, kDownSince, kIsActive,
 };
 
 /** parseHealthDetail */
@@ -277,6 +278,8 @@ void add_service_routes(ApiRouter& router, monitor::Monitor& monitor, const Cata
         const auto ports = monitor.ports().snapshot();
         Json view = row_view(rows[0], {ports, downtime, options});
         view["instance_id"] = db::to_json(rows[0][kInstanceId]);
+        // false: gone from the catalog; the list does not show it.
+        view["is_active"] = db::as_integer(rows[0][kIsActive]).value_or(0) != 0;
         return json_response(view);
     });
     router.add("GET", "/api/v1/services/:code/liveness", [&monitor, options](const ApiRequest& request) {
@@ -285,11 +288,11 @@ void add_service_routes(ApiRouter& router, monitor::Monitor& monitor, const Cata
         const auto since = static_cast<std::int64_t>(static_cast<double>(options.now_ms()) - window * 60000);
         const auto rows = monitor.read_database().with([&](db::Database& db) {
             return db.all(R"SQL(
-                SELECT lh.probed_at, lh.ok FROM liveness_history lh
+                SELECT probed_at, ok FROM (SELECT lh.probed_at, lh.ok FROM liveness_history lh
                 JOIN service_instances si ON si.id = lh.service_instance_id
                 JOIN services s ON s.id = si.service_id
                 WHERE s.code = ?1 AND lh.probed_at >= ?2
-                ORDER BY lh.probed_at ASC LIMIT 2000
+                ORDER BY lh.probed_at DESC LIMIT 2000) ORDER BY probed_at ASC
             )SQL", {code, since});
         });
         Json series = Json::array();
@@ -315,7 +318,9 @@ void add_service_routes(ApiRouter& router, monitor::Monitor& monitor, const Cata
         return function_metrics(request, catalog, options.function_metrics_timeout_ms);
     });
     router.add("GET", "/api/v1/ports", [&monitor](const ApiRequest&) { return json_response(monitor.ports().snapshot().report->to_json()); });
-    router.add("GET", "/api/v1/processes/snapshot", [&monitor](const ApiRequest&) {
+    router.add("GET", "/api/v1/processes/snapshot", [&monitor](const ApiRequest& request) {
+        // Whole command lines, of every program: for this machine only, not for who comes in by the public host.
+        if (!is_local_terminal_request(request.http)) return json_response(Json{{"error", "local_only"}}, 403);
         const auto snapshot = monitor.processes().fresh();
         if (!snapshot) return json_response(Json{{"error", "process_snapshot_unavailable"}}, 503);
         return json_response(monitor::process_snapshot_json(*snapshot));

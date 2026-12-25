@@ -52,10 +52,14 @@ public:
 
 private:
     void refresh(bool fetch);
+    void check(bool fetch, const std::atomic<bool>& cancel);
 
     UpdatesDeps deps_;
     mutable std::mutex mutex_;
     Snapshot copy_;
+    /** Asked for while a check without it was under way: that one goes on with a fetch. */
+    std::atomic<bool> fetch_wanted_{false};
+    std::atomic<bool> fetching_{false};
     BackgroundJob job_;
 };
 

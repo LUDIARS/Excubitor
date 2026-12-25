@@ -182,6 +182,7 @@ LAPILLI_TEST("the reviews of the checkouts are listed and read") {
                                                        R"({"repo":"beta","latest_date":null,"weighted_score":null,"critical_count":0,"high_count":0,"fix_pr":null}])"));
     LAPILLI_CHECK(ask("/Alpha").find(R"("dates":["2026-01-02","2025-12-31"])") != std::string::npos);
     LAPILLI_CHECK_EQ(ask("/Alpha/2026-01-02/REVIEW.md"), std::string("200 # 二"));
-    for (const char* path : {"/..", "/Alpha/2026-01-02/latest.json", "/Alpha/..%2f/REVIEW.md"}) LAPILLI_CHECK(ask(path).starts_with("400 "));
+    LAPILLI_CHECK_EQ(ask("/.."), std::string(R"(400 {"error":"invalid_repo"})"));
+    for (const char* path : {"/Alpha/2026-01-02/latest.json", "/Alpha/..%2f/REVIEW.md"}) LAPILLI_CHECK_EQ(ask(path), std::string(R"(400 {"error":"invalid_path"})"));
     LAPILLI_CHECK(ask("/Alpha/2026-01-03/REVIEW.md").starts_with("404 "));
 }

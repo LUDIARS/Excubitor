@@ -130,15 +130,18 @@ Json Admin::prune() {
     const long long now = deps_.now_ms();
     const auto files = prune_generations(deps_.paths.generations_dir, lives, now);
     std::vector<std::string> dropped;
+    std::optional<std::string> database_error;
     try {
         dropped = prune_databases(lives, now);
-    } catch (const std::exception&) {
+    } catch (const std::exception& error) {
         // pg-local is not there just now; the next prune tries again.
+        database_error = error.what();
     }
     Json result = Json::object();
     result["removed"] = files.removed;
     result["failed"] = files.failed;
     result["droppedDatabases"] = dropped;
+    if (database_error) result["databaseError"] = *database_error;
     result["previousKeyRemoved"] = drop_unused_previous_key();
     return result;
 }

@@ -276,6 +276,9 @@ private:
                 const Json tasks = or_null(answer, "tasks");
                 if (!tasks.is_array()) throw std::runtime_error("Excubitor returned no tasks array");
                 out["open"] = tasks.size();
+                // The list ends at its limit; the number does not.
+                constexpr std::size_t kListEnds = 200;
+                if (tasks.size() >= kListEnds) out["open"] = or_null(ask_excubitor("/api/hub/summary"), "open_errors");
                 out["problems"] = Json::array();
                 for (std::size_t i = 0; i < tasks.size() && i < kMostProblems; ++i) out["problems"].push_back(problem_view(tasks[i]));
             } else {

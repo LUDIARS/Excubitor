@@ -255,6 +255,14 @@ LAPILLI_TEST("the overview counts and names what should run; the problems carry 
     const Json problems = call_tool(session, token, "ex_recent_problems");
     LAPILLI_CHECK_EQ(lapilli::json::stringify(problems), std::string("{\"open\":1,\"problems\":[{\"service\":\"b-api\",\"severity\":\"critical\",\"count\":3,"
                                                                      "\"first_seen_at\":\"2026-01-01T00:00:00.000Z\",\"last_seen_at\":\"2026-01-01T00:00:01.000Z\"}]}"));
+
+    // A list that is at its limit does not know how many there are.
+    Json many = Json{{"tasks", Json::array()}};
+    for (int i = 0; i < 200; ++i) many["tasks"].push_back(Json{{"id", std::to_string(i)}, {"service_code", "b-api"}});
+    put("GET /api/v1/error-tasks?state=open", lapilli::json::stringify(many));
+    put("GET /api/hub/summary", R"({"service":"excubitor","open_errors":431})");
+    Session busy(kSection, answers);
+    LAPILLI_CHECK_EQ(call_tool(busy, token_for(busy, {"excubitor.read"}), "ex_recent_problems")["open"], Json(431));
 }
 
 LAPILLI_TEST("/api/health says ok, service and version, and is not there for the public entrance") {

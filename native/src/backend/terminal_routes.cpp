@@ -41,7 +41,7 @@ private:
 
 /** The body. Throws when it is too long or no JSON. */
 Json body_of(const ApiRequest& request) {
-    if (request.http.body.size() > kMostBody) throw std::runtime_error("the body is too long");
+    if (request.http.body.size() > kMostBody) throw TerminalError("payload_too_large");
     auto body = lapilli::json::try_parse(request.http.body, {}, nullptr);
     if (!body) throw std::runtime_error("the body is no JSON");
     return std::move(*body);
@@ -65,7 +65,7 @@ public:
             // Not logged: it could hold a command, its output or a credential.
         }
         deps_.log(40, "terminal request failed", Json{{"code", code}});
-        return refused(code);
+        return refused(code, code == "payload_too_large" ? 413 : 400);
     }
 
     LocalResponse list(const ApiRequest&) {

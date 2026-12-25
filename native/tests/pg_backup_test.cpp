@@ -454,6 +454,9 @@ LAPILLI_TEST("copies of a database go by their age, and those of others stay") {
     f.now += kDay;
     LAPILLI_CHECK_EQ(f.admin->prune()["droppedDatabases"].dump(), "[\"" + id + "\"]");
     LAPILLI_CHECK_EQ(load_record(f.folders.restores_dir, id)["state"].get<std::string>(), "discarded");
+    LAPILLI_CHECK(!f.admin->prune().contains("databaseError"));
+    f.server.up = false;
+    LAPILLI_CHECK_EQ(f.admin->prune()["databaseError"].get<std::string>(), "could not connect");
     LAPILLI_CHECK(f.server.databases.contains("other_restore_20200101000000"));
 }
 

@@ -100,7 +100,7 @@ void add_cluster_routes(ApiRouter& router, const ClusterRoutesDeps& deps) {
     });
 }
 
-void add_pg_backup_routes(ApiRouter& router, pg_backup::Admin& admin, const NamedLog& log) {
+std::shared_ptr<OneAtATime> add_pg_backup_routes(ApiRouter& router, pg_backup::Admin& admin, const NamedLog& log) {
     const auto turn = std::make_shared<OneAtATime>("pg-backup", log);
     const auto text = [](const Json& body, const char* key) { return fields::text_or_empty(body, key); };
     std::vector<std::string> names;
@@ -140,6 +140,7 @@ void add_pg_backup_routes(ApiRouter& router, pg_backup::Admin& admin, const Name
         if (action == "discard") return turn->run("discard", [&] { return admin.discard(id); }, false);
         return json_response(Json{{"error", "not_found"}}, 404);
     });
+    return turn;
 }
 
 } // namespace excubitor::backend

@@ -81,7 +81,7 @@ public:
 
     [[nodiscard]] LocalResponse repo(const ApiRequest& request) const {
         const std::string name = request.param("repo");
-        if (!is_repo(name)) return json_response(Json{{"error", "invalid repo"}}, 400);
+        if (!is_repo(name)) return json_response(Json{{"error", "invalid_repo"}}, 400);
         const Names dates = folders_in(folder_of(name), is_date);
         return json_response(Json{{"repo", name}, {"dates", std::vector<std::string>(dates.rbegin(), dates.rend())}, {"latest", read_latest(name)}});
     }
@@ -90,7 +90,7 @@ public:
         const std::string name = request.param("repo");
         const std::string date = request.param("date");
         const std::string file = request.param("file");
-        if (!is_repo(name) || !is_date(date) || !is_review(file)) return json_response(Json{{"error", "invalid path"}}, 400);
+        if (!is_repo(name) || !is_date(date) || !is_review(file)) return json_response(Json{{"error", "invalid_path"}}, 400);
         const auto path = folder_of(name) / date / file;
         std::error_code ec;
         if (!stdfs::exists(path, ec)) return json_response(Json{{"error", "not_found"}}, 404);

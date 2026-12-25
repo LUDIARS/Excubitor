@@ -19,6 +19,8 @@ Json summary(const release::ManifestFile& file) {
     Json item = Json::object();
     try {
         const Json manifest = release::load_manifest(file.path);
+        // The other routes find it by the file's name.
+        if (manifest["name"] != file.name) throw std::runtime_error("name \"" + manifest["name"].get<std::string>() + "\" is not the file's name");
         item["name"] = manifest["name"];
         item["display_name"] = fields::text(manifest, "display_name").value_or(manifest["name"].get<std::string>());
         item["description"] = fields::or_null(fields::text(manifest, "description"));
@@ -87,12 +89,16 @@ LocalResponse build(const Json& manifest, const ApiRequest& request, const Relea
     options.catalog = deps.catalog();
     options.built_at = process::iso_now();
     try {
-        const Json result = release::build_release(manifest, options);
+        Json result = release::build_release(manifest, options);
         const bool ok = fields::is_true(result, "ok");
         if (result["stage"] == "done") {
             deps.log(30, "release build finished", Json{{"name", result["name"]}, {"version", result["version"]}, {"bundleDir", result["bundleDir"]}, {"zipPath", result["zipPath"]}, {"ok", ok}});
         }
-        return json_response(result, ok ? 200 : 500);
+        if (ok) return json_response(result);
+        // "plan": what was asked for cannot be built; no step has run.
+        const bool unfit = result["stage"] == "plan";
+        result["error"] = unfit ? "invalid_plan" : "build_failed";
+        return json_response(result, unfit ? 400 : 500);
     } catch (const std::exception& error) {
         return json_response(Json{{"error", "build_failed"}, {"message", error.what()}}, 500);
     }

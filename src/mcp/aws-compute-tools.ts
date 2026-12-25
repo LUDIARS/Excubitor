@@ -6,7 +6,7 @@ export function registerAwsComputeTools(server: McpServer, baseUrl: string): voi
   async function request(path: string, body?: unknown) {
     try {
       const response = await fetch(`${baseUrl}/api/v1/aws-compute/jobs${path}`, {
-        ...(body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+        ...(body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', 'x-excubitor-actor': 'mcp' }, body: JSON.stringify(body) }),
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),
       });

@@ -50,6 +50,7 @@ struct ClusterRoutesDeps {
     NamedLog log;
 };
 void add_cluster_routes(ApiRouter& router, const ClusterRoutesDeps& deps);
-void add_pg_backup_routes(ApiRouter& router, pg_backup::Admin& admin, const NamedLog& log);
+/** The turn its operations take, for one that no request asks for. */
+std::shared_ptr<OneAtATime> add_pg_backup_routes(ApiRouter& router, pg_backup::Admin& admin, const NamedLog& log);
 
 } // namespace excubitor::backend

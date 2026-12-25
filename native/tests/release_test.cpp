@@ -179,3 +179,43 @@ LAPILLI_TEST("a second build while one is under way is refused, whatever it is o
     // The end of the first gave the place back.
     LAPILLI_CHECK_EQ(build().second.status, 200);
 }
+
+LAPILLI_TEST("a build that cannot begin is the request's fault, one that fails is not; both say so") {
+    Fixture f;
+    f.dir.write("releases/demo.yaml", "name: demo\nprimary: a\ncomponents: [{code: a, role: primary}]\n");
+    f.dir.write("releases/other.yaml", "name: demo\nprimary: a\ncomponents: [{code: a, role: primary}]\n");
+    f.dir.write("releases/broken.yaml", "name: broken\nprimary: app\noutput_dir: out\ncomponents:\n  - {code: app, role: primary, path: app, build: [\"exit 3\"], include: [dist]}\n");
+    backend::ApiRouterOptions options;
+    options.new_id = [] { return std::string("request"); };
+    options.now_ms = [] { return 0LL; };
+    options.log = [](int, const std::string&, const Json&) {};
+    backend::ApiRouter router(options);
+    backend::ReleaseRoutesDeps deps;
+    deps.root = f.dir.str();
+    deps.catalog = [] { return Json{{"services", Json::array()}}; };
+    deps.log = options.log;
+    backend::add_release_routes(router, deps);
+    const auto ask = [&router](const char* method, const std::string& path) {
+        backend::LocalRequest request;
+        request.method = method;
+        request.target = request.path = "/api/v1/releases" + path;
+        request.headers = {{"Host", "localhost:17332"}, {"Content-Type", "application/json"}};
+        request.body = "{}";
+        const auto answer = router.handle(request).value();
+        return std::pair(answer.status, lapilli::json::parse(answer.body));
+    };
+    const auto unfit = ask("POST", "/demo/build");
+    LAPILLI_CHECK_EQ(unfit.first, 400);
+    LAPILLI_CHECK_EQ(unfit.second["error"].get<std::string>(), "invalid_plan");
+    LAPILLI_CHECK_EQ(unfit.second["stage"].get<std::string>(), "plan");
+    const auto failed = ask("POST", "/broken/build");
+    LAPILLI_CHECK_EQ(failed.first, 500);
+    LAPILLI_CHECK_EQ(failed.second["error"].get<std::string>(), "build_failed");
+    LAPILLI_CHECK(!failed.second["errors"].empty());
+    // Listed under a name that no route finds it by.
+    const Json listed = ask("GET", "").second["releases"];
+    for (const Json& item : listed) {
+        if (item["name"] == "other") LAPILLI_CHECK(item["error"].get<std::string>().find("not the file's name") != std::string::npos);
+    }
+    LAPILLI_CHECK_EQ(listed.size(), 3u);
+}

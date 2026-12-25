@@ -13,6 +13,10 @@
 
 #include <lapilli/test/check.hpp>
 
+#include <chrono>
+#include <mutex>
+#include <thread>
+
 using namespace excubitor;
 using lapilli::Json;
 namespace up = excubitor::update;
@@ -304,4 +308,31 @@ LAPILLI_TEST("deploy stage: the first thing still missing between origin and a h
     LAPILLI_CHECK_EQ(deploy_stage(facts).stage, std::string("unhealthy"));
     facts.state = "crashed";
     LAPILLI_CHECK_EQ(deploy_stage(facts).stage, std::string("stopped"));
+}
+
+LAPILLI_TEST("updates: a fetch asked for while a check without one is under way is done after it, once") {
+    backend::CatalogState catalog;
+    const update::Checkouts checkouts(std::nullopt);
+    std::vector<bool> checked;
+    std::mutex mutex;
+    backend::Updates* asked = nullptr;
+    backend::UpdatesDeps deps;
+    deps.catalog = &catalog;
+    deps.checkouts = &checkouts;
+    deps.now_ms = [] { return 1000LL; };
+    deps.log = [&](int, const std::string&, const Json& fields) {
+        std::unique_lock lock(mutex);
+        checked.push_back(fields.at("fetch").get<bool>());
+        lock.unlock();
+        // Within the check, as a request that comes in just then; a second one while it fetches adds nothing.
+        (void)asked->snapshot(true);
+    };
+    backend::Updates updates(deps);
+    asked = &updates;
+    updates.start();
+    for (int i = 0; i < 500 && (updates.last().refreshing || !updates.last().fetched); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    updates.stop();
+    LAPILLI_CHECK(updates.last().fetched);
+    LAPILLI_CHECK_EQ(checked.size(), std::size_t{2});
+    LAPILLI_CHECK(!checked[0] && checked[1]);
 }

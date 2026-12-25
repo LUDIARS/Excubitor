@@ -205,19 +205,28 @@ Updates::Snapshot Updates::snapshot(bool fetch) {
 }
 
 void Updates::refresh(bool fetch) {
-    job_.start([this, fetch](const std::atomic<bool>& cancel) {
-        try {
-            auto updates = deps_.checkouts->check_all(*deps_.catalog->get(), fetch, &cancel);
-            if (cancel) return;
-            long long available = 0;
-            for (const auto& status : updates) available += status.behind > 0 ? 1 : 0;
-            deps_.log(30, "checked updates", Json{{"count", updates.size()}, {"available", available}, {"fetch", fetch}});
-            std::lock_guard lock(mutex_);
-            copy_ = {std::move(updates), fetch, deps_.now_ms(), false};
-        } catch (const std::exception& error) {
-            deps_.log(40, "update status refresh failed", Json{{"err", error.what()}, {"fetch", fetch}});
-        }
+    if (fetch && !fetching_) fetch_wanted_ = true;
+    job_.start([this](const std::atomic<bool>& cancel) {
+        do {
+            fetching_ = fetch_wanted_.exchange(false);
+            check(fetching_, cancel);
+            fetching_ = false;
+        } while (fetch_wanted_ && !cancel);
     });
+}
+
+void Updates::check(bool fetch, const std::atomic<bool>& cancel) {
+    try {
+        auto updates = deps_.checkouts->check_all(*deps_.catalog->get(), fetch, &cancel);
+        if (cancel) return;
+        long long available = 0;
+        for (const auto& status : updates) available += status.behind > 0 ? 1 : 0;
+        deps_.log(30, "checked updates", Json{{"count", updates.size()}, {"available", available}, {"fetch", fetch}});
+        std::lock_guard lock(mutex_);
+        copy_ = {std::move(updates), fetch, deps_.now_ms(), false};
+    } catch (const std::exception& error) {
+        deps_.log(40, "update status refresh failed", Json{{"err", error.what()}, {"fetch", fetch}});
+    }
 }
 
 void add_update_routes(ApiRouter& router, Updates& updates, UpdateRoutesDeps deps) {

@@ -47,6 +47,12 @@ struct RunEnd {
     std::string state;
 };
 
+/** The same kind of run is under way for this service. */
+class InFlight : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
 /** There are changes in the checkout that nobody has committed: a repair would publish them as its own. */
 class CheckoutDirty : public std::runtime_error {
 public:
@@ -58,7 +64,7 @@ class RepairRunner {
 public:
     explicit RepairRunner(RunnerDeps deps) : deps_(std::move(deps)) {}
 
-    /** runAutoFix. Throws CheckoutDirty, or std::runtime_error for the rest, when no run can begin. */
+    /** runAutoFix. Throws CheckoutDirty, InFlight, or std::runtime_error for the rest, when no run can begin. */
     RunEnd fix(const Problem& problem);
     /** runInvestigation. Likewise. */
     RunEnd investigate(const Problem& problem);

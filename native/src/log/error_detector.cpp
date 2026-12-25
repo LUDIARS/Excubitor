@@ -78,8 +78,7 @@ void ErrorDetector::load_rules() {
         if (db::as_text(row[3]) == "keyword") rule.keyword = lapilli::text::ascii_lower(pattern);
         else {
             try {
-                // Perl syntax reads what JavaScript's does; it never recurses, so a long line is safe.
-                rule.pattern = boost::regex(pattern, boost::regex::perl | boost::regex::icase);
+                rule.pattern = rule_pattern(pattern);
             } catch (const std::exception& error) {
                 deps_.log(40, "invalid rule pattern, skipped", Json{{"id", rule.id}, {"err", error.what()}});
                 continue;
@@ -96,6 +95,11 @@ void ErrorDetector::load_rules() {
     }
     rules_ = std::move(rules);
     if (rules_.size() != before) deps_.log(30, "rules loaded", Json{{"count", rules_.size()}});
+}
+
+boost::regex rule_pattern(const std::string& pattern) {
+    // Perl syntax reads what JavaScript's does; it never recurses, so a long line is safe.
+    return boost::regex(pattern, boost::regex::perl | boost::regex::icase);
 }
 
 int wake_snoozed_tasks(db::SharedDatabase& database, long long now_ms) {

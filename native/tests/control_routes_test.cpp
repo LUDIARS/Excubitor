@@ -231,7 +231,7 @@ LAPILLI_TEST("launcher: the saved selection starts in tier order, what is not re
               R"({"code":"corpus","name":"Corpus","runtime":"node","cwd":")" + services.str() + R"("},)" +
               R"({"code":"gone","name":"Gone","runtime":"node","cwd":"/nowhere/at/all"}])");
     LAPILLI_CHECK_EQ(f.call("PUT", "/api/v1/launch/profile", R"({"selection":["app","gone"]})").body,
-                     std::string(R"({"ok":true,"profile":{"configured":true,"autoLaunch":true,"selection":["app","gone"],"updatedAt":1000}})"));
+                     std::string(R"({"ok":true,"profile":{"configured":true,"auto_launch":true,"selection":["app","gone"],"updated_at":1000}})"));
     f.answer = [](const lc::RequestInput& input) {
         return completed(Json{{"kind", "control-result"}, {"value", Json{{"ok", true}, {"stdout", "up " + input.target.code}, {"stderr", ""}, {"exit_code", 0}, {"command", "c"}}}});
     };

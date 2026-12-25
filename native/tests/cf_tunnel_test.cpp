@@ -185,3 +185,17 @@ LAPILLI_TEST("two changes are made one after the other") {
     for (auto& thread : threads) thread.join();
     LAPILLI_CHECK(!together);
 }
+
+LAPILLI_TEST("a list that comes in pages is read to its end") {
+    const Json fixture = json::parse(test::fixture("cloudflare.json"));
+    Site site;
+    const std::string list = "GET /accounts/" + std::string(32, 'a') + "/access/policies";
+    const auto page = [](const char* id) {
+        return Json{{"status", 200}, {"text", json::stringify(Json{{"success", true}, {"result", Json::array({Json{{"id", id}, {"name", id}, {"decision", "allow"}}})}, {"result_info", Json{{"page", 1}, {"total_pages", 2}}}})}};
+    };
+    site.answers = Json{{list, page("one")}, {list + "?page=2", page("two")}};
+    const auto answer = site.ask("GET", "/api/v1/cf-access/policies", "");
+    LAPILLI_CHECK_EQ(answer.status, 200);
+    LAPILLI_CHECK_EQ(json::parse(answer.body)["policies"].size(), std::size_t{2});
+    LAPILLI_CHECK_EQ(site.calls.size(), std::size_t{2});
+}

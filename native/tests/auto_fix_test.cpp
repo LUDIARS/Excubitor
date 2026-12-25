@@ -338,7 +338,11 @@ LAPILLI_TEST("one run of a kind at a time, and only where it is switched on") {
     bool entered = false;
     test.while_running = [&] {
         if (std::exchange(entered, true)) return;
-        second = refusal([&] { (void)test.runner.fix(problem_of(kWeb)); });
+        try {
+            (void)test.runner.fix(problem_of(kWeb));
+        } catch (const InFlight& error) {
+            second = error.what();
+        }
         other = refusal([&] { (void)test.runner.investigate(problem_of(kWeb)); });
     };
     (void)test.runner.fix(problem_of(kWeb));

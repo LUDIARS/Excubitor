@@ -239,6 +239,13 @@ LocalResponse add_rule(const ApiRequest& request, const LogRoutesDeps& deps) {
     if (type != "regex" && type != "keyword") {
         body.field_error("pattern_type", "Invalid enum value. Expected 'regex' | 'keyword', received '" + type + "'");
     }
+    if (pattern && type == "regex") {
+        try {
+            (void)log::rule_pattern(*pattern);
+        } catch (const std::exception&) {
+            body.field_error("pattern", "Invalid regular expression");
+        }
+    }
     const std::string severity = body.optional_text("severity").value_or("error");
     const auto codes = body.optional_texts("service_codes");
     if (!body.ok()) return invalid_body(body);
@@ -315,7 +322,7 @@ void add_log_routes(ApiRouter& router, LogRoutesDeps deps) {
         return stream_lines(bus, [code](const std::string& other) { return other == code; }, Json{{"code", code}});
     });
     router.add("GET", "/api/v1/services/:code/logs/recent", [&bus](const ApiRequest& request) {
-        return lines_response(bus.recent_of(request.param("code"), limit_of(request, 200, 2000)));
+        return lines_response(bus.recent_of(request.param("code"), limit_of(request, 200, 5000)));
     });
     router.add("GET", "/api/v1/logs", [&bus](const ApiRequest& request) {
         const auto codes = codes_of(request);

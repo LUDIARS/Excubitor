@@ -6,6 +6,7 @@
 #include <lapilli/text.hpp>
 #include <lapilli/url.hpp>
 
+#include <algorithm>
 #include <regex>
 #include <stdexcept>
 
@@ -42,7 +43,7 @@ Credentials resolve_credentials(const env::Reader& env, const std::function<Json
     return credentials;
 }
 
-Json Cloudflare::call(const std::string& method, const std::string& path, const std::optional<Json>& body) const {
+Json Cloudflare::call(const std::string& method, const std::string& path, const std::optional<Json>& body, long long* pages) const {
     lapilli::http::ClientRequest request;
     request.method = method;
     request.url = "https://api.cloudflare.com/client/v4" + path;
@@ -57,6 +58,8 @@ Json Cloudflare::call(const std::string& method, const std::string& path, const 
     const auto envelope = lapilli::json::try_parse(response.body);
     if (!envelope) throw std::runtime_error(label + "HTTP " + status + " (非 JSON 応答)");
     if (response.ok() && fields::is_true(*envelope, "success")) {
+        const Json* info = fields::member(*envelope, "result_info");
+        if (pages != nullptr) *pages = info == nullptr ? 1 : static_cast<long long>(fields::number(*info, "total_pages").value_or(1));
         const Json* result = fields::member(*envelope, "result");
         return result == nullptr ? Json(nullptr) : *result;
     }
@@ -72,9 +75,23 @@ Json Cloudflare::account(const std::string& method, const std::string& path, con
     return call(method, "/accounts/" + credentials_.account_id + path, body);
 }
 
+Json Cloudflare::listed(const std::string& path) const {
+    // More than any account has; an answer that keeps promising pages ends here.
+    constexpr long long kMostPages = 100;
+    const std::string start = "/accounts/" + credentials_.account_id + path;
+    long long pages = 1;
+    Json items = call("GET", start, std::nullopt, &pages);
+    for (long long page = 2; page <= std::min(pages, kMostPages) && items.is_array(); ++page) {
+        const Json more = call("GET", start + (path.find('?') == std::string::npos ? "?" : "&") + "page=" + std::to_string(page));
+        if (!more.is_array() || more.empty()) break;
+        for (const Json& item : more) items.push_back(item);
+    }
+    return items;
+}
+
 std::vector<Tunnel> Cloudflare::tunnels() const {
     std::vector<Tunnel> out;
-    for (const Json& item : account("GET", "/cfd_tunnel?is_deleted=false")) {
+    for (const Json& item : listed("/cfd_tunnel?is_deleted=false")) {
         out.push_back({text_or_empty(item, "id"), text_or_empty(item, "name"), text(item, "status").value_or("unknown")});
     }
     return out;
@@ -124,7 +141,7 @@ void Cloudflare::delete_record(const std::string& zone, const std::string& recor
 
 Json Cloudflare::policies() const {
     Json out = Json::array();
-    for (const Json& item : account("GET", "/access/policies")) {
+    for (const Json& item : listed("/access/policies")) {
         out.push_back(Json{{"id", text_or_empty(item, "id")}, {"name", text_or_empty(item, "name")}, {"decision", text(item, "decision").value_or("unknown")}});
     }
     return out;
@@ -152,7 +169,7 @@ void Cloudflare::put_policy_rules(const Json& policy, const Json& include, const
 
 Json Cloudflare::identity_providers() const {
     Json out = Json::array();
-    for (const Json& item : account("GET", "/access/identity_providers")) {
+    for (const Json& item : listed("/access/identity_providers")) {
         out.push_back(Json{{"id", text_or_empty(item, "id")}, {"name", text_or_empty(item, "name")}, {"type", text(item, "type").value_or("unknown")}});
     }
     return out;
@@ -162,7 +179,7 @@ std::string Cloudflare::auth_domain() const { return lapilli::text::ascii_lower(
 
 std::vector<AccessApp> Cloudflare::apps() const {
     std::vector<AccessApp> out;
-    for (const Json& item : account("GET", "/access/apps")) out.push_back(app_of(item, "", "", "unknown"));
+    for (const Json& item : listed("/access/apps")) out.push_back(app_of(item, "", "", "unknown"));
     return out;
 }
 
