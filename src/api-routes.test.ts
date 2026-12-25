@@ -347,7 +347,10 @@ vi.mock('./auto_fix/concordia-dispatch-loop.js', () => ({
 vi.mock('./log/logs-root.js', () => ({ sharedLogsRoot: () => mocks.logsRoot }));
 
 vi.mock('./auto_fix/seed.js', () => ({ seedDefaultRules: mocks.seedDefaultRules }));
-vi.mock('./auto_fix/runner.js', () => ({ runAutoFix: mocks.runAutoFix }));
+vi.mock('./auto_fix/runner.js', () => ({
+  runAutoFix: mocks.runAutoFix,
+  CheckoutDirtyError: class extends Error {},
+}));
 vi.mock('./auto_fix/investigate.js', () => ({ runInvestigation: mocks.runInvestigation }));
 
 vi.mock('./launch/profile.js', () => ({
