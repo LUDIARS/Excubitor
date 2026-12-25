@@ -4,7 +4,9 @@
 #include "lapilli/test/check.hpp"
 
 #include "chain/service_chains.hpp"
+#include "support/test_support.hpp"
 
+#include <lapilli/fs.hpp>
 #include <lapilli/json.hpp>
 #include <portus/chain_message.hpp>
 #include <portus/json.hpp>
@@ -12,6 +14,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -23,6 +26,7 @@
 
 namespace chain = excubitor::chain;
 namespace db = excubitor::db;
+namespace test = excubitor::test;
 using portus::ChainAdmission;
 using portus::ChainError;
 using portus::ChainKey;
@@ -66,9 +70,11 @@ portus::ChainDestination to(std::uint32_t request_id) {
 /** One start of the service on a database that stays. */
 class Service {
 public:
-    explicit Service(db::SharedDatabase& database, std::vector<portus::ChainOperation> operations = {operation()}) : database_(database), ledger_(database) {
+    explicit Service(db::SharedDatabase& database, std::vector<portus::ChainOperation> operations = {operation()}, const std::string& lock = ":memory:")
+        : database_(database), ledger_(database), lock_(lock) {
         chain::ServiceChainsDeps deps;
         deps.ledger = &ledger_;
+        deps.lock = &lock_;
         deps.send = [this](const portus::ChainOutgoing& frame) {
             note([&] {
                 sent.push_back(frame);
@@ -80,6 +86,7 @@ public:
         deps.now_ms = [this] { return now.load(); };
         deps.log = [this](int, const std::string& message, const lapilli::Json&) { note([&] { logged.push_back(message); }); };
         deps.save_retry = std::chrono::milliseconds(20);
+        deps.lock_retry = std::chrono::milliseconds(20);
         chains = std::make_unique<chain::ServiceChains>(std::move(deps), std::move(operations));
     }
     ~Service() { chains->stop(); }
@@ -137,6 +144,7 @@ public:
 private:
     db::SharedDatabase& database_;
     chain::ChainLedger ledger_;
+    chain::LedgerLock lock_;
     std::mutex mutex_;
     std::condition_variable changed_;
 };
@@ -358,3 +366,65 @@ LAPILLI_TEST("chain: an operation that is not durable leaves no row, and stop() 
     service.chains->stop();
     LAPILLI_CHECK(service.ask(2).error == ChainError::unavailable);
 }
+
+LAPILLI_TEST("chain: while another process owns the ledger every chain is refused and its chains are left alone; then they are read back") {
+    const test::TempDir dir;
+    const auto lock = dir.file("chains.lock");
+    db::SharedDatabase database(":memory:", true);
+    auto first = std::make_unique<Service>(database, std::vector{operation()}, lock);
+    first->chains->start();
+    (void)first->ask(1);
+    LAPILLI_CHECK(first->until([&] { return first->started.size() == 1; }));
+    LAPILLI_CHECK(first->begin());
+
+    Service second(database, {operation()}, lock);
+    second.chains->start();
+    const auto refused = second.ask(1);
+    LAPILLI_CHECK(refused.kind == ChainAdmission::Kind::refused && refused.error == ChainError::unavailable);
+    LAPILLI_CHECK(second.ask(2, kDigest, "c-2").error == ChainError::unavailable);
+    LAPILLI_CHECK(second.chains->read(kPeer, {"c-1", "1", 0}, to(3)) == ChainError::unavailable);
+    LAPILLI_CHECK(second.chains->cancel(kPeer, {"c-1", "1", "x-1", "not needed"}, [](const portus::CancelChainReply&) {}) == ChainError::unavailable);
+    // Whether it is kept cannot be told: accept() has the answer.
+    LAPILLI_CHECK(second.chains->known(kKey));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    LAPILLI_CHECK(second.until([&] { return second.logged.size() == 1; }));
+
+    // The first goes on to its end, and the last thing it saved is what the second reads back.
+    LAPILLI_CHECK(first->finish());
+    LAPILLI_CHECK(first->until([&] { return first->sent.size() == 1; }));
+    LAPILLI_CHECK(first->envelope(0).state == ChainState::succeeded);
+    (void)first->ask(2, kDigest, "c-2");
+    LAPILLI_CHECK(first->until([&] { return first->started.size() == 2; }));
+    first.reset();
+    LAPILLI_CHECK(soon([&] { return !second.chains->read(kPeer, {"c-1", "1", 0}, to(4)); }));
+    LAPILLI_CHECK(second.until([&] { return second.sent.size() == 1; }));
+    LAPILLI_CHECK(second.envelope(0).state == ChainState::succeeded);
+    LAPILLI_CHECK(!second.chains->read(kPeer, {"c-2", "1", 0}, to(5)));
+    LAPILLI_CHECK(second.until([&] { return second.sent.size() == 2; }));
+    LAPILLI_CHECK(second.envelope(1).state == ChainState::failed);
+    LAPILLI_CHECK(second.ask(6, kDigest, "c-3").kind == ChainAdmission::Kind::started);
+}
+
+#ifndef _WIN32
+LAPILLI_TEST("chain: once the lock is gone nothing is saved, started or sent any more") {
+    // Windows does not let an open file go.
+    const test::TempDir dir;
+    const std::string file = dir.file("chains.lock");
+    db::SharedDatabase database(":memory:", true);
+    Service service(database, {operation()}, file);
+    service.chains->start();
+    (void)service.ask(1);
+    LAPILLI_CHECK(service.until([&] { return service.started.size() == 1; }));
+    const auto saved = service.saved_seq();
+    std::filesystem::remove(lapilli::fs::from_utf8(file));
+    LAPILLI_CHECK(service.begin());
+    (void)service.ask(2, kDigest, "c-2");
+    LAPILLI_CHECK(service.until([&] { return service.logged.size() == 1; }));
+    LAPILLI_CHECK(service.ask(3, kDigest, "c-3").error == ChainError::unavailable);
+    LAPILLI_CHECK(!service.finish());
+    service.chains->stop();
+    LAPILLI_CHECK_EQ(service.saved_seq(), saved);
+    LAPILLI_CHECK_EQ(service.rows(), std::size_t{1});
+    LAPILLI_CHECK(service.sent.empty() && service.started.size() == 1);
+}
+#endif

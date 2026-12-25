@@ -37,6 +37,15 @@ status: draft
   本文の無い `POST` と `DELETE` を送って確かめた)。
 - 上の確認のほかに資格が要る API は、定義に書く。
 
+## 認証と認可
+
+口に届くかどうかは上の確認で決まり、届いた後は、人を区別しない。別の資格が要ると定義に書いた API を除き、どの人も同じ API を使える。
+
+画面から始めたチェーンの持ち主は、空とする (AIFormat の
+[利用者を確かめない口](https://github.com/LUDIARS/AIFormat/blob/main/protocol/chain-carriage.md#利用者を確かめない口))。
+この口に届く人は、誰でもどのサービスも起動、停止でき、操作の一覧と結果も全員に見える。互いのチェーンを読み、取り消しても、
+できることは増えないためである。人ごとに使える操作を分けるときは、チェーンの持ち主も同じ単位に変える。
+
 ## 要求と応答の決まり
 
 | 項目 | 内容 |
@@ -91,5 +100,5 @@ status: draft
 | サービス間で運ぶとき | `Execute` で運ぶ操作だけ、[service-control.md](service-control.md) の表のとおりに番号のある `code` へ直す |
 | 子の終わり方 | 書いていない単位は必須。並列の兄弟は、一つが失敗しても最後まで進める |
 | `trace` に入れないもの | 秘密の値、資格、環境変数の値、コマンドの出力の全体、手元の path。出力は末尾の決めた長さだけを、秘密を伏せてから入れる |
-| 台帳 | `durable` が `true` の API は、`data/excubitor.sqlite` に単位の行を書いてから封筒を送る。保存してはいけない値を返す API は `status-only` とし、識別と単位の状態だけを残す |
-| 本体の再起動 | 続きを進める API は定義に書く。ほかは、動いていた単位を `failed` (`interrupted`、`effect` は `unknown`) で終える |
+| 台帳 | `durable` が `true` の API は、`data/excubitor.sqlite` に単位の行を書いてから封筒を送る。保存してはいけない値を返す API は `status-only` とし、識別と単位の状態だけを残す。開くのは一つのプロセスだけで、lock を取れない間、チェーンの口は `CHAIN_UNAVAILABLE` を返す ([記録の持ち主](../feature/service-chain.md#記録の持ち主)) |
+| 本体の再起動 | 前のプロセスが止まってから読み戻す。続きを進める API は定義に書く。ほかは、動いていた単位を `failed` (`interrupted`、`effect` は `unknown`) で終える |

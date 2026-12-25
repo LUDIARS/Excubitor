@@ -100,6 +100,7 @@ struct Backend {
         const auto log = [](int, const std::string&, const Json&) {};
         chain::ServiceChainsDeps chain_deps;
         chain_deps.ledger = &ledger;
+        chain_deps.lock = &lock;
         chain_deps.send = [this](const portus::ChainOutgoing& frame) { http.send(frame); };
         chain_deps.release = [](const portus::ChainDestination&) {};
         chain_deps.stop_units = [](const portus::ChainKey&, const std::vector<std::string>&) {};
@@ -175,6 +176,7 @@ struct Backend {
     be::CatalogState catalog;
     chain::HttpChains http;
     chain::ChainLedger ledger;
+    chain::LedgerLock lock{":memory:"};
     std::unique_ptr<chain::ServiceChains> chains;
     std::unique_ptr<chain::ServiceLifecycle> lifecycle;
     std::unique_ptr<chain::ServiceLaunch> launch;

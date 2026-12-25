@@ -104,6 +104,11 @@ void Database::exec(const std::string& sql) {
     }
 }
 
+bool Database::moved() const {
+    int moved = 0;
+    return sqlite3_file_control(handle_, "main", SQLITE_FCNTL_HAS_MOVED, &moved) == SQLITE_OK && moved != 0;
+}
+
 int Database::run(const std::string& sql, const std::vector<Value>& params) {
     Statement statement = prepare(handle_, sql, params);
     int status = SQLITE_ROW;

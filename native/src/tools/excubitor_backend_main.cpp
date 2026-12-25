@@ -613,11 +613,13 @@ int main(int argc, char** argv) {
     // The chains the screens start: kept in the database, so they are known after a restart too.
     excubitor::chain::HttpChains http_chains;
     std::unique_ptr<excubitor::chain::ChainLedger> chain_ledger;
+    excubitor::chain::LedgerLock chain_lock(lapilli::fs::to_utf8(lapilli::fs::from_utf8(db_path).parent_path() / "chains.lock"));
     std::unique_ptr<excubitor::chain::ServiceChains> chains;
     try {
         chain_ledger = std::make_unique<excubitor::chain::ChainLedger>(*control_db);
         excubitor::chain::ServiceChainsDeps chain_deps;
         chain_deps.ledger = chain_ledger.get();
+        chain_deps.lock = &chain_lock;
         chain_deps.send = [&http_chains](const portus::ChainOutgoing& frame) { http_chains.send(frame); };
         // HTTPS requests do not reuse their numbers, and no operation here can be cancelled.
         chain_deps.release = [](const portus::ChainDestination&) {};

@@ -48,6 +48,8 @@ public:
     std::vector<Row> all(const std::string& sql, const std::vector<Value>& params = {});
     /** The rows as better-sqlite3 gives them: one object a row, keyed by column name, in column order. */
     lapilli::Json objects(const std::string& sql, const std::vector<Value>& params = {});
+    /** The file was renamed, replaced or deleted since it was opened. Always false where an open file cannot be (Windows). */
+    [[nodiscard]] bool moved() const;
 
 private:
     sqlite3* handle_ = nullptr;

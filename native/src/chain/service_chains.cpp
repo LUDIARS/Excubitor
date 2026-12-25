@@ -9,7 +9,9 @@
 namespace excubitor::chain {
 namespace {
 
+constexpr int kInfo = 30;
 constexpr int kWarn = 40;
+constexpr int kError = 50;
 
 /** The longest sleep: a clock that was set back or forth is noticed within this. */
 constexpr std::int64_t kLongestSleepMs = 60'000;
@@ -22,25 +24,32 @@ ServiceChains::ServiceChains(ServiceChainsDeps deps, std::vector<portus::ChainOp
 ServiceChains::~ServiceChains() { stop(); }
 
 void ServiceChains::start() {
-    auto loaded = deps_.ledger->load(now());
-    {
-        std::unique_lock lock(mutex_);
-        unreadable_.insert(loaded.unreadable.begin(), loaded.unreadable.end());
-        for (const auto& record : loaded.records) {
-            const auto* operation = declared(record.operation, record.contract_version);
-            portus::ChainHostOutput out;
-            if (!operation || !host_.restore(record, *operation, now(), out)) {
-                // Nothing can ask for it any more, or it may have been done.
-                if (record.deadline_ms + portus::kChainIdentityMs <= now()) out.forget.push_back(record.key);
-                else unreadable_.insert(record.key);
-            }
-            take(std::move(out));
-        }
-        // So that the first to ask already reads `interrupted`; what cannot be saved now is tried again by the thread.
-        (void)save_all(lock);
-    }
-    for (const auto& key : unreadable_) warn("chain: a saved chain cannot be read; the same request is refused", key, "unreadable");
+    if (!open()) deps_.log(kWarn, "chain: the lock of the ledger was not given; chains are refused until it is", {{"reason", deps_.lock->problem()}});
     thread_ = std::thread([this] { loop(); });
+}
+
+bool ServiceChains::open() {
+    if (!deps_.lock->take()) return false;
+    const auto loaded = deps_.ledger->load(now());
+    std::unique_lock lock(mutex_);
+    unreadable_.insert(loaded.unreadable.begin(), loaded.unreadable.end());
+    for (const auto& record : loaded.records) {
+        const auto* operation = declared(record.operation, record.contract_version);
+        portus::ChainHostOutput out;
+        if (!operation || !host_.restore(record, *operation, now(), out)) {
+            // Nothing can ask for it any more, or it may have been done.
+            if (record.deadline_ms + portus::kChainIdentityMs <= now()) out.forget.push_back(record.key);
+            else unreadable_.insert(record.key);
+        }
+        take(std::move(out));
+    }
+    const auto unreadable = unreadable_;
+    // So that the first to ask already reads `interrupted`; what cannot be saved now is tried again by the thread.
+    (void)save_all(lock);
+    open_ = true;
+    lock.unlock();
+    for (const auto& key : unreadable) warn("chain: a saved chain cannot be read; the same request is refused", key, "unreadable");
+    return true;
 }
 
 void ServiceChains::stop() {
@@ -50,6 +59,8 @@ void ServiceChains::stop() {
     }
     changed_.notify_all();
     if (thread_.joinable()) thread_.join();
+    // Only now: the next owner reads back what the thread saved last.
+    deps_.lock->release();
 }
 
 portus::ChainAdmission ServiceChains::accept(const portus::ChainPeer& peer, std::uint16_t operation, std::uint16_t contract_version, const portus::ChainContext& context,
@@ -59,7 +70,7 @@ portus::ChainAdmission ServiceChains::accept(const portus::ChainPeer& peer, std:
     if (!wanted) return refused(portus::ChainError::version_unsupported);
     const portus::ChainKey key{peer.service, context.chain, context.call};
     std::lock_guard lock(mutex_);
-    if (stopping_ || unreadable_.contains(key)) return refused(portus::ChainError::unavailable);
+    if (closed() || unreadable_.contains(key)) return refused(portus::ChainError::unavailable);
     portus::ChainHostOutput out;
     const auto admission = host_.accept(peer, *wanted, context, std::move(digest), from, now(), out);
     if (admission.kind == portus::ChainAdmission::Kind::started) {
@@ -75,7 +86,7 @@ portus::ChainAdmission ServiceChains::accept(const portus::ChainPeer& peer, std:
 
 std::optional<portus::ChainError> ServiceChains::read(const portus::ChainPeer& peer, const portus::ReadChainRequest& request, const portus::ChainDestination& from) {
     std::lock_guard lock(mutex_);
-    if (stopping_ || unreadable_.contains({peer.service, request.chain, request.call})) return portus::ChainError::unavailable;
+    if (closed() || unreadable_.contains({peer.service, request.chain, request.call})) return portus::ChainError::unavailable;
     portus::ChainHostOutput out;
     const auto error = host_.read(peer, request, from, now(), out);
     take(std::move(out));
@@ -85,7 +96,7 @@ std::optional<portus::ChainError> ServiceChains::read(const portus::ChainPeer& p
 std::optional<portus::ChainError> ServiceChains::cancel(const portus::ChainPeer& peer, const portus::CancelChainRequest& request, Reply reply) {
     const portus::ChainKey key{peer.service, request.chain, request.call};
     std::lock_guard lock(mutex_);
-    if (stopping_ || unreadable_.contains(key)) return portus::ChainError::unavailable;
+    if (closed() || unreadable_.contains(key)) return portus::ChainError::unavailable;
     portus::ChainHostOutput out;
     const auto result = host_.cancel(peer, request, now(), out);
     if (result.error) return result.error;
@@ -98,7 +109,7 @@ std::optional<portus::ChainError> ServiceChains::cancel(const portus::ChainPeer&
 
 bool ServiceChains::change(const portus::ChainKey& key, const std::function<void(portus::ChainTree&, std::int64_t now_ms)>& work) {
     std::lock_guard lock(mutex_);
-    auto* tree = host_.tree(key);
+    auto* tree = lost_ ? nullptr : host_.tree(key);
     if (!tree) return false;
     const auto at = now();
     work(*tree, at);
@@ -110,7 +121,7 @@ bool ServiceChains::change(const portus::ChainKey& key, const std::function<void
 
 bool ServiceChains::known(const portus::ChainKey& key) {
     std::lock_guard lock(mutex_);
-    return unreadable_.contains(key) || host_.tree(key) != nullptr;
+    return closed() || unreadable_.contains(key) || host_.tree(key) != nullptr;
 }
 
 std::optional<portus::ChainContext> ServiceChains::child_context(const portus::ChainKey& key, const std::string& unit) const {
@@ -156,7 +167,17 @@ void ServiceChains::after_save(const portus::ChainKey& key, bool durable, std::f
     else outbox_.push_back(std::move(work));
 }
 
+bool ServiceChains::ours() {
+    if (lost_ || deps_.lock->held()) return !lost_;
+    lost_ = true;
+    outbox_.clear();
+    unsaved_.clear();
+    waiting_.clear();
+    return false;
+}
+
 void ServiceChains::take(portus::ChainHostOutput&& out) {
+    if (lost_) return;
     for (const auto& key : out.check) {
         auto* tree = host_.tree(key);
         auto units = tree ? tree->take_stops() : std::vector<std::string>{};
@@ -176,6 +197,7 @@ void ServiceChains::take(portus::ChainHostOutput&& out) {
 }
 
 bool ServiceChains::save_one(const portus::ChainKey& key, std::unique_lock<std::mutex>& lock) {
+    if (!ours()) return false;
     const auto record = host_.record(key);
     unsaved_.erase(key);
     Waiting after;
@@ -217,7 +239,7 @@ bool ServiceChains::save_all(std::unique_lock<std::mutex>& lock) {
 }
 
 void ServiceChains::send_all(std::unique_lock<std::mutex>& lock) {
-    while (!outbox_.empty()) {
+    while (!outbox_.empty() && ours()) {
         const auto work = std::move(outbox_.front());
         outbox_.pop_front();
         lock.unlock();
@@ -232,7 +254,17 @@ void ServiceChains::send_all(std::unique_lock<std::mutex>& lock) {
 
 void ServiceChains::loop() {
     std::unique_lock lock(mutex_);
-    while (true) {
+    while (!open_) {
+        if (changed_.wait_for(lock, deps_.lock_retry, [this] { return stopping_; })) return;
+        lock.unlock();
+        try {
+            if (open()) deps_.log(kInfo, "chain: the lock of the ledger was given and the chains were read back", lapilli::Json::object());
+        } catch (const std::exception& error) {
+            deps_.log(kWarn, "chain: the ledger could not be read back; it is tried again", {{"reason", error.what()}});
+        }
+        lock.lock();
+    }
+    while (!lost_) {
         portus::ChainHostOutput out;
         host_.poll(now(), out);
         take(std::move(out));
@@ -242,7 +274,7 @@ void ServiceChains::loop() {
             if (save_all(lock)) continue;
             retry_at_ = Clock::now() + deps_.save_retry;
         }
-        if (!outbox_.empty()) continue;
+        if (!outbox_.empty() || lost_) continue;
         if (stopping_) return;
         // The lock was held since the last look, so this sees every change; later ones wake.
         woken_ = false;
@@ -251,6 +283,8 @@ void ServiceChains::loop() {
         if (retry_at_) until = (std::min)(until, *retry_at_);
         changed_.wait_until(lock, until, [this] { return stopping_ || woken_; });
     }
+    lock.unlock();
+    deps_.log(kError, "chain: the lock of the ledger is gone; chains are refused until the next start", lapilli::Json::object());
 }
 
 void ServiceChains::warn(const std::string& message, const portus::ChainKey& key, const std::string& reason) const {

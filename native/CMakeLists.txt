@@ -252,6 +252,7 @@ excubitor_configure_target(excubitor-viewer)
 add_library(excubitor_native_chain STATIC
   src/chain/http_chains.cpp
   src/chain/ledger.cpp
+  src/chain/ledger_lock.cpp
   src/chain/service_chains.cpp
   src/chain/service_launch.cpp
   src/chain/service_lifecycle.cpp)

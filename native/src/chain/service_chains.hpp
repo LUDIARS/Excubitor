@@ -3,11 +3,13 @@
 // The chains other services and the screens asked this service for. portus::ChainHost decides what to answer and when; this
 // class gives it a lock, a clock, the ledger and one thread of its own:
 //   - what a `durable` chain says is saved first, and only then answered, pushed or started
+//   - nothing is read back, saved or answered unless this process owns the ledger (LedgerLock)
 //   - answers, pushes, starts and stops leave from that thread, in the order they came up
 // The connection (Celeritas, HTTPS, WebSocket) stays outside: it calls accept(), read() and cancel(), and gets `send`.
 #pragma once
 
 #include "chain/ledger.hpp"
+#include "chain/ledger_lock.hpp"
 
 #include <lapilli/json.hpp>
 #include <portus/chain_host.hpp>
@@ -29,6 +31,8 @@ namespace excubitor::chain {
 
 struct ServiceChainsDeps {
     ChainLedger* ledger = nullptr;
+    /** Taken before the ledger is read back, given back by stop(). */
+    LedgerLock* lock = nullptr;
     /** One answer, push or refusal for a connection. */
     std::function<void(const portus::ChainOutgoing&)> send;
     /** The request number is free again: everything for it was sent. */
@@ -41,6 +45,8 @@ struct ServiceChainsDeps {
     portus::ChainHostOptions options;
     /** The wait before the ledger is tried again. */
     std::chrono::milliseconds save_retry{1'000};
+    /** The wait before the lock is asked for again. */
+    std::chrono::milliseconds lock_retry{3'000};
 };
 
 /** Thread-safety: thread-safe, except start() and stop(), which are the owner's. Reentrancy: ServiceChainsDeps, `run` and `reply` are called without the lock held and may call back, but never stop(); the work given to change() runs with the lock held and must not. */
@@ -55,9 +61,9 @@ public:
     ServiceChains(const ServiceChains&) = delete;
     ServiceChains& operator=(const ServiceChains&) = delete;
 
-    /** Once, before the first request: what was under way when the service stopped ends as `interrupted`. Throws SqliteError. */
+    /** Once, before the first request: what was under way when the service stopped ends as `interrupted`. While another process owns the ledger every chain is refused as `unavailable`, and the thread goes on asking for the lock. Throws SqliteError. */
     void start();
-    /** What is still to be saved and sent goes out once; a chain under way stays in the ledger and ends as `interrupted` after the next start. */
+    /** What is still to be saved and sent goes out once, then the lock is given back; a chain under way stays in the ledger and ends as `interrupted` after the next start. */
     void stop();
 
     /** The peer, its rights and `params` were checked. `run` is called for a new chain, once it is saved; never for one that ended before that. */
@@ -69,7 +75,7 @@ public:
 
     /** The work went on. False: the chain is not kept any more. */
     bool change(const portus::ChainKey& key, const std::function<void(portus::ChainTree&, std::int64_t now_ms)>& work);
-    /** The chain is kept, or its row cannot be read. */
+    /** The chain is kept, or no one can tell now (its row cannot be read, the ledger is not ours): accept() then has the answer. */
     [[nodiscard]] bool known(const portus::ChainKey& key);
     /** The `ctx` for a unit that calls another service. */
     [[nodiscard]] std::optional<portus::ChainContext> child_context(const portus::ChainKey& key, const std::string& unit) const;
@@ -84,6 +90,12 @@ private:
     using Waiting = std::vector<std::function<void()>>;
     using Clock = std::chrono::steady_clock;
 
+    /** Takes the lock and reads the ledger back. False: another process has it. Throws SqliteError; the lock is then kept for the next try. */
+    bool open();
+    /** No chain can be asked for now. The lock is held. */
+    [[nodiscard]] bool closed() const { return stopping_ || !open_ || lost_; }
+    /** The ledger is still ours. When not, what was to be saved or sent is dropped: its next owner has the say. The lock is held. */
+    bool ours();
     [[nodiscard]] const portus::ChainOperation* declared(std::uint16_t operation, std::uint16_t contract_version) const;
     [[nodiscard]] std::int64_t now() const { return deps_.now_ms(); }
     /** Turns what the host said into work for the thread. The lock is held. */
@@ -111,6 +123,10 @@ private:
     bool retrying_ = false;
     /** Something changed since the thread last looked. */
     bool woken_ = false;
+    /** The ledger is ours and was read back. */
+    bool open_ = false;
+    /** It was ours and is not any more: over until the next start of the process. */
+    bool lost_ = false;
     bool stopping_ = false;
     std::thread thread_;
 };
