@@ -177,6 +177,7 @@ ShellResult run_shell(const std::string& command, const std::string& cwd, std::c
         err_reader.stop();
         result.stdout_text = out_reader.text();
         result.stderr_text = err_reader.text() + "\n[timeout]";
+        result.timed_out = true;
         return result;
     }
     out_reader.stop();
@@ -265,6 +266,7 @@ ShellResult run_shell(const std::string& command, const std::string& cwd, std::c
         // Reap it in the background, as Node lets the child go.
         std::thread([pid] { waitpid(pid, nullptr, 0); }).detach();
         result.stderr_text += "\n[timeout]";
+        result.timed_out = true;
         return result;
     }
     int status = 0;

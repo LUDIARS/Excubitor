@@ -20,6 +20,7 @@ struct ShellResult {
     std::optional<long long> code;
     std::string stdout_text;
     std::string stderr_text;
+    bool timed_out = false;
 };
 
 ShellResult run_shell(const std::string& command, const std::string& cwd, std::chrono::milliseconds timeout);

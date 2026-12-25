@@ -12,6 +12,7 @@
 #include "supervisor/request.hpp"
 #include "supervisor/state_store.hpp"
 #include "supervisor/target_queue.hpp"
+#include "supervisor/unit_operations.hpp"
 
 #include <chrono>
 #include <condition_variable>
@@ -37,6 +38,8 @@ struct Host {
     std::function<Json(const Request&)> execute_service;
     /** The Excubitor status payload after start / stop / restart / status. A throw becomes OPERATION_FAILED. */
     std::function<Json(const std::string& action)> excubitor;
+    /** A version 2 request, once it passed the gates every request passes. Empty: this supervisor has no units to tell. */
+    std::function<Json(const Request&, TargetQueue&, const TellUnits&)> operate;
     /** activeDailyRun() !== null. */
     std::function<bool()> daily_update_active = [] { return false; };
     /** new Date().toISOString(). */
@@ -56,7 +59,7 @@ public:
     void mark_catalog_ready();
 
     /** server.ts handler. May throw (a failed acceptance write); the server answers INTERNAL_ERROR. */
-    Dispatch dispatch(const Request& request);
+    Dispatch dispatch(const Request& request, const TellUnits& tell = {});
 
     /** close() begins: new requests get SUPERVISOR_CLOSING, deferred commits are dropped. */
     void begin_close();

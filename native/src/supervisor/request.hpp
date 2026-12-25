@@ -17,9 +17,12 @@ namespace excubitor::supervisor {
 using lapilli::Json;
 
 inline constexpr int kProtocolVersion = 1;
+/** A service's start, stop or restart, answered line by line with its units (unit_operations.hpp). */
+inline constexpr int kUnitProtocolVersion = 2;
 
 /** A request that passed LocalControlRequestSchema (dispatch defaults to "execute"). */
 struct Request {
+    int version = kProtocolVersion;
     std::string operation_id;
     /** "service" or "excubitor". */
     std::string target_kind;

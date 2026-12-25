@@ -7,9 +7,16 @@
 #include "vault/vault.hpp"
 
 #include <functional>
+#include <stdexcept>
 #include <string>
 
 namespace excubitor::vault {
+
+/** The Vault answered, but a value the service needs is not set in it: asking again changes nothing. */
+class MissingValuesError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 /** The values from the node `peer_id`; `cache_allowed` is the catalog's vault_cache_fallback. Throws when the service must not start. */
 using VaultSource = std::function<Json(SharedVault& vault, const std::string& code, bool cache_allowed, const std::string& peer_id)>;
@@ -19,7 +26,7 @@ struct VaultLookup {
     Json env = Json::object();
     std::optional<std::string> source_peer_id;
 };
-/** Throws std::runtime_error with Node's messages. */
+/** Throws MissingValuesError with Node's message. */
 VaultLookup look_up(const std::string& code, Vault& vault);
 
 /** `source` is called without the Vault in use, since it may wait for the network. */

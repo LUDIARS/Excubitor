@@ -157,6 +157,9 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/compose_control.cpp
   src/supervisor/android_control.cpp
   src/supervisor/service_executor.cpp
+  src/supervisor/unit_log.cpp
+  src/supervisor/unit_operations.cpp
+  src/supervisor/unit_store.cpp
   src/supervisor/adopted_reaper.cpp
   src/supervisor/loopback_http.cpp
   src/supervisor/excubitor_backend.cpp
@@ -543,6 +546,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(service_start)
   excubitor_add_core_test(service_spawn)
   excubitor_add_core_test(lifecycle)
+  excubitor_add_core_test(service_units)
   excubitor_add_core_test(launch_credential)
   excubitor_add_core_test(adopted_reaper)
   excubitor_add_core_test(control_runtimes)

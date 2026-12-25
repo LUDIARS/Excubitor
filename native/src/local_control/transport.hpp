@@ -9,6 +9,7 @@
 #include "local_control/framer.hpp"
 
 #include <chrono>
+#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -26,6 +27,12 @@ struct ExchangeOptions {
     std::optional<std::chrono::milliseconds> timeout;
     std::size_t max_line_bytes = kMaxLineBytes;
 };
+
+/**
+ * Connects, writes `request_line`, and hands over every line received until `take` answers false.
+ * Throws as exchange_line() does; a connection closed before that is a TransportError.
+ */
+void exchange_lines(const ExchangeOptions& options, const std::string& request_line, const std::function<bool(const std::string& line)>& take);
 
 /**
  * Connects, writes `request_line` + '\n', and returns the first non-empty line received.

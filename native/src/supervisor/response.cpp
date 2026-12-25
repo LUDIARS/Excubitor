@@ -82,6 +82,10 @@ Json completed_response(const std::string& operation_id, const Json& payload) {
     return response;
 }
 
+Json units_line(const std::string& operation_id, const Json& units) {
+    return Json{{"protocol_version", 2}, {"operation_id", operation_id}, {"state", "running"}, {"units", units}};
+}
+
 Json accepted_response(const std::string& operation_id, const std::string& target_key) {
     Json response = Json::object();
     response["protocol_version"] = 1;

@@ -83,7 +83,7 @@ Json Dispatcher::failed(const Request& request, const std::string& code, const s
     return failed_response(request.operation_id, code, message);
 }
 
-Dispatch Dispatcher::dispatch(const Request& request) {
+Dispatch Dispatcher::dispatch(const Request& request, const TellUnits& tell) {
     wait_ready();
     {
         std::lock_guard lock(mutex_);
@@ -91,11 +91,16 @@ Dispatch Dispatcher::dispatch(const Request& request) {
         if (closing_) return {failed(request, "SUPERVISOR_CLOSING", "local-control supervisor is closing"), {}};
     }
     if (request.action != "status" && host_.daily_update_active()) {
-        return {failed(request, "OPERATION_FAILED", "Daily repository update is active; retry after it finishes"), {}};
+        const char* code = request.version == kUnitProtocolVersion ? "DAILY_UPDATE_ACTIVE" : "OPERATION_FAILED";
+        return {failed(request, code, "Daily repository update is active; retry after it finishes"), {}};
     }
     if (request.is_service()) {
         wait_catalog_ready();
         if (closing()) return {failed(request, "SUPERVISOR_CLOSING", "local-control supervisor is closing"), {}};
+    }
+    if (request.version == kUnitProtocolVersion) {
+        if (!host_.operate) return {failed(request, "INVALID_REQUEST", "protocol version 2 is not served here"), {}};
+        return {host_.operate(request, operations_, tell), {}};
     }
     const std::string key = request.target_key();
     if (request.dispatch == "commit") return commit_deferred(request, key);

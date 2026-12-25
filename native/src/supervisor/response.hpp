@@ -32,6 +32,8 @@ Truncated truncate_json_string(std::string_view value, std::size_t max_encoded_b
 Json failed_response(const std::string& operation_id, const std::string& code, const std::string& message,
                      const std::optional<Json>& payload = std::nullopt);
 Json completed_response(const std::string& operation_id, const Json& payload);
+/** One line of a version 2 operation under way: the units that changed. */
+Json units_line(const std::string& operation_id, const Json& units);
 Json accepted_response(const std::string& operation_id, const std::string& target_key);
 
 } // namespace excubitor::supervisor

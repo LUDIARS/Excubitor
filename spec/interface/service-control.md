@@ -49,7 +49,7 @@ status: draft
 | 認証と認可 | HTTP は[共通](common.md)。サービス間は、相互認証で確かめた相手が Concordia であること。`excubitor` と `excubitor-viewer-dmz` は対象にできない ([excubitor.control](#excubitorcontrol) を使う) |
 | 副作用 | あり。ビルドの生成物、プロセス、監査の記録、起動した版の知らせ |
 | `waitMs` | 1000 |
-| `timeoutMs` | 2400000 (40 分)。[単位の上限](#単位)を `after` の順に足した 2290000 より長くした |
+| `timeoutMs` | 2400000 (40 分)。[単位の上限](#単位)を `after` の順に足した 2275000 より長くした |
 | `retainMs` | 3600000 |
 | `durable` | `true` |
 | `cancel` | `none`。ビルドの途中で止めると生成物が中途半端に残る。長いビルドは期限で止める |
@@ -87,22 +87,24 @@ service-start                                service-restart                    
 | 起動の対象がもう動いている (`service.start`) | `health-check` だけ |
 | 再起動の対象が止まっている (`service.restart`) | `stop-process` を作らない |
 | 停止の対象が止まっている (`service.stop`) | 何も足さない。`changed: false` で成功する |
+| Docker と Android | `build` と、再起動の `stop-process` を作らない。止めて起こすのは `spawn` の一つの命令で行う。Android は `prepare-env` も作らない |
 
 ### 単位
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `check` | - | 必須 | `code, running:真偽, gitHash:文字列か null, willBuild:真偽` | `catalog-changed` (再試行可)。受付の後に catalog から消えた、無効になった | `excubitor` (監督役) | 上限 5 秒 |
-| `prepare-env` | 前の表 | 必須 | なし (値は秘密なので返さない)。`env:件数` だけ | `env-missing` (必須の環境変数が無い。再試行不可)、`vault-unavailable` (再試行可)、`launch-credential` (再試行可)。どれも `none` | `excubitor`。拠点では本社の Vault、Cernere の起動資格 | 上限 60 秒 (Vault 15 秒、Cernere 10 秒 × 3 回) |
+| `check` | - | 必須 | `code, running:真偽か null, gitHash:文字列か null, willBuild:真偽`。`running` は、Docker では分からないので null | `catalog-changed` (再試行可)。受付の後に catalog から消えた、無効になった | `excubitor` (監督役) | 上限 5 秒 |
+| `prepare-env` | 前の表 | 必須 | なし (値は秘密なので返さない)。`env:件数` だけ | `env-missing` (必須の環境変数が無い。再試行不可)、`vault-unavailable` (再試行可)。どちらも `none` | `excubitor`。拠点では本社の Vault | 上限 15 秒 |
 | `build` | 同じ | 必須 | `exitCode:整数か null, outputTail:文字列 (4000 文字まで), gitHash` | `build-failed`、`build-timeout`。どちらも再試行不可、`partial` (生成物が残る) | `excubitor` (子プロセス) | ふだんは未計測。上限 1800 秒 |
 | `stop-process` | 同じ | 必須 | `stopped:真偽` | `stop-failed` (再試行可、`unknown`) | `excubitor` | 上限 65 秒 (合図の後 5 秒で強制。Android は `adb` 60 秒) |
-| `spawn` | 同じ | 必須 | `pid:整数か null, version:文字列か null` | `port-in-use`、`spawn-failed` (再試行不可、`none`。`service.restart` では前のプロセスが止まっているので `committed`) | `excubitor` | 上限 240 秒 (port の空き 10 秒、本人確認 10 秒。Docker は 30 秒、Android は `adb` 60 秒 × 4 回) |
+| `spawn` | 同じ | 必須 | `pid:整数か null, version:文字列か null` | `port-in-use` (再試行不可)、`launch-credential` (再試行可)、`spawn-failed` (再試行不可)。`none`。起動したかを確かめられなかったときは `unknown` | `excubitor`、Cernere の起動資格 | 上限 270 秒 (port の空き 10 秒、Cernere 10 秒 × 3 回、本人確認 10 秒。Docker は 30 秒、Android は `adb` 60 秒 × 4 回) |
 | `health-check` | 同じ | 必須 | `health:"ok"・"alive", checks:整数, checkedAt:時刻` | `unhealthy`、`exited` (再試行不可、`committed`) | `excubitor` がサービスへ聞く | 上限 120 秒 |
 
 - 深さは 2、単位は 7 まで。Concordia が渡す `unitLimit` は 7 以上とする。
 - 並列の兄弟は無い。失敗したら、後の単位は `skipped` になる。
-- **`health-check` が通るまで成功にしない。** catalog に死活確認があれば、2 秒おきに 3 回続けて通ることを確かめ、`ok` とする。
+- **`health-check` が通るまで成功にしない。** catalog に死活確認か port があれば、2 秒おきに 3 回続けて通ることを確かめ、`ok` とする。
   無ければ、同じ 3 回の間、起動したプロセスが生きていることを確かめ、`alive` とする。`alive` は、応答できることの証拠ではない。
+  Docker で死活確認も port も無ければ、確かめる物が無いので、命令の成功だけで `alive` とする。
 - `unhealthy` のとき、起動したプロセスは止めない。戻すかどうかは呼び出し元が決める。`exited` は、起動してすぐ落ちたとき。
 - `build` が失敗した `service.restart` では、前のプロセスが動き続ける。前の版が動いているとは限らず、生成物は変わりうる。
 - 途中の結果は表示に使ってよい。サービスが使えるという判断は、根の `succeeded` だけで行う。

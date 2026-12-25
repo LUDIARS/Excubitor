@@ -186,9 +186,11 @@ std::variant<Request, std::string> parse_request(const Json& value) {
     Request request;
     Issues issues;
     const Json* version = member(value, "protocol_version");
-    if (version == nullptr || !version->is_number() || version->get<double>() != kProtocolVersion) {
+    if (version == nullptr || !version->is_number() || (version->get<double>() != kProtocolVersion && version->get<double>() != kUnitProtocolVersion)) {
         issues.add("Invalid literal value, expected 1");
         issues.abort();
+    } else {
+        request.version = version->get<double>() == kUnitProtocolVersion ? kUnitProtocolVersion : kProtocolVersion;
     }
     if (auto id = check_string(member(value, "operation_id"), 1, 128, true, issues)) request.operation_id = *id;
     check_target(member(value, "target"), request, issues);
@@ -202,6 +204,10 @@ std::variant<Request, std::string> parse_request(const Json& value) {
                       issues);
     if (!issues.aborted()) {
         const bool emergency = request.is_emergency();
+        const bool lifecycle = request.action == "start" || request.action == "stop" || request.action == "restart";
+        if (request.version == kUnitProtocolVersion && !(request.is_service() && lifecycle && request.dispatch == "execute")) {
+            issues.add("protocol version 2 is for a service's start, stop and restart");
+        }
         if (request.target_kind == "excubitor" && emergency) issues.add("emergency actions require a service target");
         const auto has = [&request](const char* key) { return !request.parameters.is_null() && request.parameters.contains(key); };
         if (!emergency && !request.parameters.is_null() && (has("port") || has("prompt") || !has("build"))) {

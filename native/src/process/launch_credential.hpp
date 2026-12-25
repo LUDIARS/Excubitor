@@ -15,9 +15,16 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 namespace excubitor::process {
+
+/** No credential could be had for a start. The supervisor wraps what prepare_spawn_env() throws in it. */
+class LaunchCredentialError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 /** isTailscaleAddress: an IPv4 address in 100.64.0.0/10. */
 bool is_tailscale_ipv4(const std::string& hostname);

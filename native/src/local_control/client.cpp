@@ -1,6 +1,7 @@
 // Domain: local-control
 #include "local_control/client.hpp"
 
+#include "common/json_fields.hpp"
 #include "lapilli/crypto.hpp"
 #include "lapilli/text.hpp"
 #include "local_control/endpoint.hpp"
@@ -34,6 +35,39 @@ Json request_local_control(RequestInput input, const ClientOptions& options) {
         throw std::runtime_error("local-control operation id mismatch: expected " + input.operation_id);
     }
     return response;
+}
+
+Json request_service_units(const UnitRequest& request, const std::function<void(const Json& units)>& units, const ClientOptions& options) {
+    RequestInput input;
+    input.operation_id = request.operation_id;
+    input.target = Target::service(request.code);
+    input.action = request.action;
+    input.actor = request.actor;
+    input.built = request.built && request.action != "stop";
+    Json message = build_request(input);
+    message["protocol_version"] = kUnitProtocolVersion;
+
+    ExchangeOptions exchange;
+    exchange.endpoint = options.endpoint ? *options.endpoint : endpoint(env::process_reader(), env::current_uid());
+    exchange.timeout = options.timeout;
+    exchange.max_line_bytes = options.max_line_bytes;
+    Json answer;
+    exchange_lines(exchange, lapilli::json::stringify(message), [&](const std::string& line) {
+        Json told = lapilli::json::parse(lapilli::text::sanitize_utf8(line));
+        const std::string state = fields::text_or_empty(told, "state");
+        if (state != "running" && state != "completed" && state != "failed") throw ResponseValidationError("local-control answered an unknown state: " + state);
+        // A line it could not read at all is answered with "invalid" for the id, and only in a refusal.
+        if (fields::text_or_empty(told, "operation_id") != request.operation_id && state != "failed") {
+            throw std::runtime_error("local-control operation id mismatch: expected " + request.operation_id);
+        }
+        if (state == "running") {
+            units(fields::list(told, "units"));
+            return true;
+        }
+        answer = std::move(told);
+        return false;
+    });
+    return answer;
 }
 
 } // namespace excubitor::local_control

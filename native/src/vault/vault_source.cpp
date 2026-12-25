@@ -4,6 +4,7 @@
 #include "common/js_object.hpp"
 #include "common/json_fields.hpp"
 #include "process/process_log.hpp"
+#include "vault/vault_inject.hpp"
 
 #include <stdexcept>
 
@@ -68,7 +69,7 @@ std::string classify_fetch_failure(const std::optional<int>& status, const std::
 Json fetch_from_source(const VaultSourceDeps& deps, SharedVault& vault, const std::string& code, bool cache_allowed, const std::string& peer_id) {
     const auto site = vault.with([&code](Vault& own) { return own.override_env_for(code); });
     if (site && !site->missing.empty()) {
-        throw std::runtime_error("service " + code + " has site overrides whose Vault values are not set: " + joined(site->missing));
+        throw MissingValuesError("service " + code + " has site overrides whose Vault values are not set: " + joined(site->missing));
     }
     const auto overlaid = [&site](Json env) {
         if (site) {
@@ -87,7 +88,7 @@ Json fetch_from_source(const VaultSourceDeps& deps, SharedVault& vault, const st
         for (const auto& name : answer->missing) {
             if (!site || !site->env.contains(name)) missing.push_back(name);
         }
-        if (!missing.empty()) throw std::runtime_error("service " + code + " uses Vault values that are not set: " + joined(missing));
+        if (!missing.empty()) throw MissingValuesError("service " + code + " uses Vault values that are not set: " + joined(missing));
         vault.with([&](Vault& own) {
             if (cache_allowed) own.cache_env(code, answer->env, answer->visibility, deps.now_ms());
             else own.drop_cached_env(code);

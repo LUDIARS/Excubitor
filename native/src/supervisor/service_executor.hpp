@@ -16,7 +16,9 @@
 #include "supervisor/control_result.hpp"
 #include "supervisor/emergency.hpp"
 #include "supervisor/request.hpp"
+#include "supervisor/unit_log.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -29,6 +31,12 @@ namespace excubitor::supervisor {
 
 /** boundControlResult, as the `value` of a control-result payload. */
 Json bound_control_result(const ControlResult& result);
+
+/** One answer of a service's own health check. */
+struct HealthAnswer {
+    bool ok = false;
+    std::string detail;
+};
 
 struct ServiceExecutorDeps {
     /** SupervisorCatalogRuntime.refresh(): the current catalog (CatalogSchema output). */
@@ -51,6 +59,12 @@ struct ServiceExecutorDeps {
     ComposeDeps compose;
     AndroidDeps android;
     ClaudeCliDeps claude;
+    // Only operate() uses these.
+    /** Asks the service once; nullopt when its catalog entry has nothing to ask. */
+    std::function<std::optional<HealthAnswer>(const Json& service)> probe;
+    /** Sleeps; false when the supervisor is closing. */
+    std::function<bool(std::chrono::milliseconds)> wait;
+    std::function<long long()> now_ms;
     std::function<void(const std::string&)> log_error = [](const std::string&) {};
 };
 
@@ -63,19 +77,30 @@ public:
     /** The whole response for a service request (Host::execute_service). */
     Json execute(const Request& request);
 
+    /** A start, stop or restart told unit by unit, done only when the service answers its health check (IPC version 2). */
+    Json operate(const Request& request, UnitLog& units);
+
     /** controlService: the action on a catalog service, audited under `actor` (also the reaper's recovery start).
         `built`: the caller has just run build_command; a start or restart does not run it again. */
     ControlResult control(const Json& service, const std::string& action, const std::string& actor, bool built = false);
 
 private:
     Json status(const Request& request, const Json& service);
-    ControlResult control_process(const Json& service, const std::string& action, bool built);
-    ControlResult control_compose(const Json& service, const std::string& action);
-    ControlResult start(const Json& service, bool built);
-    ControlResult restart(const Json& service, bool built);
-    ControlResult stop(const std::string& code);
+    // `units` is null when no one follows the operation.
+    ControlResult run_action(const Json& service, const std::string& action, bool built, UnitLog* units);
+    ControlResult control_process(const Json& service, const std::string& action, bool built, UnitLog* units);
+    ControlResult control_compose(const Json& service, const std::string& action, UnitLog* units);
+    ControlResult start(const Json& service, bool built, UnitLog* units);
+    ControlResult restart(const Json& service, bool built, UnitLog* units);
+    ControlResult stop(const std::string& code, UnitLog* units);
     /** The environment and its check; an error result when the service must not start. */
-    std::optional<ControlResult> prepare_env(const Json& service, process::EnvList& env);
+    std::optional<ControlResult> prepare_env(const Json& service, process::EnvList& env, UnitLog* units);
+    process::ServiceBuildResult build(const Json& service, const std::string& reason, bool built, UnitLog* units);
+    ControlResult spawn(const Json& service, const process::EnvList& env, std::uint64_t generation, const std::string& said, const std::string& command, UnitLog* units);
+    /** Whether it runs, as far as this supervisor can tell; nullopt: it cannot. */
+    [[nodiscard]] std::optional<bool> is_running(const Json& service) const;
+    /** The health-check unit. The conclusion: ok, alive or failed. */
+    std::string check_health(const Json& service, UnitLog& units);
     void audit(const std::string& code, const std::string& action, const std::string& actor, const ControlResult& result);
 
     /** Counts an emergency on the service, before its processes are touched. */

@@ -72,7 +72,7 @@ function send(path, bytes, count) {
 const base = { protocol_version: 1, operation_id: 'op-1', target: { kind: 'service', code: 'demo' }, action: 'status', actor: 't' };
 const objects = [
   null, 1, 'x', [], {}, base, true,
-  { ...base, protocol_version: 2 }, { ...base, protocol_version: undefined }, { ...base, protocol_version: '1' },
+  { ...base, protocol_version: 3 }, { ...base, protocol_version: undefined }, { ...base, protocol_version: '1' },
   { ...base, operation_id: '' }, { ...base, operation_id: 'a b' }, { ...base, operation_id: 'x'.repeat(129) },
   { ...base, operation_id: 5 }, { ...base, operation_id: 'x'.repeat(128) }, { ...base, operation_id: 'A.z_0:-' },
   { ...base, target: undefined }, { ...base, target: {} }, { ...base, target: { kind: 'other' } }, { ...base, target: 'svc' },

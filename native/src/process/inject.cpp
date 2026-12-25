@@ -55,7 +55,7 @@ Json requires_secret_env(const Json& service, const Json& vault_env) {
     if (remaining.empty()) return from_vault;
     std::string listed;
     for (const std::string& key : remaining) listed += (listed.empty() ? "" : ", ") + key;
-    throw std::runtime_error("service " + service["code"].get<std::string>()
+    throw vault::MissingValuesError("service " + service["code"].get<std::string>()
                              + " missing required Vault bindings or values: " + listed);
 }
 
@@ -108,7 +108,7 @@ Json resolve_inject_env(const Json& service, const InjectContext& context) {
 
     Json vault_env = vault::resolve_vault_env(code, fields::boolean(service, "vault_cache_fallback").value_or(true), *context.vault, context.vault_source);
     if (legacy_inject_configured(service, context) && vault_env.empty()) {
-        throw std::runtime_error("service " + code + " requires Vault bindings before legacy inject can be retired");
+        throw vault::MissingValuesError("service " + code + " requires Vault bindings before legacy inject can be retired");
     }
     const Json requires_secret = requires_secret_env(service, vault_env);
 

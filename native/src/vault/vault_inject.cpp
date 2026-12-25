@@ -21,7 +21,7 @@ std::string joined(const std::vector<std::string>& names) {
 VaultLookup look_up(const std::string& code, Vault& vault) {
     if (auto local = vault.env_for(code)) {
         if (!local->missing.empty()) {
-            throw std::runtime_error("service " + code + " uses Vault values that are not set: " + joined(local->missing));
+            throw MissingValuesError("service " + code + " uses Vault values that are not set: " + joined(local->missing));
         }
         return {std::move(local->env), std::nullopt};
     }
