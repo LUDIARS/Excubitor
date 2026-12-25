@@ -625,7 +625,9 @@ int main(int argc, char** argv) {
         chain_deps.now_ms = epoch_ms;
         chain_deps.log = log_to("excubitor.chain");
         chain_deps.options.max_body_bytes = portus::kChainJsonMaxEnvelopeBytes;
-        chains = std::make_unique<excubitor::chain::ServiceChains>(std::move(chain_deps), excubitor::chain::service_operations());
+        auto operations = excubitor::chain::service_operations();
+        std::ranges::move(excubitor::chain::launch_operations(), std::back_inserter(operations));
+        chains = std::make_unique<excubitor::chain::ServiceChains>(std::move(chain_deps), std::move(operations));
         chains->start();
         http_chains.use(*chains);
     } catch (const std::exception& error) {
@@ -638,6 +640,7 @@ int main(int argc, char** argv) {
     lifecycle_deps.done = [&monitor] { monitor->sync_docker_soon(); };
     lifecycle_deps.log = log_to("excubitor.chain");
     excubitor::chain::ServiceLifecycle service_lifecycle(*chains, std::move(lifecycle_deps));
+    excubitor::chain::ServiceLaunch service_launch(*chains, service_lifecycle);
     be::add_chain_routes(router, http_chains);
     be::add_control_routes(router, {&catalog_state, &control, control_db.get(), [&monitor] { monitor->sync_docker_soon(); },
                                     log_to("excubitor.control"), &http_chains, &service_lifecycle});
@@ -659,6 +662,8 @@ int main(int argc, char** argv) {
     };
     launch_deps.now_ms = epoch_ms;
     launch_deps.log = log_to("excubitor.launch");
+    launch_deps.chains = &http_chains;
+    launch_deps.launch = &service_launch;
     be::add_launch_routes(router, launch_deps);
     be::add_config_routes(router, {&settings, launch_deps.reload_catalog, [](const std::string& url, const std::string& content) {
                                        excubitor::daily::send_discord_webhook(url, content, [](const auto& request) { return lapilli::http::fetch(request); });

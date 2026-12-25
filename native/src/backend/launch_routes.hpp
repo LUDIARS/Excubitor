@@ -10,6 +10,8 @@
 #include "backend/api_router.hpp"
 #include "backend/catalog_state.hpp"
 #include "catalog/fragments.hpp"
+#include "chain/http_chains.hpp"
+#include "chain/service_launch.hpp"
 #include "db/shared_database.hpp"
 #include "local_control/service_adapter.hpp"
 #include "monitor/downtime.hpp"
@@ -31,6 +33,9 @@ struct LaunchRoutesDeps {
     std::function<void(int level, const std::string& message, const lapilli::Json& fields)> log;
     /** The pause between start tiers. */
     std::chrono::milliseconds tier_gap{1500};
+    /** Both or neither: without them a `ctx` is not looked at. */
+    chain::HttpChains* chains = nullptr;
+    chain::ServiceLaunch* launch = nullptr;
 };
 
 void add_launch_routes(ApiRouter& router, LaunchRoutesDeps deps);

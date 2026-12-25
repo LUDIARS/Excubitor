@@ -253,6 +253,7 @@ add_library(excubitor_native_chain STATIC
   src/chain/http_chains.cpp
   src/chain/ledger.cpp
   src/chain/service_chains.cpp
+  src/chain/service_launch.cpp
   src/chain/service_lifecycle.cpp)
 target_include_directories(excubitor_native_chain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(excubitor_native_chain PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process portus::portus)

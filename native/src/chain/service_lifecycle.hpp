@@ -35,19 +35,31 @@ struct ServiceAction {
     std::string actor;
 };
 
+/** How an action ended. */
+struct ServiceOutcome {
+    bool ok = false;
+    /** Something was started or stopped. */
+    bool changed = false;
+    /** The error's kind; empty when ok. */
+    std::string reason;
+};
+
 /** The three operations as ServiceChains has them declared. */
 std::vector<portus::ChainOperation> service_operations();
 /** The number of an action's operation, 0 for an unknown one. It names the saved record; no one outside sees it. */
 std::uint16_t service_operation_of(const std::string& action);
 
-/** Puts the units the supervisor tells into a chain, whose root is started here. */
+/** Puts the units the supervisor tells under a unit of a chain that was started. */
 class UnitMirror {
 public:
-    explicit UnitMirror(portus::ChainKey key) : key_(std::move(key)) {}
+    /** `unit`: the chain's root (its `call`) or one below. `detail`: false leaves the units out and keeps only how it ended. */
+    UnitMirror(portus::ChainKey key, std::string unit, bool detail) : key_(std::move(key)), unit_(std::move(unit)), detail_(detail) {}
     /** The units that changed. */
     void apply(portus::ChainTree& tree, const lapilli::Json& units, std::int64_t now_ms);
-    /** The supervisor's whole answer: the last units, the result, and the end of the root. */
+    /** The supervisor's whole answer: the last units, the result, and the end of the unit. */
     void finish(portus::ChainTree& tree, const lapilli::Json& answer, std::int64_t now_ms);
+    /** What finish() makes of it. */
+    static ServiceOutcome outcome(const lapilli::Json& answer);
 
 private:
     struct Unit {
@@ -55,6 +67,8 @@ private:
         std::string id;
     };
     portus::ChainKey key_;
+    std::string unit_;
+    bool detail_;
     std::vector<Unit> units_;
 };
 
@@ -79,6 +93,11 @@ public:
 
     /** ServiceChains::Run for one action: the work goes on in a thread of its own. */
     [[nodiscard]] ServiceChains::Run run(ServiceAction action);
+    /** The same for other work. It ends soon once stopping() is true; what it throws is logged. */
+    [[nodiscard]] ServiceChains::Run run(std::function<void(const portus::ChainKey&)> work);
+    /** Does one action under `unit`, which is ready to start, and ends the unit. Nullopt: stop() came first, and the unit stays open. */
+    std::optional<ServiceOutcome> follow(const portus::ChainKey& key, const std::string& unit, const ServiceAction& action, bool detail = true);
+    [[nodiscard]] bool stopping() const { return stopping_.load(); }
     /** Leaves the operations to the supervisor; their chains end as `interrupted` after the next start. */
     void stop();
 
@@ -87,7 +106,6 @@ private:
         std::thread thread;
         std::shared_ptr<std::atomic<bool>> done;
     };
-    void follow(const portus::ChainKey& key, const ServiceAction& action);
     /** False when stop() came first. */
     bool pause(std::chrono::milliseconds time);
 

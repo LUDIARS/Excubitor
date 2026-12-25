@@ -1,17 +1,23 @@
 // Domain: service-chain
 // A service started, restarted or stopped from a screen as a chain (spec/feature/service-chain.md): what HTTPS answers, how
 // the supervisor's units become the chain's, and what becomes of it when the supervisor refuses, goes away or is waited for.
+// Then several at once, tier by tier.
 #include "backend/chain_routes.hpp"
 #include "backend/control_routes.hpp"
+#include "backend/launch_routes.hpp"
+#include "chain/service_launch.hpp"
 #include "chain/service_lifecycle.hpp"
 #include "db/excubitor_schema.hpp"
 #include "support/test_support.hpp"
 
+#include <lapilli/fs.hpp>
 #include <lapilli/test/check.hpp>
 #include <portus/chain_message.hpp>
 
+#include <algorithm>
 #include <condition_variable>
 #include <deque>
+#include <filesystem>
 #include <mutex>
 #include <thread>
 
@@ -33,6 +39,15 @@ public:
         std::unique_lock lock(mutex_);
         asked.push_back(request);
         changed_.notify_all();
+        if (answer) {
+            ++under_way_;
+            most_ = std::max(most_, under_way_);
+            lock.unlock();
+            const Json out = answer(request);
+            lock.lock();
+            --under_way_;
+            return out;
+        }
         while (true) {
             while (steps_.empty()) {
                 if (changed_.wait_for(lock, std::chrono::milliseconds(10)) == std::cv_status::timeout && !options.keep_waiting()) throw std::runtime_error("timed out");
@@ -59,8 +74,18 @@ public:
         return asked;
     }
 
+    /** Set before the first request: answers each at once, without steps. */
+    std::function<Json(const lc::UnitRequest&)> answer;
+    /** The most requests there were at one time. */
+    int most() {
+        std::lock_guard lock(mutex_);
+        return most_;
+    }
+
 private:
     std::mutex mutex_;
+    int under_way_ = 0;
+    int most_ = 0;
     std::condition_variable changed_;
     std::deque<Json> steps_;
     std::vector<lc::UnitRequest> asked;
@@ -68,8 +93,8 @@ private:
 
 /** The routes as the backend has them, on a database that stays. */
 struct Backend {
-    explicit Backend(db::SharedDatabase& database, Supervisor& supervisor) : ledger(database) {
-        catalog.set(Json{{"services", parse(R"([{"code":"alpha","name":"Alpha","runtime":"node","cwd":"/nowhere"},
+    explicit Backend(db::SharedDatabase& database, Supervisor& supervisor, const std::string& home, const std::string& services = "") : ledger(database) {
+        catalog.set(Json{{"services", parse(!services.empty() ? services : R"([{"code":"alpha","name":"Alpha","runtime":"node","cwd":"/nowhere"},
                                                 {"code":"off","name":"Off","runtime":"node","disabled":true},
                                                 {"code":"excubitor","name":"Excubitor","runtime":"node"}])")}});
         const auto log = [](int, const std::string&, const Json&) {};
@@ -81,7 +106,9 @@ struct Backend {
         chain_deps.now_ms = [] { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); };
         chain_deps.log = log;
         chain_deps.options.max_body_bytes = portus::kChainJsonMaxEnvelopeBytes;
-        chains = std::make_unique<chain::ServiceChains>(std::move(chain_deps), chain::service_operations());
+        auto operations = chain::service_operations();
+        std::ranges::move(chain::launch_operations(), std::back_inserter(operations));
+        chains = std::make_unique<chain::ServiceChains>(std::move(chain_deps), operations);
         chains->start();
         http.use(*chains);
         chain::ServiceLifecycleDeps deps;
@@ -90,6 +117,10 @@ struct Backend {
         deps.retry_delay = std::chrono::milliseconds(10);
         deps.retries = 3;
         lifecycle = std::make_unique<chain::ServiceLifecycle>(*chains, std::move(deps));
+        launch = std::make_unique<chain::ServiceLaunch>(*chains, *lifecycle);
+        env.set("HOME", home);
+        env.set("EXCUBITOR_CONFIG_PATH", home + "/config.enc");
+        service_env = std::make_unique<supervisor::ServiceEnv>(env, home, log);
         be::ApiRouterOptions options;
         options.log = log;
         options.new_id = [] { return std::string("id"); };
@@ -97,6 +128,16 @@ struct Backend {
         router = std::make_unique<be::ApiRouter>(options);
         be::add_chain_routes(*router, http);
         be::add_control_routes(*router, {&catalog, &control, &database, [] {}, log, &http, lifecycle.get()});
+        be::LaunchRoutesDeps launch_deps;
+        launch_deps.catalog = &catalog;
+        launch_deps.control = &control;
+        launch_deps.database = &database;
+        launch_deps.service_env = service_env.get();
+        launch_deps.now_ms = [] { return 0LL; };
+        launch_deps.log = log;
+        launch_deps.chains = &http;
+        launch_deps.launch = launch.get();
+        be::add_launch_routes(*router, launch_deps);
     }
     ~Backend() {
         lifecycle->stop();
@@ -136,6 +177,9 @@ struct Backend {
     chain::ChainLedger ledger;
     std::unique_ptr<chain::ServiceChains> chains;
     std::unique_ptr<chain::ServiceLifecycle> lifecycle;
+    std::unique_ptr<chain::ServiceLaunch> launch;
+    test::FakeEnv env;
+    std::unique_ptr<supervisor::ServiceEnv> service_env;
     lc::ServiceAdapter control{[](const lc::RequestInput&, const lc::ClientOptions&) -> Json { throw std::runtime_error("connect ENOENT /nowhere"); }};
     std::unique_ptr<be::ApiRouter> router;
 };
@@ -146,14 +190,14 @@ struct Fixture {
     Supervisor supervisor;
     std::unique_ptr<Backend> backend;
 
-    Fixture() {
+    explicit Fixture(const std::function<std::string(const std::string&)>& services = [](const std::string&) { return std::string(); }) {
         const std::string path = dir.file("excubitor.sqlite");
         {
             db::Database create(path, true);
             db::ensure_excubitor_schema(create);
         }
         database = std::make_unique<db::SharedDatabase>(path);
-        backend = std::make_unique<Backend>(*database, supervisor);
+        backend = std::make_unique<Backend>(*database, supervisor, dir.str(), services(dir.str()));
     }
 };
 
@@ -223,7 +267,7 @@ LAPILLI_TEST("service chain: the same request is done once, also after a restart
     LAPILLI_CHECK_EQ(fixture.supervisor.requests(1).size(), std::size_t(1));
 
     fixture.backend.reset();
-    fixture.backend = std::make_unique<Backend>(*fixture.database, fixture.supervisor);
+    fixture.backend = std::make_unique<Backend>(*fixture.database, fixture.supervisor, fixture.dir.str());
     // Gone from the catalog meanwhile: what was asked before is still known.
     fixture.backend->catalog.set(Json{{"services", Json::array()}});
     const auto again = fixture.backend->call("POST", kControl, start_body());
@@ -301,4 +345,124 @@ LAPILLI_TEST("service chain: what is refused before a chain is made") {
     LAPILLI_CHECK_EQ(fixture.supervisor.requests(1).at(0).code, std::string("off"));
     const auto cancel = fixture.backend->call("POST", "/api/chains/c-9/1/cancel", R"({"cancelId":"x-1","reason":"user-request"})");
     LAPILLI_CHECK_EQ(code_of(cancel), std::string("CHAIN_CANCEL_UNSUPPORTED"));
+}
+
+namespace {
+
+/** Services in folders of their own under `dir`, but for those that share one. */
+std::string fleet(const std::string& dir) {
+    const auto service = [&](const std::string& code, const std::string& folder, const std::string& more = "") {
+        std::filesystem::create_directories(dir + "/" + folder);
+        return R"({"code":")" + code + R"(","name":")" + code + R"(","runtime":"node","cwd":)" + lapilli::json::stringify(Json(dir + "/" + folder)) + more + "}";
+    };
+    return "[" + service("app", "app", R"(,"depends_on":["cernere"])") + "," + service("cernere", "cernere") + "," + service("web", "web", R"(,"build_command":"make")") + "," +
+           service("off", "off", R"(,"disabled":true)") + R"(,{"code":"gone","name":"gone","runtime":"node","cwd":"/nowhere/at/all"}])";
+}
+
+Json operation_answer(const lc::UnitRequest& request, bool ok) {
+    const Json units = ok ? parse(R"([{"name":"check","status":"succeeded","effect":"none"},{"name":"spawn","status":"succeeded","effect":"committed"}])")
+                          : parse(R"([{"name":"check","status":"succeeded","effect":"none"},{"name":"spawn","status":"failed","effect":"none","error":{"kind":"port-in-use","retryable":false}}])");
+    return Json{{"state", ok ? "completed" : "failed"}, {"payload", Json{{"kind", "service-operation"}, {"value", Json{{"code", request.code}, {"action", request.action}, {"changed", ok}, {"units", units}}}}}};
+}
+
+std::string launch_body(const std::string& codes, const std::string& chain = "c-1", int limit = 256) {
+    return R"({"ctx":{"chain":")" + chain + R"(","call":"1","unitLimit":)" + std::to_string(limit) + R"(,"waitMs":20},"codes":)" + codes + "}";
+}
+
+std::vector<std::string> keys(const Json& envelope, const std::string& name) {
+    std::vector<std::string> out;
+    for (const auto& each : envelope.at("trace")) {
+        if (each.at("name") == name) out.push_back(each.at("key").get<std::string>() + ":" + each.at("status").get<std::string>());
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+std::string results(const Json& envelope) {
+    std::string out;
+    for (const auto& each : envelope.at("data").at("results")) {
+        out += each.at("code").get<std::string>() + "=" + (each.at("ok").get<bool>() ? "ok" : each.at("reason").get<std::string>()) + (each.at("skipped").get<bool>() ? "(skipped) " : " ");
+    }
+    return out;
+}
+
+} // namespace
+
+LAPILLI_TEST("launch chain: tier by tier, and one that fails keeps no other from its turn") {
+    Fixture fixture(fleet);
+    fixture.supervisor.answer = [](const lc::UnitRequest& request) { return operation_answer(request, request.code != "app"); };
+    LAPILLI_CHECK_EQ(fixture.backend->call("POST", "/api/v1/launch/start", launch_body(R"(["app","web","off","gone"])")).status, 200);
+    const Json done = fixture.backend->ended();
+    LAPILLI_CHECK_EQ(error_kind(done) + " " + root(done).at("effect").get<std::string>(), std::string("some-not-started partial"));
+    LAPILLI_CHECK_EQ(results(done), std::string("cernere=ok app=port-in-use web=ok off=disabled(skipped) gone=not-ready(skipped) "));
+    LAPILLI_CHECK(keys(done, "tier") == std::vector<std::string>({"cernere:succeeded", "others:failed"}));
+    LAPILLI_CHECK(keys(done, "service") == std::vector<std::string>({"app:failed", "cernere:succeeded", "web:succeeded"}));
+    LAPILLI_CHECK_EQ(unit(done, "preflight")->at("result").at("notReady").size(), std::size_t(2));
+    // Its own steps stand below each service.
+    LAPILLI_CHECK_EQ(std::ranges::count_if(done.at("trace"), [](const Json& each) { return each.at("name") == "spawn"; }), 3);
+    const auto asked = fixture.supervisor.requests(3);
+    LAPILLI_CHECK_EQ(asked.at(0).code + " " + asked.at(0).actor, std::string("cernere tester"));
+
+    // The same request again starts nothing, whatever became of the catalog.
+    fixture.backend->catalog.set(Json{{"services", Json::array()}});
+    LAPILLI_CHECK_EQ(results(parse(fixture.backend->call("POST", "/api/v1/launch/start", launch_body(R"(["app","web","off","gone"])")).body)), results(done));
+    LAPILLI_CHECK_EQ(fixture.supervisor.requests(3).size(), std::size_t(3));
+}
+
+LAPILLI_TEST("launch chain: stops in the other order, only what was named") {
+    Fixture fixture(fleet);
+    fixture.supervisor.answer = [](const lc::UnitRequest& request) { return operation_answer(request, true); };
+    (void)fixture.backend->call("POST", "/api/v1/launch/stop", launch_body(R"(["cernere","app"])"));
+    const Json done = fixture.backend->ended();
+    LAPILLI_CHECK_EQ(done.at("chainState").get<std::string>() + " " + results(done), std::string("succeeded app=ok cernere=ok "));
+    const auto asked = fixture.supervisor.requests(2);
+    LAPILLI_CHECK_EQ(asked.at(0).code + " " + asked.at(0).action, std::string("app stop"));
+    LAPILLI_CHECK(unit(done, "preflight") == nullptr);
+}
+
+LAPILLI_TEST("launch chain: side by side within a tier, two builds at most, one at a time on a checkout") {
+    const auto many = [](bool builds, bool checkout) {
+        return [builds, checkout](const std::string& dir) {
+            if (checkout) {
+                std::filesystem::create_directories(dir + "/.git");
+                lapilli::fs::write_file(lapilli::fs::from_utf8(dir + "/.git/HEAD"), "ref: refs/heads/main\n", true);
+            }
+            std::string out;
+            for (int i = 0; i < 6; ++i) {
+                out += (i == 0 ? "[" : ",") + std::string(R"({"code":"s)") + std::to_string(i) + R"(","name":"s","runtime":"node",)" + (builds ? R"("build_command":"make",)" : "") +
+                       R"("cwd":)" + lapilli::json::stringify(Json(dir)) + "}";
+            }
+            return out + "]";
+        };
+    };
+    const auto most = [&](bool builds, bool checkout) {
+        Fixture fixture(many(builds, checkout));
+        fixture.supervisor.answer = [](const lc::UnitRequest& request) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+            return operation_answer(request, true);
+        };
+        (void)fixture.backend->call("POST", "/api/v1/launch/start", launch_body(R"(["s0","s1","s2","s3","s4","s5"])"));
+        const auto second = fixture.backend->call("POST", "/api/v1/launch/start", launch_body(R"(["s0"])", "c-2"));
+        LAPILLI_CHECK_EQ(std::to_string(second.status) + " " + code_of(second), std::string("409 launch_busy"));
+        LAPILLI_CHECK_EQ(fixture.backend->ended().at("chainState").get<std::string>(), std::string("succeeded"));
+        return fixture.supervisor.most();
+    };
+    LAPILLI_CHECK_EQ(most(true, false), 2);
+    LAPILLI_CHECK_EQ(most(false, true), 1);
+    LAPILLI_CHECK(most(false, false) > 2);
+}
+
+LAPILLI_TEST("launch chain: with little room a service is one unit, and with none the request is refused") {
+    Fixture fixture(fleet);
+    fixture.supervisor.answer = [](const lc::UnitRequest& request) { return operation_answer(request, request.code != "web"); };
+    (void)fixture.backend->call("POST", "/api/v1/launch/start", launch_body(R"(["app","web"])", "c-1", 7));
+    const Json done = fixture.backend->ended();
+    LAPILLI_CHECK_EQ(results(done), std::string("cernere=ok app=ok web=port-in-use "));
+    LAPILLI_CHECK(unit(done, "spawn") == nullptr);
+    for (const auto& each : done.at("trace")) {
+        if (each.at("name") == "service" && each.at("key") == "web") LAPILLI_CHECK_EQ(each.at("error").at("kind").get<std::string>(), std::string("port-in-use"));
+    }
+    const auto refused = fixture.backend->call("POST", "/api/v1/launch/start", launch_body(R"(["app","web"])", "c-2", 6));
+    LAPILLI_CHECK_EQ(std::to_string(refused.status) + " " + code_of(refused), std::string("400 too_many_services"));
+    LAPILLI_CHECK_EQ(code_of(fixture.backend->call("POST", "/api/v1/launch/start", launch_body(R"("app")", "c-3"))), std::string("invalid_body"));
 }

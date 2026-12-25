@@ -39,8 +39,8 @@ status: draft
 | [`service.emergency`](service-control.md#serviceemergency) | `POST /api/v1/services/:code/emergency` | チェーン (未実装) | 1000 / 180000 | あり | browser、cli |
 | [`service.android-status.read`](service-control.md#serviceandroid-statusread) | `GET /api/v1/services/:code/android-status` | チェーン (未実装) | 1000 / 62000 | なし | browser |
 | [`launch.preflight.run`](service-control.md#launchpreflightrun) | `POST /api/v1/launch/preflight` | チェーン (未実装) | 1000 / 62000 | なし | browser |
-| [`launch.start`](service-control.md#launchstart) | `POST /api/v1/launch/start` | チェーン (未実装) | 1000 / 12600000 | あり | browser |
-| [`launch.stop`](service-control.md#launchstop) | `POST /api/v1/launch/stop` | チェーン (未実装) | 1000 / 480000 | あり | browser |
+| [`launch.start`](service-control.md#launchstart) | `POST /api/v1/launch/start` | チェーン | 1000 / 12600000 | あり | browser |
+| [`launch.stop`](service-control.md#launchstop) | `POST /api/v1/launch/stop` | チェーン | 1000 / 480000 | あり | browser |
 | [`local-control.status.read`](service-control.md#local-controlstatusread) | `GET /api/v1/local-control/status` | 単発 | 1000 / - | なし | browser |
 | [`excubitor.control`](service-control.md#excubitorcontrol) | `POST /api/v1/excubitor/control` | チェーン (未実装) | 1000 / 1260000 | あり | browser、cli |
 | [`local-control.request`](service-control.md#local-controlrequest) | named pipe、unix socket (`protocol_version` 1) | チェーン (未実装) | 1000 / 頼む操作に従う | あり | excubitor (本体)、cli |

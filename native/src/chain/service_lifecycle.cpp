@@ -2,7 +2,6 @@
 #include "chain/service_lifecycle.hpp"
 
 #include "common/json_fields.hpp"
-#include "local_control/service_adapter.hpp"
 
 #include <lapilli/crypto.hpp>
 #include <portus/json.hpp>
@@ -71,6 +70,32 @@ const Refusal kRefusals[] = {
 };
 const Refusal kUnknownRefusal{"", {"supervisor-failed", false, std::nullopt}, portus::UnitEffect::unknown};
 
+const Refusal& refusal_of(const Json& answer) {
+    const Json* error = fields::member(answer, "error");
+    const std::string code = error != nullptr ? fields::text_or_empty(*error, "code") : std::string();
+    const auto* known = std::ranges::find_if(kRefusals, [&](const Refusal& each) { return code == each.code; });
+    return known == std::end(kRefusals) ? kUnknownRefusal : *known;
+}
+
+/** The value of a service-operation, null in a refusal. */
+const Json* operation_of(const Json& answer) {
+    const Json* payload = fields::member(answer, "payload");
+    return payload != nullptr && fields::text_or_empty(*payload, "kind") == "service-operation" ? fields::member(*payload, "value") : nullptr;
+}
+
+const Json* failed_unit(const Json* operation) {
+    if (operation == nullptr) return nullptr;
+    const Json& units = fields::list(*operation, "units");
+    const auto found = std::ranges::find_if(units, [](const Json& unit) { return fields::text_or_empty(unit, "status") == "failed"; });
+    return found == units.end() ? nullptr : &*found;
+}
+
+portus::ChainProblem problem_of(const Json& unit) {
+    const Json* error = fields::member(unit, "error");
+    if (error == nullptr) return {"unknown", false, std::nullopt};
+    return {fields::text(*error, "kind").value_or("unknown"), fields::is_true(*error, "retryable"), std::nullopt};
+}
+
 portus::ChainOperation operation(std::uint16_t number, const char* root, std::int64_t timeout_ms, std::size_t units) {
     portus::ChainOperation out;
     out.operation = number;
@@ -93,6 +118,7 @@ std::uint16_t service_operation_of(const std::string& action) {
 }
 
 void UnitMirror::apply(portus::ChainTree& tree, const Json& units, std::int64_t now_ms) {
+    if (!detail_) return;
     for (const Json& unit : units) {
         const std::string name = fields::text_or_empty(unit, "name");
         const std::string status = fields::text_or_empty(unit, "status");
@@ -101,7 +127,7 @@ void UnitMirror::apply(portus::ChainTree& tree, const Json& units, std::int64_t 
             portus::UnitSpec spec;
             spec.name = name;
             if (!units_.empty()) spec.after = units_.back().id;
-            const auto added = tree.add(key_.call, spec, now_ms);
+            const auto added = tree.add(unit_, spec, now_ms);
             // The chain ended before the work did (its deadline), or has no room: the rest has no place to go.
             if (added.change != portus::ChainChange::ok) return;
             units_.push_back({name, added.unit});
@@ -113,38 +139,49 @@ void UnitMirror::apply(portus::ChainTree& tree, const Json& units, std::int64_t 
             if (const Json* result = fields::member(unit, "result"); result != nullptr && result->is_object()) (void)tree.set_result(found->id, chain_value(*result));
             (void)tree.finish(found->id, now_ms, effect_of(unit));
         } else if (status == "failed") {
-            const Json* error = fields::member(unit, "error");
-            const Json none = Json::object();
-            const Json& reason = error != nullptr ? *error : none;
-            (void)tree.fail(found->id, {fields::text(reason, "kind").value_or("unknown"), fields::is_true(reason, "retryable"), std::nullopt}, effect_of(unit), now_ms);
+            (void)tree.fail(found->id, problem_of(unit), effect_of(unit), now_ms);
         }
     }
 }
 
+ServiceOutcome UnitMirror::outcome(const Json& answer) {
+    const Json* value = operation_of(answer);
+    ServiceOutcome out;
+    out.changed = value != nullptr && fields::is_true(*value, "changed");
+    out.ok = fields::text_or_empty(answer, "state") == "completed";
+    if (out.ok) return out;
+    const Json* failed = failed_unit(value);
+    out.reason = failed != nullptr ? problem_of(*failed).kind : refusal_of(answer).problem.kind;
+    return out;
+}
+
 void UnitMirror::finish(portus::ChainTree& tree, const Json& answer, std::int64_t now_ms) {
-    const auto payload = local_control::payload_of(answer, "service-operation");
-    const Json* value = payload ? fields::member(*payload, "value") : nullptr;
-    const auto effect = value != nullptr && fields::is_true(*value, "changed") ? portus::UnitEffect::committed : portus::UnitEffect::none;
+    const Json* value = operation_of(answer);
     if (value != nullptr) {
         apply(tree, fields::list(*value, "units"), now_ms);
         Json data = *value;
         data.erase("units");
-        (void)tree.set_data(chain_value(data), now_ms);
+        if (unit_ == key_.call) (void)tree.set_data(chain_value(data), now_ms);
+        else (void)tree.set_result(unit_, chain_value(data));
     }
-    const bool unit_failed = value != nullptr && std::ranges::any_of(fields::list(*value, "units"), [](const Json& unit) { return fields::text_or_empty(unit, "status") == "failed"; });
-    if (fields::text_or_empty(answer, "state") == "completed" || unit_failed) {
-        (void)tree.finish(key_.call, now_ms, effect);
-        return;
+    const auto effect = value != nullptr && fields::is_true(*value, "changed") ? portus::UnitEffect::committed : portus::UnitEffect::none;
+    const Json* failed = failed_unit(value);
+    if (fields::text_or_empty(answer, "state") == "completed" || (failed != nullptr && detail_)) {
+        (void)tree.finish(unit_, now_ms, effect);
+    } else if (failed != nullptr) {
+        (void)tree.fail(unit_, problem_of(*failed), effect_of(*failed), now_ms);
+    } else {
+        const Refusal& refusal = refusal_of(answer);
+        (void)tree.fail(unit_, refusal.problem, refusal.effect, now_ms);
     }
-    const Json* error = fields::member(answer, "error");
-    const std::string code = error != nullptr ? fields::text_or_empty(*error, "code") : std::string();
-    const auto* known = std::ranges::find_if(kRefusals, [&](const Refusal& each) { return code == each.code; });
-    const Refusal& refusal = known == std::end(kRefusals) ? kUnknownRefusal : *known;
-    (void)tree.fail(key_.call, refusal.problem, refusal.effect, now_ms);
 }
 
 ServiceChains::Run ServiceLifecycle::run(ServiceAction action) {
-    return [this, action = std::move(action)](const portus::ChainKey& key) {
+    return run([this, action = std::move(action)](const portus::ChainKey& key) { (void)follow(key, key.call, action); });
+}
+
+ServiceChains::Run ServiceLifecycle::run(std::function<void(const portus::ChainKey&)> work) {
+    return [this, work = std::move(work)](const portus::ChainKey& key) {
         std::lock_guard lock(mutex_);
         if (stopping_) return;
         std::erase_if(workers_, [](Worker& worker) {
@@ -153,11 +190,11 @@ ServiceChains::Run ServiceLifecycle::run(ServiceAction action) {
             return true;
         });
         auto done = std::make_shared<std::atomic<bool>>(false);
-        workers_.push_back({std::thread([this, key, action, done] {
+        workers_.push_back({std::thread([this, key, work, done] {
                                 try {
-                                    follow(key, action);
+                                    work(key);
                                 } catch (const std::exception& error) {
-                                    deps_.log(50, "chain: a service operation could not be followed", Json{{"code", action.code}, {"err", error.what()}});
+                                    deps_.log(50, "chain: the work of a chain broke off", Json{{"chain", key.chain}, {"err", error.what()}});
                                 }
                                 *done = true;
                             }),
@@ -165,13 +202,13 @@ ServiceChains::Run ServiceLifecycle::run(ServiceAction action) {
     };
 }
 
-void ServiceLifecycle::follow(const portus::ChainKey& key, const ServiceAction& action) {
-    UnitMirror mirror(key);
+std::optional<ServiceOutcome> ServiceLifecycle::follow(const portus::ChainKey& key, const std::string& unit, const ServiceAction& action, bool detail) {
+    UnitMirror mirror(key, unit, detail);
     const auto change = [&](const std::function<void(portus::ChainTree&, std::int64_t)>& work) { (void)chains_.change(key, work); };
-    change([&](portus::ChainTree& tree, std::int64_t now_ms) { (void)tree.start(key.call, now_ms); });
+    change([&](portus::ChainTree& tree, std::int64_t now_ms) { (void)tree.start(unit, now_ms); });
 
     local_control::UnitRequest request;
-    request.operation_id = "chain-" + lapilli::crypto::sha256_hex(key.service + "\n" + key.chain + "\n" + key.call);
+    request.operation_id = "chain-" + lapilli::crypto::sha256_hex(key.service + "\n" + key.chain + "\n" + unit);
     request.code = action.code;
     request.action = action.action;
     request.actor = action.actor;
@@ -185,29 +222,33 @@ void ServiceLifecycle::follow(const portus::ChainKey& key, const ServiceAction& 
     bool reached = false;
     std::string problem;
     for (int attempt = 0; answer.is_null() && attempt <= deps_.retries; ++attempt) {
-        if (attempt > 0 && !pause(deps_.retry_delay)) return;
+        if (attempt > 0 && !pause(deps_.retry_delay)) return std::nullopt;
         try {
             answer = deps_.request(request, [&](const Json& units) {
                 reached = true;
                 change([&](portus::ChainTree& tree, std::int64_t now_ms) { mirror.apply(tree, units, now_ms); });
             }, options);
         } catch (const std::exception& error) {
-            if (stopping_) return;
+            if (stopping_) return std::nullopt;
             problem = error.what();
             reached = reached || !problem.starts_with("connect ");
             if (!reached) break;
         }
     }
+    ServiceOutcome out;
     if (answer.is_null()) {
         deps_.log(40, "chain: no answer from the supervisor", Json{{"code", action.code}, {"action", action.action}, {"err", problem}});
+        out.changed = reached;
+        out.reason = reached ? "interrupted" : "supervisor-unavailable";
         change([&](portus::ChainTree& tree, std::int64_t now_ms) {
-            if (reached) (void)tree.fail(key.call, {"interrupted", false, std::nullopt}, portus::UnitEffect::unknown, now_ms);
-            else (void)tree.fail(key.call, {"supervisor-unavailable", true, std::nullopt}, portus::UnitEffect::none, now_ms);
+            (void)tree.fail(unit, {out.reason, !reached, std::nullopt}, reached ? portus::UnitEffect::unknown : portus::UnitEffect::none, now_ms);
         });
     } else {
+        out = UnitMirror::outcome(answer);
         change([&](portus::ChainTree& tree, std::int64_t now_ms) { mirror.finish(tree, answer, now_ms); });
     }
     deps_.done();
+    return out;
 }
 
 bool ServiceLifecycle::pause(std::chrono::milliseconds time) {

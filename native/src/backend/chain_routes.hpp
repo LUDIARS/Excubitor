@@ -14,5 +14,7 @@ void add_chain_routes(ApiRouter& router, chain::HttpChains& chains);
 
 /** An answer of the chain's own making. */
 LocalResponse chain_response(portus::ChainHttpAnswer answer);
+/** A request that made no chain. */
+LocalResponse chain_refusal(int status, const std::string& code, const std::string& message);
 
 } // namespace excubitor::backend

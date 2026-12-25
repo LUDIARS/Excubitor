@@ -1,6 +1,7 @@
 // Domain: launch
 #include "backend/launch_routes.hpp"
 
+#include "backend/chain_routes.hpp"
 #include "backend/project_view.hpp"
 #include "catalog/editor.hpp"
 #include "common/body_reader.hpp"
@@ -83,6 +84,7 @@ public:
     }
 
     LocalResponse start(const ApiRequest& request) const {
+        if (is_chain(request)) return chain(request, chain::kLaunchStart);
         const auto codes = codes_of(request);
         if (!codes) return invalid_body();
         sv::StartSelectionOptions options;
@@ -100,6 +102,7 @@ public:
     }
 
     LocalResponse stop(const ApiRequest& request) const {
+        if (is_chain(request)) return chain(request, chain::kLaunchStop);
         const auto codes = codes_of(request);
         if (!codes) return invalid_body();
         return json_response(Json{{"results", results_json(sv::stop_selection(*deps_.catalog->get(), *codes, request.actor("launcher"), control()))}});
@@ -165,6 +168,39 @@ public:
     }
 
 private:
+    [[nodiscard]] bool is_chain(const ApiRequest& request) const {
+        const Json body = request.json_or_empty();
+        return deps_.chains != nullptr && body.is_object() && body.contains("ctx");
+    }
+
+    /** launch.start and launch.stop as a chain: one unit a tier, a service and a step (spec/interface/service-control.md). */
+    [[nodiscard]] LocalResponse chain(const ApiRequest& request, std::uint16_t operation) const {
+        const auto start = portus::parse_chain_start(request.http.body);
+        if (!start.value) return chain_refusal(400, "CHAIN_INVALID_ARGUMENT", start.problem);
+        const Json body = request.json_or_empty();
+        for (const auto& item : body.items()) {
+            if (item.key() != "ctx" && item.key() != "codes") return chain_refusal(400, "invalid_body", item.key() + " is not a value this operation takes");
+        }
+        const auto codes = codes_of(request);
+        if (!codes) return chain_refusal(400, "invalid_body", "codes must be a list of service codes");
+        chain::LaunchPlan plan;
+        plan.catalog = *deps_.catalog->get();
+        plan.codes = *codes;
+        plan.actor = request.actor("launcher");
+        plan.unit_limit = start.value->context.unit_limit;
+        if (operation == chain::kLaunchStart) {
+            const auto prefs = deps_.database->with([](db::Database& db) { return sv::read_corpus_prefs(db); });
+            plan.codes = sv::with_corpus_if_needed(plan.catalog, sv::expand_with_dependencies(fields::list(plan.catalog, "services"), *codes), prefs);
+            plan.preflight = preflight_deps();
+        }
+        // A chain that is there already answers whatever became of the catalog and of the others.
+        if (!deps_.chains->known(start.value->context)) {
+            if (chain::too_many_services(plan, operation)) return chain_refusal(400, "too_many_services", "the services do not fit into unitLimit");
+            if (deps_.launch->busy()) return chain_refusal(409, "launch_busy", "another launch is under way");
+        }
+        return chain_response(deps_.chains->start({operation, 1, start.value->context, portus::chain_request_digest(operation, 1, start.value->params), deps_.launch->run(operation, std::move(plan))}));
+    }
+
     [[nodiscard]] sv::LaunchProfile read_profile() const {
         return deps_.database->with([](db::Database& db) { return sv::read_launch_profile(db); });
     }

@@ -356,15 +356,15 @@ launch-preflight
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、選んだサービスを依存の順にまとめて起動する |
-| 口 | `POST /api/v1/launch/start`。チェーン (未実装) |
+| 口 | `POST /api/v1/launch/start`。本文に `ctx` があればチェーン ([画面からの始まり方](#画面からの始まり方)と同じ)、無ければ今の口。画面はまだ `ctx` を送っていない |
 | 版 | 1 |
 | 認証と認可 | 共通。操作者が無いときは `launcher` |
 | 副作用 | あり。サービスのビルドと起動 |
 | 使う相手 | `browser` |
 | `waitMs` | 1000 |
 | `timeoutMs` | 12600000 (3 時間半)。段が 5 つ、一段の上限は `service.start` の 2400 秒なので、その和に準備の 60 秒を足した 12060 秒より長くした |
-| `retainMs` / `durable` / `cancel` | 3600000 / `true` / `cooperative`。まだ始めていないサービスを `skipped` にする。ビルドの途中のものは最後まで進める |
-| 同時に進める数 | 拠点で 1。動いていれば 409 `launch_busy`。中で同時にビルドする数は 2 |
+| `retainMs` / `durable` / `cancel` | 3600000 / `true` / `none`。監督役は始めた操作を途中で止められないので、取り消すと、木の上では `skipped` の単位が実際には動く |
+| 同時に進める数 | 拠点で 1。動いていれば 409 `launch_busy`。中で同時に動かすのは 8 つまで、`build_command` のあるものは 2 つまで |
 
 要求: `codes:文字列の配列` (任意。省けば保存した組)。依存先と、`uses_corpus` のサービスがあれば `corpus` を足す。
 
@@ -383,16 +383,17 @@ launch-start
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
 | `preflight` | - | 必須 | `ready:文字列の配列, notReady:文字列の配列` | `preflight-failed` (再試行可、`none`) | [launch.preflight.run](#launchpreflightrun) と同じ | 上限 60 秒 |
-| `tier` (`key` は段。空の段は作らない) | 前の段 | 任意 | `started:整数, failed:整数` | `child-failed` | 自分 | 子の上限 |
+| `tier` (`key` は段。始めるサービスの無い段は作らない) | 前の段 | 任意 | `started:整数, failed:整数` | `child-failed` | 自分 | 子の上限 |
 | `service` (`key` はコード) | 同じ checkout を使う前のサービス。無ければ `-` | 任意 | [service.start](#応答とエラー) の `data` | `service.start` の単位の表 | 自分 | 上限 2400 秒 |
 
-- 深さは 4。単位は `2 + 段の数 (5 まで) + サービスの数 × 7`。256 に収まるのは 35 サービスまで。それより多いときは、サービスの下の単位を作らず、
-  `service` 一行だけにする (246 サービスまで)。それも超えれば 400 `too_many_services`。
-- 並列の兄弟は、一つが失敗しても進める。段が失敗しても次の段を始める。準備の足りないサービスと無効のサービスは単位にせず、`data.skipped` に理由を書く。
+- 深さは 4。単位は `2 + 段の数 (5 まで) + サービスの数 × 7` まで。`unitLimit` に収まらなければ (256 なら 35 サービスより多いとき)、サービスの下の単位を作らず、
+  `service` 一行だけにする (249 サービスまで)。それも超えれば 400 `too_many_services`。
+- 並列の兄弟は、一つが失敗しても進める。段が失敗しても次の段を始める。準備の足りないサービス、無効のサービス、Excubitor 自身は単位にせず、`data.results` に
+  `skipped: true` と理由 (`not-ready`、`disabled`、`excubitor-itself`) を書く。catalog に無いコードは、今の口と同じく何も言わずに外す。
 - 次の段は、前の段の `health-check` が終わってから始める。今の 1.5 秒の間は要らなくなる。
 
 `data` は `results: { code, ok, skipped, reason:文字列か null }[]`。全部動けば `succeeded`、一つでも動かなければ根は `failed` で、
-`error.kind` は `some-not-started`、`effect` は `partial`、`data` も入れる。
+`error.kind` は `some-not-started`、`effect` は `partial` (何も始めなかったなら `none`)、`data` も入れる。`reason` は、失敗した単位の `error.kind`。
 
 | 入力・状況 | 期待結果 |
 |---|---|
@@ -416,7 +417,7 @@ launch-start
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、選んだサービスを依存の逆の順にまとめて止める |
-| 口 | `POST /api/v1/launch/stop`。チェーン (未実装) |
+| 口 | `POST /api/v1/launch/stop`。本文に `ctx` があればチェーン、無ければ今の口 |
 | `timeoutMs` | 480000。段が 5 つ、一段の上限は `service.stop` の 90 秒 |
 | `cancel` | `none` |
 
