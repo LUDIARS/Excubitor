@@ -14,7 +14,7 @@ function authorizationDeps() {
   return { config: () => config, issueToken: vi.fn(async () => 'opaque-cc-token'), credential: () => keys.privateKey };
 }
 
-const SITE = { hq_url: 'ws://100.122.174.105:11112', site_id: 'melpot', token: 'secret-token-value' };
+const SITE = { hq_url: 'ws://100.64.0.11:11112', site_id: 'melpot', token: 'secret-token-value' };
 const concordia = { code: 'concordia', name: 'Concordia', port: 11111 } as Service;
 
 function makeCtx(meta: Record<string, unknown> = { federation_site: publicSiteMeta(SITE) }): { ctx: OperationContext; steps: StepResult[] } {

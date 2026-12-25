@@ -23,7 +23,7 @@ using lapilli::Json;
 namespace {
 
 const std::string kPublic = "https://ex.example.com";
-const std::string kSite = "http://100.84.227.24:17332";
+const std::string kSite = "http://100.64.0.10:17332";
 constexpr std::int64_t kNow = 1'800'000'000;
 
 std::string decide(const sec::BrowserRequest& request, const sec::BrowserAllowlist& allowlist = {}) {
@@ -94,7 +94,7 @@ LAPILLI_TEST("browser boundary: only loopback hosts without an allowlist") {
     LAPILLI_CHECK_EQ(decide({"localhost", "http:", "null", {}}), std::string("invalid_origin"));
     LAPILLI_CHECK_EQ(decide({"localhost", "http:", "https://attacker.invalid", {}}), std::string("invalid_origin"));
     LAPILLI_CHECK_EQ(decide({"localhost", "http:", {}, "cross-site"}), std::string("cross_site_request"));
-    for (const char* host : {"attacker.invalid", "ex.example.com", "100.84.227.24:17332", "", "user@localhost", "localhost/x"}) {
+    for (const char* host : {"attacker.invalid", "ex.example.com", "100.64.0.10:17332", "", "user@localhost", "localhost/x"}) {
         LAPILLI_CHECK_EQ(decide({host, "http:", {}, {}}), std::string("invalid_host"));
     }
 }
@@ -103,7 +103,7 @@ LAPILLI_TEST("browser boundary: only the listed origins, each for its own host; 
     const auto allowlist = sec::parse_browser_allowlist(kPublic + ", " + kSite).allowlist;
     LAPILLI_CHECK_EQ(decide({"ex.example.com", "http:", kPublic, "same-origin"}, allowlist), std::string("access"));
     LAPILLI_CHECK_EQ(decide({"ex.example.com", "http:", {}, {}}, allowlist), std::string("access"));
-    LAPILLI_CHECK_EQ(decide({"100.84.227.24:17332", "http:", kSite, "same-origin"}, allowlist), std::string("ok"));
+    LAPILLI_CHECK_EQ(decide({"100.64.0.10:17332", "http:", kSite, "same-origin"}, allowlist), std::string("ok"));
     LAPILLI_CHECK_EQ(decide({"attacker.invalid", "http:", "https://attacker.invalid", {}}, allowlist), std::string("invalid_host"));
     LAPILLI_CHECK_EQ(decide({"ex.example.com", "http:", "https://attacker.invalid", {}}, allowlist), std::string("invalid_origin"));
     LAPILLI_CHECK_EQ(decide({"localhost", "http:", kPublic, {}}, allowlist), std::string("invalid_origin"));
@@ -127,7 +127,7 @@ LAPILLI_TEST("browser allowlist: wildcard, path, credential and non-http entries
 }
 
 LAPILLI_TEST("browser allowlist: private-network and public host names") {
-    for (const char* name : {"localhost", "127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.5", "100.84.227.24", "169.254.1.1",
+    for (const char* name : {"localhost", "127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.5", "100.64.0.10", "169.254.1.1",
                              "[fd7a:115c:a1e0::1]", "[fe80::1]", "gromac.tail1234.ts.net"}) {
         LAPILLI_CHECK(sec::is_private_network_hostname(name));
     }

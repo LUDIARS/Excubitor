@@ -62,8 +62,8 @@ struct Fixture {
 LAPILLI_TEST("env_key and EXCUBITOR_TOPOLOGY_HOSTS") {
     LAPILLI_CHECK_EQ(process::env_key("cernere-backend-dev"), std::string("CERNERE_BACKEND_DEV"));
     LAPILLI_CHECK_EQ(process::env_key("a.b_c9"), std::string("A_B_C9"));
-    const auto hosts = process::parse_topology_hosts(" cernere=100.84.227.24 , ,x = y.local");
-    LAPILLI_CHECK_EQ(hosts.at("cernere"), std::string("100.84.227.24"));
+    const auto hosts = process::parse_topology_hosts(" cernere=100.64.0.10 , ,x = y.local");
+    LAPILLI_CHECK_EQ(hosts.at("cernere"), std::string("100.64.0.10"));
     LAPILLI_CHECK_EQ(hosts.at("x"), std::string("y.local"));
     for (const char* bad : {"a", "a=b=c", "=b", "a=bad host"}) {
         LAPILLI_CHECK_THROWS_AS(process::parse_topology_hosts(bad), std::invalid_argument);

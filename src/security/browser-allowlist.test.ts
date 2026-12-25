@@ -16,7 +16,7 @@ function app(raw?: string, verifier: AdminAccessVerifier | null = access): Hono 
   return api;
 }
 const publicUrl = 'https://ex.example.com';
-const siteIp = 'http://100.84.227.24:17332';
+const siteIp = 'http://100.64.0.10:17332';
 
 describe('management API browser allowlist', () => {
   it('keeps rejecting the former public URL and site IP when no allowlist is set', async () => {
@@ -77,7 +77,7 @@ describe('management API browser allowlist', () => {
   });
 
   it('classifies public and private-network hosts and drops public ones when Access is missing', () => {
-    for (const name of ['localhost', '127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.5', '100.84.227.24', '[fd7a:115c:a1e0::1]', 'gromac.tail1234.ts.net']) {
+    for (const name of ['localhost', '127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.5', '100.64.0.10', '[fd7a:115c:a1e0::1]', 'gromac.tail1234.ts.net']) {
       expect(isPrivateNetworkHostname(name)).toBe(true);
     }
     for (const name of ['ex.example.com', '8.8.8.8', '172.32.0.1', '100.128.0.1', '[2001:db8::1]']) {

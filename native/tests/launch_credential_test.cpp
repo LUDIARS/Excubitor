@@ -74,7 +74,7 @@ std::string env_value(const pr::EnvList& env, const std::string& key) { return p
 LAPILLI_TEST("Cernere base URL: https, or http for loopback and Tailscale; no credentials, query or fragment") {
     LAPILLI_CHECK_EQ(pr::normalize_cernere_base_url("https://cernere.example/"), std::string("https://cernere.example"));
     LAPILLI_CHECK_EQ(pr::normalize_cernere_base_url("http://127.0.0.1:3000"), std::string("http://127.0.0.1:3000"));
-    LAPILLI_CHECK_EQ(pr::normalize_cernere_base_url("http://100.84.227.24:3000/"), std::string("http://100.84.227.24:3000"));
+    LAPILLI_CHECK_EQ(pr::normalize_cernere_base_url("http://100.64.0.10:3000/"), std::string("http://100.64.0.10:3000"));
     LAPILLI_CHECK_EQ(throws_message([] { pr::normalize_cernere_base_url("http://cernere.example"); }),
                      std::string("CERNERE_BASE_URL must use HTTPS except for loopback or Tailscale (100.64.0.0/10)"));
     LAPILLI_CHECK_EQ(throws_message([] { pr::normalize_cernere_base_url("https://u:p@cernere.example"); }),

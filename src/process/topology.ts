@@ -35,7 +35,7 @@ export function envKey(code: string): string {
 
 /**
  * `EXCUBITOR_TOPOLOGY_HOSTS` を code → host に解析する (pure)。 他拠点で動くサービス
- * (例 `cernere=100.84.227.24` = Mac の Tailscale アドレス) を全サービスへ配る URL に反映するため。
+ * (例 `cernere=100.64.0.10` = Mac の Tailscale アドレス) を全サービスへ配る URL に反映するため。
  * 形式が不正な項目は捨てず起動時に気付けるよう例外にする。
  */
 export function parseTopologyHosts(raw: string | undefined): Record<string, string> {

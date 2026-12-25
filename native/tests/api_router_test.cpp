@@ -206,7 +206,7 @@ LAPILLI_TEST("system and topology: the modes, the versions and the environment o
     mode.service = true;
     be::VersionState versions;
     be::CatalogState catalog;
-    const FakeEnv env({{"EXCUBITOR_TOPOLOGY_HOSTS", "cernere=100.84.227.24"}});
+    const FakeEnv env({{"EXCUBITOR_TOPOLOGY_HOSTS", "cernere=100.64.0.10"}});
     be::add_system_routes(router, mode, versions, catalog, env);
     LAPILLI_CHECK_EQ(router.handle(request_of("GET", "/api/v1/system"))->body,
                      std::string(R"({"service":"excubitor","safe_mode":false,"log_safe_mode":false,"service_mode":true,)"
@@ -223,7 +223,7 @@ LAPILLI_TEST("system and topology: the modes, the versions and the environment o
     catalog.set(Json{{"services", Json::array({Json{{"code", "cernere"}, {"port", 8080}}})}});
     LAPILLI_CHECK_EQ(changes, 1);
     LAPILLI_CHECK_EQ(router.handle(request_of("GET", "/api/v1/topology"))->body,
-                     std::string(R"({"env":{"CERNERE_PORT":"8080","CERNERE_URL":"http://100.84.227.24:8080"}})"));
+                     std::string(R"({"env":{"CERNERE_PORT":"8080","CERNERE_URL":"http://100.64.0.10:8080"}})"));
     LAPILLI_CHECK(be::find_service(*catalog.get(), "cernere") != nullptr);
     LAPILLI_CHECK(be::find_service(*catalog.get(), "none") == nullptr);
 }
