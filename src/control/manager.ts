@@ -13,7 +13,7 @@ import {
   waitForPendingSpawn,
 } from '../process/manager.js';
 import { resolveInjectEnv } from '../process/inject.js';
-import { runServiceBuild } from '../process/build.js';
+import { runServiceBuild, type ServiceBuildResult } from '../process/build.js';
 import { assertStartupEnv } from '../process/startup-env.js';
 import { injectServiceRuntimeVersion } from '../process/service-version.js';
 import { controlAndroid } from '../android/control.js';
@@ -35,6 +35,7 @@ export async function controlService(
   action: ControlAction,
   actor: string,
   env: Record<string, string> = {},
+  build: 'auto' | 'never' = 'auto',
 ): Promise<ControlResult> {
   let result: ControlResult;
 
@@ -60,7 +61,7 @@ export async function controlService(
     result = await controlDockerCompose(svc, action, composeEnv);
   } else if (isLocalProcessRuntime(svc.runtime)) {
     logger.info({ code: svc.code, action, actor }, 'control invoke (process)');
-    result = await controlProcess(svc, action, env);
+    result = await controlProcess(svc, action, env, build);
   } else {
     const message = `runtime=${svc.runtime} control is not implemented in v0.1`;
     logger.warn({ code: svc.code, runtime: svc.runtime, action }, message);
@@ -98,10 +99,17 @@ export async function controlService(
   return result;
 }
 
+/** `never`: the caller has just built this checkout. */
+async function buildUnlessDone(svc: Service, reason: string, mode: 'auto' | 'never'): Promise<ServiceBuildResult> {
+  if (mode === 'auto') return runServiceBuild(svc, reason);
+  return { ok: true, code: 0, stdout: '', stderr: '', command: '(built by the caller)', skipped: true };
+}
+
 async function controlProcess(
   svc: Service,
   action: ControlAction,
   envOverride: Record<string, string>,
+  mode: 'auto' | 'never',
 ): Promise<ControlResult> {
   switch (action) {
     case 'start': {
@@ -118,7 +126,7 @@ async function controlProcess(
         markServiceStopped(svc.code);
         return { ok: false, stdout: '', stderr: (err as Error).message, exit_code: -1, command: 'resolveStartupEnv' };
       }
-      const build = await runServiceBuild(svc, 'manual-start');
+      const build = await buildUnlessDone(svc, 'manual-start', mode);
       if (!build.ok) {
         markServiceStopped(svc.code);
         return { ok: false, stdout: build.stdout, stderr: build.stderr, exit_code: build.code ?? -1, command: build.command };
@@ -171,7 +179,7 @@ async function controlProcess(
       } catch (err) {
         return { ok: false, stdout: '', stderr: (err as Error).message, exit_code: -1, command: 'resolveStartupEnv' };
       }
-      const build = await runServiceBuild(svc, 'manual-restart');
+      const build = await buildUnlessDone(svc, 'manual-restart', mode);
       if (!build.ok) {
         return { ok: false, stdout: build.stdout, stderr: build.stderr, exit_code: build.code ?? -1, command: build.command };
       }

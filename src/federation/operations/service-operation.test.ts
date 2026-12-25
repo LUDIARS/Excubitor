@@ -52,6 +52,13 @@ describe('runServiceOperation', () => {
     expect(d.build).toHaveBeenCalledWith(svc, 'C:/repos/a', 'auto');
   });
 
+  it.each(['deploy', 'reflect'] as const)('%s tells the supervisor that build_command has already run', async (action) => {
+    const d = deps();
+    const built = { ...svc, build_command: 'npm run build' } as Service;
+    await runServiceOperation(built, ctx(action), d);
+    expect(d.control).toHaveBeenCalledWith(built, 'restart', 'federation:mac', 'never');
+  });
+
   it('deploy does not start a service that was not running', async () => {
     const d = deps({ isRunning: vi.fn(() => false) });
     const c = ctx('deploy');

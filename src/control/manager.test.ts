@@ -116,6 +116,14 @@ describe('control manager lifecycle guards', () => {
     expect(events).toEqual(['env', 'build', 'stop', 'spawn']);
   });
 
+  it.each(['start', 'restart'] as const)('does not build again on %s what the caller has built', async (action) => {
+    const result = await controlService(service(), action, 'test', {}, 'never');
+
+    expect(result.ok).toBe(true);
+    expect(mocks.runServiceBuild).not.toHaveBeenCalled();
+    expect(mocks.spawnService).toHaveBeenCalledTimes(1);
+  });
+
   it('reports the spawned pid without reaching through a ChildProcess', async () => {
     const result = await controlService(service(), 'start', 'test');
 

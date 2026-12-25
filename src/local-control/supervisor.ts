@@ -494,7 +494,9 @@ export class LocalControlSupervisor {
           );
     }
 
-    const result = boundControlResult(await controlService(service, request.action, request.actor));
+    const result = boundControlResult(await controlService(
+      service, request.action, request.actor, {}, request.parameters?.build,
+    ));
     const payload = { kind: 'control-result' as const, value: result };
     return result.ok
       ? completedResponse(request.operation_id, payload)
