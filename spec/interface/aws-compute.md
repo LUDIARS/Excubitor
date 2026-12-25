@@ -165,7 +165,7 @@ status: draft
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia か AI が、登録した runner を 1 回だけ起動する |
-| 口 | `POST /api/v1/aws-compute/jobs`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/aws-compute/jobs`。チェーン (未実装) |
 | 版 | 1。項目の追加は互換 |
 | 認証と認可 | この文書で共通のこと。安全モードでは受けない |
 | 副作用 | あり。AWS に課金される資源を作る |

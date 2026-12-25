@@ -1,6 +1,7 @@
 // Domain: http-api
 #include "backend/control_routes.hpp"
 
+#include "backend/chain_routes.hpp"
 #include "common/body_reader.hpp"
 #include "common/json_fields.hpp"
 
@@ -71,7 +72,39 @@ LocalResponse excubitor_control(const ApiRequest& request, const ControlRoutesDe
     return answer;
 }
 
+/** The same action as a chain: answered in time with `pending`, done when the service passes its health check. */
+LocalResponse service_chain(const ApiRequest& request, const ControlRoutesDeps& deps) {
+    const auto refuse = [](int status, const char* code, const std::string& message) { return chain_response(portus::chain_http_refusal(status, {code, false, message})); };
+    const auto invalid = [&](const std::string& message) { return refuse(400, "invalid_body", message); };
+    const auto start = portus::parse_chain_start(request.http.body);
+    if (!start.value) return refuse(400, "CHAIN_INVALID_ARGUMENT", start.problem);
+    chain::ServiceAction action;
+    action.code = request.param("code");
+    action.actor = request.actor();
+    for (const auto& [key, value] : start.value->params.members()) {
+        if (key == "ctx") continue;
+        if (key == "action" && value.is_string()) action.action = value.as_string();
+        else if (key == "build" && (value.as_string() == "auto" || value.as_string() == "never")) action.built = value.as_string() == "never";
+        else return invalid(key + " is not a value this operation takes");
+    }
+    const auto operation = chain::service_operation_of(action.action);
+    if (operation == 0) return invalid("action must be start, restart or stop");
+    // A chain that is there already answers whatever became of the service, so what follows is only about a new one.
+    auto same = start.value->params;
+    same.set("code", action.code);
+    chain::HttpChains::Start wanted{operation, 1, start.value->context, portus::chain_request_digest(operation, 1, same), deps.lifecycle->run(action)};
+    if (!deps.chains->known(wanted.context)) {
+        const auto catalog = deps.catalog->get();
+        const Json* service = find_service(*catalog, action.code);
+        if (service == nullptr) return refuse(404, "not_found", "service " + action.code + " is not in the catalog");
+        if (action.code == "excubitor" || action.code == "excubitor-viewer-dmz") return refuse(409, "use_excubitor_target", "Excubitor itself is controlled by POST /api/v1/excubitor/control");
+        if (fields::is_true(*service, "disabled") && action.action != "stop") return refuse(400, "service_disabled", "service " + action.code + " is disabled");
+    }
+    return chain_response(deps.chains->start(std::move(wanted)));
+}
+
 LocalResponse service_control(const ApiRequest& request, const ControlRoutesDeps& deps) {
+    if (const Json body = request.json_or_empty(); deps.chains != nullptr && body.is_object() && body.contains("ctx")) return service_chain(request, deps);
     const std::string code = request.param("code");
     const auto catalog = deps.catalog->get();
     const Json* service = find_service(*catalog, code);

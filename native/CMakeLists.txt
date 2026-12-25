@@ -248,10 +248,12 @@ add_executable(excubitor-viewer src/tools/excubitor_viewer_main.cpp)
 target_link_libraries(excubitor-viewer PRIVATE excubitor_native_viewer)
 excubitor_configure_target(excubitor-viewer)
 
-# The chains other services and the screens ask for (AIFormat protocol/stateful-process-chain.md). No endpoint uses it yet.
+# The chains other services and the screens ask for (AIFormat protocol/stateful-process-chain.md).
 add_library(excubitor_native_chain STATIC
+  src/chain/http_chains.cpp
   src/chain/ledger.cpp
-  src/chain/service_chains.cpp)
+  src/chain/service_chains.cpp
+  src/chain/service_lifecycle.cpp)
 target_include_directories(excubitor_native_chain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(excubitor_native_chain PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process portus::portus)
 excubitor_configure_target(excubitor_native_chain)
@@ -426,6 +428,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/retention_loop.cpp
   src/backend/review_routes.cpp
   src/backend/catalog_state.cpp
+  src/backend/chain_routes.cpp
   src/backend/catalog_watch.cpp
   src/backend/service_routes.cpp
   src/backend/system_routes.cpp
@@ -478,7 +481,7 @@ add_library(excubitor_native_backend STATIC
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_watch excubitor_native_admin excubitor_native_clusters excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::one_shot Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_chain excubitor_native_watch excubitor_native_admin excubitor_native_clusters excubitor_native_defense excubitor_native_mcp excubitor_native_terminal excubitor_native_viewer excubitor_native_mesh excubitor_native_monitor excubitor_native_supervisor excubitor_native_common excubitor_native_core excubitor_native_process Lapilli::one_shot Lapilli::net lapilli_boost OpenSSL::SSL ${CMAKE_DL_LIBS})
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
@@ -622,6 +625,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
   excubitor_add_core_test(chain)
   target_link_libraries(excubitor_native_test_chain PRIVATE excubitor_native_chain)
+  excubitor_add_core_test(service_chain_routes)
+  target_link_libraries(excubitor_native_test_service_chain_routes PRIVATE excubitor_native_backend)
   excubitor_add_core_test(terminal)
   target_link_libraries(excubitor_native_test_terminal PRIVATE excubitor_native_backend)
   excubitor_add_core_test(catalog_watch)

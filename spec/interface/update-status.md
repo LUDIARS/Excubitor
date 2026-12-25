@@ -73,7 +73,7 @@ status: draft
 | 項目 | 内容 |
 |---|---|
 | 目的 | origin から取り直して、全サービスの遅れを確かめる |
-| 口 | `GET /api/v1/updates?fetch=1`。チェーン (運び方は未確定) |
+| 口 | `GET /api/v1/updates?fetch=1`。チェーン (未実装) |
 | 副作用 | あり。各 checkout の `refs/remotes/origin/<枝>` を進める。枝とファイルは変えない |
 | 使う相手 | `browser` (Monitor)、`mcp` (`excubitor_check_updates`) |
 | `timeoutMs` | 1800000 (30 分)。一つの checkout の上限 45 秒 × 80 か所 ÷ 並べる 2 件。80 か所は目標の値で、超えたら受け付けない |
@@ -117,7 +117,7 @@ update-refresh
 | 項目 | 内容 |
 |---|---|
 | 目的 | 一つのサービスの遅れを、origin から取り直して確かめる |
-| 口 | `GET /api/v1/services/:code/update`。チェーン (運び方は未確定) |
+| 口 | `GET /api/v1/services/:code/update`。チェーン (未実装) |
 | 副作用 | あり。`refs/remotes/origin/<枝>` を進める |
 | 使う相手 | 見つからない |
 | `timeoutMs` | 46000。単位の上限の合計 45 秒に、まとめの 1 秒を足した |
@@ -160,7 +160,7 @@ update-status
 | 項目 | 内容 |
 |---|---|
 | 目的 | 画面が、サービスの最近の commit を表示する |
-| 口 | `GET /api/v1/services/:code/commits?limit=`。チェーン (運び方は未確定) |
+| 口 | `GET /api/v1/services/:code/commits?limit=`。チェーン (未実装) |
 | 副作用 | なし |
 | 使う相手 | `browser` (Monitor) |
 | `timeoutMs` | 6000。git 1 回の 5 秒に、読み取りの 1 秒を足した |
@@ -200,7 +200,7 @@ service-commits
 | 項目 | 内容 |
 |---|---|
 | 目的 | サービスの今の枝と、手元と origin の枝の一覧を読む。origin からは取らない |
-| 口 | `GET /api/v1/services/:code/branches`。チェーン (運び方は未確定) |
+| 口 | `GET /api/v1/services/:code/branches`。チェーン (未実装) |
 | 副作用 | なし |
 | 使う相手 | `mcp` (`excubitor_branch_status`) |
 | `timeoutMs` | 26000。git 5 回の 25 秒に、まとめの 1 秒を足した |

@@ -53,6 +53,7 @@
 #include "backend/boot_mode.hpp"
 #include "backend/build_version.hpp"
 #include "backend/catalog_state.hpp"
+#include "backend/chain_routes.hpp"
 #include "backend/catalog_watch.hpp"
 #include "backend/config_routes.hpp"
 #include "backend/control_routes.hpp"
@@ -314,7 +315,8 @@ int main(int argc, char** argv) {
     }
     std::string node = args.node;
     if (node.empty()) node = excubitor::env::get("EXCUBITOR_NODE_PATH").value_or("");
-    if (node.empty()) node = lapilli::process::find_executable("node").value_or("");
+    // The supervisor passes a bare name where there are no shims to resolve (not Windows), and the child is started by path.
+    if (node.empty() || node == "node") node = lapilli::process::find_executable("node").value_or("");
     if (node.empty()) {
         log_line(50, "node was not found on PATH (set EXCUBITOR_NODE_PATH)");
         return 1;
@@ -608,8 +610,37 @@ int main(int argc, char** argv) {
     const auto log_to = [](const char* name) {
         return [name](int level, const std::string& message, const Json& fields) { log_named(name, level, message, fields); };
     };
+    // The chains the screens start: kept in the database, so they are known after a restart too.
+    excubitor::chain::HttpChains http_chains;
+    std::unique_ptr<excubitor::chain::ChainLedger> chain_ledger;
+    std::unique_ptr<excubitor::chain::ServiceChains> chains;
+    try {
+        chain_ledger = std::make_unique<excubitor::chain::ChainLedger>(*control_db);
+        excubitor::chain::ServiceChainsDeps chain_deps;
+        chain_deps.ledger = chain_ledger.get();
+        chain_deps.send = [&http_chains](const portus::ChainOutgoing& frame) { http_chains.send(frame); };
+        // HTTPS requests do not reuse their numbers, and no operation here can be cancelled.
+        chain_deps.release = [](const portus::ChainDestination&) {};
+        chain_deps.stop_units = [](const portus::ChainKey&, const std::vector<std::string>&) {};
+        chain_deps.now_ms = epoch_ms;
+        chain_deps.log = log_to("excubitor.chain");
+        chain_deps.options.max_body_bytes = portus::kChainJsonMaxEnvelopeBytes;
+        chains = std::make_unique<excubitor::chain::ServiceChains>(std::move(chain_deps), excubitor::chain::service_operations());
+        chains->start();
+        http_chains.use(*chains);
+    } catch (const std::exception& error) {
+        log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+        relay.stop();
+        return 1;
+    }
+    excubitor::chain::ServiceLifecycleDeps lifecycle_deps;
+    lifecycle_deps.request = excubitor::local_control::request_service_units;
+    lifecycle_deps.done = [&monitor] { monitor->sync_docker_soon(); };
+    lifecycle_deps.log = log_to("excubitor.chain");
+    excubitor::chain::ServiceLifecycle service_lifecycle(*chains, std::move(lifecycle_deps));
+    be::add_chain_routes(router, http_chains);
     be::add_control_routes(router, {&catalog_state, &control, control_db.get(), [&monitor] { monitor->sync_docker_soon(); },
-                                    log_to("excubitor.control")});
+                                    log_to("excubitor.control"), &http_chains, &service_lifecycle});
     const std::string ars_root = excubitor::catalog::ars_root(excubitor::env::process_reader(), root);
     be::LaunchRoutesDeps launch_deps;
     launch_deps.catalog = &catalog_state;
@@ -1134,6 +1165,8 @@ int main(int argc, char** argv) {
     (void)colab->stop(std::chrono::seconds(5));
     // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
     const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
+    service_lifecycle.stop();
+    chains->stop();
     mesh.stop();
     mesh_node->stop();
     updates.stop();

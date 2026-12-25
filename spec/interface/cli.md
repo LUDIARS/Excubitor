@@ -33,17 +33,17 @@ status: draft
 |---|---|---|---|---|---|---|---|
 | `cli.version.read` | `ex-native version` | 部品の版を見る | なし | 単発 | 1000 / - | `cli` | |
 | `cli.dump.catalog` | `ex-native dump catalog` | 読み込んだ catalog を見る | なし | 単発 | 1000 / - | `cli` | |
-| `cli.dump.env` | `ex-native dump env [code...]` | サービスに渡る環境変数を確かめる | なし | チェーン (運び方は未確定) | 1000 / 60000 | `cli` | 名前と値の SHA-256 だけを出す。値は出さない。拠点では本社の Vault を待つ |
+| `cli.dump.env` | `ex-native dump env [code...]` | サービスに渡る環境変数を確かめる | なし | チェーン (未実装) | 1000 / 60000 | `cli` | 名前と値の SHA-256 だけを出す。値は出さない。拠点では本社の Vault を待つ |
 | `cli.debug.read` | `ex-native debug yaml・listeners・identity・describe` | 部品の動きを確かめる | なし | 単発 | 1000 / - | `cli` | 開発用。出力の形は約束しない |
 | `cli.agent-token.read` | `ex-native agent-token mesh・service <code>` | token を渡す | 無ければ作る | 単発 | 1000 / - | `cli` | 標準出力に token だけが出る。記録に残る所へ流さない |
 | `cli.agent-token.rotate` | `ex-native agent-token rotate-mesh` | 拠点の token を替える | あり | 単発 | 1000 / - | `cli` | 前の token はすぐ使えなくなる。本体を再起動し、相手の拠点の登録も直す |
 | `cli.mesh-legacy-monitor.update` | `ex-native mesh-legacy-monitor status・enable --reason <text>・disable` | 移行中の拠点に、古い token での監視だけを許す | `status` のほかはあり | 単発 | 1000 / - | `cli` | `reason` は 500 文字まで |
-| [`cli.release.build`](#clireleasebuild) | `ex-native release <名前か YAML> [--version] [--dry-run] [--skip-build] [--skip-install] [--skip-archive]` | 配布物を組み立てる | あり。`--dry-run` はなし | チェーン (運び方は未確定) | 1000 / 10800000 | `cli` | |
-| [`cli.package-audit.run`](#clipackage-auditrun) | `ex-native package-audit …` | 依存の更新と脆弱性を調べる | `--discord` のとき通知 | チェーン (運び方は未確定) | 1000 / 3600000 | 予定された仕事、`cli` | 終了コード 2 は「更新か脆弱性がある」(`--fail-on-updates`) も表す |
-| [`cli.ergo-watch.run`](#cliergo-watchrun) | `ex-native ergo-watch [--deliver] [--json] [--config] [--state]` | Ergo を使う checkout の遅れを調べて知らせる | `--state` の folder、`--deliver` のとき通知 | チェーン (運び方は未確定) | 1000 / 3600000 | 予定された仕事、`cli` | |
-| [`cli.database.install`](#clidatabaseinstall) | `ex-native local-postgres install`、`ex-native garnet-app install` | この PC に DB の実行物を置く | あり | チェーン (運び方は未確定) | 1000 / 3600000 | `cli` | |
-| `cli.local-postgres.provision` | `ex-native local-postgres provision [--dry-run] [--worker-sid]` | Windows のサービスと folder を用意する | あり。`--dry-run` はなし | チェーン (運び方は未確定) | 1000 / 3600000 | `cli` | 管理者の権限が要る。形は [cli.database.install](#clidatabaseinstall) と同じで、単位は用意の手順ごと |
-| `cli.local-postgres.service` | `ex-native local-postgres service start・stop・status` | Windows のサービスを動かす、止める | `status` のほかはあり | チェーン (運び方は未確定) | 1000 / 3600000 | `cli` | ふだんは `service.start` の `pg-local` を使う。形は同じで、単位は一つ |
+| [`cli.release.build`](#clireleasebuild) | `ex-native release <名前か YAML> [--version] [--dry-run] [--skip-build] [--skip-install] [--skip-archive]` | 配布物を組み立てる | あり。`--dry-run` はなし | チェーン (未実装) | 1000 / 10800000 | `cli` | |
+| [`cli.package-audit.run`](#clipackage-auditrun) | `ex-native package-audit …` | 依存の更新と脆弱性を調べる | `--discord` のとき通知 | チェーン (未実装) | 1000 / 3600000 | 予定された仕事、`cli` | 終了コード 2 は「更新か脆弱性がある」(`--fail-on-updates`) も表す |
+| [`cli.ergo-watch.run`](#cliergo-watchrun) | `ex-native ergo-watch [--deliver] [--json] [--config] [--state]` | Ergo を使う checkout の遅れを調べて知らせる | `--state` の folder、`--deliver` のとき通知 | チェーン (未実装) | 1000 / 3600000 | 予定された仕事、`cli` | |
+| [`cli.database.install`](#clidatabaseinstall) | `ex-native local-postgres install`、`ex-native garnet-app install` | この PC に DB の実行物を置く | あり | チェーン (未実装) | 1000 / 3600000 | `cli` | |
+| `cli.local-postgres.provision` | `ex-native local-postgres provision [--dry-run] [--worker-sid]` | Windows のサービスと folder を用意する | あり。`--dry-run` はなし | チェーン (未実装) | 1000 / 3600000 | `cli` | 管理者の権限が要る。形は [cli.database.install](#clidatabaseinstall) と同じで、単位は用意の手順ごと |
+| `cli.local-postgres.service` | `ex-native local-postgres service start・stop・status` | Windows のサービスを動かす、止める | `status` のほかはあり | チェーン (未実装) | 1000 / 3600000 | `cli` | ふだんは `service.start` の `pg-local` を使う。形は同じで、単位は一つ |
 | `cli.service.run` | `ex-native service pg-local・garnet-app・garnet-test・pg-test・pg-backup` | catalog の項目が、DB と定期の退避を動かす | あり | 常駐 | - / - | `excubitor` (監督役) | 止められるまで終わらない。操作は `service.start` と `service.stop` で行う |
 | `cli.remote-mcp.switch` | `excubitor-remote-mcp status・disable・enable・revoke-all` | リモート MCP を止める、token を全部失効させる | `status` のほかはあり | 単発 | 1000 / - | `cli` | 再起動しなくても効く |
 | `cli.supervisor.run` | `excubitor-supervisor [--service-name] [--port]` | 監督役を動かす | あり | 常駐 | - / - | OS の予定された仕事 | 止めても、起動済みのサービスと本体は残る |

@@ -18,6 +18,8 @@ struct ClientOptions {
     std::optional<std::string> endpoint;
     std::optional<std::chrono::milliseconds> timeout;
     std::size_t max_line_bytes = 64 * 1024;
+    /** request_service_units(): asked each time `timeout` passes without a word; true waits on. */
+    std::function<bool()> keep_waiting;
 };
 
 /** crypto.randomUUID(): a version-4 UUID in lower-case hex. */

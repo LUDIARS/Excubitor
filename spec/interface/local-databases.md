@@ -85,7 +85,7 @@ Excubitor がこの PC で動かす Postgres と KVS の用意、およびバッ
 | 項目 | 内容 |
 |---|---|
 | 目的 | 運用者が、空のデータベースを一度だけ作り、設定を書く |
-| 口 | `POST /api/v1/local-postgres/initialize`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/local-postgres/initialize`。チェーン (未実装) |
 | 副作用 | あり。Vault に superuser のパスワードを入れ、クラスタを作り、設定ファイルを書き直す |
 
 要求の項目は無い。
@@ -120,7 +120,7 @@ postgres-initialize
 | 項目 | 内容 |
 |---|---|
 | 目的 | 運用者が、ロール、データベース、パスワード、接続の URL を揃える |
-| 口 | `POST /api/v1/local-postgres/roles`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/local-postgres/roles`。チェーン (未実装) |
 | 副作用 | あり。Postgres のロールと権利、Vault の値と紐付けを変える |
 
 要求: `rotate:文字列[]` 任意。パスワードを作り直すロール。`postgres`、`concordia_app`、`revisor_app`、`backup_reader`、`db_maintainer`。
@@ -276,7 +276,7 @@ postgres-roles
 | 項目 | 内容 |
 |---|---|
 | 目的 | 期限を過ぎた世代と、戻した DB の写しを消す |
-| 口 | `POST /api/v1/pg-backup/prune`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/pg-backup/prune`。チェーン (未実装) |
 | 副作用 | あり。世代のファイル、DB、前の鍵を消す。元に戻せない |
 
 要求の項目は無い。同じ処理を、Excubitor が 1 時間ごとにも行う。
@@ -312,7 +312,7 @@ backup-prune
 | 項目 | 内容 |
 |---|---|
 | 目的 | 運用者が、バックアップから本当に戻せるかを、使い捨ての DB で確かめる |
-| 口 | `POST /api/v1/pg-backup/drill`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/pg-backup/drill`。チェーン (未実装) |
 | 副作用 | あり。使い捨ての DB を作って消し、最後の練習の結果を書く。使っている DB には触れない |
 
 要求: `generation:文字列` 任意 (`YYYYMMDDTHHMMSSZ`。省くと、最新の揃った世代)、`database:"concordia"か"revisor"` 任意 (省くと全部)。
@@ -388,7 +388,7 @@ backup-drill
 | 項目 | 内容 |
 |---|---|
 | 目的 | 運用者が、一つの DB を、まだ誰も使わない新しい DB に戻す |
-| 口 | `POST /api/v1/pg-backup/restore`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/pg-backup/restore`。チェーン (未実装) |
 | 副作用 | あり。新しい DB と記録を作る。使っている DB には触れない |
 
 要求: `database:"concordia"か"revisor"` 必須、`generation:文字列` 任意 (`pg-backup.drill` と同じ)。
@@ -443,7 +443,7 @@ backup-restore
 | 項目 | 内容 |
 |---|---|
 | 目的 | 運用者が、戻した DB を、使う DB と入れ替える |
-| 口 | `POST /api/v1/pg-backup/restore/:id/publish`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/pg-backup/restore/:id/publish`。チェーン (未実装) |
 | 副作用 | あり。使っている DB を入れ替える。前の DB は `<DB>_replaced_<時刻>` の名前で残る |
 
 要求: `id` は `pg-backup.restore.step` と同じ。違えば `invalid_body`。本文の項目は無い。サービスは先に止めておく (この API は止めない)。
@@ -478,7 +478,7 @@ restore-publish
 | 項目 | 内容 |
 |---|---|
 | 目的 | 運用者が、戻した DB か、公開で入れ替わった前の DB を消す |
-| 口 | `POST /api/v1/pg-backup/restore/:id/discard`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/pg-backup/restore/:id/discard`。チェーン (未実装) |
 | 副作用 | あり。DB を消す。元に戻せない。接続が残っていても切って消す |
 
 要求: `pg-backup.restore.publish` と同じ。どの DB を消すかは、記録の状態で決まる。

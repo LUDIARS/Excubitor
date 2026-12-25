@@ -26,6 +26,8 @@ struct ExchangeOptions {
     /** Idle timeout (socket.setTimeout): none when unset, as the Node CLI's execute requests. */
     std::optional<std::chrono::milliseconds> timeout;
     std::size_t max_line_bytes = kMaxLineBytes;
+    /** exchange_lines(): asked each time `timeout` passes without a word; true waits on. */
+    std::function<bool()> keep_waiting;
 };
 
 /**

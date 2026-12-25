@@ -51,6 +51,7 @@ Json request_service_units(const UnitRequest& request, const std::function<void(
     exchange.endpoint = options.endpoint ? *options.endpoint : endpoint(env::process_reader(), env::current_uid());
     exchange.timeout = options.timeout;
     exchange.max_line_bytes = options.max_line_bytes;
+    exchange.keep_waiting = options.keep_waiting;
     Json answer;
     exchange_lines(exchange, lapilli::json::stringify(message), [&](const std::string& line) {
         Json told = lapilli::json::parse(lapilli::text::sanitize_utf8(line));

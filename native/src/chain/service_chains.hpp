@@ -69,6 +69,8 @@ public:
 
     /** The work went on. False: the chain is not kept any more. */
     bool change(const portus::ChainKey& key, const std::function<void(portus::ChainTree&, std::int64_t now_ms)>& work);
+    /** The chain is kept, or its row cannot be read. */
+    [[nodiscard]] bool known(const portus::ChainKey& key);
     /** The `ctx` for a unit that calls another service. */
     [[nodiscard]] std::optional<portus::ChainContext> child_context(const portus::ChainKey& key, const std::string& unit) const;
 

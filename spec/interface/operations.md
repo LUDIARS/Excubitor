@@ -30,7 +30,7 @@ status: draft
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人か AI が、更新、配備、退避、用意を頼む |
-| 口 | `POST /api/v1/operations`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/operations`。チェーン (未実装) |
 | 版 | 1。`action` を足すのは互換 |
 | 認証と認可 | 共通 |
 | 副作用 | あり。checkout、生成物、プロセス、DB の記録 (`federation_operations`) |
@@ -192,7 +192,7 @@ operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、自分の拠点の画面から、ほかの拠点へ操作を頼む |
-| 口 | `POST /api/v1/peers/:id/operations`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/peers/:id/operations`。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | 共通。相手には、本社の Cernere が出した、この操作だけの許可を付ける |
 | 副作用 | あり。相手の拠点の仕事と、頼んだことの記録 (後で相手が許可を取り直すため) |
@@ -243,7 +243,7 @@ peer-operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | 画面が、ほかの拠点に頼んだ操作の状態を読む |
-| 口 | `GET /api/v1/peers/:id/operations/:opId`。チェーン (運び方は未確定) |
+| 口 | `GET /api/v1/peers/:id/operations/:opId`。チェーン (未実装) |
 | 版 / 副作用 | 1 / なし |
 | 使う相手 | `browser`、`mcp` |
 | `waitMs` / `timeoutMs` | 1000 / 7000。相手への要求の上限 5 秒に、戻りの 2 秒 |
@@ -266,7 +266,7 @@ peer-operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | ほかの拠点が、この拠点の操作を頼む |
-| 口 | `POST /api/v1/federation/operations` (17335 と 17332)。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/federation/operations` (17335 と 17332)。チェーン (未実装) |
 | 認証と認可 | [他拠点向けの口](federation.md)。許可が、この `action` と対象に限って出ていること。受付と実行の直前の 2 回確かめる |
 | 使う相手 | `excubitor` (ほかの拠点) |
 | 同時に進める数 | [operation.request](#基本) と同じ枠 |
@@ -305,7 +305,7 @@ peer-operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | 頼まれた拠点が、実行の直前に、頼んだ拠点から新しい許可をもらう |
-| 口 | `POST /api/v1/federation/operations/reauthorize` (17335)。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/federation/operations/reauthorize` (17335)。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | `cr-v1` だけ。監視の許可。頼んだ記録が残っていること |
 | 副作用 | あり。頼んだ記録を使う。Cernere が短い許可を出す |
@@ -337,7 +337,7 @@ peer-operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人か AI が、一つのサービスを `main` の最新へ更新して動かし直す |
-| 口 | `POST /api/v1/services/:code/update`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/services/:code/update`。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | 共通 |
 | 副作用 | あり。checkout の枝の切り替え、生成物、プロセス |
@@ -408,7 +408,7 @@ peer-operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、途中で止まった毎日の更新を、前の版へ戻す |
-| 口 | `POST /api/v1/daily-update/runs/:id/recover`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/daily-update/runs/:id/recover`。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | 共通 |
 | 副作用 | あり。checkout を前の commit に戻し、ビルドし、サービスを動かし直す |
@@ -460,7 +460,7 @@ daily-recover
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、保存済みの OS 別のビルドの依頼を、担当の拠点へ送らせる |
-| 口 | `POST /api/v1/revisor-builds/:id/dispatch`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/revisor-builds/:id/dispatch`。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | 共通に加えて、中継を通らない loopback だけ (403 `loopback_required`) |
 | 副作用 | あり。依頼と入力を相手の拠点へ送る。相手でビルドが走る。結果を Revisor に渡す |
@@ -517,7 +517,7 @@ revisor-build
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、送った依頼の結果を引き取らせる |
-| 口 | `POST /api/v1/revisor-builds/:id/reconcile`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/revisor-builds/:id/reconcile`。チェーン (未実装) |
 | `timeoutMs` | 362000。相手への問い合わせ 60 秒と `ingest` 300 秒に、2 秒を足した |
 
 木は `submit` が `ask-peer` (相手の `revisor-build.remote.read`、上限 60 秒) に替わる。終わっていなければ、`ingest` を作らずに `succeeded` と `data.state: "running"` で終わる。
@@ -529,7 +529,7 @@ revisor-build
 | 項目 | 内容 |
 |---|---|
 | 目的 | 本社の Excubitor が、この拠点の OS でのビルドと試験を頼む |
-| 口 | `POST /api/v1/federation/operations/revisor-build` (17335)。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/federation/operations/revisor-build` (17335)。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | [他拠点向けの口](federation.md)。`revisor-build` の許可。実行の直前にも確かめる |
 | 副作用 | あり。入力を folder に置き、登録済みの試験を動かす |

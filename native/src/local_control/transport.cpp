@@ -15,8 +15,17 @@ void exchange_lines(const ExchangeOptions& options, const std::string& request_l
         std::unique_ptr<Connection> connection = connect_endpoint(options.endpoint, options.timeout);
         connection->write_all(request_line + "\n", options.timeout);
         NewlineJsonFramer framer(options.max_line_bytes);
+        const auto read = [&] {
+            while (true) {
+                try {
+                    return connection->read_some(options.timeout);
+                } catch (const IdleTimeout&) {
+                    if (!options.keep_waiting || !options.keep_waiting()) throw;
+                }
+            }
+        };
         while (true) {
-            std::optional<std::string> chunk = connection->read_some(options.timeout);
+            const std::optional<std::string> chunk = read();
             if (!chunk) throw TransportError("local-control connection closed before a response was received");
             for (const auto& line : framer.push(*chunk)) {
                 if (!take(line)) return;

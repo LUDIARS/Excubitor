@@ -24,7 +24,7 @@ status: draft
 | 相手 | 口 |
 |---|---|
 | Concordia (サービス間) | [サービス共通操作契約](https://github.com/LUDIARS/AIFormat/blob/main/protocol/service-operations.md)の `Execute` (`0x0302`)。`target.pin` は `service: excubitor` と、下の `subject`、`version: 1.0.0`。操作の番号は増やさない |
-| 画面、MCP、CLI | `POST /api/v1/services/:code/control`。チェーン (運び方は未確定)。決まるまで[今の口](#今の口)のまま動かす |
+| 画面、MCP、CLI | `POST /api/v1/services/:code/control`。本文に `ctx` があればチェーン ([画面からの始まり方](#画面からの始まり方))、無ければ[今の口](#今の口)。画面、MCP、CLI は、まだ `ctx` を送っていない |
 
 ### `Execute` の始まり方
 
@@ -40,6 +40,23 @@ status: draft
 - `by` は Concordia の申告である。動かしてよいかは、相互認証の相手と `target` だけで決め、`by` では変えない。
 - 操作の記録には `run` を残す。誰が頼んだかは Concordia の記録から引く。`x-excubitor-actor` は HTTP の口だけのもので、`Execute` には無い。
 - 同じ識別での出し直しは、`origin` の全体も同じでなければ同じ内容とみなさない。
+
+### 画面からの始まり方
+
+運び方は AIFormat の[チェーンの運び方](https://github.com/LUDIARS/AIFormat/blob/main/protocol/chain-carriage.md)に従う。C++ 版だけにある。
+
+```json
+{ "ctx": { "chain": "<UUID v4>", "call": "1", "unitLimit": 256, "waitMs": 1000 }, "action": "start", "build": "auto" }
+```
+
+- 続きは `GET /api/chains/:chain/:call?afterSeq=`、取消は `POST /api/chains/:chain/:call/cancel`。この 3 つの操作の取消は `CHAIN_CANCEL_UNSUPPORTED`。
+  WebSocket はまだ無いので、画面は 2 秒以上の間を置いて `GET` で読む。
+- 表に無い項目と、合わない値は `invalid_body` で断る。`ctx` の形が合わなければ `CHAIN_INVALID_ARGUMENT`。
+- 受付の後に監督役が断ったものは、拒否ではなく、始まらなかったチェーンになる。根の `failed` の `error.kind` は `service-busy`、`daily-update-active`、
+  `supervisor-unavailable`、`catalog-changed` (どれも `none`、新しいチェーンで出し直せる)、`supervisor-outdated` (監督役が古い。`none`)、`supervisor-failed` (`unknown`)。
+- 監督役との接続が切れたら、同じ名前で 2 秒おきに 30 回までつなぎ直す。だめなら `interrupted` (`unknown`)。
+- **本体が再起動したら、途中のチェーンは `interrupted` で終わる。** 監督役の仕事は続く。結果は `service.detail.read` で確かめる。
+  監督役の記録から木を続けるのは、まだ作っていない。
 
 ### 値
 
@@ -150,7 +167,7 @@ service-start                                service-restart                    
 | 動いている | `service.restart` の `spawn` が失敗 | 前のプロセスは止まった後 | 止まっている | `failed`。`running: false` | `service.start` |
 | 動いている | `health-check` が通らない | プロセスは残す | 動いている | `failed`。`health: failed` | 呼び出し元が戻すか、ログを見る |
 | 止まっている | `service.stop` | 無し | 止まっている | `unchanged` | 可 |
-| 操作中 | 本体だけが再起動 | 監督役が続ける。本体は起動の後、監督役の記録から木を続ける | 変わらない | 接続が切れる | `ReadChain`、`GetStatus` |
+| 操作中 | 本体だけが再起動 | 監督役が続ける。本体は起動の後、監督役の記録から木を続ける (画面のチェーンは、まだ `interrupted` で終わる) | 変わらない | 接続が切れる | `ReadChain`、`GetStatus` |
 | 操作中 | 監督役が止まる | 子のビルドは止まる。起動済みのサービスは残る | 不明 | `failed` (`interrupted`) | `service.detail.read` で確かめてから決める |
 
 ### 受け入れケース
@@ -183,7 +200,7 @@ service-start                                service-restart                    
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人か Concordia が、止まっているサービスを、使える状態まで起動する |
-| 口 | `Execute` の `subject` は `service.start`。HTTP は `{ "action": "start" }`、チェーン (運び方は未確定) |
+| 口 | `Execute` の `subject` は `service.start`。HTTP は `{ "action": "start" }` と `ctx`。チェーン |
 | 副作用 | あり |
 | 使う相手 | `concordia`、`browser`、`mcp`、`remote-mcp` (同じ PC の MCP とリモート MCP)、`corpus` (hub の宣言から) |
 
@@ -194,7 +211,7 @@ service-start                                service-restart                    
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人か Concordia が、新しいコードか設定で、サービスを動かし直す |
-| 口 | `Execute` の `subject` は `service.restart`。HTTP は `{ "action": "restart" }`、チェーン (運び方は未確定) |
+| 口 | `Execute` の `subject` は `service.restart`。HTTP は `{ "action": "restart" }` と `ctx`。チェーン |
 | 副作用 | あり。止まる時間は `stop-process` の初めから `health-check` が通るまで。ビルドの間は前のプロセスが動く |
 | 使う相手 | `concordia`、`browser`、`mcp`、`remote-mcp` |
 
@@ -205,7 +222,7 @@ service-start                                service-restart                    
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人か Concordia が、サービスを止める |
-| 口 | `Execute` の `subject` は `service.stop`。HTTP は `{ "action": "stop" }`、チェーン (運び方は未確定) |
+| 口 | `Execute` の `subject` は `service.stop`。HTTP は `{ "action": "stop" }` と `ctx`。チェーン |
 | 副作用 | あり |
 | 使う相手 | `concordia`、`browser`、`mcp`、`corpus` (hub の宣言から) |
 | `timeoutMs` | 90000。`check` 5 秒と `stop-process` 65 秒に、記録の分を足した |
@@ -217,7 +234,7 @@ service-start                                service-restart                    
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、port を握って離さないプロセスを止め、起動できる状態へ戻す |
-| 口 | `POST /api/v1/services/:code/emergency`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/services/:code/emergency`。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | 共通 |
 | 副作用 | あり。プロセスの停止、監査の記録。`claude-port-fix` は LLM を使う |
@@ -272,7 +289,7 @@ service-emergency
 | 項目 | 内容 |
 |---|---|
 | 目的 | 画面が、Android のサービスの端末での状態を出す |
-| 口 | `GET /api/v1/services/:code/android-status`。チェーン (運び方は未確定) |
+| 口 | `GET /api/v1/services/:code/android-status`。チェーン (未実装) |
 | 版 / 副作用 | 1 / なし |
 | 使う相手 | `browser` |
 | `waitMs` / `timeoutMs` | 1000 / 62000。`adb` の上限 60 秒に、戻りの 2 秒を足した |
@@ -302,7 +319,7 @@ service-emergency
 | 項目 | 内容 |
 |---|---|
 | 目的 | 画面が、まとめて起動する前に、足りない物を見せる |
-| 口 | `POST /api/v1/launch/preflight`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/launch/preflight`。チェーン (未実装) |
 | 版 / 副作用 | 1 / なし |
 | 使う相手 | `browser` |
 | `waitMs` / `timeoutMs` | 1000 / 62000。環境変数の取得の上限 60 秒に、待ち受けの一覧と戻りの 2 秒を足した |
@@ -339,7 +356,7 @@ launch-preflight
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、選んだサービスを依存の順にまとめて起動する |
-| 口 | `POST /api/v1/launch/start`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/launch/start`。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | 共通。操作者が無いときは `launcher` |
 | 副作用 | あり。サービスのビルドと起動 |
@@ -399,7 +416,7 @@ launch-start
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、選んだサービスを依存の逆の順にまとめて止める |
-| 口 | `POST /api/v1/launch/stop`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/launch/stop`。チェーン (未実装) |
 | `timeoutMs` | 480000。段が 5 つ、一段の上限は `service.stop` の 90 秒 |
 | `cancel` | `none` |
 
@@ -432,7 +449,7 @@ launch-start
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、Excubitor の本体を止める、動かし直す |
-| 口 | `POST /api/v1/excubitor/control`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/excubitor/control`。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | 共通。サービス間の接続からは受けない |
 | 副作用 | あり。本体が止まる。登録したサービスは動き続ける |
@@ -486,7 +503,7 @@ excubitor-control
 | 項目 | 内容 |
 |---|---|
 | 目的 | 本体と CLI が、監督役にサービスと本体の操作を頼む |
-| 口 | 同じ PC の named pipe (Windows) か unix socket。1 行の JSON で要求し、1 行の JSON で答える。版は `protocol_version` 1。中身はチェーン (運び方は未確定) |
+| 口 | 同じ PC の named pipe (Windows) か unix socket。1 行の JSON で要求し、1 行の JSON で答える。版は `protocol_version` 1。中身はチェーン (未実装) |
 | 認証と認可 | OS の権限。同じ利用者だけがつながる |
 | 副作用 | あり |
 | 使う相手 | `excubitor` (本体)、`cli` |
@@ -529,7 +546,7 @@ excubitor-control
 |---|---|
 | 目的 | 人が、本体が動いていなくてもサービスと本体を操作する |
 | 口 | CLI `excubitorctl service <code> <start・stop・restart・status・kill-port・claude-port-fix>`、`excubitorctl excubitor <start・stop・restart・status>`。`--json`、`--port=<n>`。TS 版は `npm run ctl -- …` |
-| 答え方 | チェーン (運び方は未確定)。`status` は単発 |
+| 答え方 | チェーン (未実装)。`status` は単発 |
 | 副作用 | あり。`status` はなし。監督役がいなければ起動する (`status` と本体の `stop` は起動しない) |
 | 使う相手 | `cli` |
 | `waitMs` / `timeoutMs` | 1000 / 頼む操作に従う |

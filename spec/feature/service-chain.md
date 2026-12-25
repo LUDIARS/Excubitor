@@ -2,7 +2,7 @@
 
 ほかのサービスと画面が Excubitor に頼む仕事を、AIFormat の
 [ステートフルプロセスチェーン](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md) として
-受け付け、答え、残す部分。C++ 版 (`native/src/chain/`) だけにある。**まだどの口からも使っていない。**
+受け付け、答え、残す部分。C++ 版 (`native/src/chain/`) だけにある。使っているのは、画面からの起動、停止、再起動だけ。
 
 どの操作がどの単位を持つかは [定義書](../interface/README.md) に、状態と番号の決まりは上の正本にある。ここには、Excubitor が決めたことだけを書く。
 
@@ -13,8 +13,8 @@
 | Portus (`portus::ChainHost`) | 何を、いつ、誰に答えるか。同じ要求の識別、規定時間、push、期限、保持 |
 | `ServiceChains` | 排他、時計、保存の順、自分のスレッド 1 本 |
 | `ChainLedger` | 表 `process_chains`。1 行が 1 チェーン |
-| 接続の側 | 相手の確認、権限、`params` の検査、送信。Celeritas、HTTPS、WebSocket のどれでも同じ |
-| 仕事の側 | 単位を足し、進み具合を `change()` で知らせる |
+| 接続の側 | 相手の確認、権限、`params` の検査、送信。Celeritas、HTTPS、WebSocket のどれでも同じ。HTTPS は `HttpChains` |
+| 仕事の側 | 単位を足し、進み具合を `change()` で知らせる。サービスの操作は `ServiceLifecycle` |
 
 ## 受け付けてから答えるまで
 
@@ -33,6 +33,19 @@
 - 読めない行と、もう無い操作か版の行は、仕事をした後かもしれない。同じ識別の要求を `CHAIN_UNAVAILABLE` で断り、記録に残す。
   どちらも、もう誰も問い合わせられない時間 (期限と識別の 24 時間。読めない行は合わせて 48 時間) を過ぎたら、次の起動で消す。
 
+## 画面への運び方
+
+- HTTPS の要求は、一つずつ別の接続として扱い、自分の答えを待つ。push の届け先にはならない。
+- 保存が間に合わず、規定時間に 5 秒を足しても答えが無ければ `CHAIN_UNAVAILABLE` (503) で返す。チェーンは残っていて、同じ要求で読める。
+- 画面には利用者が居ないので、呼び出し元は `browser`、利用者は空とする。守りは[共通の決まり](../interface/common.md)のまま。
+
+## サービスの操作
+
+- 仕事をするのは監督役で、[単位ごとの答え](service-units.md)を受け取って木に写す。単位の `after` は一つ前の単位、値の名前は `git_hash` から `gitHash` のように変える。
+- 監督役への操作の名前は、呼び出し元、`chain`、`call` から作る。つなぎ直しても、同じ仕事の続きが返る。
+- 監督役が何も始めずに断った理由と、接続が切れたときの扱いは[定義書](../interface/service-control.md#画面からの始まり方)に書く。
+- 本体を止めるときは、監督役の仕事を待たない。
+
 ## 受け入れ条件
 
 - 保存より先に、仕事が始まらず、答えも push も出ない。
@@ -41,4 +54,7 @@
 - 識別の記録は、終わってから 24 時間を過ぎると行ごと消える。
 - 台帳に書けない間は何も始まらず、書けるようになると自分で続く。
 
-試験は `native/tests/chain_test.cpp`。
+- 画面からの起動は規定時間で `pending` を返し、`GET` で単位ごとに読め、死活確認が通ってから `succeeded` になる。
+- `ctx` の無い要求の答えは、前と変わらない。
+
+試験は `native/tests/chain_test.cpp` と `native/tests/service_chain_routes_test.cpp`。

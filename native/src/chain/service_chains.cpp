@@ -108,6 +108,11 @@ bool ServiceChains::change(const portus::ChainKey& key, const std::function<void
     return true;
 }
 
+bool ServiceChains::known(const portus::ChainKey& key) {
+    std::lock_guard lock(mutex_);
+    return unreadable_.contains(key) || host_.tree(key) != nullptr;
+}
+
 std::optional<portus::ChainContext> ServiceChains::child_context(const portus::ChainKey& key, const std::string& unit) const {
     std::lock_guard lock(mutex_);
     return host_.child_context(key, unit, now());

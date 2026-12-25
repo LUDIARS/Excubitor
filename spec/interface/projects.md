@@ -152,7 +152,7 @@ status: draft
 | 項目 | 内容 |
 |---|---|
 | 目的 | 画面が、サービスの project、サブドメイン、公開 URL を、そのサービスの catalog に書く |
-| 口 | `PUT /api/v1/services/:code/catalog-info`。チェーン (運び方は未確定) |
+| 口 | `PUT /api/v1/services/:code/catalog-info`。チェーン (未実装) |
 | 版 | 1。項目の追加は互換 |
 | 認証と認可 | 共通。信頼の一覧に載っていない catalog には書かない |
 | 副作用 | あり。**サービスのリポジトリにある** catalog のファイルを書き換え、catalog を全部読み直す。commit はしない |

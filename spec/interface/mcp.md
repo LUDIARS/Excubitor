@@ -108,28 +108,28 @@ HTTP の口と違う点:
 |---|---|---|---|---|---|---|
 | `mcp.site-coverage` | `site_coverage` | `action`* (`list`・`set`)、`code`、`covered` (真偽か null) | `GET /api/v1/federation/coverage`、`PUT /api/v1/federation/coverage/:code` ([federation.md](federation.md#federationcoverageupdate)) | 10 秒 | 単発 | `set` だけあり |
 | `mcp.terminal-connections` | `terminal_connections` | 無し | [`GET /api/v1/terminal/profiles`](terminal.md#terminalprofilelist) | 130 秒 | 単発 | なし |
-| `mcp.terminal-exec` | `terminal_exec` | `id`* (UUID)、`command`* (1〜16384 文字)、`timeoutMs` (1000〜120000、既定 30000) | [`POST /api/v1/terminal/profiles/:id/exec`](terminal.md#terminalcommandrun) | 130 秒 | チェーン (運び方は未確定) | あり |
-| `mcp.aws-compute-submit` | `aws_compute_submit` | `target_id`*、`job_id`*、`runner`*、`deadline`* (時差付きの時刻)、`inputs` (文字列の map) | [`POST /api/v1/aws-compute/jobs`](aws-compute.md#awsjobsubmit) | 10 秒 | チェーン (運び方は未確定) | あり |
+| `mcp.terminal-exec` | `terminal_exec` | `id`* (UUID)、`command`* (1〜16384 文字)、`timeoutMs` (1000〜120000、既定 30000) | [`POST /api/v1/terminal/profiles/:id/exec`](terminal.md#terminalcommandrun) | 130 秒 | チェーン (未実装) | あり |
+| `mcp.aws-compute-submit` | `aws_compute_submit` | `target_id`*、`job_id`*、`runner`*、`deadline`* (時差付きの時刻)、`inputs` (文字列の map) | [`POST /api/v1/aws-compute/jobs`](aws-compute.md#awsjobsubmit) | 10 秒 | チェーン (未実装) | あり |
 | `mcp.aws-compute-status` | `aws_compute_status` | `operation_id`* (UUID) | [`GET /api/v1/aws-compute/jobs/:id`](aws-compute.md#awsjobread) | 10 秒 | 単発 | なし |
 | `mcp.aws-compute-cancel` | `aws_compute_cancel` | `operation_id`* (UUID) | [`POST /api/v1/aws-compute/jobs/:id/cancel`](aws-compute.md#awsjobcancel) | 10 秒 | 単発 | あり |
 | `mcp.aws-compute-list` | `aws_compute_list` | `active`、`limit` (1〜100、既定 50)、`offset` (0〜1000000) | [`GET /api/v1/aws-compute/jobs`](aws-compute.md#awsjoblist) | 10 秒 | 単発 | なし |
 | `mcp.list-services` | `list_services` | 無し | [`GET /api/v1/services`](services.md#servicelistread) | 300 秒 | 単発 | なし |
 | `mcp.service-detail` | `service_detail` | `code`* | [`GET /api/v1/services/:code`](services.md#servicedetailread) | 300 秒 | 単発 | なし |
 | `mcp.recent-logs` | `recent_logs` | `code`、`codes`、`limit` (1〜5000) | `code` があれば [`GET /api/v1/services/:code/logs/recent`](logs.md#logservicerecent)、無ければ [`GET /api/v1/logs/recent`](logs.md#logallrecent) | 300 秒 | 単発 | なし |
-| `mcp.query-logs` | `query_logs` | `from`*、`to`*、`codes`、`level`、`contains` (1000 文字まで)、`limit` (1〜5000) | [`GET /api/v1/logs/query`](logs.md#loghistoryquery) | 300 秒 | チェーン (運び方は未確定) | なし |
+| `mcp.query-logs` | `query_logs` | `from`*、`to`*、`codes`、`level`、`contains` (1000 文字まで)、`limit` (1〜5000) | [`GET /api/v1/logs/query`](logs.md#loghistoryquery) | 300 秒 | チェーン (未実装) | なし |
 | `mcp.llm-logs` | `llm_logs` | `codes`、`limit` (1〜5000) | [`GET /api/v1/logs/llm`](logs.md#logllmrecent) | 300 秒 | 単発 | なし |
 | `mcp.ports` | `ports` | 無し | [`GET /api/v1/ports`](services.md#portreportread) | 300 秒 | 単発 | なし |
 | `mcp.error-tasks` | `error_tasks` | `state` | [`GET /api/v1/error-tasks`](errors.md#errortasklist) | 300 秒 | 単発 | なし |
-| `mcp.control-service` | `control_service` | `code`*、`action`* (`start`・`stop`・`restart`) | `POST /api/v1/services/:code/control` | 300 秒 | チェーン (運び方は未確定) | あり |
-| `mcp.update-service` | `update_service` | `code`*、`install`、`restart` (真偽) | `POST /api/v1/services/:code/update` | 300 秒 | チェーン (運び方は未確定) | あり |
+| `mcp.control-service` | `control_service` | `code`*、`action`* (`start`・`stop`・`restart`) | `POST /api/v1/services/:code/control` | 300 秒 | チェーン (未実装) | あり |
+| `mcp.update-service` | `update_service` | `code`*、`install`、`restart` (真偽) | `POST /api/v1/services/:code/update` | 300 秒 | チェーン (未実装) | あり |
 | `mcp.check-updates` | `check_updates` | `fetch` (真偽) | `GET /api/v1/updates` | 300 秒 | 単発 (控えを返す) | `fetch` のとき、裏で git の取得が始まる |
-| `mcp.branch-status` | `branch_status` | `code`* | `GET /api/v1/services/:code/branches` | 300 秒 | チェーン (運び方は未確定) | なし |
+| `mcp.branch-status` | `branch_status` | `code`* | `GET /api/v1/services/:code/branches` | 300 秒 | チェーン (未実装) | なし |
 | `mcp.memory-summary` | `memory_summary` | 無し | [`GET /api/v1/memory/summary`](monitoring.md#memorysummaryread) | 300 秒 | 単発 | なし |
 | `mcp.federation-services` | `federation_services` | 無し | `GET /api/v1/federation/services` ([federation.md](federation.md#federationservicelist)) | 300 秒 | 単発 | なし |
 | `mcp.federation-mesh` | `federation_mesh` | 無し | `GET /api/v1/federation/mesh` ([federation.md](federation.md#federationmeshread)) | 300 秒 | 単発 | なし |
-| `mcp.request-operation` | `request_operation` | `target`* (サービスコードか `excubitor`)、`action`*、`peer_id` | `POST /api/v1/operations`、`peer_id` があれば `POST /api/v1/peers/:id/operations` ([operations.md](operations.md)) | 300 秒 | チェーン (運び方は未確定) | あり |
-| `mcp.operation-status` | `operation_status` | `operation_id`*、`peer_id` | `GET /api/v1/operations/:id`、`peer_id` があれば `GET /api/v1/peers/:id/operations/:opId` ([operations.md](operations.md)) | 300 秒 | 自分のは単発、`peer_id` があればチェーン (運び方は未確定) | なし |
-| `mcp.cf-tunnel-routes` | `cf_tunnel_routes` | `action`* (`list`・`add`・`remove`)、`tunnel`、`hostname`、`service`、`path`、`remove_dns`、`remove_access`、`access_service` | 下 | 口ごとに 300 秒 | チェーン (運び方は未確定) | `add`・`remove` だけあり |
+| `mcp.request-operation` | `request_operation` | `target`* (サービスコードか `excubitor`)、`action`*、`peer_id` | `POST /api/v1/operations`、`peer_id` があれば `POST /api/v1/peers/:id/operations` ([operations.md](operations.md)) | 300 秒 | チェーン (未実装) | あり |
+| `mcp.operation-status` | `operation_status` | `operation_id`*、`peer_id` | `GET /api/v1/operations/:id`、`peer_id` があれば `GET /api/v1/peers/:id/operations/:opId` ([operations.md](operations.md)) | 300 秒 | 自分のは単発、`peer_id` があればチェーン (未実装) | なし |
+| `mcp.cf-tunnel-routes` | `cf_tunnel_routes` | `action`* (`list`・`add`・`remove`)、`tunnel`、`hostname`、`service`、`path`、`remove_dns`、`remove_access`、`access_service` | 下 | 口ごとに 300 秒 | チェーン (未実装) | `add`・`remove` だけあり |
 | `mcp.list-peers` | `list_peers` | 無し | `GET /api/v1/peers` ([federation.md](federation.md#federationpeerlist)) | 300 秒 | 単発 | なし |
 
 - 使う相手は、どれも AI のセッション。本文を送るツール、`mcp.site-coverage`、SSH のツールは、`x-excubitor-actor: mcp` を付ける。

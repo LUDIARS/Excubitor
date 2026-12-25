@@ -112,7 +112,7 @@ status: draft
 | 項目 | 内容 |
 |---|---|
 | 目的 | 組み立てる前に、部品の場所と commit を確かめる |
-| 口 | `GET /api/v1/releases/:name`。チェーン (運び方は未確定) |
+| 口 | `GET /api/v1/releases/:name`。チェーン (未実装) |
 | 版 | 1。項目の追加は互換 |
 | 認証と認可 | 共通 |
 | 副作用 | なし |
@@ -174,7 +174,7 @@ release-plan
 | 項目 | 内容 |
 |---|---|
 | 目的 | 部品をビルドし、展開して起動するだけのフォルダと zip を作る |
-| 口 | `POST /api/v1/releases/:name/build`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/releases/:name/build`。チェーン (未実装) |
 | 版 | 1。項目の追加は互換 |
 | 認証と認可 | 共通 |
 | 副作用 | あり。宣言の `build` の命令を **各部品の作業中の checkout で** 実行し、`<output_dir>/<name>-<version>` を消して作り直し、zip を上書きする |

@@ -76,7 +76,8 @@ private:
             if (error == ERROR_IO_PENDING) {
                 if (WaitForSingleObject(event_.get(), wait_millis(timeout)) == WAIT_TIMEOUT) {
                     CancelIoEx(pipe_.get(), &overlapped);
-                    GetOverlappedResult(pipe_.get(), &overlapped, &transferred, TRUE);
+                    // It may have finished just before the cancel: what it read is not to be lost.
+                    if (GetOverlappedResult(pipe_.get(), &overlapped, &transferred, TRUE) && transferred > 0) return transferred;
                     throw IdleTimeout{};
                 }
             }

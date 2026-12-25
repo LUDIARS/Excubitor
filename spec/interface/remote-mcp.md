@@ -288,9 +288,9 @@ catalog の起動コマンドは、この版でも TS 版 (`dist/remote-mcp/main
 | `remote-mcp.service.read` | `ex_service_status` | `code`* | [`GET /api/v1/services/:code`](services.md#servicedetailread) | 10 秒 | `read` | 単発 | なし |
 | `remote-mcp.overview.read` | `ex_overview` | 無し | `GET /api/v1/overview` ([federation.md](federation.md#overviewread)) | 10 秒 | `read` | 単発 | なし |
 | `remote-mcp.problem.list` | `ex_recent_problems` | 無し | [`GET /api/v1/error-tasks?state=open`](errors.md#errortasklist) | 10 秒 | `read` | 単発 | なし |
-| [`remote-mcp.service.start`](#remote-mcpservicestart) | `ex_start_service` | `code`* | `POST /api/v1/services/:code/control` | 200 秒 | `control` | チェーン (運び方は未確定) | あり |
-| [`remote-mcp.service.restart`](#remote-mcpservicerestart) | `ex_restart_service` | `code`*、`confirm_token` | 同じ | 200 秒 | `control` | チェーン (運び方は未確定)。確認 token を返す 1 回目は単発 | 2 回目だけあり |
-| [`remote-mcp.session.spawn`](#remote-mcpsessionspawn) | `cc_spawn_session` | `template`*、`project`* (各 128 文字まで)、`prompt`* (20000 文字まで)、`model` | Concordia の `POST /v1/admin/spawn-session` | 60 秒 | `spawn` | チェーン (運び方は未確定) | あり |
+| [`remote-mcp.service.start`](#remote-mcpservicestart) | `ex_start_service` | `code`* | `POST /api/v1/services/:code/control` | 200 秒 | `control` | チェーン (未実装) | あり |
+| [`remote-mcp.service.restart`](#remote-mcpservicerestart) | `ex_restart_service` | `code`*、`confirm_token` | 同じ | 200 秒 | `control` | チェーン (未実装)。確認 token を返す 1 回目は単発 | 2 回目だけあり |
+| [`remote-mcp.session.spawn`](#remote-mcpsessionspawn) | `cc_spawn_session` | `template`*、`project`* (各 128 文字まで)、`prompt`* (20000 文字まで)、`model` | Concordia の `POST /v1/admin/spawn-session` | 60 秒 | `spawn` | チェーン (未実装) | あり |
 
 - `code` は `^[a-z0-9][a-z0-9._-]{0,63}$`。
 - **停止のツールは無い。** 設定の `allowed_services` は `stop` を受け付けるが、C++ 版には使うツールが無い。TS 版には `ex_stop_service`
@@ -314,7 +314,7 @@ catalog の起動コマンドは、この版でも TS 版 (`dist/remote-mcp/main
 | 項目 | 内容 |
 |---|---|
 | 目的 | 本人が claude.ai から、許したサービスを起動する |
-| 口 | MCP の `tools/call`、`ex_start_service`。チェーン (運び方は未確定) |
+| 口 | MCP の `tools/call`、`ex_start_service`。チェーン (未実装) |
 | 版 | 1。項目の追加は互換 |
 | 認証と認可 | [remote-mcp.call](#remote-mcpcall) と、`excubitor.control` の scope、`allowed_services` に `start` があること |
 | 副作用 | あり。サービスのビルドと起動 |
@@ -389,7 +389,7 @@ remote-service-start
 | 項目 | 内容 |
 |---|---|
 | 目的 | 本人が claude.ai から、確認を挟んでサービスを再起動する |
-| 口 | MCP の `tools/call`、`ex_restart_service`。1 回目は単発、2 回目はチェーン (運び方は未確定) |
+| 口 | MCP の `tools/call`、`ex_restart_service`。1 回目は単発、2 回目はチェーン (未実装) |
 | 認証と認可 | `allowed_services` に `restart` があること。2 回目は確認 token も |
 | 副作用 | 1 回目は、確認 token をメモリに置くだけ。2 回目はビルド、停止、起動 |
 | `waitMs` / `timeoutMs` | 1000 / 2460000 |
@@ -430,7 +430,7 @@ token は、呼んだ本人の確認があったことの証明にはならな�
 | 項目 | 内容 |
 |---|---|
 | 目的 | 本人が claude.ai から、決めたテンプレートの AI セッションを Concordia に起動させる |
-| 口 | MCP の `tools/call`、`cc_spawn_session`。チェーン (運び方は未確定) |
+| 口 | MCP の `tools/call`、`cc_spawn_session`。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | `excubitor.spawn` の scope、設定の `spawn.templates` と `spawn.projects`。Concordia へは専用の token (`x-concordia-remote-caller`) を付ける |
 | 副作用 | あり。セッションの起動と、LLM の利用 |

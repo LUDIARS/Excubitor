@@ -368,7 +368,7 @@ discord-test
 | 項目 | 内容 |
 |---|---|
 | 目的 | 設定画面が、停止と復旧の通知先に届くかを確かめる |
-| 口 | `POST /api/v1/config/notifications/discord/test`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/config/notifications/discord/test`。チェーン (未実装) |
 | 使う相手 | `browser` |
 
 残りは [試し送りの共通の形](#試し送りの共通の形)。
@@ -378,7 +378,7 @@ discord-test
 | 項目 | 内容 |
 |---|---|
 | 目的 | 設定画面が、パッケージ監査の通知先に届くかを確かめる |
-| 口 | `POST /api/v1/config/notifications/package-audit/discord/test`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/config/notifications/package-audit/discord/test`。チェーン (未実装) |
 | 使う相手 | `browser` |
 
 残りは [試し送りの共通の形](#試し送りの共通の形)。

@@ -123,7 +123,7 @@ C++ の側にはまだ無い)。変わることは、1 秒で答えることと�
 | 項目 | 内容 |
 |---|---|
 | 目的 | 拠点の所有者が、Colab の CLI にログインできているかを確かめる |
-| 口 | `POST /api/v1/colab/site/readiness`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/colab/site/readiness`。チェーン (未実装) |
 | 版 | 1 |
 | 認証と認可 | この文書で共通のこと |
 | 副作用 | なし。最後に確かめた結果をメモリに持つだけ |
@@ -193,7 +193,7 @@ colab-site-check
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、本人が始めた仕事を拠点に 1 回だけ依頼し、解放まで見届ける |
-| 口 | `POST /api/v1/colab/peers/:site/jobs`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/colab/peers/:site/jobs`。チェーン (未実装) |
 | 版 | 1。項目の追加は互換でない (拠点は知らない項目を断る) |
 | 認証と認可 | この文書で共通のこと。拠点の側で、本社の許可、`ownerId`、登録したプログラムを確かめる |
 | 副作用 | あり。Google の計算資源を割り当て、プログラムを実行する |
@@ -275,7 +275,7 @@ colab-peer-job
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、拠点の仕事の今の状態を読む |
-| 口 | `GET /api/v1/colab/peers/:site/jobs/:id`。チェーン (運び方は未確定) |
+| 口 | `GET /api/v1/colab/peers/:site/jobs/:id`。チェーン (未実装) |
 | 認証と認可 | この文書で共通のこと。拠点の側で、本社の許可を確かめる |
 | 副作用 | なし |
 | 使う相手 | `concordia`。無い `id` を聞いて、拠点までの経路の確認にも使う |
@@ -293,7 +293,7 @@ colab-peer-job
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、拠点の仕事を止める。依頼のチェーンが終わったか、別の人が始めた仕事にも使える |
-| 口 | `POST /api/v1/colab/peers/:site/jobs/:id/cancel`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/colab/peers/:site/jobs/:id/cancel`。チェーン (未実装) |
 | 認証と認可 | この文書で共通のこと。拠点の側で、本社の許可を確かめる |
 | 副作用 | あり。拠点の台帳に停止を書き、動いている処理に伝える |
 | 使う相手 | `concordia` |
@@ -311,7 +311,7 @@ colab-peer-job
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、成果の一覧か、ファイルを一つ受け取る |
-| 口 | `POST /api/v1/colab/peers/:site/jobs/:id/collect`。チェーン (運び方は未確定) |
+| 口 | `POST /api/v1/colab/peers/:site/jobs/:id/collect`。チェーン (未実装) |
 | 認証と認可 | この文書で共通のこと。拠点の側で、本社の許可を確かめる |
 | 副作用 | なし。拠点に写しが残る |
 | 使う相手 | `concordia` |
