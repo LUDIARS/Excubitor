@@ -13,7 +13,7 @@ status: draft
 [security-reports.md](../feature/security-reports.md) に置く。入口の口そのものは [viewer.md](viewer.md) に書く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-12` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 ## 見張りが動いているときだけの口
 
@@ -304,7 +304,7 @@ intrusion-verify
 |---|---|---|---|---|
 | 400 | `invalid_service`、`invalid_report` | 0 | `code` か本文の形が違う | 要求を直す |
 | 404 | `not_found` | 0 | catalog に無い | `code` を確かめる |
-| 413 | 本文は文字列の `Payload Too Large` (JSON でない) | 0 | 本文が 1 MiB を超える | 短くする |
+| 413 | `payload_too_large` | 0 | 本文が 1 MiB を超える | 短くする |
 | 500 | `report_write_failed` | 1 | 書けない。足した項目を含めて 1 MiB を超えたときも同じ | 置き場所と大きさを確かめる |
 
 | 現在状態 | 操作・事前条件 | 処理と副作用 | 遷移先 | 応答・エラー | 再実行・復旧 |

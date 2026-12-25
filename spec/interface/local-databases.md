@@ -13,7 +13,7 @@ Excubitor がこの PC で動かす Postgres と KVS の用意、およびバッ
 [テスト用の Postgres と KVS](../feature/test-clusters.md)、[Postgres のバックアップ](../feature/pg-backup.md) に置く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-12` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 ## この文書で共通のこと
 
@@ -295,7 +295,7 @@ backup-prune
 | `previous-key-drop` | `generation-prune` | 必須 | `removed:真偽` | `vault-write-failed` (再試行可。`effect` は `none`) | 自分 | 未測定 |
 
 - 深さは 2、単位は 4。`generation-prune` と `database-prune` は並列に進めてよい。失敗しても、もう一方は止めない。
-- 成功の `data`: `removed:文字列[]`、`failed:文字列[]`、`droppedDatabases:文字列[]`、`previousKeyRemoved:真偽`。
+- 成功の `data`: `removed:文字列[]`、`failed:文字列[]`、`droppedDatabases:文字列[]`、`previousKeyRemoved:真偽`。DB の側の片付けができなかったときだけ、`databaseError:文字列` が付く。
 
 固有の状態は無い。何度出してもよい。
 
@@ -305,7 +305,7 @@ backup-prune
 | DB の削除に 1 秒より長くかかる | 1 秒で `pending` (世代の結果は入っている)、その後の push で `succeeded` |
 | Postgres が止まっている | `database-prune` は `failed` (`pg-unavailable`)、根は `succeeded`。世代は消えている |
 
-変わること: 今の口は、DB の側の失敗を応答に出さず、`droppedDatabases` を空で返す。新しい形では単位の失敗として見える。
+変わること: 今の口は、DB の側の失敗を 200 の `databaseError` で伝える。新しい形では単位の失敗として見える。
 
 ## pg-backup.drill
 

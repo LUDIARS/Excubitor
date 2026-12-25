@@ -131,20 +131,7 @@ secret-agent も同じ resolveVaultEnv を使う。値返却は既存のトー�
 
 管理面 (loopback の本体のみ):
 
-| メソッド | パス | 内容 |
-|---|---|---|
-| GET | `/api/v1/vault` | 共有・プロジェクト Vault の名前、更新時刻、区分、紐付け。取得元、控えのメタデータ |
-| PUT | `/api/v1/vault/projects/:id` | `{ name }` プロジェクトVaultを登録・表示名変更 |
-| PUT | `/api/v1/vault/entries/:name` | `{ value }` 機密値を登録・差し替え。同名の共有値があれば 409 |
-| DELETE | `/api/v1/vault/entries/:name` | 削除 (紐付けは残り未登録として表示) |
-| PUT | `/api/v1/vault/entries/:name/visibility` | `{ visibility }` 区分を変更。Origin がないか一致しない場合は 403 `local_origin_required` |
-| GET | `/api/v1/vault/shared` | `{ entries: [{ name, value, updated_at }] }` 共有値一覧 |
-| GET | `/api/v1/vault/shared/:name` | `{ name, value, updated_at }` 共有値 1 件。機密・未登録は 404 |
-| PUT | `/api/v1/vault/shared/:name` | `{ value }` 共有値の新規登録・差し替え。同名の機密項目があれば 409 `secret_entry_exists` |
-| DELETE | `/api/v1/vault/shared/:name` | 共有値だけを削除。機密・未登録は 404 |
-| PUT | `/api/v1/vault/bindings/:code` | `{ names }` 使用する環境変数 (空で外す) |
-| PUT | `/api/v1/vault/overrides/:code` | `{ names }` 拠点の上書き (空で外す)。共有Vaultのみ。`GET /api/v1/vault` の `overrides` に名前と登録有無を返す |
-| PUT | `/api/v1/vault/source` | `{ peer_id }` 拠点の取得元 (null で本社) |
+口、要求、応答、失敗は [Vault の定義書](../interface/vault.md) にある。
 
 公開面 (拠点間、相互登録の署名が必須): `POST /api/v1/federation/vault/env` `{ service }` → `{ env, missing, visibility }`。
 渡した記録 (拠点・サービス・変数名) をログに残す。値は残さない。

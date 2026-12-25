@@ -12,7 +12,7 @@ catalog にあるサービスの状態、死活の履歴、関数の計測、por
 port の出どころの意味は [service-port-provenance](../feature/service-port-provenance.md)、監視の内容は [safe-operation-monitoring](../feature/safe-operation-monitoring.md) に置く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-12` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 値は、どれも監視が裏で集めた控えと DB から返す。要求が来ても、死活の確認やプロセスの走査は始めない。
 周期は catalog の設定で決まり、既定は、死活の確認が 60 秒、プロセス一覧が 60 秒、git と版の読み取りが 300 秒である。
@@ -83,8 +83,8 @@ port の出どころの意味は [service-port-provenance](../feature/service-po
 | 使う相手 | `mcp` (`excubitor_service_detail`)、`remote-mcp`、`concordia` |
 
 要求: `code` (path、必須、文字列)。
-成功の `data`: `service.list.read` の行と同じ項目に、`instance_id` (文字列か null) を足したもの。包みは無い。
-catalog から外れて無効になったサービスも、行が残っていれば返す (一覧には出ない)。
+成功の `data`: `service.list.read` の行と同じ項目に、`instance_id` (文字列か null) と `is_active` (真偽) を足したもの。包みは無い。
+catalog から外れて無効になったサービスも、行が残っていれば `is_active: false` で返す (一覧には出ない)。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ catalog から外れて無効になったサービスも、行が残っていれ
 | 項目 | 型 | 内容 |
 |---|---|---|
 | `code`、`window_min` | 文字列、数 | 丸めた後の値 |
-| `series` | `{t:ミリ秒, ok:0 か 1}` の配列 | 古い順。**窓の古い方から** 2000 件まで |
+| `series` | `{t:ミリ秒, ok:0 か 1}` の配列 | 古い順。窓の新しい方から 2000 件 |
 | `uptime_ratio` | 数か null | 停止時間から出した割合。出せなければ `sample_uptime_ratio` と同じ |
 | `sample_uptime_ratio` | 数か null | 記録の数で出した割合 |
 | `downtime` | object か null | `window_ms`、`downtime_ms`、`uptime_ratio`、`incidents`、`current_down_since`、`current_down_ms`、`last_probe_at`、`last_ok_at`、`last_down_at` |
@@ -219,7 +219,7 @@ OS の読み取りは裏で行い、控えの古さの目安は 5 秒 (`EXCUBITO
 |---|---|
 | 目的 | 同じ PC のサービスが、全プロセスの走査を自分で起こさずに一覧を使う |
 | 口 | `GET /api/v1/processes/snapshot` |
-| 認証と認可 | 共通。`command_line` を伏せずに返すので、同じ PC の中だけで使う |
+| 認証と認可 | 共通。`command_line` を伏せずに返すので、`Host` が同じ PC のものだけに答える |
 | 副作用 | なし |
 | 使う相手 | `concordia` (TS 版。待ちは 5 秒)。Concordia の C++ 版からの呼び出しは見つからない |
 
@@ -228,6 +228,7 @@ OS の読み取りは裏で行い、控えの古さの目安は 5 秒 (`EXCUBITO
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
+| 403 | `local_only` | 0 | 公開の host への要求か、よその `Origin` | 同じ PC から読む |
 | 503 | `process_snapshot_unavailable` | 1 | 一覧がまだ無い、または 150 秒より古い | 60 秒ほど待って読み直す |
 
 読取だけで、状態は変わらない。

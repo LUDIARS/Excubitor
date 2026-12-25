@@ -12,7 +12,7 @@ status: draft
 業務の意味と、資格情報・接続先の決まりは [terminal-connections.md](../feature/terminal-connections.md) に置く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-12` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 ## この文書で共通のこと
 
@@ -26,7 +26,8 @@ status: draft
 |---|---|---|---|---|
 | 403 | `local_terminal_only` | 0 | 上の決まりに合わない | この PC の管理画面か stdio の MCP から使う |
 | 404 | `profile_not_found` | 0 | `:id` の接続先が無い | 一覧を読み直す |
-| 400 | `terminal_operation_failed` | 0 | 本文が JSON でない、300000 バイトを超える、置き場所を読み書きできない | 要求か置き場所を直す |
+| 400 | `terminal_operation_failed` | 0 | 本文が JSON でない、置き場所を読み書きできない | 要求か置き場所を直す |
+| 413 | `payload_too_large` | 0 | 本文が 300000 バイトを超える | 短くする |
 
 接続先 (Profile) の形。知らない項目は受け付けない。
 

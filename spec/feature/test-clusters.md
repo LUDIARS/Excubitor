@@ -191,8 +191,7 @@ node <Ars>/Excubitor/packages/test-db/vendor.mjs <使う側のリポジトリ> -
 
 ループバックの本体だけに載せる (拠点間のリスナーには載せない)。
 
-- `GET /api/v1/test-clusters` — ポート、Vault の変数名と有無 (値は返さない)
-- `POST /api/v1/test-clusters/credentials` — `{ "rotate"?: ["pg-test" | "garnet-test", ...] }`。応答は `{ passwords_set, restart }`
+口、要求、応答、失敗は [定義書](../interface/local-databases.md) にある。
 
 ## テスト
 

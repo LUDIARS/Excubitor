@@ -162,9 +162,7 @@ Excubitor の setup も同じ決まりで、psql の失敗は SQLSTATE だけを
 
 ループバックの本体だけに載せる (拠点間のリスナーには載せない)。
 
-- `GET /api/v1/local-postgres` — 導入・クラスタの有無、ポート、Vault の変数名と有無 (値は返さない)
-- `POST /api/v1/local-postgres/initialize`
-- `POST /api/v1/local-postgres/roles` — `{ "rotate"?: ["<ロール>", ...] }`。応答は `{ passwords_set, restart }`
+口、要求、応答、失敗は [定義書](../interface/local-databases.md) にある。
 
 ## テスト
 

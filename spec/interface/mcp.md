@@ -132,8 +132,7 @@ HTTP の口と違う点:
 | `mcp.cf-tunnel-routes` | `cf_tunnel_routes` | `action`* (`list`・`add`・`remove`)、`tunnel`、`hostname`、`service`、`path`、`remove_dns`、`remove_access`、`access_service` | 下 | 口ごとに 300 秒 | チェーン (運び方は未確定) | `add`・`remove` だけあり |
 | `mcp.list-peers` | `list_peers` | 無し | `GET /api/v1/peers` ([federation.md](federation.md#federationpeerlist)) | 300 秒 | 単発 | なし |
 
-- 使う相手は、どれも AI のセッション。本文を送るツールと `mcp.site-coverage` は、`x-excubitor-actor: mcp` を付ける。SSH と AWS の
-  ツールは付けない。
+- 使う相手は、どれも AI のセッション。本文を送るツール、`mcp.site-coverage`、SSH のツールは、`x-excubitor-actor: mcp` を付ける。
 - `mcp.site-coverage` は、応答を `{ "status", "data" }` に包む。ほかは口の応答の本文をそのまま文字列にする。
 - 変える口を呼ぶツールは、口が 2xx 以外で答えると、本文に `isError: true` を付けて返す。応答を受け取れなければ、
   つながらなかったとき (「接続できません」) と、結果が不明なとき (「答えを受け取れませんでした」) を分けて返す。後のときは、出し直す前に状態を確かめる。

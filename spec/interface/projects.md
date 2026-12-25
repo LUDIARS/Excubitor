@@ -13,7 +13,7 @@ status: draft
 起動の仕組みは [launcher](../plan/launcher.md)、画面からの設定の意味は [service-overview](../feature/service-overview.md#SPEC-EX-SERVICE-SETTINGS) に置く。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-12` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 この文書の `state` は、最後の死活の記録があればその結果 (`running` か `stopped`)、無ければサービスの記録の値、それも無ければ `unknown` である。
 [`service.list.read`](services.md#servicelistread) の `state` とは作り方が違い、`crashed` のサービスがここでは `stopped` になりうる。
@@ -57,7 +57,7 @@ status: draft
 | 使う相手 | `browser` (Monitor) |
 
 要求: `selection` (文字列の配列、必須)、`auto_launch` (真偽、任意、既定 `true`)。サービスがあるかどうかと、重なりは確かめない。
-成功の `data`: `ok` と `profile`。ここの `profile` は `{configured, autoLaunch, selection, updatedAt}` で、`launch.plan.read` の `profile` と **名前の書き方が違う**。
+成功の `data`: `ok` と `profile`。`profile` は `{configured, auto_launch, selection, updated_at}` で、`launch.plan.read` の `profile` と同じ形。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
@@ -194,7 +194,7 @@ catalog-info
 |---|---|---|---|---|
 | 404 | `not_found` | 0 | catalog に無い | 一覧で確かめる |
 | 400 | `invalid_body` | 0 | 型か長さが違う。`detail` に理由 | 要求を直す |
-| 400 | `catalog_info_update_failed` | 0 | 値の形が違う、ファイルが見つからない、信頼していない、書けない、**書いた後の読み直しに失敗した**。`message` に理由 | 目標では単位の `error.kind` で分ける |
+| 400 | `catalog_info_update_failed` | 0 | 値の形が違う、ファイルが見つからない、信頼していない、書けない。`message` に理由。書いた後の読み直しだけに失敗したときは 200 で、`warning` が `catalog_reload_failed`、`message` に理由 | 目標では単位の `error.kind` で分ける |
 
 固有の状態は無い。受付、読み直し、期限は[チェーンの状態と操作](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#状態と操作)に従う。
 

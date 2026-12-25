@@ -12,7 +12,7 @@ status: draft
 検知は logging、修正の実行は auto-fix の領域に属する ([領域の分け方](../feature/domain-taxonomy.excubitor.md))。
 [共通の決まり](common.md) に従う。ここには、それと違う点だけを書く。
 
-確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-11` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
+確かめた版: e31a69f に、枝 `native/api-1`〜`native/api-12` の直しを足したもの (2026-12-25、コードを読んだだけで、動かしていない)
 
 時刻は、応答ではどれもミリ秒の整数である。
 
@@ -132,7 +132,7 @@ status: draft
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| `pattern` が正規表現として読めない | **200。** 保存されるが、検知では飛ばされ、本体の記録に残るだけ |
+| `pattern` が正規表現として読めない | 400 `invalid_body`。保存しない |
 | `name` が無い | 400 `invalid_body` |
 
 ## auto-fix.run.list
@@ -184,7 +184,8 @@ status: draft
 | 400 | `service_not_in_catalog` | 0 | サービスが catalog から外れた | catalog を直す |
 | 400 | `auto_fix_disabled` | 0 | catalog で許していない | catalog で許す |
 | 409 | `checkout_dirty` | 0 | 自動修正だけ。対象の checkout に、commit していない変更がある。何も変えない | 変更を commit か stash してから出す |
-| 500 | `auto_fix_failed`、`investigate_failed` | 下 | 作業フォルダが決まらない (再試行不可)、同じサービスで動いている (目標は `CHAIN_BUSY`、再試行可) | `message` を読む |
+| 409 | `already_running` | 1 | 同じサービスで、同じ種類のものが動いている。チェーンでは `CHAIN_BUSY` | 終わるのを待つ |
+| 500 | `auto_fix_failed`、`investigate_failed` | 0 | 作業フォルダが決まらない | `message` を読む |
 
 根の失敗は `child-failed` とする。`data` は `pending` の間は入れない。`failed` でも `runId` だけは入れ、後から `auto-fix.run.list` で追えるようにする。
 受付、読み直し、取消、期限は[チェーンの状態と操作](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#状態と操作)に従う。

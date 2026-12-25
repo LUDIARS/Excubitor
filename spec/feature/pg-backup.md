@@ -180,14 +180,7 @@ API と CLI は変数名と有無と鍵の id だけを返し、値を返さな�
 
 ループバックの本体だけに載せる (拠点間のリスナーには載せない)。同時に 1 つの操作だけを受ける (実行中は 409)。
 
-- `GET /api/v1/pg-backup` — 世代の日数の検査、Vault の変数名と有無、鍵の id、世代の一覧、戻す手順の記録、最後の練習
-- `POST /api/v1/pg-backup/key` — `{ "rotate"?: boolean }`
-- `POST /api/v1/pg-backup/prune`
-- `POST /api/v1/pg-backup/drill` — `{ "generation"?, "database"? }`
-- `POST /api/v1/pg-backup/restore` — `{ "database", "generation"? }`
-- `POST /api/v1/pg-backup/restore/<id>/step` — `{ "step" }`
-- `POST /api/v1/pg-backup/restore/<id>/publish`
-- `POST /api/v1/pg-backup/restore/<id>/discard`
+口、要求、応答、失敗は [定義書](../interface/local-databases.md) にある。
 
 ## 起動ラッパーへの足し
 

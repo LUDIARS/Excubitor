@@ -117,8 +117,7 @@
 
 ループバックの本体だけに載せる (拠点間のリスナーには載せない)。
 
-- `GET /api/v1/garnet-app` — 導入の有無、ポート、Vault の変数名と有無 (値は返さない)
-- `POST /api/v1/garnet-app/users` — `{ "rotate"?: ["<ユーザー>", ...] }`。応答は `{ passwords_set, restart }`
+口、要求、応答、失敗は [定義書](../interface/local-databases.md) にある。
 
 ## テスト
 
