@@ -1,6 +1,6 @@
 import type { SignedRequestParts } from '../request-signature.js';
 import type { MeshSecurityConfig } from './config.js';
-import type { introspectWorkload } from './authority.js';
+import { AuthorityUnavailableError, type introspectWorkload } from './authority.js';
 import { validateWorkloadClaims, type WorkloadClaims } from './claims.js';
 import { PROOF_WINDOW_MS, verifyMeshProof } from './proof.js';
 import type { rememberMeshNonce } from './nonce-store.js';
@@ -57,8 +57,10 @@ export async function authenticateCrRequest(request: CrRequest, deps: CrAuthDeps
   let claims: WorkloadClaims;
   try {
     claims = validateWorkloadClaims({ claims: await deps.introspect(config, token), subject, audience, now: now() });
-  } catch {
-    // Includes inactive/revoked identity, invalid claims and authority outage. Never fallback.
+  } catch (error) {
+    // Refused all the same, but not as revoked: the caller would drop what it keeps for an outage.
+    if (error instanceof AuthorityUnavailableError) return { ok: false, status: 503, error: 'authority_unavailable' };
+    // Inactive/revoked identity and invalid claims. Never fallback.
     return { ok: false, status: 401, error: 'workload_authentication_failed' };
   }
   if (!verifyMeshProof({ publicKey: claims.cnf.public_key, parts: { ...parts, audience, token }, signature: request.signature })) {
