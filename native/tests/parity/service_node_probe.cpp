@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
                                           {{"excubitor", {.key = key_of(own), .may_call = {}, .scopes = {}}},
                                            {"concordia", {.key = key_of(identity_in(folder, "concordia")), .may_call = {"excubitor"}, .scopes = {"service:control"}}}});
         test::EntranceOptions options;
-        options.link = {.private_key = own.private_key_pem, .authority_key = cernere.key(), .authority_url = {},
+        options.link = {.private_key = own.private_key_pem, .authority_keys = {cernere.key()}, .authority_url = {},
                         .client_id = test::FakeAuthority::client_id("excubitor"), .client_secret = test::FakeAuthority::client_secret("excubitor")};
         options.names = names;
         options.lock_path = lapilli::fs::to_utf8(folder / "chains.lock");

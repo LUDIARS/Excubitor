@@ -76,7 +76,7 @@ struct Entrance {
         carriage.use(*chains);
         chain::ServiceLink link;
         link.private_key = own.private_key_pem;
-        link.authority_key = authority.key();
+        link.authority_keys = {authority.key()};
         link.client_id = authority.client_id("excubitor");
         link.client_secret = authority.client_secret("excubitor");
         node = std::make_unique<chain::ServiceNode>(link, chain::ServiceNodeNames{"excubitor" + suffix, "cernere" + suffix}, [](const std::string&) {});

@@ -133,6 +133,9 @@ private:
     const test::FakeAuthority& cernere_;
 };
 
+/** The fingerprint of a key that nobody has. */
+const std::string kOtherKey(64, '0');
+
 struct Fixture {
     test::TempDir dir;
     /** No two runs on one machine meet. */
@@ -155,7 +158,8 @@ struct Fixture {
     /** The entrance with a supervisor the test speaks for, once it knows who may come in. */
     std::unique_ptr<test::ServiceEntrance> entrance(const std::string& own_name) {
         test::EntranceOptions options;
-        options.link = {.private_key = identity_of("excubitor").private_key_pem, .authority_key = cernere.key(), .authority_url = {},
+        // As while Cernere changes its key: the one it has now is the second.
+        options.link = {.private_key = identity_of("excubitor").private_key_pem, .authority_keys = {kOtherKey, cernere.key()}, .authority_url = {},
                         .client_id = test::FakeAuthority::client_id("excubitor"), .client_secret = test::FakeAuthority::client_secret("excubitor")};
         options.names = {.own = own_name, .authority = name + "-cr"};
         options.lock_path = dir.file("chains.lock");
@@ -473,7 +477,20 @@ LAPILLI_TEST("the entrance stays shut until the settings have everything it need
     LAPILLI_CHECK_EQ(chain::read_service_link(std::nullopt).reason, std::string("serviceLink is not set"));
     LAPILLI_CHECK_EQ(reason(R"({"cloudflareAccess":{}})"), std::string("serviceLink is not set"));
     LAPILLI_CHECK_EQ(reason(R"({"serviceLink":{"privateKey":"k","clientId":"i","clientSecret":"s"}})"), std::string("serviceLink.cernereKey is missing"));
-    const auto read = chain::read_service_link(lapilli::json::parse(R"({"serviceLink":{"privateKey":"k","cernereKey":"f","cernereUrl":"wss://cernere.example/","clientId":"i","clientSecret":"s"}})"));
+    const auto keys = [](const lapilli::Json& written) {
+        const auto read = chain::read_service_link(lapilli::Json{{"serviceLink", {{"privateKey", "k"}, {"cernereKey", written}, {"clientId", "i"}, {"clientSecret", "s"}}}});
+        return read.link ? lapilli::Json(read.link->authority_keys).dump() : read.reason;
+    };
+    const std::string own(64, 'a');
+    LAPILLI_CHECK_EQ(keys(own), "[\"" + own + "\"]");
+    LAPILLI_CHECK_EQ(keys(lapilli::Json::array({own})), "[\"" + own + "\"]");
+    LAPILLI_CHECK_EQ(keys(lapilli::Json::array({own, kOtherKey})), "[\"" + own + "\",\"" + kOtherKey + "\"]");
+    LAPILLI_CHECK_EQ(keys(lapilli::Json::array({own, own})), "[\"" + own + "\"]");
+    for (const auto& empty : {lapilli::Json(""), lapilli::Json::array(), lapilli::Json(nullptr)}) LAPILLI_CHECK_EQ(keys(empty), std::string("serviceLink.cernereKey is missing"));
+    for (const auto& wrong : {lapilli::Json("f"), lapilli::Json(std::string(64, 'A')), lapilli::Json(1), lapilli::Json::array({own, ""}), lapilli::Json::array({own, kOtherKey, std::string(64, 'b')})}) {
+        LAPILLI_CHECK_EQ(keys(wrong), std::string("serviceLink.cernereKey is not one or two SHA-256 in lower-case hex"));
+    }
+    const auto read = chain::read_service_link(lapilli::json::parse(R"({"serviceLink":{"privateKey":"k","cernereKey":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","cernereUrl":"wss://cernere.example/","clientId":"i","clientSecret":"s"}})"));
     LAPILLI_CHECK(read.link.has_value());
     LAPILLI_CHECK_EQ(read.link->authority_url, std::string("wss://cernere.example/"));
     chain::ServiceNode broken(*read.link, {}, [](const std::string&) {});
