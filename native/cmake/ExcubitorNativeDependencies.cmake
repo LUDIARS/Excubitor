@@ -83,7 +83,7 @@ set(PORTUS_WITH_POSTGRES OFF CACHE STRING "" FORCE)
 FetchContent_Declare(excubitor_portus
   URL https://github.com/LUDIARS/Portus/archive/92c41857252d036e1107e96edb7fd30f553a9fd5.tar.gz
   URL_HASH SHA256=790cd7a7707c2788440ef38fb3d8ea040514feb6bbeccd6c054d417ab384ab56
-  PATCH_COMMAND git apply --ignore-whitespace "${CMAKE_CURRENT_LIST_DIR}/portus-openssl4.patch"
+  PATCH_COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_LIST_DIR}/check/tls_self_signed.cpp" cpp/src/core/tls_self_signed.cpp
   SOURCE_SUBDIR cpp)
 FetchContent_MakeAvailable(excubitor_portus)
 
