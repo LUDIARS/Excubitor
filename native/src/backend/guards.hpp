@@ -1,3 +1,4 @@
+// Domain: http-api
 // What guards this machine, started and answered for as one (stage 5h; what src/index.ts does with src/netwatch, src/dnsfilter,
 // src/cf-tunnel, src/intrusion, src/security-defense and src/security-reports): the traffic watch, the blocks, the DNS filter, the
 // Cloudflare broker, the guard of the public entrance and the security reports.

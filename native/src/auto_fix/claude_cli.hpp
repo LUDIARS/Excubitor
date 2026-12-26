@@ -1,3 +1,4 @@
+// Domain: auto-fix
 // Runs Claude Code once (src/auto_fix/config.ts, @ludiars/one-shot with `claude -p`): the prompt on stdin, the installed
 // CLI's own sign-in, never an API key from this process's environment. Lapilli::one_shot decides the program, the model
 // and the environment; CLAUDE_CLI_PATH and CLAUDE_CODE_GIT_BASH_PATH as in supervisor/emergency.

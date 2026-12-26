@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // An HTTP/1.1 listener on 127.0.0.1 that passes requests on to servers it is told, body and answer flowing as they come, WebSockets
 // included. What a request may do is decided by its owner (`decide`): the public entrance (intrusion/gateway) and the viewer
 // worker (viewer/worker). One thread; the owner's functions run on it and must not wait.

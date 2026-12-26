@@ -1,3 +1,4 @@
+// Domain: http-api
 // What Corpus, the hub over every project, reads of Excubitor (src/hub/router.ts):
 //   GET /.well-known/corpus-service.json   what there is and how it is shown
 //   GET /api/hub/health | summary | services | apps | errors

@@ -1,3 +1,4 @@
+// Domain: compute
 // The one Colab job of this site (src/colab/runner.ts): a runtime of its own at Google, the program, its files, and in every case
 // the release, which counts only once Google's list no longer has it. What a process that ended left behind is released by the
 // next one, looked at every 15 seconds. Nothing is started twice.

@@ -1,3 +1,4 @@
+// Domain: http-api
 // Stage 4a: the HTTP/1.1 front of excubitor-backend.exe on 17332. A request the C++ side answers
 // itself (`local`, whole or as a stream) is answered here; every other request goes unchanged to the Node backend on its
 // internal loopback port, and the answer comes back as it arrives (SSE and long downloads stream,

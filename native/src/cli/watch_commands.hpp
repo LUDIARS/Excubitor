@@ -1,3 +1,4 @@
+// Domain: operator-cli
 // The jobs a scheduled task runs, which look at packages and tell what is new:
 //   ex-native ergo-watch [--deliver] [--json] [--config <path>] [--state <dir>]      (src/update/ergo-watch/cli.ts)
 //   ex-native package-audit [--json] [--discord] [--local-only|--global-only] ...     (src/update/package-audit/cli.ts)

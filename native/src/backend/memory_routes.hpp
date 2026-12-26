@@ -1,3 +1,4 @@
+// Domain: http-api
 // The memory routes (src/memory/router.ts):
 //   GET /api/v1/memory/summary   the newest sample of every service, WSL target and this machine
 //   GET /api/v1/memory/series    one target's samples of the last minutes

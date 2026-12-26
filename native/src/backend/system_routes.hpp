@@ -1,3 +1,4 @@
+// Domain: http-api
 // GET /api/v1/system (src/index.ts: the modes and versions the WebUI shows) and GET /api/v1/topology
 // (the URL / port environment every service gets), answered by excubitor-backend.exe.
 #pragma once

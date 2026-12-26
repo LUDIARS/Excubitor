@@ -1,3 +1,4 @@
+// Domain: http-api
 // Claude Code on an error task (src/index.ts):
 //   GET  /api/v1/auto-fix/runs[?error_task_id=]     the last 50 runs
 //   POST /api/v1/error-tasks/:id/auto-fix           repair, publish the branch, restart, check (auto_fix/repair_runner)

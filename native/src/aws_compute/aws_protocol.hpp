@@ -1,3 +1,4 @@
+// Domain: compute
 // Requests to AWS (src/aws-compute/sigv4.ts, aws-protocol.ts): a signed POST to https://<service>.<region>.amazonaws.com/,
 // at most 8 seconds and 2 MiB of answer, no redirect. EC2 and STS speak XML, ECS JSON. No SDK.
 #pragma once

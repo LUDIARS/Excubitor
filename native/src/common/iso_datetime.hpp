@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // z.string().datetime() (zod 3): "2026-01-02T03:04[:05[.678]]Z", a day that exists.
 #pragma once
 

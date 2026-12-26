@@ -1,3 +1,4 @@
+// Domain: catalog
 #include "catalog/editor.hpp"
 
 #include "common/json_fields.hpp"

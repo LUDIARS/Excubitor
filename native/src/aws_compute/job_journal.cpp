@@ -1,3 +1,4 @@
+// Domain: compute
 #include "aws_compute/job_journal.hpp"
 
 #include "common/json_fields.hpp"

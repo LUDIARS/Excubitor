@@ -1,3 +1,4 @@
+// Domain: update
 // DailyUpdateScheduler (src/update/daily/scheduler.ts) and notifyDailyFailure (notify.ts):
 //   start(): an interrupted run is recovered first (even when the option is now off; not in safe
 //            mode), then a check every 30 s (and one at once).

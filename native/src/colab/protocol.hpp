@@ -1,3 +1,4 @@
+// Domain: compute
 // What the head office and a site say to each other about a Colab job (src/colab/protocol.ts, receipt.ts, config.ts). Every
 // check keeps zod's key order: what is passed on is written the way the Node version writes it.
 #pragma once

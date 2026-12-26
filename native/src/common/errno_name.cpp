@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 #include "common/errno_name.hpp"
 
 #include <cerrno>

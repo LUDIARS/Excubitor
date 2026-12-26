@@ -1,3 +1,4 @@
+// Domain: http-api
 // The distributions of releases/*.yaml (src/release/router.ts):
 //   GET  /api/v1/releases             the manifests
 //   GET  /api/v1/releases/:name       one with where its repositories are and what commit they are at

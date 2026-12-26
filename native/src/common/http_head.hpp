@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // The head of a request or an answer as Node's http module gives it to the proxy (IncomingMessage#headers): names in lower case,
 // a repeated field joined to one, except for those that may stand only once, whose first value counts. Values are the bytes that
 // came in.

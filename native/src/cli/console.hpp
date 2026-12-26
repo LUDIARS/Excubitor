@@ -1,3 +1,4 @@
+// Domain: operator-cli
 // What the commands of ex-native share: their options, and words on the terminal.
 #pragma once
 

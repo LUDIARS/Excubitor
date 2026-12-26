@@ -1,3 +1,4 @@
+// Domain: http-api
 // The settings routes (src/secrets/router.ts), /api/v1/config*: the domain root, the Discord webhooks,
 // the Cloudflare Tunnel host names and the runtime config of each service, kept in config.enc.
 // Webhook URLs and config values go in and never come out.

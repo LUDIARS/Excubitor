@@ -1,3 +1,4 @@
+// Domain: http-api
 // The catalog excubitor-backend.exe answers from (`currentCatalog` of src/index.ts): one immutable
 // copy, replaced whole when the watch reads a changed file. Readers keep the copy they took.
 #pragma once

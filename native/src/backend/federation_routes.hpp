@@ -1,3 +1,4 @@
+// Domain: http-api
 // The mesh on this node's own screens (src/federation/mesh-routes.ts, peer-routes.ts, src/overview/cache.ts), and
 // the routes for peers on 17332, where only a request to this very machine arrives:
 //   /api/v1/peers*                     the known nodes and a connection test

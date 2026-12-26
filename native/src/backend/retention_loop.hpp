@@ -1,3 +1,4 @@
+// Domain: http-api
 // startRetentionLoop (src/db/retention.ts) in excubitor-backend.exe: a sweep right away, then one
 // every retention.interval_min (at least a minute), while retention.enabled. The catalog is read
 // again before each sweep; when that fails the last good retention settings stay.

@@ -1,3 +1,4 @@
+// Domain: http-api
 // Stage 4a: the Node backend (dist/server.js) as a child of excubitor-backend.exe, until every route
 // has moved to C++ (stage 7 removes it). The child inherits this process's stdout / stderr (the
 // supervisor points them at data/process-logs/excubitor.{out,err}.log) and dies with this process:

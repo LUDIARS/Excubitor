@@ -1,3 +1,4 @@
+// Domain: compute
 // The files of a Colab job (src/colab/artifacts.ts, artifact-integrity.ts): the registered program is copied into a folder of the
 // job's own after its digest was checked, and what the job made is taken over only when its report names it with the right
 // size and digest.

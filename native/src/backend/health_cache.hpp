@@ -1,3 +1,4 @@
+// Domain: http-api
 // /health of excubitor-backend.exe, answered from memory only (SPEC-EX-HEALTH-CACHE-ONLY). Stage 5a-3:
 // every field is this process's own (version, pid, instance token, boot modes, start time); the Node
 // child only decides readiness. The fields of the Node backend's /health come first in its order,

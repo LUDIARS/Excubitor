@@ -1,3 +1,4 @@
+// Domain: auto-fix
 #include "auto_fix/claude_cli.hpp"
 
 #include "supervisor/emergency.hpp"

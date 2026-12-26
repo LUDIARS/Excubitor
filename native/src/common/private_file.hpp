@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // Files only this user may read (mode 0600; on Windows the folder's own ACL): keys, tokens, config.enc and
 // vault.json, written the way Node writes them.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: update
 // The daily update's settings and runs (src/update/daily/types.ts, schedule.ts, store.ts).
 //   - settings: {"enabled", "time" (HH:MM), "timezone" (IANA)} in daily_update_state, per site;
 //     the default is disabled at 06:00 in this machine's zone.

@@ -1,3 +1,4 @@
+// Domain: http-api
 // The log routes (src/log/sse.ts, query-router.ts and src/index.ts):
 //   GET   /api/v1/services/:code/logs, /api/v1/logs[?codes=a,b]   Server-Sent Events: open, log, ping
 //   GET   /api/v1/services/:code/logs/recent, /api/v1/logs/recent the lines kept in memory

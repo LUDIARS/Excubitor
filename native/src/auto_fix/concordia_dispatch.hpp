@@ -1,3 +1,4 @@
+// Domain: auto-fix
 // A crash of Anatomia handed to Concordia as a repair task (src/auto_fix/concordia-dispatch.ts and
 // concordia-dispatch-loop.ts). Every 30 seconds the open error tasks are read: a fatal one of Anatomia, or one from
 // its log in the last ten minutes that speaks of a crash, is asked of Concordia once (POST /v1/delegation/invoke);

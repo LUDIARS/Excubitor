@@ -1,3 +1,4 @@
+// Domain: compute
 // What a computing target and a job may hold (src/aws-compute/target-schema.ts). A target is kept as the JSON zod puts
 // out: the same keys in the same order as in the Node version, so either can read what the other wrote.
 #pragma once

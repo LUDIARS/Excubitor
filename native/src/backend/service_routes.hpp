@@ -1,3 +1,4 @@
+// Domain: http-api
 // The reading routes about services (src/index.ts, src/scanner/ports-router.ts,
 // src/process-snapshot/router.ts):
 //   GET /api/v1/services, /api/v1/services/:code     serviceRowView, plus `ops` (below)

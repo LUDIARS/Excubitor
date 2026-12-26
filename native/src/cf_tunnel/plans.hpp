@@ -1,3 +1,4 @@
+// Domain: cf-tunnel
 // What the tunnel broker may change, decided before anything is asked of Cloudflare to be changed (src/cf-tunnel/
 // route-service.ts, access-service.ts, access-policy-service.ts, access-token-header-service.ts, removal-service.ts).
 // Everything here is a pure function; a refusal is a Rejected.

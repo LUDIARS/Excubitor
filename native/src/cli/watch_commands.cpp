@@ -1,3 +1,4 @@
+// Domain: operator-cli
 #include "cli/watch_commands.hpp"
 
 #include "catalog/fragments.hpp"

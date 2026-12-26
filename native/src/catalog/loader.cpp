@@ -1,3 +1,4 @@
+// Domain: catalog
 #include "catalog/loader.hpp"
 
 #include "catalog/catalog_schema.hpp"

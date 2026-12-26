@@ -1,3 +1,4 @@
+// Domain: catalog
 // Discovery and reading of the service-owned catalogs (src/catalog/fragments.ts):
 // `<root>/<child>/excubitor.catalog.yaml` for each root (ARS_ROOT and EXCUBITOR_FRAGMENT_DIRS),
 // skipping links and git worktrees, sorted with localeCompare. Each file is interpolated, parsed

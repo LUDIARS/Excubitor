@@ -1,3 +1,4 @@
+// Domain: catalog
 #include "catalog/yaml_js.hpp"
 
 #include "common/js_object.hpp"

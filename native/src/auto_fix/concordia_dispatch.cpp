@@ -1,3 +1,4 @@
+// Domain: auto-fix
 #include "auto_fix/concordia_dispatch.hpp"
 
 #include "backend/catalog_state.hpp"

@@ -1,3 +1,4 @@
+// Domain: auto-fix
 #include "auto_fix/prompts.hpp"
 
 #include "common/json_fields.hpp"

@@ -1,3 +1,4 @@
+// Domain: http-api
 // Updates (src/update/router.ts, src/update/daily/router.ts):
 //   GET  /api/v1/updates[?fetch=1]           every checkout's distance from origin (cached, refreshed in the background)
 //   GET  /api/v1/services/:code/update       one, after a fetch       POST: fast-forward, install, build, restart

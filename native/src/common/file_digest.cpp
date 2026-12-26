@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 #include "common/file_digest.hpp"
 
 #include <lapilli/fs.hpp>

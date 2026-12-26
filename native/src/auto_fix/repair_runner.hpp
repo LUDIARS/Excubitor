@@ -1,3 +1,4 @@
+// Domain: auto-fix
 // The runs of Claude Code on an error task (src/auto_fix/runner.ts, investigate.ts), each written to auto_fix_runs:
 //   fix          a branch of its own, the CLI, a commit, a push and (auto_fix.create_pr) a pull request, then the
 //                service is restarted through the supervisor and its health asked for up to 90 seconds

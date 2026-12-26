@@ -1,3 +1,4 @@
+// Domain: http-api
 // The API of the public entrance's guard, the daily defense watch and the security reports (src/intrusion/runtime.ts, src/security-
 // defense/runtime.ts, src/security-reports/router.ts):
 //   GET  /api/v1/intrusion, POST /api/v1/intrusion/verify

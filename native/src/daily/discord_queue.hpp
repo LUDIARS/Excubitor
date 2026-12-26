@@ -1,3 +1,4 @@
+// Domain: update
 // Discord messages sent one after the other from a thread of their own, so that nobody waits for the webhook.
 // The address is read from config.enc for each message; switched off or missing, nothing is sent.
 #pragma once

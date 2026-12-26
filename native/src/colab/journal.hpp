@@ -1,3 +1,4 @@
+// Domain: compute
 // The Colab jobs of this site in data/excubitor.sqlite (src/colab/journal.ts, admission.ts): at most one that is not released,
 // written down before anything is asked of Google. `state` is the Node version's JSON.
 #pragma once

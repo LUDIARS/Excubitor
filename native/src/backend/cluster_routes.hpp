@@ -1,3 +1,4 @@
+// Domain: http-api
 // The databases this PC runs itself, for programs on this machine (src/local-postgres/router.ts, src/garnet-app/router.ts,
 // src/test-clusters/router.ts):
 //   GET  /api/v1/local-postgres, POST .../initialize, POST .../roles {rotate?}

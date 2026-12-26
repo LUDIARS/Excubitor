@@ -1,3 +1,4 @@
+// Domain: compute
 // What a job needs of AWS (src/aws-compute/provider.ts), by EC2 instances (ec2.ts, ec2-user-data.ts) or ECS Fargate tasks
 // (fargate.ts, fargate-observation.ts). An observation is the JSON that aws_compute_jobs.observation holds:
 //   {id, state, terminal, stopping, tags, createdAt, startedAt, stoppedAt, containers: [{name, exit_code}]}

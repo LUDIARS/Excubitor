@@ -1,3 +1,4 @@
+// Domain: compute
 // The targets, this site's name on AWS and the jobs in data/excubitor.sqlite (src/aws-compute/registry.ts, job-journal.ts,
 // job-receipt.ts, resource-tags.ts). A job is written down before anything is asked of AWS, so a process that ends in between
 // never starts the same job twice. The rows are the Node version's.

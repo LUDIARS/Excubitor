@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // One piece of work off the request's thread, at most one at a time: a route answers from what it has
 // and lets the job bring the next copy. stop() asks the running job to end and waits for it.
 #pragma once
