@@ -159,7 +159,7 @@ std::variant<Caller, Refusal> InboundAuth::linked(const std::string& service, co
     const std::string& subject = policy.config->peer(*id)->subject;
     auto told = claims_of(*policy.config, grant, subject);
     if (const auto* refused = std::get_if<Refusal>(&told)) return *refused;
-    WorkloadClaims& claims = std::get<WorkloadClaims>(told);
+    WorkloadClaims claims = std::get<WorkloadClaims>(std::move(told));
     if (!is_key_of(service, public_key_fingerprint(claims.public_key))) return Refusal{401, "invalid_workload_proof"};
     Caller caller{peer->id, peer->name, "cr-v1", subject, policy.config->subject, claims.expires_at, std::move(claims.grants)};
     caller.reauthorize = [this, caller, grant] { return refreshed(caller, grant); };
