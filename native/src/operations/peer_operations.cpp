@@ -50,7 +50,7 @@ public:
         change([&](ChainTree& tree, std::int64_t now_ms) {
             (void)tree.start(key_.call, now_ms);
             (void)tree.set_data(value_of(data_of(shown_of(asked))), now_ms);
-            approve_ = tree.add(key_.call, {.name = "approve", .start = true}, now_ms).unit;
+            approve_ = tree.add(key_.call, {.name = "approve", .key = {}, .after = {}, .start = true}, now_ms).unit;
         });
     }
 
@@ -69,7 +69,7 @@ public:
     /** `remote` as a request to another service: its rows are the other's. Empty when there is no room for it. */
     std::string call(const std::string& service, const std::string& operation, const Json& shown) {
         change([&](ChainTree& tree, std::int64_t now_ms) {
-            portus::UnitSpec spec{.name = "remote", .after = approve_, .start = true};
+            portus::UnitSpec spec{.name = "remote", .key = {}, .after = approve_, .start = true};
             spec.req = portus::UnitRequest{service, operation, value_of(shown)};
             spec.call_unit_limit = tree.units_left();
             remote_ = tree.add(key_.call, spec, now_ms).unit;
@@ -80,7 +80,7 @@ public:
     }
     /** `remote` as work of this chain, whose steps are read. */
     void begin_remote() {
-        change([&](ChainTree& tree, std::int64_t now_ms) { remote_ = tree.add(key_.call, {.name = "remote", .after = approve_, .start = true}, now_ms).unit; });
+        change([&](ChainTree& tree, std::int64_t now_ms) { remote_ = tree.add(key_.call, {.name = "remote", .key = {}, .after = approve_, .start = true}, now_ms).unit; });
     }
 
     void change(const std::function<void(ChainTree&, std::int64_t now_ms)>& work) { chains_.change(key_, work); }
@@ -101,7 +101,7 @@ public:
             for (; seen_ < steps.size() && tree.units_left() > 0; ++seen_) {
                 std::string name = fields::text_or_empty(steps[seen_], "step");
                 std::ranges::replace(name, '_', '-');
-                const auto added = tree.add(remote_, {.name = name, .required = false, .start = true}, now_ms);
+                const auto added = tree.add(remote_, {.name = name, .key = {}, .after = {}, .required = false, .start = true}, now_ms);
                 if (added.change != portus::ChainChange::ok) continue;
                 if (fields::is_true(steps[seen_], "ok")) (void)tree.finish(added.unit, now_ms);
                 else (void)tree.fail(added.unit, {"failed", false, {}}, UnitEffect::unknown, now_ms);

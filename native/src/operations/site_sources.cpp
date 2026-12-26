@@ -85,7 +85,7 @@ void SiteSources::make(const portus::ChainKey& key, const std::string& repositor
     const auto begin = [&](const char* name) {
         change([&](ChainTree& tree, std::int64_t now_ms) {
             if (unit.empty()) (void)tree.start(key.call, now_ms);
-            unit = tree.add(key.call, {.name = name, .after = unit, .start = true}, now_ms).unit;
+            unit = tree.add(key.call, {.name = name, .key = {}, .after = unit, .start = true}, now_ms).unit;
         });
     };
     const auto end = [&](const portus::Json& data) {
