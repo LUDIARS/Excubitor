@@ -129,12 +129,12 @@ LocalResponse put_ergo_watch(Settings& settings, const ApiRequest& request) {
 /** Sends a line to a webhook that is set and switched on. `name` starts the messages. */
 LocalResponse test_webhook(const std::optional<std::string>& url, const std::string& name, const char* content,
                            const std::function<void(const std::string&, const std::string&)>& send) {
-    if (!url) return json_response(Json{{"ok", false}, {"message", name + " notifications are not enabled"}}, 400);
+    if (!url) return json_response(Json{{"ok", false}, {"error", "notifications_disabled"}, {"message", name + " notifications are not enabled"}}, 400);
     try {
         send(*url, content);
         return json_response(Json{{"ok", true}, {"message", name + " webhook test succeeded"}});
     } catch (const std::exception& error) {
-        return json_response(Json{{"ok", false}, {"message", error.what()}}, 502);
+        return json_response(Json{{"ok", false}, {"error", "webhook_test_failed"}, {"message", error.what()}}, 502);
     }
 }
 

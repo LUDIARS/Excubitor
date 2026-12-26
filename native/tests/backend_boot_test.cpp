@@ -8,6 +8,7 @@
 #include "backend/health_cache.hpp"
 #include "support/test_support.hpp"
 
+#include <lapilli/crypto.hpp>
 #include <lapilli/json.hpp>
 
 #include <string>
@@ -112,4 +113,11 @@ LAPILLI_TEST("health: no token is null; a version with control characters is not
     const Json body = lapilli::json::parse(cache.answer().body);
     LAPILLI_CHECK(body["instance_token"].is_null());
     LAPILLI_CHECK_EQ(body["version"], Json("unknown"));
+}
+
+LAPILLI_TEST("health: a supervisor that compares digests is told no token") {
+    const be::HealthCache cache({1, std::string("tok"), {}, "t", true}, [] { return std::string("t"); });
+    const Json body = lapilli::json::parse(cache.answer().body);
+    LAPILLI_CHECK(body["instance_token"].is_null());
+    LAPILLI_CHECK_EQ(body["instance_sha256"], Json(lapilli::crypto::sha256_hex("tok")));
 }

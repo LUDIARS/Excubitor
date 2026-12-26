@@ -7,6 +7,7 @@
 
 #include <lapilli/json.hpp>
 
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <stdexcept>
@@ -51,7 +52,11 @@ bool is_private_address(const std::string& address);
 
 /** Every address of a name, in the resolver's order; throws or is empty when there is none. */
 using Resolver = std::function<std::vector<std::string>(const std::string& host)>;
+/** What the system says, in time for the caller, who waits for the connection too. Throws. */
 std::vector<std::string> system_addresses(const std::string& host);
+inline constexpr std::chrono::seconds kLookUp{5};
+/** `resolver`'s answer, or a throw once `limit` is over; it may go on by itself then. */
+std::vector<std::string> within(std::chrono::milliseconds limit, const Resolver& resolver, const std::string& host);
 
 /** resolveTerminalAddress: the one address to connect to. Throws TerminalError. */
 std::string resolve_address(const Target& target, const Resolver& resolver = system_addresses);

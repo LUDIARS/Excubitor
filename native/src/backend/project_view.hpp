@@ -31,6 +31,8 @@ struct PlanInput {
     std::optional<std::set<std::string>> tiers;
     /** service_prefs.uses_corpus */
     std::map<std::string, bool> corpus_prefs;
+    /** service_prefs.autostart */
+    std::map<std::string, bool> autostart_prefs = {};
 };
 /** buildPlanProjects */
 lapilli::Json plan_projects(const lapilli::Json& services, const PlanInput& input);

@@ -1,6 +1,7 @@
 // Domain: http-api
 #include "backend/hub_routes.hpp"
 
+#include "backend/service_routes.hpp"
 #include "common/json_fields.hpp"
 
 #include <utility>
@@ -95,14 +96,18 @@ LocalResponse summary(db::SharedDatabase& database) {
 
 LocalResponse services(db::SharedDatabase& database) {
     const Json found = rows(database, R"(
-      SELECT s.code, s.name, si.state, si.port
+      SELECT s.code, s.name, s.catalog_snapshot, si.state, si.port
       FROM services s
       LEFT JOIN service_instances si ON si.service_id = s.id
       WHERE s.is_active = 1
       ORDER BY s.code ASC)");
     Json out = Json::array();
     for (const Json& row : found) {
-        out.push_back(Json{{"code", row["code"]}, {"name", row["name"]}, {"state", field_or(row, "state", "unknown")}, {"port", row["port"]}});
+        // The port of GET /api/v1/services: what the catalog says, not what was seen once.
+        const auto snapshot = lapilli::json::try_parse(fields::text_or_empty(row, "catalog_snapshot"));
+        const auto observed = fields::number(row, "port");
+        const Json ports = service_port_view(snapshot.value_or(Json(nullptr)), snapshot.has_value(), observed ? std::optional<long long>(static_cast<long long>(*observed)) : std::nullopt);
+        out.push_back(Json{{"code", row["code"]}, {"name", row["name"]}, {"state", field_or(row, "state", "unknown")}, {"port", ports["port"]}});
     }
     return json_response(Json{{"services", std::move(out)}});
 }

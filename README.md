@@ -213,5 +213,5 @@ EducationLabは固定のCernere project secretを持たない。Exは`EducationL
 AES-256-GCM暗号化保存し、現行bcrypt hashへrotateした後、Exがその起動プロセスのenvへだけ
 `CERNERE_PROJECT_CLIENT_ID` / `CERNERE_PROJECT_CLIENT_SECRET`を渡す。
 
-Ex自身のissuer credentialだけは一度発行し、Cernere用Infisical projectへ
+Ex自身のissuer credentialだけは一度発行し、[Vault](spec/feature/vault.md)へ
 `EXCUBITOR_CERNERE_CLIENT_ID` / `EXCUBITOR_CERNERE_CLIENT_SECRET`として保存する。

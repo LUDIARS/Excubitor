@@ -156,7 +156,9 @@ Json plan_projects(const Json& services, const PlanInput& input) {
         entry["selected"] = input.selection.count(code) > 0;
         entry["has_vestigium"] = !fields::text_or_empty(service, "log_path").empty();
         entry["log_path"] = field_or_null(service, "log_path");
-        entry["autostart"] = fields::is_true(service, "autostart");
+        const auto autostart = input.autostart_prefs.find(code);
+        entry["autostart"] = supervisor::effective_autostart(service, input.autostart_prefs);
+        entry["autostart_pref"] = autostart != input.autostart_prefs.end() ? Json(autostart->second) : Json(nullptr);
         entry["allow_hot_reload"] = fields::is_true(service, "allow_hot_reload");
         entry["start_script"] = field_or_null(service, "start_script");
         entry["depends_on"] = fields::list(service, "depends_on");
@@ -187,7 +189,7 @@ Json project_view(const Json& plan, db::Database& database, const std::map<std::
             }
             view["git"] = Json{{"branch", text_column(row[1])}, {"hash", text_column(row[2])}, {"dirty", flag_column(row[3])}};
             view["package_version"] = text_column(row[4]);
-            for (const char* key : {"monitor_only", "has_vestigium", "log_path", "autostart", "allow_hot_reload", "start_script", "uses_corpus"}) {
+            for (const char* key : {"monitor_only", "has_vestigium", "log_path", "autostart", "autostart_pref", "allow_hot_reload", "start_script", "uses_corpus"}) {
                 view[key] = service[key];
             }
             view["host"] = nullptr;

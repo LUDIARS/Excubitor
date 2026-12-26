@@ -341,7 +341,7 @@ int main(int argc, char** argv) {
     }
 
     const be::BootMode mode = be::detect_boot_mode(excubitor::env::process_reader(), args.modes);
-    be::HealthCache health({current_pid(), excubitor::env::get("EXCUBITOR_INSTANCE_TOKEN"), mode, excubitor::process::iso_now()},
+    be::HealthCache health({current_pid(), excubitor::env::get("EXCUBITOR_INSTANCE_TOKEN"), mode, excubitor::process::iso_now(), excubitor::env::get("EXCUBITOR_INSTANCE_PROOF") == "sha256"},
                            excubitor::process::iso_now);
     be::CatalogState catalog_state;
     be::VersionState versions;

@@ -39,6 +39,8 @@ struct HealthIdentity {
     BootMode mode;
     /** Date#toISOString() of the start. */
     std::string started_at;
+    /** The supervisor that started it compares the SHA-256 of the token: that is told in place of the token. */
+    bool instance_digest_only = false;
 };
 
 /** Thread-safety: thread-safe (every operation holds mutex_). Reentrancy: calls nothing back. */

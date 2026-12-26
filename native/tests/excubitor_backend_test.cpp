@@ -6,6 +6,7 @@
 #include "supervisor/excubitor_backend.hpp"
 #include "supervisor/loopback_http.hpp"
 
+#include <lapilli/crypto.hpp>
 #include <lapilli/json.hpp>
 
 #include <atomic>
@@ -286,7 +287,7 @@ LAPILLI_TEST("backend: recovery adopts a reservation or a matching identity, and
 
     auto running = std::make_shared<FakeBackend>();
     running->alive_adopted = {4004};
-    running->set_health(health(4004, "token-4004"));
+    running->set_health(Json{{"pid", 4004}, {"instance_token", nullptr}, {"instance_sha256", lapilli::crypto::sha256_hex("token-4004")}});
     sv::ExcubitorBackendController again(deps_for(running));
     LAPILLI_CHECK(again.adopt(previous("running", "running", 4004, "token-4004", 1, 26400)));
     LAPILLI_CHECK_EQ(again.status().at("last_startup_ms").get<long long>(), 26400LL);

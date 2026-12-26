@@ -8,7 +8,7 @@ LUDIARS 全サービスの **死活監視 / ログ集約 / 設定編集 / エラ
 
 設計書は [`spec/plan/design.md`](spec/plan/design.md) が正本。旧
 [`spec/plan/v0.1-design.md`](spec/plan/v0.1-design.md)
-(Postgres + Infisical-relay 時代) は破棄。
+(Postgres と旧い secret の中継の時代) は破棄。今の secret は [`spec/feature/vault.md`](spec/feature/vault.md)。
 
 ## 構成
 
@@ -159,7 +159,7 @@ catalog の各サービスは `tier` でデプロイ/挙動クラスを分ける
   2 段まで・ワークスペース root は採らない)、依存の install は cwd で行う。
 - **他拠点連携 (federation)**: ピアの認証は各ノードの mesh token (secret-agent の token とは別、
   `EXCUBITOR_MESH_TOKEN` or `mesh.token`。初回は旧 agent token の値で作る) を Bearer で交換する。
-  token は `/api/v1/federation/self` では返さず、`npm run agent-token -- mesh` で取り出す
+  token は `/api/v1/federation/self` では返さず、`ex-native agent-token mesh` で取り出す
   (spec/feature/local-secret-hardening.md)。 ローカル DB (remote_peers) に
   相手の base_url + token を保存するため (token は at-rest 暗号化) DB ファイル自体を機密扱いにする。 他拠点向け公開面
   (`/api/v1/federation/` の health / node / operations / git/bundle) だけが token + 相互登録の署名で開き、 ピア管理 (CRUD) は loopback 依存。

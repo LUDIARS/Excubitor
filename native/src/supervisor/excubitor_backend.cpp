@@ -214,6 +214,11 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
 
     // ----- small helpers -----------------------------------------------------------------------
 
+    /** The backend this supervisor or the one before it started: a backend from before EXCUBITOR_INSTANCE_PROOF says the token itself. */
+    static bool is_instance(const Json& health, const std::string& token) {
+        return text_field(health, "instance_token") == token || text_field(health, "instance_sha256") == lapilli::crypto::sha256_hex(token);
+    }
+
     bool pid_alive(long long pid) const { return deps.is_alive(pid); }
 
     std::optional<Json> read_health_identity() const {
@@ -224,7 +229,7 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
     bool matches_health_identity(long long pid, const std::string& token) const {
         const auto health = read_health_identity();
         if (!health) return false;
-        return int_field(*health, "pid") == std::optional<long long>(pid) && text_field(*health, "instance_token") == token;
+        return int_field(*health, "pid") == std::optional<long long>(pid) && is_instance(*health, token);
     }
 
     long long readiness_timeout_ms() const {
@@ -628,7 +633,7 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
             const HealthProbe health = deps.probe_health();
             if (health.body) {
                 const bool same = health.body->is_object() && int_field(*health.body, "pid") == std::optional<long long>(pid) &&
-                                  text_field(*health.body, "instance_token") == token;
+                                  is_instance(*health.body, token);
                 if (same) return;
                 last = "health identity did not match the spawned backend";
             } else {
@@ -643,7 +648,7 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
         while (true) {
             const auto health = read_health_identity();
             const auto health_pid = positive_integer(health, "pid");
-            if (health_pid && text_field(*health, "instance_token") == token && (!expected_pid || *health_pid == *expected_pid) &&
+            if (health_pid && is_instance(*health, token) && (!expected_pid || *health_pid == *expected_pid) &&
                 pid_alive(*health_pid)) {
                 return health_pid;
             }
@@ -1114,6 +1119,7 @@ BackendDeps default_backend_deps(const BackendLaunchConfig& config) {
         process::set_env(request.env, "EXCUBITOR_SAFE_MODE", "0");
         process::set_env(request.env, "EXCUBITOR_LIFECYCLE_OWNER", "supervisor");
         process::set_env(request.env, "EXCUBITOR_INSTANCE_TOKEN", token);
+        process::set_env(request.env, "EXCUBITOR_INSTANCE_PROOF", "sha256");
         request.stdout_path = config.stdout_path;
         request.stderr_path = config.stderr_path;
 #ifdef _WIN32
