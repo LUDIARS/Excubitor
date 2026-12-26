@@ -9,6 +9,9 @@
     },
     {
       "pathPattern": "^native/tests/(chain|service_chain_routes|service_node)_test\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/parity/service_node_probe\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the service-chain boundary: portus::ChainHost decides, ServiceChains saves before it answers or starts, ChainLedger keeps one row a chain, LedgerLock lets one process own them; the connection and the work itself stay outside.",

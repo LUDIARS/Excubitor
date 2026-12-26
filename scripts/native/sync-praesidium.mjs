@@ -86,7 +86,7 @@ const native = tracked.map((file) => {
   return {
     file,
     standard: 'c++23',
-    includes: coreTest ? ['native/src', 'native/tests'] : ['native/src'],
+    includes: coreTest || /#include\s*"support\//.test(source) ? ['native/src', 'native/tests'] : ['native/src'],
     defines: boost ? [...defines, ...BOOST_DEFINES] : defines,
     packages: [...packages, ...(boost ? [BOOST_PACKAGE] : []), ...services],
   };

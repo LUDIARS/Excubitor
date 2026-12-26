@@ -2,10 +2,10 @@
 // What Concordia asks for over Celeritas (spec/interface/service-execute.md): an operation answered in time, one that goes on
 // and is pushed, one read again after a cut or a restart, and what is refused. The keys are made here and thrown away.
 #include "chain/capabilities.hpp"
-#include "chain/service_executions.hpp"
 #include "chain/service_node.hpp"
 #include "db/excubitor_schema.hpp"
 #include "support/fake_supervisor.hpp"
+#include "support/service_entrance.hpp"
 #include "support/test_support.hpp"
 #include "support/throwaway_identity.hpp"
 
@@ -25,9 +25,8 @@ namespace {
 
 /** Long enough for any machine: a test never waits for this to pass. */
 constexpr std::chrono::seconds kLong{60};
-constexpr const char* kSecret = "test-credential";
-
-std::int64_t now_ms() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); }
+using test::kSecret;
+using test::now_ms;
 
 const celeritas::Identity& identity_of(const std::string& service) {
     static std::map<std::string, celeritas::Identity> made;
@@ -36,69 +35,17 @@ const celeritas::Identity& identity_of(const std::string& service) {
 }
 std::string key_of(const std::string& service) { return celeritas::public_key_sha256(identity_of(service).certificate_pem).value(); }
 
-/** The database, its lock and the entrance, as the backend has them. */
-struct Service {
-    Service(db::SharedDatabase& database, test::Supervisor& supervisor, const std::string& lock_path, const std::string& name)
-        : ledger(database), store(database), lock(lock_path),
-          carriage([this](const portus::ChainKey& key, portus::ChainEnvelope& envelope, const portus::ChainUnit* root) { chain::ServiceExecutions::dress(store, ledger, now_ms(), key, envelope, root); },
-                   [](int, const std::string& message, const lapilli::Json&) { throw std::runtime_error(message); }) {
-        const auto log = [](int, const std::string&, const lapilli::Json&) {};
-        chain::ServiceChainsDeps deps;
-        deps.ledger = &ledger;
-        deps.lock = &lock;
-        deps.send = [this](const portus::ChainOutgoing& frame) { LAPILLI_CHECK(carriage.send(frame)); };
-        deps.release = [this](const portus::ChainDestination& to) { carriage.release(to); };
-        deps.stop_units = [](const portus::ChainKey&, const std::vector<std::string>&) {};
-        deps.now_ms = now_ms;
-        deps.log = log;
-        deps.lock_retry = std::chrono::milliseconds(10);
-        chains = std::make_unique<chain::ServiceChains>(std::move(deps), chain::service_operations());
-        chains->start();
-        carriage.use(*chains);
-        chain::ServiceLifecycleDeps work;
-        work.request = [&supervisor](const auto& request, const auto& units, const auto& options) { return supervisor(request, units, options); };
-        work.log = log;
-        lifecycle = std::make_unique<chain::ServiceLifecycle>(*chains, std::move(work));
-        executions = std::make_unique<chain::ServiceExecutions>(chain::ServiceExecutionsDeps{.chains = chains.get(),
-                                                                                             .lifecycle = lifecycle.get(),
-                                                                                             .carriage = &carriage,
-                                                                                             .ledger = &ledger,
-                                                                                             .store = &store,
-                                                                                             .catalog = [] { return std::make_shared<const lapilli::Json>(lapilli::json::parse(
-                                                                                                                 R"({"services":[{"code":"alpha"},{"code":"off","disabled":true},{"code":"excubitor"}]})")); },
-                                                                                             .now_ms = now_ms,
-                                                                                             .new_id = local_control::random_uuid,
-                                                                                             .log = log});
-        node = chain::open_service_node({.identity = identity_of("excubitor"),
-                                         .callers = {{key_of("concordia"), "concordia"}, {key_of("memoria"), "memoria"}, {key_of("browser"), "browser"}},
-                                         .verify = [](const celeritas::Credentials& credentials) -> std::optional<celeritas::Caller> {
-                                             if (credentials.service_auth != kSecret) return std::nullopt;
-                                             return celeritas::Caller{.service = credentials.connected_service, .subject = {}};
-                                         },
-                                         .operations = executions->operations(),
-                                         .log = [](const std::string&) {},
-                                         .local_name = name})
-                   .node;
-        LAPILLI_CHECK(node != nullptr);
-    }
-    ~Service() {
-        node->stop();
-        lifecycle->stop();
-        chains->stop();
-        carriage.shut();
-    }
-    Service(const Service&) = delete;
-    Service& operator=(const Service&) = delete;
-
-    chain::ChainLedger ledger;
-    chain::ExecutionStore store;
-    chain::LedgerLock lock;
-    chain::NodeChains carriage;
-    std::unique_ptr<chain::ServiceChains> chains;
-    std::unique_ptr<chain::ServiceLifecycle> lifecycle;
-    std::unique_ptr<chain::ServiceExecutions> executions;
-    std::unique_ptr<celeritas::Node> node;
-};
+/** The entrance with a supervisor the test speaks for. */
+std::unique_ptr<test::ServiceEntrance> entrance(db::SharedDatabase& database, test::Supervisor& supervisor, const std::string& lock_path, const std::string& name) {
+    test::EntranceOptions options;
+    options.identity = identity_of("excubitor");
+    options.callers = {{key_of("concordia"), "concordia"}, {key_of("memoria"), "memoria"}, {key_of("browser"), "browser"}};
+    options.lock_path = lock_path;
+    options.local_name = name;
+    options.services = R"({"services":[{"code":"alpha"},{"code":"off","disabled":true},{"code":"excubitor"}]})";
+    options.request = [&supervisor](const auto& request, const auto& units, const auto& client) { return supervisor(request, units, client); };
+    return std::make_unique<test::ServiceEntrance>(database, std::move(options));
+}
 
 /** What came for one request, in the order it came: envelopes, "error <code>" or "lost". */
 class Heard {
@@ -185,7 +132,7 @@ struct Fixture {
     std::string name = "ex-test-" + lapilli::crypto::random_hex(6);
     std::unique_ptr<db::SharedDatabase> database;
     test::Supervisor supervisor;
-    std::unique_ptr<Service> service;
+    std::unique_ptr<test::ServiceEntrance> service;
 
     Fixture() {
         const std::string path = dir.file("excubitor.sqlite");
@@ -196,7 +143,7 @@ struct Fixture {
         database = std::make_unique<db::SharedDatabase>(path);
         open();
     }
-    void open() { service = std::make_unique<Service>(*database, supervisor, dir.file("chains.lock"), name); }
+    void open() { service = entrance(*database, supervisor, dir.file("chains.lock"), name); }
 };
 
 Json person() { return Json::object({{"by", "person"}, {"root", "run-1"}, {"run", "run-1"}, {"step", "start"}, {"entry", "confirm"}}); }
@@ -519,7 +466,7 @@ LAPILLI_TEST("Concordia: after a restart the operation reads as interrupted and 
 LAPILLI_TEST("while another process owns the ledger only the declaration is answered") {
     Fixture fixture;
     const std::string name = fixture.name + "-b";
-    const auto second = std::make_unique<Service>(*fixture.database, fixture.supervisor, fixture.dir.file("chains.lock"), name);
+    const auto second = entrance(*fixture.database, fixture.supervisor, fixture.dir.file("chains.lock"), name);
     const Caller concordia("concordia", name);
     LAPILLI_CHECK_EQ(concordia.note(chain::kExecute, Asked().execute()), std::string("error UNAVAILABLE again"));
     LAPILLI_CHECK_EQ(concordia.note(chain::kGetStatus, Asked().query()), std::string("error UNAVAILABLE again"));

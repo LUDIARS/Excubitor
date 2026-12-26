@@ -7669,6 +7669,28 @@
       ]
     },
     {
+      "file": "native/tests/parity/service_node_probe.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-2753196cbdb1",
+        "celeritas-e59ac62f2c16"
+      ]
+    },
+    {
       "file": "native/tests/pg_backup_test.cpp",
       "standard": "c++23",
       "includes": [

@@ -222,6 +222,19 @@ C++ 版だけにある。確かめた版: 枝 `native/b3-service-execute`。
 | `concordia` でない、登録したサービス | `FORBIDDEN` |
 | 受け付けた後に本体が再起動 | `failed` (`interrupted`)。同じ `Execute` を出し直しても、二度は動かない |
 
+## Concordia と組で試す
+
+`native/tests/parity/service_node_probe.cpp` (`excubitor-service-probe <フォルダ>`) は、この口だけを、試験の中で作る鍵で開く。サービスは起動せず、
+監督役の答えをまねる。フォルダに両側の鍵と証明書 (`concordia.crt.pem`、`concordia.key.pem` など) を書き、つなぐ名前、Excubitor の公開鍵の
+SHA-256、試験用の資格、`declRev` を JSON 1 行で出し、標準入力が閉じるまで答える。同じフォルダで動かし直すと、再起動した Excubitor になる。
+
+| `code` | 動き |
+|---|---|
+| `alpha` | 約 3 秒。`pending` と push |
+| `quick` | すぐ終わる |
+| `broken` | ビルドの失敗 (`build-failed`) |
+| `off` | 無効のサービス (`PRECONDITION_FAILED`)。停止はできる |
+
 ## 切り替え
 
 | 項目 | 内容 |

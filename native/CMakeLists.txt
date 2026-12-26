@@ -649,6 +649,11 @@ if(EXCUBITOR_NATIVE_TESTS)
   add_executable(excubitor-ipc-echo tests/parity/ipc_echo_server.cpp)
   target_link_libraries(excubitor-ipc-echo PRIVATE excubitor_native_supervisor)
   excubitor_configure_target(excubitor-ipc-echo)
+  # Concordia's side drives this in the joint test of spec/interface/service-execute.md.
+  add_executable(excubitor-service-probe tests/parity/service_node_probe.cpp)
+  target_include_directories(excubitor-service-probe PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  target_link_libraries(excubitor-service-probe PRIVATE excubitor_native_chain OpenSSL::Crypto)
+  excubitor_configure_target(excubitor-service-probe)
   add_test(NAME excubitor.native.ex_native_version COMMAND ex-native version)
   set_tests_properties(excubitor.native.ex_native_version PROPERTIES
     PASS_REGULAR_EXPRESSION "\"sqlite\":\"3\\.47\\.2\".*\"yaml_cpp\":\"ok\"")
