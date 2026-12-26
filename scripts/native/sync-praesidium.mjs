@@ -23,6 +23,8 @@ const check = process.argv.includes('--check');
 
 const CORE_PACKAGES = ['lp-ddb3a35b0099', 'lr-bf6e494bb709', 'excubitor-json-3-11-3'];
 const CORE_DEPENDENT_PACKAGES = [...CORE_PACKAGES, 'excubitor-openssl', 'excubitor-yaml-cpp-0-8-0'];
+// A unit outside excubitor_native_core that includes OpenSSL, itself or through Boost.Asio's TLS headers.
+const OPENSSL_PACKAGES = [...CORE_PACKAGES, 'excubitor-openssl'];
 const EX_NATIVE_PACKAGES = [...CORE_DEPENDENT_PACKAGES, 'excubitor-sqlite-3-47-2'];
 // Boost 1.87.0 headers (what Lapilli::net fetches, pinned by SHA-256) for the units that include
 // Boost, themselves or through a header of ours (the stage-4 HTTP front). The host already carries this exact version under
@@ -32,6 +34,8 @@ const BOOST_PACKAGE = 'odeum-boost-1-87-0';
 // <celeritas/...>. Celeritas' own headers include Portus'.
 const PORTUS_PACKAGE = 'pt-032c778e004f';
 const CELERITAS_PACKAGE = 'celeritas-e59ac62f2c16';
+// libssh2 at the commit that ExcubitorNativeDependencies.cmake pins (the terminal page).
+const LIBSSH2_PACKAGE = 'excubitor-libssh2-42e3e67ecf64';
 const BOOST_DEFINES = ['BOOST_ERROR_CODE_HEADER_ONLY', 'BOOST_ASIO_NO_DEPRECATED'];
 // The definitions excubitor_configure_target() gives every target on MSVC.
 const DEFINES = ['NOMINMAX', 'WIN32_LEAN_AND_MEAN', '_WIN32_WINNT=0x0A00', 'UNICODE', '_UNICODE'];
@@ -78,11 +82,13 @@ const native = tracked.map((file) => {
   const sqlite = exNative || /#include\s*<sqlite3\.h>/.test(source);
   const headers = [...headersOf(file)];
   const boost = headers.some((header) => header.startsWith('boost/'));
-  const defines = core ? [...DEFINES, 'OPENSSL_SUPPRESS_DEPRECATED'] : DEFINES;
+  const openssl = core || headers.some((header) => header.startsWith('openssl/') || header.startsWith('boost/asio/ssl'));
+  const defines = openssl ? [...DEFINES, 'OPENSSL_SUPPRESS_DEPRECATED'] : DEFINES;
   const celeritas = headers.some((header) => header.startsWith('celeritas/'));
   const portus = celeritas || headers.some((header) => header.startsWith('portus/'));
-  const services = [...(portus ? [PORTUS_PACKAGE] : []), ...(celeritas ? [CELERITAS_PACKAGE] : [])];
-  const packages = sqlite ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : CORE_PACKAGES;
+  const ssh = headers.some((header) => header.startsWith('libssh2'));
+  const services = [...(ssh ? [LIBSSH2_PACKAGE] : []), ...(portus ? [PORTUS_PACKAGE] : []), ...(celeritas ? [CELERITAS_PACKAGE] : [])];
+  const packages = sqlite ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : openssl ? OPENSSL_PACKAGES : CORE_PACKAGES;
   return {
     file,
     standard: 'c++23',

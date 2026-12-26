@@ -19,6 +19,11 @@
 #include <fstream>
 #include <thread>
 
+#ifndef EXCUBITOR_SOURCE_DIR
+// CMake gives the checkout. The review reads this file without CMake.
+#define EXCUBITOR_SOURCE_DIR "."
+#endif
+
 using namespace excubitor;
 using lapilli::Json;
 namespace be = excubitor::backend;
