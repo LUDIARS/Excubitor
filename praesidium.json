@@ -298,7 +298,8 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-d92a3c3467f4"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -452,7 +453,8 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-d92a3c3467f4"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -767,7 +769,8 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-d92a3c3467f4"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -920,7 +923,8 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-d92a3c3467f4"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -1259,6 +1263,26 @@
       ]
     },
     {
+      "file": "native/src/chain/held_files.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4"
+      ]
+    },
+    {
       "file": "native/src/chain/http_chains.cpp",
       "standard": "c++23",
       "includes": [
@@ -1340,6 +1364,27 @@
     },
     {
       "file": "native/src/chain/own_contract.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
+      ]
+    },
+    {
+      "file": "native/src/chain/own_work.cpp",
       "standard": "c++23",
       "includes": [
         "native/src"
@@ -4080,6 +4125,27 @@
       ]
     },
     {
+      "file": "native/src/operations/peer_operations.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
+      ]
+    },
+    {
       "file": "native/src/operations/permits.cpp",
       "standard": "c++23",
       "includes": [
@@ -4172,6 +4238,69 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/operations/site_client.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
+      ]
+    },
+    {
+      "file": "native/src/operations/site_operations.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
+      ]
+    },
+    {
+      "file": "native/src/operations/site_sources.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -5172,6 +5301,46 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/revisor_build/receive.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/revisor_build/site_builds.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -7774,7 +7943,8 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
-        "pt-d92a3c3467f4"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -7998,7 +8168,8 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
-        "pt-d92a3c3467f4"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -8257,6 +8428,31 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/tests/site_link_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {

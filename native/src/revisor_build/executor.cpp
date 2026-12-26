@@ -30,6 +30,12 @@ bool is_inner_folder(const std::string& cwd) {
     return std::regex_match(cwd, kFolders) && ("/" + cwd + "/").find("/../") == std::string::npos;
 }
 
+/** A name a chain can tell a unit by. */
+bool is_unit_key(const std::string& name) {
+    static const std::regex kKey("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$");
+    return std::regex_match(name, kKey);
+}
+
 struct TestOutcome {
     std::string name;
     int exit_code = 0;
@@ -78,7 +84,15 @@ void run_tests(const std::string& directory, const BuildRequest& request, const 
     Json outcomes = Json::array();
     int exit_code = 0;
     for (const auto& test : tests) {
-        const TestOutcome outcome = run_test(test, node_path::join(directory, "inputs"), request, log, job, deps);
+        job.progress->begin_part("test", is_unit_key(test.name) ? test.name : "");
+        TestOutcome outcome;
+        try {
+            outcome = run_test(test, node_path::join(directory, "inputs"), request, log, job, deps);
+        } catch (const BuildError& error) {
+            job.progress->end_part(Json{{"name", test.name}}, std::string(error.what()) == "build_test_timed_out" ? "test-timeout" : "not-run");
+            throw;
+        }
+        job.progress->end_part(Json{{"name", test.name}, {"exitCode", outcome.exit_code}}, outcome.exit_code == 0 ? "" : "test-failed");
         if (exit_code == 0) exit_code = outcome.exit_code;
         Json entry = Json::object();
         entry["name"] = outcome.name;
@@ -202,9 +216,11 @@ Outcome execute_build(const Job& job, const ExecutorDeps& deps) {
         if (operation_id_of(request.id) != job.operation.id || digest_of(raw) != *digest) throw BuildError("request_identity_conflict");
         const SiteConfig config = read_site_config(site_config);
         const auto tests = select_tests(config, request, deps.is_mac, deps.arch);
+        job.progress->enter("tests");
         run_tests(*directory, request, *digest, config, tests, job, deps);
     } catch (const std::exception& error) {
         const bool known = is_known_reason(error.what());
+        job.progress->step({"tests", false, known ? error.what() : ""});
         if (!known) deps.log(40, "Revisor build execution failed", Json{{"operation_id", job.operation.id}});
         outcome = Outcome::failed(known ? error.what() : "macos_executor_unavailable");
     }

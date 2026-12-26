@@ -125,17 +125,22 @@ std::optional<std::string> find_repository_checkout(const Json& catalog, const s
     return std::nullopt;
 }
 
+std::optional<std::string> main_commit(const std::string& repo_dir, const process::ExecCapture& exec) {
+    const auto main = exec("git", {"rev-parse", "--verify", "refs/heads/main"}, repo_dir, kGitTimeout, false);
+    return main.ok ? std::optional(lapilli::text::js_trim(main.stdout_text)) : std::nullopt;
+}
+
 Bundle create_main_bundle(const std::string& repo_dir, const std::optional<std::string>& have, const process::ExecCapture& exec) {
     constexpr int kShownError = -300;
     const auto git = [&](const std::vector<std::string>& args) { return exec("git", args, repo_dir, kGitTimeout, false); };
-    const auto main = git({"rev-parse", "--verify", "refs/heads/main"});
+    const auto main = main_commit(repo_dir, exec);
     Bundle bundle;
-    if (!main.ok) {
+    if (!main) {
         bundle.status = 404;
         bundle.error = "this node has no local main branch for the repository";
         return bundle;
     }
-    if (have && main.stdout_text.starts_with(*have)) return bundle;
+    if (have && main->starts_with(*have)) return bundle;
     auto folder = std::make_shared<TempFolder>("excubitor-bundle-");
     const std::string file = folder->file("main.bundle");
     std::vector<std::string> args{"bundle", "create", file, "refs/heads/main"};

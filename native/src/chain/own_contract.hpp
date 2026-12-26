@@ -8,6 +8,7 @@
 #include "chain/service_chains.hpp"
 
 #include <celeritas/operation.hpp>
+#include <celeritas/outgoing.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -19,6 +20,15 @@ namespace excubitor::chain {
 
 inline constexpr std::uint16_t kOwnContractVersion = 1;
 inline constexpr std::uint16_t kSecretsResolve = 0x0d01;
+/** From another site's Excubitor (operations/site_operations.hpp). */
+inline constexpr std::uint16_t kSiteOperationRequest = 0x0d02;
+inline constexpr std::uint16_t kSiteGrantRenew = 0x0d03;
+/** (operations/site_sources.hpp) */
+inline constexpr std::uint16_t kSiteBundleCreate = 0x0d04;
+inline constexpr std::uint16_t kSiteFileRead = 0x0d05;
+/** (revisor_build/site_builds.hpp) */
+inline constexpr std::uint16_t kSiteBuildRequest = 0x0d06;
+inline constexpr std::uint16_t kSiteBuildRead = 0x0d07;
 
 /** Only for a service on this machine, whatever its rights: what it answers never leaves the machine. */
 [[nodiscard]] constexpr bool only_on_this_machine(std::uint16_t operation) { return operation == kSecretsResolve; }
@@ -31,9 +41,15 @@ enum class OwnError : std::uint16_t {
     forbidden = 0x0d04,
     busy = 0x0d05,
     unavailable = 0x0d06,
+    /** What was asked cannot be done now; the reason is the `code` of the diagnostics. */
+    rejected = 0x0d07,
 };
 const char* to_string(OwnError error);
 celeritas::Refusal own_refusal(OwnError error, const std::string& message = {});
+/** `reason`: the operation's own word for it, for a program too. */
+celeritas::Refusal own_refusal(OwnError error, const std::string& reason, bool retryable);
+/** That word in another Excubitor's refusal; empty when there is none. */
+std::string reason_of(const celeritas::Refused& refused);
 
 /** The operation, answered on a worker of the connection. */
 celeritas::Operation own_operation(std::uint16_t number, std::function<void(celeritas::Request&& request, celeritas::Reply reply)> handle);

@@ -41,6 +41,7 @@ const std::vector<Kind>& kinds() {
         {"data-export", 12, "operation-data", 1'080'000, {"check", "transfer"}},
         {"data-import", 12, "operation-data", 1'080'000, {"check", "transfer"}},
         {kConcordiaSiteAction, 13, "operation-concordia-site", 36'000, {"apply"}},
+        {kBuildAction, 18, "revisor-build-run", 86'400'000, {"tests"}},
         {kServiceUpdateAction, 14, "service-update", 5'400'000, {"check", "fetch", "merge", "submodules", "install", "build", "restart"}},
     };
     return kKinds;
@@ -62,6 +63,7 @@ std::vector<const char*> units_of(const NewOperation& given) {
     // A bootstrap may be told to leave the service stopped.
     const Json* bootstrap = fields::member(given.meta, "bootstrap");
     if (bootstrap != nullptr && fields::boolean(*bootstrap, "start") == false) std::erase(units, std::string_view("start"));
+    if (given.requester_peer_id) units.insert(units.begin(), "authorize");
     for (const char* unit : {"install", "restart"}) {
         if (fields::boolean(given.meta, unit) == false) std::erase(units, std::string_view(unit));
     }
@@ -73,7 +75,7 @@ bool controls(std::string_view unit) { return unit == "restart" || unit == "cont
 
 /** What a unit leaves when it ends well. */
 UnitEffect effect_of(std::string_view unit) {
-    static const std::vector<std::string_view> kChanging{"merge", "submodules", "install", "build", "stash", "clone", "setup", "transfer", "apply"};
+    static const std::vector<std::string_view> kChanging{"merge", "submodules", "install", "build", "stash", "clone", "setup", "transfer", "apply", "tests"};
     return std::ranges::find(kChanging, unit) != kChanging.end() ? UnitEffect::committed : UnitEffect::none;
 }
 
@@ -101,6 +103,7 @@ Failure failure_of(std::string_view unit, std::string_view step) {
         {"stash_verify", {{"left-over", false, {}}, UnitEffect::committed}},
     };
     static const Known kUnits[] = {
+        {"authorize", {{"unauthorized", false, {}}, UnitEffect::none}},
         {"check", {{"precondition-failed", false, {}}, UnitEffect::none}},
         {"fetch", {{"fetch-failed", true, {}}, UnitEffect::none}},
         {"merge", {{"not-fast-forward", false, {}}, UnitEffect::none}},
@@ -108,6 +111,7 @@ Failure failure_of(std::string_view unit, std::string_view step) {
         {"install", {{"install-failed", false, {}}, UnitEffect::partial}},
         {"build", {{"build-failed", false, {}}, UnitEffect::partial}},
         {"stash", {{"stash-unconfirmed", false, {}}, UnitEffect::unknown}},
+        {"tests", {{"tests-not-run", false, {}}, UnitEffect::partial}},
         {"clone", {{"clone-failed", false, {}}, UnitEffect::partial}},
         {"setup", {{"script-failed", false, {}}, UnitEffect::unknown}},
         {"transfer", {{"script-failed", false, {}}, UnitEffect::unknown}},
@@ -172,6 +176,27 @@ public:
         const std::string& unit = units_[static_cast<std::size_t>(at_)].name;
         if (unit == "install" || unit == "build") result_["outputTail"] = step.detail;
         if (!step.ok) failed_ = failure_of(unit, step.step);
+        // Nobody could say yes or no: that is no refusal.
+        if (failed_ && unit == "authorize" && (step.detail == "authorization_check_failed" || step.detail.starts_with("requester_unreachable"))) failed_->problem = {"authority-unavailable", true, {}};
+    }
+
+    void begin_part(const std::string& name, const std::string& key) override {
+        part_.clear();
+        if (at_ < 0 || left_) return;
+        change([&](portus::ChainTree& tree, std::int64_t now_ms) {
+            // What finds no room is left out: the unit's own result still says how it went.
+            if (tree.units_left() == 0) return;
+            part_ = tree.add(id(), {.name = name, .key = key, .required = false, .start = true}, now_ms).unit;
+        });
+    }
+    void end_part(const Json& result, const std::string& problem) override {
+        if (part_.empty()) return;
+        change([&](portus::ChainTree& tree, std::int64_t now_ms) {
+            (void)tree.set_result(part_, value_of(result));
+            if (problem.empty()) (void)tree.finish(part_, now_ms, UnitEffect::none);
+            else (void)tree.fail(part_, {problem, false, {}}, UnitEffect::none, now_ms);
+        });
+        part_.clear();
     }
 
     std::optional<StepResult> control(const update::Control& control) override {
@@ -232,6 +257,8 @@ private:
     bool left_ = true;
     Json result_ = Json::object();
     std::optional<Failure> failed_;
+    /** begin_part(): the unit below the one under way; empty for none. */
+    std::string part_;
 };
 
 } // namespace
@@ -246,7 +273,8 @@ std::vector<portus::ChainOperation> operation_chain_declarations() {
         operation.timeout_ms = kind.timeout_ms;
         operation.durable = true;
         const bool nested = std::ranges::any_of(kind.units, controls);
-        operation.required_units = 1 + kind.units.size() + (nested ? kControlUnits : 0);
+        // One more for `authorize`, which another site's request has.
+        operation.required_units = 2 + kind.units.size() + (nested ? kControlUnits : 0);
         operation.required_depth = nested ? 3 : 2;
         out.push_back(std::move(operation));
     }
@@ -256,6 +284,11 @@ std::vector<portus::ChainOperation> operation_chain_declarations() {
 std::uint16_t chain_operation_of(const std::string& action) {
     const Kind* kind = kind_of(action);
     return kind == nullptr ? std::uint16_t{0} : kind->number;
+}
+
+std::int64_t chain_timeout_ms_of(const std::string& action) {
+    const Kind* kind = kind_of(action);
+    return kind == nullptr ? 0 : kind->timeout_ms;
 }
 
 Prepared prepare_service_update(const std::string& code, const std::string& actor, const update::ApplyOptions& options, const AcceptDeps& deps) {
@@ -282,9 +315,9 @@ std::optional<Rejection> OperationChains::busy(const Prepared& prepared) const {
     return Rejection{409, "operation_busy", "another operation is under way on this service, on its checkout or on the whole site"};
 }
 
-ServiceChains::Run OperationChains::run(Prepared prepared) {
+ServiceChains::Run OperationChains::run(Prepared prepared, Requester requester) {
     prepared.operation.meta[kChainMeta] = true;
-    return [this, prepared = std::move(prepared)](const portus::ChainKey& key) {
+    return [this, prepared = std::move(prepared), requester = std::move(requester)](const portus::ChainKey& key) {
         const NewOperation& given = prepared.operation;
         const auto progress = std::make_shared<ChainProgress>(
             deps_, key, Json{{"id", given.id}, {"target", given.target.json()}, {"action", given.action}, {"source", given.source}, {"gitHash", nullptr}});
@@ -294,7 +327,7 @@ ServiceChains::Run OperationChains::run(Prepared prepared) {
             followers_[given.id] = progress;
         }
         try {
-            (void)enqueue(prepared, {}, deps_.accept);
+            (void)enqueue(prepared, requester, deps_.accept);
         } catch (const std::exception& error) {
             deps_.log(50, "chain: an operation could not be put into the queue", Json{{"id", given.id}, {"err", error.what()}});
             (void)follower(given.id);

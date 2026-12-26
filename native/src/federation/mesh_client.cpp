@@ -113,6 +113,7 @@ PeerCallResult MeshClient::call(const RemotePeer& peer, const Call& call) const 
         request.timeout = request.connect_timeout = std::max(call.timeout - spent, std::chrono::milliseconds(1));
         request.max_body = call.max_body;
         request.user_agent = "excubitor";
+        if (call.authorized) call.authorized();
         const auto response = options_.fetch(request);
         result.status = response.status;
         // A proxy's error page is no JSON: the status says enough.

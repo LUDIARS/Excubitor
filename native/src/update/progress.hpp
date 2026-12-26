@@ -33,6 +33,10 @@ public:
     virtual void result(const std::string& key, Json value) { (void)key, (void)value; }
     /** A step of the unit under way ended; one that failed ends the operation. */
     virtual void step(const StepResult& step) { (void)step; }
+    /** One of several like things inside the unit under way starts; whether it goes well does not decide about the unit. */
+    virtual void begin_part(const std::string& name, const std::string& key) { (void)name, (void)key; }
+    /** It ended; `problem` is empty when it went well. */
+    virtual void end_part(const Json& result, const std::string& problem) { (void)result, (void)problem; }
     /** Does it as part of the unit under way. Nullopt: the caller asks the supervisor itself. */
     virtual std::optional<StepResult> control(const Control& control) {
         (void)control;

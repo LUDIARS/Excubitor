@@ -23,6 +23,21 @@ Cr の現行 project PASETO を workload token として流用しない。Ex の
 - TLS 必須。listener の `EXCUBITOR_FEDERATION_TLS_CERT_FILE` / `EXCUBITOR_FEDERATION_TLS_KEY_FILE` を管理者が配備する。クライアント・Cr 認証受信側とも HTTPS 以外を拒否する。TLS 終端 proxy を使う場合も backend まで HTTPS を維持し、`X-Forwarded-*` を TLS 証明として信用しない。
 - nonce は SQLite の一意制約で受理済み要求を保持し、再起動後も再送を拒否する。token 有効期限まで記録し、期限切れだけ削除する。
 
+## 拠点どうしの接続
+
+両方の拠点が[サービス間の接続](service-chain.md#サービスへの口)を持ったら、`cr-v1` の peer に `link` を足して、依頼をそちらへ移す。
+
+```json
+{ "mode": "cr-v1", "subject": "site-b/excubitor", "audience": "site-b/excubitor",
+  "link": { "service": "excubitor-b", "url": "wss://site-b.example:17336" } }
+```
+
+- `service` は相手が Cernere に登録した名前、`url` は相手の `listen` の場所。`wss` だけで、資格、query、fragment は書けない。同じ `service` は二つの peer に書けない。
+- 依頼には、今までと同じ操作 1 つ分の token を付ける。受ける側は、接続の相手の名前から peer を決め、Cr へ照会し、`sub`、`aud`、時刻、grant を同じに確かめる。
+- 要求ごとの Ed25519 の proof と nonce は使わない。代わりに、`cnf.public_key` の指紋が、接続の相手の鍵として Cernere に登録されていることを確かめる。
+  その鍵の持ち主でなければ接続できないので、token だけを写しても使えない。そのため、workload の鍵と `serviceLink` の `privateKey` は同じ鍵にする。
+- `link` を足すまでは今までの HTTPS で動く。足した後に HTTPS へ自動で戻ることは無い。両方の拠点が新しくなってから、両方の設定に足す。
+
 ## 操作と資源
 
 | 操作 | 資源 |
@@ -86,6 +101,9 @@ Cr token の TTL は最大 60 秒なので、日次更新や先行 operation の
    aud = 自分、proof、nonce)。そのうえで、同じ action/resource の grant があることを確かめてから実行する。
 6. どこかで失敗したら、operation を `remote_operation_unauthorized: <理由>` で失敗にし、手順 (`authorize`) にも理由を残す。
    範囲 (action / resource / digest) を変えた token は proof が一致しないので通らない。
+
+[拠点どうしの接続](#拠点どうしの接続)で頼んだ依頼は、控えを送る前に取り、名前はチェーンの `chain` と `call` から作る。受信側は `site.grant.renew` で新しい token だけを
+受け取り、受付と同じ手順で確かめる。範囲は、控えの一致と token の grant の両方で縛る。
 
 依頼元が再起動して控えを失った場合は再認可できず、理由付きで失敗する (管理者が出し直す)。
 判断は `security/reauthorization.ts`・`operations/outbound-approvals.ts`、I/O は `operations/reauthorize-queued.ts`

@@ -110,7 +110,8 @@ private:
     void dispatch();
     /** False while the daily update keeps every request waiting. */
     bool begin(const Record& operation, update::WorkSlots::Lease lease);
-    void run(const Record& operation);
+    /** Returns what tells its follower the end. */
+    [[nodiscard]] std::function<void()> run(const Record& operation);
     [[nodiscard]] Outcome outcome_of(const Record& operation, Follower* follower);
     void settle_restarts(const std::optional<std::string>& boot_hash);
     void loop(const std::optional<std::string>& boot_hash);

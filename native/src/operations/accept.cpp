@@ -71,10 +71,15 @@ Json meta_of(const Request& request, const Requester& requester) {
         meta["build_digest"] = requester.build->digest;
     }
     if (requester.request_digest) meta[kRequestDigestMeta] = *requester.request_digest;
+    if (requester.approval) meta[kSiteApprovalMeta] = *requester.approval;
     return meta;
 }
 
 } // namespace
+
+bool may_try_later(const Rejection& rejection) {
+    return rejection.error == "operation_busy" || rejection.error == "daily_update_active" || rejection.error == "git_status_unavailable";
+}
 
 std::optional<std::string> update_source(const env::Reader& env) {
     const std::string text = lapilli::text::js_trim(env.get("EXCUBITOR_UPDATE_SOURCE").value_or(""));
@@ -171,15 +176,6 @@ Record enqueue(const Prepared& prepared, const Requester& requester, const Accep
 std::variant<Record, Rejection> accept(const Json& body, const Json& catalog, const Requester& requester, const AcceptDeps& deps) {
     auto prepared = prepare(body, catalog, requester, deps);
     if (auto* refused = std::get_if<Rejection>(&prepared)) return std::move(*refused);
-    if (requester.build) {
-        // Two of the same may arrive at once.
-        if (auto known = deps.store->get(requester.build->id)) {
-            const bool same = known->action == kBuildAction && known->requester_peer_id == requester.peer_id &&
-                              fields::text(known->meta, "build_digest") == requester.build->digest;
-            if (same) return std::move(*known);
-            return conflict("request_identity_conflict");
-        }
-    }
     return enqueue(std::get<Prepared>(prepared), requester, deps);
 }
 

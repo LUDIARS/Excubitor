@@ -24,6 +24,8 @@ struct Rejection {
     std::string error;
     Json detail = nullptr;
 };
+/** The same request may go through a little later. */
+bool may_try_later(const Rejection& rejection);
 
 /** resolveUpdateSource: EXCUBITOR_UPDATE_SOURCE; unset for a value that means nothing. */
 std::optional<std::string> update_source(const env::Reader& env);
@@ -61,6 +63,8 @@ struct Requester {
     std::optional<std::string> peer_id;
     /** SHA-256 of the body it came with; unset for this node's own requests. */
     std::optional<std::string> request_digest;
+    /** The name the asking site knows it under (kSiteApprovalMeta); unset for a request over HTTPS. */
+    std::optional<std::string> approval = {};
     /** When its token expires, and the question to ask before it runs. */
     long long expires_at = 0;
     std::function<bool()> authorize;

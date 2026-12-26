@@ -67,12 +67,23 @@ public:
     std::variant<Caller, Refusal> authenticate_execution(const backend::LocalRequest& headers, SignedRequest target, const MeshConfig& config,
                                                          const RemotePeer& peer);
 
+    /** The connection's key belongs to the service (ServiceNode::is_key_of). */
+    using KeyCheck = std::function<bool(const std::string& service, const std::string& key_sha256)>;
+    /**
+     * A request over the connection between services: `service` is who is connected, `grant` Cernere's token for what it asks.
+     * The token's key must be one the service connects with, so no one else can use it; the connection stands for the proof.
+     */
+    std::variant<Caller, Refusal> linked(const std::string& service, const std::string& grant, const KeyCheck& is_key_of);
+
 private:
     /** `expected`: the one peer it must be. */
     std::variant<Caller, Refusal> workload(const backend::LocalRequest& request, const MeshConfig& config, const SignedRequest& parts,
                                            const std::string& signature, bool https, const std::string* expected = nullptr);
     /** The caller as Cernere and the administrator's file describe it now. Throws. */
     Caller refreshed(Caller caller, const std::string& token) const;
+    /** What Cernere says about the token now, or why nothing can be done with it. */
+    std::variant<WorkloadClaims, Refusal> claims_of(const MeshConfig& config, const std::string& token, const std::string& subject) const;
+    [[nodiscard]] std::optional<RemotePeer> registered(const std::string& id) const;
     std::variant<Caller, Refusal> legacy(const backend::LocalRequest& request, const MeshPolicy& policy, const SignedRequest& parts,
                                          const std::string& signature, const std::string& path);
 

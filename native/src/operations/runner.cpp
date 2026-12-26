@@ -160,9 +160,11 @@ bool OperationRunner::begin(const Record& operation, update::WorkSlots::Lease le
     auto done = std::make_shared<std::atomic<bool>>(false);
     std::lock_guard lock(mutex_);
     ++running_;
-    workers_.push_back({std::thread([this, operation, held, done]() mutable {
-                            run(operation);
+    workers_.push_back({std::thread([this, operation, held = std::move(held), done]() mutable {
+                            const auto tell = run(operation);
+                            // First its place: who hears of the end may ask for the next at once.
                             held.reset();
+                            tell();
                             *done = true;
                             std::lock_guard ended(mutex_);
                             --running_;
@@ -173,8 +175,13 @@ bool OperationRunner::begin(const Record& operation, update::WorkSlots::Lease le
     return true;
 }
 
-void OperationRunner::run(const Record& operation) {
+std::function<void()> OperationRunner::run(const Record& operation) {
     const auto follower = deps_.follower(operation.id);
+    const auto ended = [&follower](const Outcome& outcome) -> std::function<void()> {
+        return [follower, outcome] {
+            if (follower) follower->end(outcome);
+        };
+    };
     try {
         const Outcome outcome = outcome_of(operation, follower.get());
         if (outcome.restarting) {
@@ -182,14 +189,14 @@ void OperationRunner::run(const Record& operation) {
             deps_.log(30, "operation handed off to self restart", Json{{"id", operation.id}});
             std::lock_guard lock(mutex_);
             handed_over_ = true;
-            return;
+            return [] {};
         }
         deps_.store->finish(operation.id, outcome.error, deps_.now_ms());
         deps_.log(30, "operation finished", Json{{"id", operation.id}, {"ok", !outcome.error}, {"error", fields::or_null(outcome.error)}});
-        if (follower) follower->end(outcome);
+        return ended(outcome);
     } catch (const std::exception& error) {
         deps_.log(50, "operation runner failed", Json{{"id", operation.id}, {"err", error.what()}});
-        if (follower) follower->end(Outcome::failed("unexpected"));
+        return ended(Outcome::failed("unexpected"));
     }
 }
 

@@ -53,6 +53,9 @@ bool is_commit_hash(const std::string& text);
 /** findRepoCheckout: the checkout of the first service of this repository. */
 std::optional<std::string> find_repository_checkout(const Json& catalog, const std::string& repository);
 
+/** The commit main is at; nullopt: there is no main. */
+std::optional<std::string> main_commit(const std::string& repo_dir, const process::ExecCapture& exec);
+
 struct Bundle {
     /** Unset with status 0: the other side has everything. */
     std::shared_ptr<TempFolder> folder;

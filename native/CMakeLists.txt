@@ -253,11 +253,13 @@ add_library(excubitor_native_chain STATIC
   src/chain/capabilities.cpp
   src/chain/chain_work.cpp
   src/chain/execution_store.cpp
+  src/chain/held_files.cpp
   src/chain/http_chains.cpp
   src/chain/ledger.cpp
   src/chain/ledger_lock.cpp
   src/chain/node_chains.cpp
   src/chain/own_contract.cpp
+  src/chain/own_work.cpp
   src/chain/service_chains.cpp
   src/chain/service_contract.cpp
   src/chain/service_executions.cpp
@@ -476,11 +478,15 @@ add_library(excubitor_native_backend STATIC
   src/operations/git_stash.cpp
   src/operations/mesh_source.cpp
   src/operations/operation_chains.cpp
+  src/operations/peer_operations.cpp
   src/operations/permits.cpp
   src/operations/reauthorize.cpp
   src/operations/request.cpp
   src/operations/runner.cpp
   src/operations/self_recovery.cpp
+  src/operations/site_client.cpp
+  src/operations/site_operations.cpp
+  src/operations/site_sources.cpp
   src/operations/store.cpp
   src/operations/supervisor_restart.cpp
   src/overview/overview.cpp
@@ -488,6 +494,8 @@ add_library(excubitor_native_backend STATIC
   src/revisor_build/dispatch.cpp
   src/revisor_build/exchange.cpp
   src/revisor_build/executor.cpp
+  src/revisor_build/receive.cpp
+  src/revisor_build/site_builds.cpp
   src/update/apply.cpp
   src/update/steps.cpp
   src/update/work_slots.cpp
@@ -644,6 +652,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_chain PRIVATE excubitor_native_chain)
   excubitor_add_core_test(service_chain_routes)
   target_link_libraries(excubitor_native_test_service_chain_routes PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(site_link)
+  target_link_libraries(excubitor_native_test_site_link PRIVATE excubitor_native_backend OpenSSL::Crypto)
   excubitor_add_core_test(service_node)
   target_link_libraries(excubitor_native_test_service_node PRIVATE excubitor_native_chain OpenSSL::Crypto)
   excubitor_add_core_test(terminal)

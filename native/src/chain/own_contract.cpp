@@ -1,6 +1,8 @@
 // Domain: service-chain
 #include "chain/own_contract.hpp"
 
+#include <portus/cbor.hpp>
+
 namespace excubitor::chain {
 
 const char* to_string(OwnError error) {
@@ -11,6 +13,7 @@ const char* to_string(OwnError error) {
     case OwnError::forbidden: return "EXCUBITOR_FORBIDDEN";
     case OwnError::busy: return "EXCUBITOR_BUSY";
     case OwnError::unavailable: return "EXCUBITOR_UNAVAILABLE";
+    case OwnError::rejected: return "EXCUBITOR_REJECTED";
     }
     return "EXCUBITOR_UNAVAILABLE";
 }
@@ -20,6 +23,17 @@ celeritas::Refusal own_refusal(OwnError error, const std::string& message) {
             .retryable = error == OwnError::busy || error == OwnError::unavailable,
             .message = message.empty() ? to_string(error) : message,
             .diagnostics = {}};
+}
+
+celeritas::Refusal own_refusal(OwnError error, const std::string& reason, bool retryable) {
+    const auto diagnostics = portus::cbor_encode(portus::Json::array({portus::Json::object({{"code", reason}})}));
+    return {.code = static_cast<std::uint16_t>(error), .retryable = retryable, .message = reason, .diagnostics = diagnostics.bytes.value_or("")};
+}
+
+std::string reason_of(const celeritas::Refused& refused) {
+    if (!refused.diagnostics.is_array() || refused.diagnostics.items().empty()) return {};
+    const auto* code = refused.diagnostics.items().front().find("code");
+    return code != nullptr && code->is_string() ? code->as_string() : std::string();
 }
 
 celeritas::Operation own_operation(std::uint16_t number, std::function<void(celeritas::Request&&, celeritas::Reply)> handle) {

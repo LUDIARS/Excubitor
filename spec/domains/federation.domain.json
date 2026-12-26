@@ -8,7 +8,7 @@
       "pathPattern": "^(?:native/)?src/(?:federation|operations|hub|revisor[-_]build)/"
     },
     {
-      "pathPattern": "^native/tests/(?:mesh|mesh_service|operations|revisor_build)_test\\.cpp$"
+      "pathPattern": "^native/tests/(?:mesh|mesh_service|operations|revisor_build|site_link)_test\\.cpp$"
     },
     {
       "pathPattern": "^native/tests/support/mesh_fixture\\.hpp$"

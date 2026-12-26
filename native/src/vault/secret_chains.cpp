@@ -13,7 +13,6 @@ using portus::UnitEffect;
 
 /** The number and the version the ledger keeps. */
 constexpr std::uint16_t kRecorded = 15;
-constexpr int kMostAtOnce = 2;
 constexpr const char* kScope = "secret:read";
 
 portus::Json value_of(const Json& value) { return portus::Json::parse(lapilli::json::stringify(value)); }
@@ -111,19 +110,8 @@ portus::ChainOperation secret_chain_declaration() {
     return out;
 }
 
-SecretChains::Lease SecretChains::take(const std::string& service) const {
-    std::lock_guard lock(places_->mutex);
-    int& active = places_->active[service];
-    if (active == kMostAtOnce) return nullptr;
-    ++active;
-    return Lease(places_.get(), [places = places_, service](void*) {
-        std::lock_guard back(places->mutex);
-        if (--places->active[service] == 0) places->active.erase(service);
-    });
-}
-
 std::optional<chain::ServiceChains::Run> SecretChains::run(SecretRequest request) {
-    auto lease = take(request.service);
+    auto lease = places_.take(request.service);
     if (!lease) return std::nullopt;
     return [this, request = std::move(request), lease = std::move(lease)](const portus::ChainKey& key) {
         work_.start([this, request, key, lease](const std::atomic<bool>&) { resolve(key, request); });

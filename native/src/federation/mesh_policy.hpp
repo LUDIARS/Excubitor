@@ -34,11 +34,21 @@ public:
     AuthorityUnavailable() : MeshError("authority_unavailable") {}
 };
 
+/** Where a peer's Excubitor is in the connections between services (chain/service_node.hpp). */
+struct PeerLink {
+    /** The name Cernere registered it with. */
+    std::string service;
+    /** wss://… */
+    std::string url;
+};
+
 struct PeerPolicy {
     /** disabled, legacy-monitor or cr-v1 */
     std::string mode;
     /** cr-v1: the peer's workload ("host/excubitor"), which is its audience too. */
     std::string subject;
+    /** cr-v1: set once both sides are new enough; requests to it then go over the connection between services. */
+    std::optional<PeerLink> link = {};
 };
 
 struct MeshConfig {
@@ -57,6 +67,8 @@ struct MeshConfig {
     std::map<std::string, std::string> artifacts;
 
     [[nodiscard]] const PeerPolicy* peer(const std::string& id) const;
+    /** The id of the peer that is this service; nullopt for any other service. */
+    [[nodiscard]] std::optional<std::string> linked_peer(const std::string& service) const;
 };
 
 struct MeshPolicy {

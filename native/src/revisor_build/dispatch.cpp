@@ -89,7 +89,8 @@ private:
         if (expired()) return reply("failed", "request_expired");
         if (!claim_dispatch(input_.exchange, request_.id, {peer.id, digest_})) return std::nullopt;
         deps_.approvals->record(peer.id, {operation_id_, scope, lapilli::crypto::sha256_hex(call.body)}, deps_.now_ms());
-        const PeerCallResult answer = deps_.call(peer, call);
+        const auto linked = deps_.request_linked ? deps_.request_linked(peer, operation_id_, call.body) : std::nullopt;
+        const PeerCallResult answer = linked ? *linked : deps_.call(peer, call);
         if (answer.ok && operation_in(answer.data, operation_id_) != nullptr) return reply("accepted", std::nullopt, operation_id_);
         if (answer.status && *answer.status >= 400 && *answer.status < 500) return reply("failed", answer.error.value_or(""), operation_id_);
         return reply("unknown", answer.error.value_or("invalid_build_receipt"), operation_id_);
@@ -101,7 +102,8 @@ private:
         call.path = std::string(kBuildPath) + "/" + lapilli::url::encode_uri_component(operation_id_);
         call.timeout = std::chrono::minutes(1);
         call.max_body = kMaxResultBodyBytes;
-        const PeerCallResult answer = deps_.call(peer, call);
+        const auto linked = deps_.read_linked ? deps_.read_linked(peer, operation_id_) : std::nullopt;
+        const PeerCallResult answer = linked ? *linked : deps_.call(peer, call);
         const Json* operation = answer.ok ? operation_in(answer.data, operation_id_) : nullptr;
         if (operation == nullptr) return unknown(answer.error.value_or("invalid_build_receipt"));
         const std::string status = fields::text_or_empty(*operation, "status");

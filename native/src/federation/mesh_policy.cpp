@@ -29,7 +29,11 @@ const zod::Schema& config_schema() {
         const auto policy = zod::union_of({
             zod::object({{"mode", mode("disabled")}}, true),
             zod::object({{"mode", mode("legacy-monitor")}}, true),
-            zod::object({{"mode", mode("cr-v1")}, {"subject", workload}, {"audience", workload}}, true),
+            zod::object({{"mode", mode("cr-v1")},
+                         {"subject", workload},
+                         {"audience", workload},
+                         {"link", zod::optional(zod::object({{"service", zod::string({.pattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"})}, {"url", zod::string()}}, true))}},
+                        true),
         });
         return zod::object(
             {
@@ -58,6 +62,15 @@ std::string https_url(const Json& value) {
     const auto url = lapilli::url::parse(text);
     const bool ok = url && url->protocol == "https:" && url->username.empty() && url->password.empty() && url->hash.empty() && url->search.empty();
     if (!ok) invalid("HTTPS endpoint without embedded credentials, query or fragment required");
+    return text;
+}
+
+/** A wss address and nothing else in it. */
+std::string link_url(const Json& value) {
+    const auto text = value.get<std::string>();
+    const auto url = lapilli::url::parse(text);
+    const bool ok = url && url->protocol == "wss:" && url->username.empty() && url->password.empty() && url->hash.empty() && url->search.empty();
+    if (!ok) invalid("wss address without embedded credentials, query or fragment required");
     return text;
 }
 
@@ -90,6 +103,11 @@ const PeerPolicy* MeshConfig::peer(const std::string& id) const {
     return found == peers.end() ? nullptr : &found->second;
 }
 
+std::optional<std::string> MeshConfig::linked_peer(const std::string& service) const {
+    const auto found = std::find_if(peers.begin(), peers.end(), [&service](const auto& entry) { return entry.second.link && entry.second.link->service == service; });
+    return found == peers.end() ? std::nullopt : std::optional(found->first);
+}
+
 bool MeshPolicy::legacy_monitor(const std::string& peer_id) const {
     if (!config) return true;
     const PeerPolicy* policy = config->peer(peer_id);
@@ -119,11 +137,16 @@ MeshConfig parse_mesh_config(const std::string& text) {
         if (!config.concordia_audience->ends_with("/concordia")) invalid("concordia.audience");
     }
     std::set<std::string> identities;
+    std::set<std::string> services;
     for (const auto& [id, value] : (*parsed)["peers"].items()) {
-        PeerPolicy policy{value["mode"].get<std::string>(), fields::text_or_empty(value, "subject")};
+        PeerPolicy policy{value["mode"].get<std::string>(), fields::text_or_empty(value, "subject"), std::nullopt};
         if (policy.mode == "cr-v1") {
             const bool own = policy.subject == config.subject || policy.subject != fields::text_or_empty(value, "audience");
             if (own || !identities.insert(policy.subject).second) invalid("peer workload identity must be unique and recipient must match");
+            if (const Json* link = fields::member(value, "link")) {
+                policy.link = PeerLink{(*link)["service"].get<std::string>(), link_url((*link)["url"])};
+                if (!services.insert(policy.link->service).second) invalid("peer link.service must be unique");
+            }
         }
         config.peers.emplace_back(id, std::move(policy));
     }

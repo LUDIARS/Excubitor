@@ -111,17 +111,9 @@ std::variant<Caller, Refusal> InboundAuth::workload(const backend::LocalRequest&
     const std::string authorization = request.header("authorization").value_or("");
     if (!authorization.starts_with("Bearer ") || authorization.size() > kMaxAuthorization) return Refusal{401, "unauthorized"};
     const std::string token = authorization.substr(7);
-    WorkloadClaims claims;
-    try {
-        const Json current = deps_.client->introspect(config, token);
-        claims = validate_claims(current, audience, subject, deps_.now_ms());
-    } catch (const AuthorityUnavailable&) {
-        // Refused all the same, but not as revoked: the caller would drop what it keeps for an outage.
-        return Refusal{503, "authority_unavailable"};
-    } catch (const std::exception&) {
-        // Revoked or false: no other way in.
-        return Refusal{401, "workload_authentication_failed"};
-    }
+    auto told = claims_of(config, token, subject);
+    if (const auto* refused = std::get_if<Refusal>(&told)) return *refused;
+    WorkloadClaims& claims = std::get<WorkloadClaims>(told);
     if (!verify_proof(claims.public_key, parts, audience, token, signature)) return Refusal{401, "invalid_workload_proof"};
     const long long accepted = deps_.now_ms();
     if (claims.expires_at <= accepted || std::llabs(accepted - parts.timestamp) > kProofWindowMs) return Refusal{401, "stale_request"};
@@ -135,14 +127,51 @@ std::variant<Caller, Refusal> InboundAuth::workload(const backend::LocalRequest&
     return caller;
 }
 
+std::variant<WorkloadClaims, Refusal> InboundAuth::claims_of(const MeshConfig& config, const std::string& token, const std::string& subject) const {
+    try {
+        return validate_claims(deps_.client->introspect(config, token), config.subject, subject, deps_.now_ms());
+    } catch (const AuthorityUnavailable&) {
+        // Refused all the same, but not as revoked: the caller would drop what it keeps for an outage.
+        return Refusal{503, "authority_unavailable"};
+    } catch (const std::exception&) {
+        // Revoked or false: no other way in.
+        return Refusal{401, "workload_authentication_failed"};
+    }
+}
+
+std::optional<RemotePeer> InboundAuth::registered(const std::string& id) const {
+    const auto known = deps_.peers->cached();
+    const auto found = std::find_if(known.begin(), known.end(), [&](const RemotePeer& entry) { return entry.id == id && entry.enabled; });
+    return found == known.end() ? std::nullopt : std::optional(*found);
+}
+
+std::variant<Caller, Refusal> InboundAuth::linked(const std::string& service, const std::string& grant, const KeyCheck& is_key_of) {
+    MeshPolicy policy;
+    try {
+        policy = read_mesh_policy(*deps_.env);
+    } catch (const std::exception&) {
+        return Refusal{503, "mesh_security_unavailable"};
+    }
+    if (!policy.config) return Refusal{503, "mesh_security_unavailable"};
+    const auto id = policy.config->linked_peer(service);
+    const auto peer = id ? registered(*id) : std::nullopt;
+    if (!peer) return Refusal{403, "peer_not_registered"};
+    const std::string& subject = policy.config->peer(*id)->subject;
+    auto told = claims_of(*policy.config, grant, subject);
+    if (const auto* refused = std::get_if<Refusal>(&told)) return *refused;
+    WorkloadClaims& claims = std::get<WorkloadClaims>(told);
+    if (!is_key_of(service, public_key_fingerprint(claims.public_key))) return Refusal{401, "invalid_workload_proof"};
+    Caller caller{peer->id, peer->name, "cr-v1", subject, policy.config->subject, claims.expires_at, std::move(claims.grants)};
+    caller.reauthorize = [this, caller, grant] { return refreshed(caller, grant); };
+    return caller;
+}
+
 Caller InboundAuth::refreshed(Caller caller, const std::string& token) const {
     const MeshPolicy policy = read_mesh_policy(*deps_.env);
     const PeerPolicy* peer = policy.config ? policy.config->peer(caller.peer_id) : nullptr;
     const std::string subject = caller.subject.value_or("");
     const std::string audience = caller.audience.value_or("");
-    const auto known = deps_.peers->cached();
-    const bool registered = std::any_of(known.begin(), known.end(), [&](const RemotePeer& entry) { return entry.id == caller.peer_id && entry.enabled; });
-    if (peer == nullptr || peer->mode != "cr-v1" || peer->subject != subject || policy.config->subject != audience || !registered) {
+    if (peer == nullptr || peer->mode != "cr-v1" || peer->subject != subject || policy.config->subject != audience || !registered(caller.peer_id)) {
         throw MeshError("peer_revoked");
     }
     const Json current = deps_.client->introspect(*policy.config, token);

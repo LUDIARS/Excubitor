@@ -5,15 +5,22 @@
 // (Cernere spec/interface/service-link.md); portus::ServiceTrust checks it, portus::ServiceSession keeps it up to date.
 #pragma once
 
+#include <celeritas/chain_client.hpp>
 #include <celeritas/node.hpp>
 #include <lapilli/json.hpp>
 #include <portus/service_session.hpp>
 #include <portus/service_trust.hpp>
 
+#include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace excubitor::chain {
@@ -23,6 +30,8 @@ inline constexpr const char* kTokenCallerPrefix = "secret-agent-";
 
 /** `serviceLink` in the runtime config of `excubitor` (config.enc). */
 struct ServiceLink {
+    /** The name Cernere registered this Excubitor with: each site has its own. */
+    std::string service = "excubitor";
     /** Ed25519, PEM. Secret. */
     std::string private_key;
     /** The SHA-256 of Cernere's public key. */
@@ -33,6 +42,8 @@ struct ServiceLink {
     std::string client_id;
     /** Secret. */
     std::string client_secret;
+    /** Where other machines come in; unset: only this machine. */
+    std::optional<celeritas::RemoteListener> listen = {};
 
     struct Read;
 };
@@ -49,7 +60,7 @@ struct ServiceNodeNames {
     std::string authority = "cernere";
 };
 
-/** Thread-safety: thread-safe, except open(), stop() and the destructor, which are the owner's. Reentrancy: `log` is called without a lock held. */
+/** Thread-safety: thread-safe, except open(), stop() and the destructor, which are the owner's; what makes requests to others is over before stop(). Reentrancy: `log` is called without a lock held. */
 class ServiceNode {
 public:
     /** `log`: never with a credential. */
@@ -64,6 +75,21 @@ public:
     void stop();
     /** Cernere's register gives the service this scope. */
     [[nodiscard]] bool has_scope(const std::string& service, const std::string& scope) const { return trust_.has_scope(service, scope); }
+    /** The key is one the service connects with, by the register that holds now. */
+    [[nodiscard]] bool is_key_of(const std::string& service, const std::string& key_sha256) const { return trust_.service_for_key(key_sha256) == service; }
+    /** The port other machines come in at; 0: none. */
+    [[nodiscard]] std::uint16_t remote_port() const { return node_ ? node_->remote_port() : 0; }
+
+    /** What follows the chains at another service, one for each address; null before open() and after stop(). */
+    [[nodiscard]] std::shared_ptr<celeritas::ChainClient> chains_at(const celeritas::PeerAddress& address);
+    /** The credential for one request to it; empty while Cernere gives none. May wait for Cernere. */
+    [[nodiscard]] std::string credential(const std::string& service) const { return is_open() ? session_->token_for(service).value_or("") : std::string(); }
+    /** One request that is answered once. */
+    [[nodiscard]] celeritas::Answer call(const celeritas::PeerAddress& address, std::uint16_t operation, std::uint16_t contract_version, const portus::Json& params,
+                                         std::chrono::milliseconds wait) const;
+    /** open() went well and stop() did not come: requests to others can be made. */
+    [[nodiscard]] bool is_open() const { return opened_; }
+
     /** The register that holds; empty before the first. */
     [[nodiscard]] std::string revision() const { return trust_.revision(); }
 
@@ -76,6 +102,11 @@ private:
     portus::ServiceTrust trust_;
     std::unique_ptr<celeritas::Node> node_;
     std::unique_ptr<portus::ServiceSession> session_;
+    /** Set last by open(): what other threads look at before they use the two above. */
+    std::atomic<bool> opened_ = false;
+    std::mutex clients_mutex_;
+    /** By service and URL. */
+    std::map<std::pair<std::string, std::string>, std::shared_ptr<celeritas::ChainClient>> clients_;
 };
 
 } // namespace excubitor::chain
