@@ -234,6 +234,15 @@ std::optional<excubitor::security::AccessJwtConfig> read_access_config(excubitor
     }
 }
 
+/** Runtime-config `serviceLink` of excubitor: how other services reach it (spec/feature/service-chain.md). */
+excubitor::chain::ServiceLink::Read read_link_config(excubitor::secrets::Settings& settings) {
+    try {
+        return excubitor::chain::read_service_link(settings.runtime_config("excubitor"));
+    } catch (const std::exception& error) {
+        return {std::nullopt, error.what()};
+    }
+}
+
 /** readBrowserAllowlist(): the administrator's origins, without the public ones when Access is not set up. */
 excubitor::security::BrowserAllowlist read_browser_allowlist(bool access_configured) {
     namespace sec = excubitor::security;
@@ -655,21 +664,29 @@ int main(int argc, char** argv) {
     lifecycle_deps.log = log_to("excubitor.chain");
     excubitor::chain::ServiceLifecycle service_lifecycle(*chains, std::move(lifecycle_deps));
     excubitor::chain::ServiceLaunch service_launch(*chains, service_lifecycle);
+    // The entrance for other services: shut until the settings have a key for it.
+    const auto log_link = [](const std::string& message) { log_named("excubitor.service-link", 30, message, Json::object()); };
+    const auto service_link = read_link_config(settings);
+    excubitor::chain::ServiceNode service_node(service_link.link.value_or(excubitor::chain::ServiceLink{}), {}, log_link);
     excubitor::chain::ServiceExecutions service_executions({.chains = chains.get(),
                                                             .lifecycle = &service_lifecycle,
                                                             .carriage = &node_chains,
                                                             .ledger = chain_ledger.get(),
                                                             .store = executions.get(),
                                                             .catalog = [&catalog_state] { return catalog_state.get(); },
+                                                            .has_scope = [&service_node](const std::string& service, const std::string& scope) { return service_node.has_scope(service, scope); },
                                                             .now_ms = epoch_ms,
                                                             .new_id = excubitor::local_control::random_uuid,
                                                             .log = log_to("excubitor.chain")});
-    // Shut until the form of `serviceAuth` is settled: no key, no caller and no verifier is configured anywhere.
-    excubitor::chain::ServiceNodeOptions service_node_options;
-    service_node_options.operations = service_executions.operations();
-    service_node_options.log = [](const std::string& message) { log_named("excubitor.service-node", 30, message, Json::object()); };
-    const auto service_node = excubitor::chain::open_service_node(std::move(service_node_options));
-    if (!service_node.node) log_named("excubitor.service-node", 30, "the entrance for other services is shut", Json{{"reason", service_node.reason}});
+    if (service_link.link) {
+        try {
+            service_node.open(service_executions.operations());
+        } catch (const std::exception& error) {
+            log_named("excubitor.service-link", 50, "the entrance for other services cannot open; everything else goes on", Json{{"reason", error.what()}});
+        }
+    } else {
+        log_named("excubitor.service-link", 30, "the entrance for other services is shut", Json{{"reason", service_link.reason}});
+    }
     be::add_chain_routes(router, http_chains);
     be::add_control_routes(router, {&catalog_state, &control, control_db.get(), [&monitor] { monitor->sync_docker_soon(); },
                                     log_to("excubitor.control"), &http_chains, &service_lifecycle});
@@ -1199,7 +1216,7 @@ int main(int argc, char** argv) {
     (void)colab->stop(std::chrono::seconds(5));
     // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
     const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
-    if (service_node.node) service_node.node->stop();
+    service_node.stop();
     service_lifecycle.stop();
     chains->stop();
     node_chains.shut();

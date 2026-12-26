@@ -28,7 +28,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 - OpenSSL 3 以上の開発版 (DEV-DT-123 は ShiningLight の 4.1.1。4 の非推奨警告は `OPENSSL_SUPPRESS_DEPRECATED` で抑える)
 - Lapilli native: `lib/lapilli` サブモジュール (Node 側と同じ固定先) を `add_subdirectory` する。Lorica・nlohmann_json はそこから取得
 - Lorica bf6e494: Lapilli が固定する版より新しい。Celeritas が契約 (`Lorica::contracts`) を使うため
-- Portus 2753196、Celeritas e59ac62: サービス間の通信とチェーン。Windows では `lorica_contracts.dll` が exe と同じフォルダに出るので、一緒に配る
+- Portus 92c4185、Celeritas e59ac62: サービス間の通信とチェーン。Windows では `lorica_contracts.dll` が exe と同じフォルダに出るので、一緒に配る
 - SQLite 3.47.2 (amalgamation)・yaml-cpp 0.8.0: FetchContent で SHA-256 固定
 - libssh2 (main の 42e3e67、2026-12-21): FetchContent で SHA-256 固定。最後の版 1.11.1 には 2025〜2026 年の修正が無い。次の版が出たら、その版へ替える
 

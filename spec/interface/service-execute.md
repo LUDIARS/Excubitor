@@ -23,7 +23,9 @@ C++ 版だけにある。確かめた版: 枝 `native/b3-service-execute`。
 |---|---|
 | 相手 | `concordia` だけ。ほかのサービスには `FORBIDDEN`。`browser` と `browser-guest` を名乗る相手は接続させない |
 | 運び方 | Celeritas。同じ PC では共有メモリで、port は使わない。名前は `excubitor`。別の PC からの待受はまだ開かない |
-| 認証 | 接続は、登録した公開鍵の SHA-256 で相手を決める。要求ごとに `serviceAuth` を検証する。資格の形は AIFormat で未確定なので、**検証する部品を渡すまで、この口は開かない** |
+| 認証 | Cernere の[サービス間の接続](https://github.com/LUDIARS/Cernere/blob/main/spec/interface/service-link.md)のとおり。接続は、登録した公開鍵の指紋で相手を決める。`serviceAuth` は Cernere が出した `excubitor` 宛ての資格で、要求ごとに確かめる |
+| 認可 | 相手が `concordia` であること。`Execute` には、さらに Cernere の登録の `service_scopes` に `service:control` が要る。どちらかを欠けば `FORBIDDEN` |
+| 開く条件 | 設定に [`serviceLink`](../feature/service-chain.md#サービスへの口) があるときだけ。無ければ、ほかの口の動きは何も変わらない |
 | `subjectAuth` | 使わない。付いていれば `UNAUTHENTICATED` (失効を確かめる手段がまだ無い) |
 | `contractVersion` | `Describe`、`Execute`、`GetStatus`、`GetResult`、`Cancel` は 2。`ReadChain` と `CancelChain` は 1 |
 | 記録 | 受付は `data/excubitor.sqlite` に保存してから答える。[記録の持ち主](../feature/service-chain.md#記録の持ち主)でない間は、`Describe` のほかを `UNAVAILABLE` (`ReadChain` は `CHAIN_UNAVAILABLE`) で断る |
@@ -46,7 +48,7 @@ C++ 版だけにある。確かめた版: 枝 `native/b3-service-execute`。
   `declRev` を設定に書き写さず、操作を始める前に `Describe` で受け取る。Excubitor が新しくなって宣言が変われば、前の `pin` の新しい
   `Execute` は `PIN_MISMATCH` になる。受付済みのものは、前の `pin` のまま読める。
 - `wantedRev` は、今の `declRev` だけを扱う。
-- `resource` は `code`。`scopes` の名前は、資格の形が決まるまでの仮のものである。
+- `resource` は `code`。`scopes` の `service.control` は、Cernere の登録では `service:control` と書く。
 
 ## excubitor.describe
 
@@ -87,7 +89,7 @@ C++ 版だけにある。確かめた版: 枝 `native/b3-service-execute`。
 
 | 項目 | Excubitor での扱い |
 |---|---|
-| `ctx.tenant`、`ctx.project` | 識別の一部として使うだけで、値は決めない。同じ操作の出し直しと、後の `GetStatus` などでは同じ値にする。資格の範囲と照らすのは、資格の形が決まってから |
+| `ctx.tenant`、`ctx.project` | 識別の一部として使うだけで、値は決めない。同じ操作の出し直しと、後の `GetStatus` などでは同じ値にする。Cernere の資格には照らす項目が無い |
 | `ctx.unitLimit` | `service.start` と `service.restart` は 7 以上、`service.stop` は 3 以上。足りなければ `CHAIN_LIMIT_EXCEEDED` (`0x0406`) |
 | `ctx.waitMs`、`ctx.deadline`、`ctx.parentCall` | 付けたら `INVALID_ARGUMENT`。待ちと期限は `ctx` の外に書く |
 | `target.attempt` | 1 だけ (`maxAttempts` が 1)。2 以上は `PRECONDITION_FAILED`。失敗の後にもう一度頼むときは、新しい `idem` と `kick` で出す |
@@ -159,7 +161,7 @@ C++ 版だけにある。確かめた版: 枝 `native/b3-service-execute`。
 | `VERSION_UNSUPPORTED` | 0 | フレームの `contractVersion` が 2 でない |
 | `UNAUTHENTICATED` | 0 | 資格を検証できない、`subjectAuth` が付いている |
 | `INVALID_ARGUMENT` | 0 | 型、必須、知らない key、項目どうしの整合、`inputHash`、宣言に合わない `args` |
-| `FORBIDDEN` | 0 | 相手が `concordia` でない、Excubitor 自身を指した |
+| `FORBIDDEN` | 0 | 相手が `concordia` でない、`service:control` が登録に無い、Excubitor 自身を指した |
 | `PIN_MISMATCH` | 0 | 今の宣言と合わない `pin` |
 | `EXPIRED` | 0 | `acceptBy` か `deadline` を過ぎた |
 | `IDEM_CONFLICT` | 0 | `idem` か `kick` か、`chain` と `call` の組が同じで、内容が違う |
@@ -219,14 +221,21 @@ C++ 版だけにある。確かめた版: 枝 `native/b3-service-execute`。
 | 同じ `idem` で `args` が違う | `IDEM_CONFLICT` |
 | `by` が `person` で、`flow` も付いている | `INVALID_ARGUMENT` |
 | 登録していない鍵の相手、`browser` を名乗る相手 | つながらない |
+| ほかのサービス宛ての資格、ほかのサービスの資格、期限切れ、世代が古い | `UNAUTHENTICATED` |
+| Cernere で `service:control` を外した後の `Execute` | `FORBIDDEN`。何も始めない |
+| Cernere で鍵を失効させた | 張ってある接続が切れ、つなぎ直せない |
 | `concordia` でない、登録したサービス | `FORBIDDEN` |
 | 受け付けた後に本体が再起動 | `failed` (`interrupted`)。同じ `Execute` を出し直しても、二度は動かない |
 
 ## Concordia と組で試す
 
 `native/tests/parity/service_node_probe.cpp` (`excubitor-service-probe <フォルダ>`) は、この口だけを、試験の中で作る鍵で開く。サービスは起動せず、
-監督役の答えをまねる。フォルダに両側の鍵と証明書 (`concordia.crt.pem`、`concordia.key.pem` など) を書き、つなぐ名前、Excubitor の公開鍵の
-SHA-256、試験用の資格、`declRev` を JSON 1 行で出し、標準入力が閉じるまで答える。同じフォルダで動かし直すと、再起動した Excubitor になる。
+監督役の答えをまねる。Cernere の[サービス間の接続](https://github.com/LUDIARS/Cernere/blob/main/spec/interface/service-link.md)も、
+試験用のものを同じプロセスで開くので、Concordia の側は本番と同じ組み立て (`portus::ServiceTrust` と `portus::ServiceSession`) でつなげる。
+
+- フォルダに `concordia.key.pem` など、3 つのサービスの秘密鍵を作る。証明書は、それぞれが起動の時に自分で作る。
+- 用意ができると、JSON を 1 行出す: `excubitor` と `cernere` の `localName` と `keySha256`、`concordia` の `clientId` と `clientSecret`、`declRev`。
+- 標準入力が閉じるまで答える。同じフォルダで動かし直すと、再起動した Excubitor になる。
 
 | `code` | 動き |
 |---|---|

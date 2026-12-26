@@ -29,6 +29,8 @@ struct ServiceExecutionsDeps {
     ExecutionStore* store = nullptr;
     /** The catalog that holds now. */
     std::function<std::shared_ptr<const lapilli::Json>()> catalog;
+    /** The service has the scope at Cernere (ServiceNode::has_scope). */
+    std::function<bool(const std::string& service, const std::string& scope)> has_scope;
     /** Milliseconds since the UNIX epoch. */
     std::function<std::int64_t()> now_ms;
     std::function<std::string()> new_id;

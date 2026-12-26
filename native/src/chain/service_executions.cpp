@@ -20,6 +20,8 @@ using portus::Json;
 constexpr const char* kService = "excubitor";
 /** The one service these operations are for. */
 constexpr const char* kCaller = "concordia";
+/** What Execute needs: `service.control` of the declaration, as Cernere writes it. */
+constexpr const char* kScope = "service:control";
 /** The version of the records in the ledger, which no one outside sees. */
 constexpr std::uint16_t kRecordVersion = 1;
 
@@ -162,7 +164,7 @@ void ServiceExecutions::execute(const celeritas::Request& request, const celerit
     // A function this service does not have is a matter of the pin.
     const Json* answer = capability(wanted.target.pin.at("subject").as_string());
     if (answer != nullptr && !args_allowed(*answer, wanted.args)) return refuse(ServiceError::invalid_argument, "args is not what the function needs");
-    if (request.caller.service != kCaller || itself(wanted.args.at("code").as_string())) return refuse(ServiceError::forbidden);
+    if (request.caller.service != kCaller || !deps_.has_scope(kCaller, kScope) || itself(wanted.args.at("code").as_string())) return refuse(ServiceError::forbidden);
     if (!deps_.chains->available()) return refuse(ServiceError::unavailable);
 
     Execution execution;

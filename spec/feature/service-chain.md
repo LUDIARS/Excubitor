@@ -3,7 +3,7 @@
 ほかのサービスと画面が Excubitor に頼む仕事を、AIFormat の
 [ステートフルプロセスチェーン](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md) として
 受け付け、答え、残す部分。C++ 版 (`native/src/chain/`) だけにある。使っているのは、画面からの起動、停止、再起動と、まとめての起動と停止。
-Concordia からの起動、停止、再起動は書いてあるが、口は[まだ開かない](#サービスへの口)。
+Concordia からの起動、停止、再起動は、[設定](#サービスへの口)があるときだけ受ける。
 
 どの操作がどの単位を持つかは [定義書](../interface/README.md) に、状態と番号の決まりは上の正本にある。ここには、Excubitor が決めたことだけを書く。
 
@@ -18,7 +18,7 @@ Concordia からの起動、停止、再起動は書いてあるが、口は[ま
 | 接続の側 | 相手の確認、権限、`params` の検査、送信。Celeritas、HTTPS、WebSocket のどれでも同じ。HTTPS は `HttpChains`、Celeritas は `NodeChains` |
 | 仕事の側 | 単位を足し、進み具合を `change()` で知らせる。サービスの操作は `ServiceLifecycle` |
 | `ServiceExecutions` | Concordia の `Execute` などを、チェーンの受付と読み直しに直す。`ExecutionStore` は、表 `service_executions` に、チェーンごとに `kick` と `idem` を持つ |
-| `ServiceNode` | Celeritas の `Node`。相手の鍵の表と、資格を確かめる部品を受け取る |
+| `ServiceNode` | Celeritas の `Node` と、Cernere の一覧で相手と資格を確かめる部品 |
 
 ## 受け付けてから答えるまで
 
@@ -68,9 +68,21 @@ Concordia からの起動、停止、再起動は書いてあるが、口は[ま
 ## サービスへの口
 
 - 名前は `excubitor`。同じ PC からだけ受け、port は使わない。
-- 自分の鍵、相手の鍵の表、`serviceAuth` を確かめる部品の三つがそろうまで開かない。資格の形が AIFormat で決まっていないので、今の本体はどれも
-  渡さず、起動の記録に「閉じている」と残す。
-- `browser` と `browser-guest` は画面のチェーンの名前なので、相手の表にあっても外す。
+- だれを通し、どの資格を認めるかは、Cernere の[サービス間の接続](https://github.com/LUDIARS/Cernere/blob/main/spec/interface/service-link.md)の
+  とおりにする。確かめるのは Portus の `ServiceTrust`、一覧を受け取り続けるのは `ServiceSession`。一覧が届くまでは、Cernere のほかを通さない。
+- 利用者の証明 (`subjectAuth`) が付いた要求は断る。ここの操作に、利用者のものは無い。
+- `browser` と `browser-guest` は画面のチェーンの名前なので、Cernere に登録があっても通さない。
+- 設定は、暗号化した[サービスの実行時設定](service-runtime-config.md)の `excubitor` の `serviceLink` に置く。無いか、足りなければ開かず、理由を記録に残す。
+  鍵か名前が使えずに開けないときも、本体のほかの仕事は続ける。変えたら、本体を起動し直す。
+
+| `serviceLink` の項目 | 必須 | 内容 |
+|---|---|---|
+| `privateKey` | 必須 | Excubitor の Ed25519 の秘密鍵 (PEM)。動かす PC で作り、ほかへ写さない |
+| `cernereKey` | 必須 | Cernere の公開鍵の指紋 (SHA-256 の小文字 hex)。Cernere の起動の記録に出る |
+| `cernereUrl` | 別の PC に居るとき | `wss://…`。同じ PC に居れば使わない |
+| `clientId`、`clientSecret` | 必須 | Cernere の登録 `excubitor` の資格 |
+
+- Cernere の側には、Excubitor と Concordia の公開鍵、`concordia` から `excubitor` への組、`concordia` の `service_scopes` の `service:control` が要る。
 - 止める順は、口、仕事、台帳。口を先に閉じるので、止まりかけの本体は新しい要求を受けない。
 
 ## Concordia からの実行

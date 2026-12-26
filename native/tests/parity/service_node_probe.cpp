@@ -1,7 +1,8 @@
 // Domain: service-chain
 // The entrance for other services on its own, so that Concordia's side can be tried against the real one (joint test of
 // spec/interface/service-execute.md). It makes keys for the test in the folder it is given and starts no service: the
-// supervisor behind it only says what a real one would. Ends when its stdin does.
+// supervisor behind it only says what a real one would. Cernere is one of the test's as well, so that both sides get their
+// register and credentials as they will. Ends when its stdin does.
 //
 //   excubitor-service-probe <folder>
 //
@@ -9,8 +10,8 @@
 // the database, so that a second run is a restart.
 #include "chain/capabilities.hpp"
 #include "db/excubitor_schema.hpp"
+#include "support/fake_authority.hpp"
 #include "support/service_entrance.hpp"
-#include "support/throwaway_identity.hpp"
 
 #include <lapilli/fs.hpp>
 
@@ -23,16 +24,16 @@ using lapilli::Json;
 
 namespace {
 
-/** The key pair of `name`, made on the first run. */
+/** The key of `name`, made on the first run. */
 celeritas::Identity identity_in(const std::filesystem::path& folder, const std::string& name) {
-    const auto certificate = folder / (name + ".crt.pem");
-    const auto key = folder / (name + ".key.pem");
-    if (std::filesystem::exists(key)) return {.certificate_pem = lapilli::fs::read_file(certificate, 1 << 16).bytes, .private_key_pem = lapilli::fs::read_file(key, 1 << 16).bytes};
+    const auto file = folder / (name + ".key.pem");
+    if (std::filesystem::exists(file)) return test::identity_of_key(lapilli::fs::read_file(file, 1 << 16).bytes);
     auto made = test::throwaway_identity();
-    lapilli::fs::write_file(certificate, made.certificate_pem, true);
-    lapilli::fs::write_file(key, made.private_key_pem, true);
+    lapilli::fs::write_file(file, made.private_key_pem, true);
     return made;
 }
+
+std::string key_of(const celeritas::Identity& identity) { return celeritas::public_key_sha256(identity.certificate_pem).value(); }
 
 Json unit(const char* name, const char* status, const char* effect = nullptr) {
     Json out{{"name", name}, {"status", status}};
@@ -82,20 +83,26 @@ int main(int argc, char** argv) {
             db::ensure_excubitor_schema(create);
         }
         db::SharedDatabase database(path);
+        const auto own = identity_in(folder, "excubitor");
+        const auto authority = identity_in(folder, "cernere");
+        // Their own for each folder: never the name of a service that runs here.
+        const std::string run = key_of(own).substr(0, 12);
+        const chain::ServiceNodeNames names{.own = "ex-probe-" + run, .authority = "cr-probe-" + run};
+        const test::FakeAuthority cernere(authority, names.authority,
+                                          {{"excubitor", {.key = key_of(own), .may_call = {}, .scopes = {}}},
+                                           {"concordia", {.key = key_of(identity_in(folder, "concordia")), .may_call = {"excubitor"}, .scopes = {"service:control"}}}});
         test::EntranceOptions options;
-        options.identity = identity_in(folder, "excubitor");
-        options.callers = {{celeritas::public_key_sha256(identity_in(folder, "concordia").certificate_pem).value(), "concordia"}};
+        options.link = {.private_key = own.private_key_pem, .authority_key = cernere.key(), .authority_url = {},
+                        .client_id = test::FakeAuthority::client_id("excubitor"), .client_secret = test::FakeAuthority::client_secret("excubitor")};
+        options.names = names;
         options.lock_path = lapilli::fs::to_utf8(folder / "chains.lock");
-        // Its own for each folder: never the name of a service that runs here.
-        options.local_name = "ex-probe-" + celeritas::public_key_sha256(options.identity.certificate_pem).value().substr(0, 12);
         options.services = R"({"services":[{"code":"alpha"},{"code":"quick"},{"code":"broken"},{"code":"off","disabled":true},{"code":"excubitor"}]})";
         options.request = supervisor;
-        const Json ready{{"service", "excubitor"},
-                         {"localName", options.local_name},
-                         {"keySha256", celeritas::public_key_sha256(options.identity.certificate_pem).value()},
-                         {"serviceAuth", test::kSecret},
-                         {"declRev", chain::capabilities_revision()}};
         const test::ServiceEntrance entrance(database, std::move(options));
+        while (entrance.revision() != cernere.revision()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        const Json ready{{"excubitor", Json{{"localName", names.own}, {"keySha256", key_of(own)}, {"declRev", chain::capabilities_revision()}}},
+                         {"cernere", Json{{"localName", names.authority}, {"keySha256", cernere.key()}}},
+                         {"concordia", Json{{"clientId", test::FakeAuthority::client_id("concordia")}, {"clientSecret", test::FakeAuthority::client_secret("concordia")}}}};
         std::printf("%s\n", lapilli::json::stringify(ready).c_str());
         std::fflush(stdout);
         while (std::getchar() != EOF) {}

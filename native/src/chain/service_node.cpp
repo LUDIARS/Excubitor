@@ -1,39 +1,92 @@
 // Domain: service-chain
 #include "chain/service_node.hpp"
 
-#include <optional>
+#include "common/json_fields.hpp"
+
+#include <portus/cbor.hpp>
+#include <portus/tls_mutual.hpp>
+
+#include <algorithm>
+#include <stdexcept>
 #include <utility>
 
 namespace excubitor::chain {
 namespace {
 
-/** The names the screens' chains are kept under (HttpChains). */
+constexpr const char* kService = "excubitor";
+constexpr const char* kAuthority = "cernere";
+
+/** The names the screens' chains are kept under (HttpChains): no service may have one of them. */
 bool is_screen(const std::string& service) { return service == "browser" || service == "browser-guest"; }
 
 } // namespace
 
-ServiceNode open_service_node(ServiceNodeOptions options) {
-    std::erase_if(options.callers, [](const auto& caller) { return is_screen(caller.second); });
-    if (options.identity.certificate_pem.empty() || options.identity.private_key_pem.empty()) return {nullptr, "this service has no key"};
-    if (options.callers.empty()) return {nullptr, "no caller's key is registered"};
-    if (!options.verify) return {nullptr, "nothing verifies serviceAuth"};
+ServiceLink::Read read_service_link(const std::optional<lapilli::Json>& runtime_config) {
+    const auto* json = runtime_config ? fields::member(*runtime_config, "serviceLink") : nullptr;
+    if (json == nullptr) return {std::nullopt, "serviceLink is not set"};
+    ServiceLink out;
+    const std::pair<const char*, std::string*> needed[] = {
+        {"privateKey", &out.private_key}, {"cernereKey", &out.authority_key}, {"clientId", &out.client_id}, {"clientSecret", &out.client_secret}};
+    for (const auto& [key, value] : needed) {
+        *value = fields::text_or_empty(*json, key);
+        if (value->empty()) return {std::nullopt, std::string("serviceLink.") + key + " is missing"};
+    }
+    out.authority_url = fields::text_or_empty(*json, "cernereUrl");
+    return {std::move(out), {}};
+}
 
-    celeritas::NodeOptions node;
-    node.service = "excubitor";
-    node.local_name = std::move(options.local_name);
-    node.identity = std::move(options.identity);
-    node.peer_check = [callers = std::move(options.callers)](const celeritas::PeerKey& key) -> std::optional<std::string> {
-        const auto found = callers.find(key.sha256);
-        return found == callers.end() ? std::nullopt : std::optional(found->second);
+ServiceNode::ServiceNode(ServiceLink link, ServiceNodeNames names, std::function<void(const std::string&)> log)
+    : link_(std::move(link)), names_(std::move(names)), log_(std::move(log)), trust_(kService, {.service = kAuthority, .keys = {link_.authority_key}}) {}
+
+portus::ServiceLinkAnswer ServiceNode::ask(portus::ServiceLinkOperation operation, const std::string& service_auth, const portus::Json& params, std::chrono::milliseconds wait) const {
+    auto encoded = portus::cbor_encode(params);
+    if (!encoded.bytes) return {std::nullopt, "the request cannot be written"};
+    celeritas::Outgoing request;
+    request.operation = static_cast<std::uint16_t>(operation);
+    request.contract_version = portus::kServiceLinkVersion;
+    request.service_auth = service_auth;
+    request.params = std::move(*encoded.bytes);
+    auto answer = node_->peer({.service = kAuthority, .local_name = names_.authority, .url = link_.authority_url}).call(std::move(request), wait);
+    return {std::move(answer.body), answer.refused ? answer.refused->message : answer.reason};
+}
+
+void ServiceNode::open(std::vector<celeritas::Operation> operations) {
+    celeritas::NodeOptions options;
+    options.service = kService;
+    options.local_name = names_.own;
+    options.identity = {.certificate_pem = portus::tls_self_signed(link_.private_key), .private_key_pem = link_.private_key};
+    const auto own_key = portus::tls_key_sha256(options.identity.certificate_pem);
+    options.peer_check = [this](const celeritas::PeerKey& key) {
+        auto service = trust_.service_for_key(key.sha256);
+        return service && is_screen(*service) ? std::nullopt : std::move(service);
     };
-    node.verify = [verify = std::move(options.verify)](const celeritas::Credentials& credentials) -> std::optional<celeritas::Caller> {
-        return credentials.subject_auth.empty() ? verify(credentials) : std::nullopt;
+    options.verify = [this](const celeritas::Credentials& credentials) -> std::optional<celeritas::Caller> {
+        // No operation here is a user's, and nothing tells when a user's proof ended.
+        if (!credentials.subject_auth.empty() || !trust_.accepts({credentials.service_auth, credentials.connected_service, credentials.connected_key})) return std::nullopt;
+        return celeritas::Caller{.service = credentials.connected_service, .subject = {}};
     };
-    node.operations = std::move(options.operations);
-    node.log = std::move(options.log);
-    auto started = celeritas::Node::start(std::move(node));
-    std::string reason = started.node ? std::string() : std::string(celeritas::to_string(started.error)) + ": " + started.detail;
-    return {std::move(started.node), std::move(reason)};
+    options.operations = std::move(operations);
+    options.log = log_;
+    auto started = celeritas::Node::start(std::move(options));
+    if (!started.node) throw std::runtime_error(std::string(celeritas::to_string(started.error)) + ": " + started.detail);
+    node_ = std::move(started.node);
+
+    portus::ServiceSessionOptions session;
+    session.client_id = link_.client_id;
+    session.client_secret = link_.client_secret;
+    session.key_sha256 = own_key.value_or("");
+    session.call = [this](portus::ServiceLinkOperation operation, const std::string& service_auth, const portus::Json& params, std::chrono::milliseconds wait) { return ask(operation, service_auth, params, wait); };
+    // A caller whose key was taken back does not stay connected.
+    session.changed = [this] { node_->recheck_peers(); };
+    session.log = log_;
+    session_ = std::make_unique<portus::ServiceSession>(trust_, std::move(session));
+    session_->start();
+}
+
+void ServiceNode::stop() {
+    // The node first, so that a request of the session does not wait for its answer.
+    if (node_) node_->stop();
+    if (session_) session_->stop();
 }
 
 } // namespace excubitor::chain

@@ -4,6 +4,7 @@
 #include "chain/capabilities.hpp"
 #include "chain/service_node.hpp"
 #include "db/excubitor_schema.hpp"
+#include "support/fake_authority.hpp"
 #include "support/fake_supervisor.hpp"
 #include "support/service_entrance.hpp"
 #include "support/test_support.hpp"
@@ -17,6 +18,7 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <thread>
 
 using namespace excubitor;
 using portus::Json;
@@ -25,7 +27,6 @@ namespace {
 
 /** Long enough for any machine: a test never waits for this to pass. */
 constexpr std::chrono::seconds kLong{60};
-using test::kSecret;
 using test::now_ms;
 
 const celeritas::Identity& identity_of(const std::string& service) {
@@ -35,16 +36,18 @@ const celeritas::Identity& identity_of(const std::string& service) {
 }
 std::string key_of(const std::string& service) { return celeritas::public_key_sha256(identity_of(service).certificate_pem).value(); }
 
-/** The entrance with a supervisor the test speaks for. */
-std::unique_ptr<test::ServiceEntrance> entrance(db::SharedDatabase& database, test::Supervisor& supervisor, const std::string& lock_path, const std::string& name) {
-    test::EntranceOptions options;
-    options.identity = identity_of("excubitor");
-    options.callers = {{key_of("concordia"), "concordia"}, {key_of("memoria"), "memoria"}, {key_of("browser"), "browser"}};
-    options.lock_path = lock_path;
-    options.local_name = name;
-    options.services = R"({"services":[{"code":"alpha"},{"code":"off","disabled":true},{"code":"excubitor"}]})";
-    options.request = [&supervisor](const auto& request, const auto& units, const auto& client) { return supervisor(request, units, client); };
-    return std::make_unique<test::ServiceEntrance>(database, std::move(options));
+/** Who is registered: Concordia as it should be, a service without the scope, and one with a name that is the screens'. */
+test::FakeAuthority::Members members() {
+    return {{"excubitor", {.key = key_of("excubitor"), .may_call = {}, .scopes = {}}},
+            {"concordia", {.key = key_of("concordia"), .may_call = {"excubitor"}, .scopes = {"service:control"}}},
+            {"memoria", {.key = key_of("memoria"), .may_call = {"excubitor"}, .scopes = {"service:control"}}},
+            {"browser", {.key = key_of("browser"), .may_call = {"excubitor"}, .scopes = {"service:control"}}}};
+}
+
+void eventually(const std::function<bool()>& holds) {
+    const auto end = std::chrono::steady_clock::now() + kLong;
+    while (!holds() && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    LAPILLI_CHECK(holds());
 }
 
 /** What came for one request, in the order it came: envelopes, "error <code>" or "lost". */
@@ -86,7 +89,7 @@ private:
 
 /** One service that asks. */
 struct Caller {
-    Caller(const std::string& service, const std::string& name) {
+    Caller(const std::string& service, const std::string& name, const test::FakeAuthority& cernere) : name_(service), cernere_(cernere) {
         celeritas::NodeOptions options;
         options.service = service;
         options.identity = identity_of(service);
@@ -96,7 +99,7 @@ struct Caller {
         peer.emplace(node->peer({.service = "excubitor", .local_name = name}));
     }
 
-    std::shared_ptr<Heard> send(std::uint16_t operation, const Json& params, const std::string& secret = kSecret, const std::string& subject = "") const {
+    std::shared_ptr<Heard> send(std::uint16_t operation, const Json& params, const std::string& credential = "", const std::string& subject = "") const {
         const auto heard = std::make_shared<Heard>();
         const auto envelope = [heard](const Json& body) {
             const bool pending = body.at("chainState").as_string() == "pending";
@@ -106,7 +109,7 @@ struct Caller {
         celeritas::Outgoing request;
         request.operation = operation;
         request.contract_version = operation >= portus::kReadChainOperation ? portus::kChainContractVersion : chain::kServiceContractVersion;
-        request.service_auth = secret;
+        request.service_auth = credential.empty() ? cernere_.credential(name_, "excubitor") : credential;
         request.subject_auth = subject;
         request.params = portus::cbor_encode(params).bytes.value();
         peer->send(std::move(request), kLong,
@@ -117,19 +120,24 @@ struct Caller {
         return heard;
     }
     /** The refusal, or the whole body. */
-    std::string note(std::uint16_t operation, const Json& params, const std::string& secret = kSecret, const std::string& subject = "") const {
-        const auto frame = send(operation, params, secret, subject)->next();
+    std::string note(std::uint16_t operation, const Json& params, const std::string& credential = "", const std::string& subject = "") const {
+        const auto frame = send(operation, params, credential, subject)->next();
         return frame.note.empty() ? frame.body.dump() : frame.note;
     }
 
     std::unique_ptr<celeritas::Node> node;
     std::optional<celeritas::Peer> peer;
+
+private:
+    std::string name_;
+    const test::FakeAuthority& cernere_;
 };
 
 struct Fixture {
     test::TempDir dir;
     /** No two runs on one machine meet. */
     std::string name = "ex-test-" + lapilli::crypto::random_hex(6);
+    test::FakeAuthority cernere{identity_of("cernere"), name + "-cr", members()};
     std::unique_ptr<db::SharedDatabase> database;
     test::Supervisor supervisor;
     std::unique_ptr<test::ServiceEntrance> service;
@@ -143,7 +151,26 @@ struct Fixture {
         database = std::make_unique<db::SharedDatabase>(path);
         open();
     }
-    void open() { service = entrance(*database, supervisor, dir.file("chains.lock"), name); }
+    void open() { service = entrance(name); }
+    /** The entrance with a supervisor the test speaks for, once it knows who may come in. */
+    std::unique_ptr<test::ServiceEntrance> entrance(const std::string& own_name) {
+        test::EntranceOptions options;
+        options.link = {.private_key = identity_of("excubitor").private_key_pem, .authority_key = cernere.key(), .authority_url = {},
+                        .client_id = test::FakeAuthority::client_id("excubitor"), .client_secret = test::FakeAuthority::client_secret("excubitor")};
+        options.names = {.own = own_name, .authority = name + "-cr"};
+        options.lock_path = dir.file("chains.lock");
+        options.services = R"({"services":[{"code":"alpha"},{"code":"off","disabled":true},{"code":"excubitor"}]})";
+        options.request = [this](const auto& request, const auto& units, const auto& client) { return supervisor(request, units, client); };
+        auto out = std::make_unique<test::ServiceEntrance>(*database, std::move(options));
+        eventually([&] { return out->revision() == cernere.revision(); });
+        return out;
+    }
+    [[nodiscard]] Caller caller(const std::string& service, const std::string& to = "") const { return {service, to.empty() ? name : to, cernere}; }
+    /** Changes the register and waits until the entrance goes by it. */
+    void registered(const std::function<void(test::FakeAuthority::Members&)>& change) {
+        cernere.change(change);
+        eventually([&] { return service->revision() == cernere.revision(); });
+    }
 };
 
 Json person() { return Json::object({{"by", "person"}, {"root", "run-1"}, {"run", "run-1"}, {"step", "start"}, {"entry", "confirm"}}); }
@@ -255,7 +282,7 @@ LAPILLI_TEST("an Execute has to be right in every key, whoever began it") {
 LAPILLI_TEST("Concordia: what ends in time is one answer with its result") {
     Fixture fixture;
     fixture.supervisor.answer = [](const auto&) { return lapilli::json::parse(kStopped); };
-    const Caller concordia("concordia", fixture.name);
+    const Caller concordia = fixture.caller("concordia");
     Asked asked;
     asked.action = "stop";
     asked.unit_limit = 3;
@@ -276,7 +303,7 @@ LAPILLI_TEST("Concordia: what ends in time is one answer with its result") {
 
 LAPILLI_TEST("Concordia: what takes longer is pending, and every step is pushed until the result") {
     Fixture fixture;
-    const Caller concordia("concordia", fixture.name);
+    const Caller concordia = fixture.caller("concordia");
     Asked asked;
     asked.args.set("build", "never");
     const auto heard = concordia.send(chain::kExecute, asked.execute());
@@ -322,14 +349,14 @@ LAPILLI_TEST("Concordia: after a cut the rest is read on a new connection, and n
     const Json execute = asked.execute();
     std::uint64_t seq = 0;
     {
-        const Caller concordia("concordia", fixture.name);
+        const Caller concordia = fixture.caller("concordia");
         const auto heard = concordia.send(chain::kExecute, execute);
         while (status_of(heard->next().body) != "running") {}
         (void)fixture.supervisor.requests(1);
         const Json now = concordia.send(portus::kReadChainOperation, Json::object({{"chain", "c-1"}, {"call", "1.1"}, {"afterSeq", 0}}))->next().body;
         seq = static_cast<std::uint64_t>(now.at("seq").as_number());
     }
-    const Caller concordia("concordia", fixture.name);
+    const Caller concordia = fixture.caller("concordia");
     // Its own row is not among the new ones, and the snapshot still says how it stands.
     const auto heard = concordia.send(portus::kReadChainOperation, Json::object({{"chain", "c-1"}, {"call", "1.1"}, {"afterSeq", seq}}));
     const Json first = heard->next().body;
@@ -349,7 +376,7 @@ LAPILLI_TEST("Concordia: after a cut the rest is read on a new connection, and n
 LAPILLI_TEST("Concordia: the same names for something else are a conflict") {
     Fixture fixture;
     fixture.supervisor.answer = [](const auto&) { return lapilli::json::parse(kRestarted); };
-    const Caller concordia("concordia", fixture.name);
+    const Caller concordia = fixture.caller("concordia");
     LAPILLI_CHECK_EQ(status_of(concordia.send(chain::kExecute, Asked().execute())->last()), std::string("succeeded"));
     const auto note = [&](const Asked& asked) { return concordia.note(chain::kExecute, asked.execute()); };
     Asked args;
@@ -370,7 +397,7 @@ LAPILLI_TEST("Concordia: the same names for something else are a conflict") {
 
 LAPILLI_TEST("Concordia: what is refused before anything is taken") {
     Fixture fixture;
-    const Caller concordia("concordia", fixture.name);
+    const Caller concordia = fixture.caller("concordia");
     const auto note = [&](const std::function<void(Asked&)>& change) {
         Asked asked;
         change(asked);
@@ -386,7 +413,7 @@ LAPILLI_TEST("Concordia: what is refused before anything is taken") {
     LAPILLI_CHECK_EQ(note([](Asked& asked) { asked.unit_limit = 6; }), std::string("error CHAIN_LIMIT_EXCEEDED"));
     LAPILLI_CHECK_EQ(concordia.note(chain::kExecute, Asked().execute("someone")), std::string("error inputHash is not that of the request"));
     LAPILLI_CHECK_EQ(concordia.note(chain::kExecute, Asked().execute(), "wrong").substr(0, 6), std::string("error "));
-    LAPILLI_CHECK_EQ(concordia.note(chain::kExecute, Asked().execute(), kSecret, "a-user").substr(0, 6), std::string("error "));
+    LAPILLI_CHECK_EQ(concordia.note(chain::kExecute, Asked().execute(), "", "a-user").substr(0, 6), std::string("error "));
     LAPILLI_CHECK_EQ(concordia.note(chain::kGetStatus, Asked().query()), std::string("error NOT_FOUND"));
     LAPILLI_CHECK_EQ(concordia.note(portus::kReadChainOperation, Json::object({{"chain", "c-1"}, {"call", "1.1"}, {"afterSeq", 0}})), std::string("error CHAIN_NOT_FOUND"));
     // None of them kept a name for itself.
@@ -405,27 +432,57 @@ LAPILLI_TEST("Concordia: what is refused before anything is taken") {
 
 LAPILLI_TEST("only a registered service comes in, and only Concordia may ask") {
     Fixture fixture;
-    LAPILLI_CHECK_EQ(Caller("memoria", fixture.name).note(chain::kExecute, Asked().execute("memoria")), std::string("error FORBIDDEN"));
+    LAPILLI_CHECK_EQ(fixture.caller("memoria").note(chain::kExecute, Asked().execute("memoria")), std::string("error FORBIDDEN"));
     // A key no one registered, and one registered for a name that is the screens'.
-    LAPILLI_CHECK_EQ(Caller("stranger", fixture.name).note(chain::kExecute, Asked().execute()).find("error"), std::string::npos);
-    LAPILLI_CHECK_EQ(Caller("browser", fixture.name).note(chain::kExecute, Asked().execute()).find("error"), std::string::npos);
+    LAPILLI_CHECK_EQ(fixture.caller("stranger").note(chain::kExecute, Asked().execute()).find("error"), std::string::npos);
+    LAPILLI_CHECK_EQ(fixture.caller("browser").note(chain::kExecute, Asked().execute()).find("error"), std::string::npos);
     LAPILLI_CHECK(fixture.supervisor.requests(0).empty());
 }
 
-LAPILLI_TEST("the entrance stays shut until keys, callers and a verifier are there") {
-    const auto reason = [](chain::ServiceNodeOptions options) {
-        const auto out = chain::open_service_node(std::move(options));
-        LAPILLI_CHECK(out.node == nullptr);
-        return out.reason;
-    };
-    LAPILLI_CHECK_EQ(reason({}), std::string("this service has no key"));
-    LAPILLI_CHECK_EQ(reason({.identity = identity_of("excubitor"), .callers = {{key_of("browser"), "browser"}}}), std::string("no caller's key is registered"));
-    LAPILLI_CHECK_EQ(reason({.identity = identity_of("excubitor"), .callers = {{key_of("concordia"), "concordia"}}}), std::string("nothing verifies serviceAuth"));
+LAPILLI_TEST("each request shows a credential of its own caller for this service, and what Cernere takes back counts at once") {
+    Fixture fixture;
+    const Caller concordia = fixture.caller("concordia");
+    const Json describe = Json::object({{"ctx", Asked().context()}, {"service", "excubitor"}});
+    const auto note = [&](const std::string& credential) { return concordia.note(chain::kDescribe, describe, credential).substr(0, 5); };
+    const auto made = [&](const std::string& from, const std::string& to, const std::function<void(Json&)>& change = {}) { return fixture.cernere.credential(from, to, change); };
+    LAPILLI_CHECK_EQ(note(made("concordia", "excubitor")), std::string("{\"dat"));
+    LAPILLI_CHECK_EQ(note(made("concordia", "memoria")), std::string("error"));
+    LAPILLI_CHECK_EQ(note(made("memoria", "excubitor")), std::string("error"));
+    LAPILLI_CHECK_EQ(note(made("concordia", "excubitor", [](Json& claims) { claims.set("gen", 2); })), std::string("error"));
+    LAPILLI_CHECK_EQ(note(made("concordia", "excubitor", [](Json& claims) { claims.set("exp", portus::iso_time(now_ms() - 1)); })), std::string("error"));
+    LAPILLI_CHECK_EQ(note(made("concordia", "excubitor", [](Json& claims) { claims.set("cnf", Json::object({{"spki", key_of("memoria")}})); })), std::string("error"));
+
+    // Without the scope it still reads the declaration, and starts nothing.
+    fixture.registered([](auto& members) { members.at("concordia").scopes = {"schedule:read"}; });
+    LAPILLI_CHECK_EQ(note(""), std::string("{\"dat"));
+    LAPILLI_CHECK_EQ(concordia.note(chain::kExecute, Asked().execute()), std::string("error FORBIDDEN"));
+    // A new secret at Cernere ends the credentials from before.
+    const auto old = made("concordia", "excubitor");
+    fixture.registered([](auto& members) { members.at("concordia").generation = 2; });
+    LAPILLI_CHECK_EQ(note(old), std::string("error"));
+    LAPILLI_CHECK_EQ(note(""), std::string("{\"dat"));
+    // A key taken back is not let in again.
+    fixture.registered([](auto& members) { members.erase("concordia"); });
+    eventually([&] { return !concordia.peer->route(); });
+    LAPILLI_CHECK_EQ(concordia.note(chain::kDescribe, describe).find("error"), std::string::npos);
+    LAPILLI_CHECK(fixture.supervisor.requests(0).empty());
+}
+
+LAPILLI_TEST("the entrance stays shut until the settings have everything it needs") {
+    const auto reason = [](const char* config) { return chain::read_service_link(lapilli::json::parse(config)).reason; };
+    LAPILLI_CHECK_EQ(chain::read_service_link(std::nullopt).reason, std::string("serviceLink is not set"));
+    LAPILLI_CHECK_EQ(reason(R"({"cloudflareAccess":{}})"), std::string("serviceLink is not set"));
+    LAPILLI_CHECK_EQ(reason(R"({"serviceLink":{"privateKey":"k","clientId":"i","clientSecret":"s"}})"), std::string("serviceLink.cernereKey is missing"));
+    const auto read = chain::read_service_link(lapilli::json::parse(R"({"serviceLink":{"privateKey":"k","cernereKey":"f","cernereUrl":"wss://cernere.example/","clientId":"i","clientSecret":"s"}})"));
+    LAPILLI_CHECK(read.link.has_value());
+    LAPILLI_CHECK_EQ(read.link->authority_url, std::string("wss://cernere.example/"));
+    chain::ServiceNode broken(*read.link, {}, [](const std::string&) {});
+    LAPILLI_CHECK_THROWS(broken.open({}));
 }
 
 LAPILLI_TEST("Concordia: why an operation failed, in the words of the declaration") {
     Fixture fixture;
-    const Caller concordia("concordia", fixture.name);
+    const Caller concordia = fixture.caller("concordia");
     const auto failed = [&](const std::string& name, const std::string& answer) {
         Asked asked;
         asked.chain = asked.kick = asked.idem = name;
@@ -449,14 +506,14 @@ LAPILLI_TEST("Concordia: after a restart the operation reads as interrupted and 
     Fixture fixture;
     const Json execute = Asked().execute();
     {
-        const Caller concordia("concordia", fixture.name);
+        const Caller concordia = fixture.caller("concordia");
         const auto heard = concordia.send(chain::kExecute, execute);
         while (status_of(heard->next().body) != "running") {}
         (void)fixture.supervisor.requests(1);
     }
     fixture.service.reset();
     fixture.open();
-    const Caller concordia("concordia", fixture.name);
+    const Caller concordia = fixture.caller("concordia");
     const Json last = concordia.send(chain::kExecute, execute)->last();
     LAPILLI_CHECK_EQ(sorted(last.at("data").at("result").at("error")) + " " + last.at("data").at("result").at("effect").as_string(), std::string(R"({"kind":"interrupted","retryable":false} unknown)"));
     LAPILLI_CHECK(Json::parse(concordia.note(chain::kGetResult, Asked().query())).at("data").at("result") == last.at("data").at("result"));
@@ -466,8 +523,8 @@ LAPILLI_TEST("Concordia: after a restart the operation reads as interrupted and 
 LAPILLI_TEST("while another process owns the ledger only the declaration is answered") {
     Fixture fixture;
     const std::string name = fixture.name + "-b";
-    const auto second = entrance(*fixture.database, fixture.supervisor, fixture.dir.file("chains.lock"), name);
-    const Caller concordia("concordia", name);
+    const auto second = fixture.entrance(name);
+    const Caller concordia = fixture.caller("concordia", name);
     LAPILLI_CHECK_EQ(concordia.note(chain::kExecute, Asked().execute()), std::string("error UNAVAILABLE again"));
     LAPILLI_CHECK_EQ(concordia.note(chain::kGetStatus, Asked().query()), std::string("error UNAVAILABLE again"));
     LAPILLI_CHECK_EQ(concordia.note(portus::kReadChainOperation, Json::object({{"chain", "c-1"}, {"call", "1.1"}, {"afterSeq", 0}})), std::string("error CHAIN_UNAVAILABLE again"));

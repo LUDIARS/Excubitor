@@ -1,40 +1,78 @@
 // Domain: service-chain
 // @spec サービスの作業チェーン / サービスへの口
 // The entrance for other services (AIFormat protocol/service-transport.md): this service's place in Celeritas on this
-// machine, named `excubitor`. It stays shut until it knows its own key, the keys of its callers and how to verify a
-// `serviceAuth`, whose form is not settled yet.
+// machine, named `excubitor`. Who may come in, and whether a request is the caller's own, is what Cernere's register says
+// (Cernere spec/interface/service-link.md); portus::ServiceTrust checks it, portus::ServiceSession keeps it up to date.
 #pragma once
 
 #include <celeritas/node.hpp>
+#include <lapilli/json.hpp>
+#include <portus/service_session.hpp>
+#include <portus/service_trust.hpp>
 
 #include <functional>
-#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace excubitor::chain {
 
-struct ServiceNodeOptions {
-    /** Of this service. Secret. */
-    celeritas::Identity identity{};
-    /** The callers by the SHA-256 of their public key. A screen has no place here: its rows and names are not a service's. */
-    std::map<std::string, std::string> callers{};
-    /** Checks a request's `serviceAuth`. `subjectAuth` is refused before, as nothing here tells when a user's proof ended. */
-    celeritas::Verifier verify{};
-    std::vector<celeritas::Operation> operations{};
-    /** Never with a credential. */
-    std::function<void(const std::string&)> log{};
-    /** The name on this machine; empty: `excubitor`. */
-    std::string local_name{};
-};
+/** `serviceLink` in the runtime config of `excubitor` (config.enc). */
+struct ServiceLink {
+    /** Ed25519, PEM. Secret. */
+    std::string private_key;
+    /** The SHA-256 of Cernere's public key. */
+    std::string authority_key;
+    /** wss://…; empty: Cernere is on this machine. */
+    std::string authority_url;
+    /** Of this service's registration at Cernere. */
+    std::string client_id;
+    /** Secret. */
+    std::string client_secret;
 
-struct ServiceNode {
-    /** Null: shut. */
-    std::unique_ptr<celeritas::Node> node;
-    /** Why it is shut. */
+    struct Read;
+};
+struct ServiceLink::Read {
+    std::optional<ServiceLink> link;
+    /** Why there is none. Never a value. */
     std::string reason;
 };
-ServiceNode open_service_node(ServiceNodeOptions options);
+ServiceLink::Read read_service_link(const std::optional<lapilli::Json>& runtime_config);
+
+/** The names on this machine, which a test makes its own. */
+struct ServiceNodeNames {
+    std::string own = "excubitor";
+    std::string authority = "cernere";
+};
+
+/** Thread-safety: thread-safe, except open(), stop() and the destructor, which are the owner's. Reentrancy: `log` is called without a lock held. */
+class ServiceNode {
+public:
+    /** `log`: never with a credential. */
+    ServiceNode(ServiceLink link, ServiceNodeNames names, std::function<void(const std::string&)> log);
+    ~ServiceNode() { stop(); }
+    ServiceNode(const ServiceNode&) = delete;
+    ServiceNode& operator=(const ServiceNode&) = delete;
+
+    /** Once. Until Cernere told the register, no one but Cernere is let in. Throws std::exception when the key or the name cannot be used. */
+    void open(std::vector<celeritas::Operation> operations);
+    /** Lets no one in any more and waits for the operations under way. */
+    void stop();
+    /** Cernere's register gives the service this scope. */
+    [[nodiscard]] bool has_scope(const std::string& service, const std::string& scope) const { return trust_.has_scope(service, scope); }
+    /** The register that holds; empty before the first. */
+    [[nodiscard]] std::string revision() const { return trust_.revision(); }
+
+private:
+    portus::ServiceLinkAnswer ask(portus::ServiceLinkOperation operation, const std::string& service_auth, const portus::Json& params, std::chrono::milliseconds wait) const;
+
+    const ServiceLink link_;
+    const ServiceNodeNames names_;
+    const std::function<void(const std::string&)> log_;
+    portus::ServiceTrust trust_;
+    std::unique_ptr<celeritas::Node> node_;
+    std::unique_ptr<portus::ServiceSession> session_;
+};
 
 } // namespace excubitor::chain

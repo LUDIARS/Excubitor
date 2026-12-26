@@ -1,5 +1,5 @@
 // Domain: test-environment
-// The entrance for other services as the backend puts it together, with keys, a credential and a supervisor of the test's.
+// The entrance for other services as the backend puts it together, with a key, an authority and a supervisor of the test's.
 #pragma once
 
 #include "chain/service_executions.hpp"
@@ -9,9 +9,7 @@
 
 #include <chrono>
 #include <cstdint>
-#include <map>
 #include <memory>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -19,17 +17,12 @@
 
 namespace excubitor::test {
 
-/** The `serviceAuth` every caller of a test sends; the form of a real one is not settled. */
-inline constexpr const char* kSecret = "test-credential";
-
 inline std::int64_t now_ms() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); }
 
 struct EntranceOptions {
-    celeritas::Identity identity;
-    /** The SHA-256 of a key, and whose it is. */
-    std::map<std::string, std::string> callers;
+    chain::ServiceLink link;
+    chain::ServiceNodeNames names;
     std::string lock_path;
-    std::string local_name;
     /** The catalog, as JSON. */
     std::string services;
     decltype(chain::ServiceLifecycleDeps::request) request;
@@ -68,22 +61,13 @@ public:
         asked.ledger = &ledger_;
         asked.store = &store_;
         asked.catalog = [catalog = std::make_shared<const lapilli::Json>(lapilli::json::parse(options.services))] { return catalog; };
+        asked.has_scope = [this](const std::string& service, const std::string& scope) { return node_->has_scope(service, scope); };
         asked.now_ms = now_ms;
         asked.new_id = local_control::random_uuid;
         asked.log = log;
         executions_ = std::make_unique<chain::ServiceExecutions>(std::move(asked));
-        chain::ServiceNodeOptions node;
-        node.identity = std::move(options.identity);
-        node.callers = std::move(options.callers);
-        node.verify = [](const celeritas::Credentials& credentials) -> std::optional<celeritas::Caller> {
-            if (credentials.service_auth != kSecret) return std::nullopt;
-            return celeritas::Caller{.service = credentials.connected_service, .subject = {}};
-        };
-        node.operations = executions_->operations();
-        node.local_name = std::move(options.local_name);
-        auto opened = chain::open_service_node(std::move(node));
-        if (!opened.node) throw std::runtime_error(opened.reason);
-        node_ = std::move(opened.node);
+        node_ = std::make_unique<chain::ServiceNode>(std::move(options.link), std::move(options.names), [](const std::string&) {});
+        node_->open(executions_->operations());
     }
     ~ServiceEntrance() {
         node_->stop();
@@ -94,6 +78,9 @@ public:
     ServiceEntrance(const ServiceEntrance&) = delete;
     ServiceEntrance& operator=(const ServiceEntrance&) = delete;
 
+    /** The register it goes by. */
+    [[nodiscard]] std::string revision() const { return node_->revision(); }
+
 private:
     chain::ChainLedger ledger_;
     chain::ExecutionStore store_;
@@ -102,7 +89,7 @@ private:
     std::unique_ptr<chain::ServiceChains> chains_;
     std::unique_ptr<chain::ServiceLifecycle> lifecycle_;
     std::unique_ptr<chain::ServiceExecutions> executions_;
-    std::unique_ptr<celeritas::Node> node_;
+    std::unique_ptr<chain::ServiceNode> node_;
 };
 
 } // namespace excubitor::test

@@ -81,8 +81,8 @@ set(PORTUS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(PORTUS_BUILD_WEB OFF CACHE BOOL "" FORCE)
 set(PORTUS_WITH_POSTGRES OFF CACHE STRING "" FORCE)
 FetchContent_Declare(excubitor_portus
-  URL https://github.com/LUDIARS/Portus/archive/2753196cbdb1b20716553c546e0a4fad67d35eb8.tar.gz
-  URL_HASH SHA256=d6ea44d76bb111053e5fe9663f67756f7b9a4a5c5beb43a77211b708263541d5
+  URL https://github.com/LUDIARS/Portus/archive/92c41857252d036e1107e96edb7fd30f553a9fd5.tar.gz
+  URL_HASH SHA256=790cd7a7707c2788440ef38fb3d8ea040514feb6bbeccd6c054d417ab384ab56
   SOURCE_SUBDIR cpp)
 FetchContent_MakeAvailable(excubitor_portus)
 
