@@ -15,6 +15,7 @@
 #include <lapilli/fs.hpp>
 #include <lapilli/json.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -208,36 +209,105 @@ LAPILLI_TEST("breakaway start: adopted after the identity check, rows and start 
                      std::string("service svc is already managed or being started"));
 }
 
-LAPILLI_TEST("deploy notice: only another commit than last time is told, and it is written down first") {
-    excubitor::db::Database database(":memory:", true);
-    excubitor::db::ensure_excubitor_schema(database);
-    excubitor::test::FakeEnv env({{"EXCUBITOR_CONCORDIA_URL", "http://127.0.0.1:9/base"}, {"EXCUBITOR_CONCORDIA_DISPATCH_TOKEN", "t"}});
-    Recorder recorder;
-    std::atomic<bool> offline = false;
-    sv::DeployNotifier notifier(
-        database, env,
-        [&](const lapilli::http::ClientRequest& request) {
+/** Concordia's side of a notice: what it was sent, and what it answers (0: not there). */
+struct NoticeDesk {
+    Recorder seen;
+    std::atomic<int> answers = 200;
+
+    sv::DeployNotifier::Fetch fetch() {
+        return [this](const lapilli::http::ClientRequest& request) {
             // Read before the row that lets the test go on and change it.
-            const bool away = offline;
-            recorder.add_row(request.method + " " + request.url + " " + request.body);
-            if (away) throw std::runtime_error("offline");
+            const int status = answers;
+            seen.add_row(request.method + " " + request.url + " " + request.body);
+            if (status == 0) throw std::runtime_error("offline");
             lapilli::http::ClientResponse response;
-            response.status = 200;
+            response.status = status;
             return response;
-        },
-        [&](int, const std::string&, const Json& fields) { recorder.add_row(lapilli::json::stringify(fields)); });
-    const auto start = [&notifier](const std::string& hash) { notifier.service_started({"svc", hash, "1.0.0", "2026-09-11T00:00:00.000Z", 1}); };
-    start("first");
-    start("first");
+        };
+    }
+};
+
+sv::ServiceDeployed deployed(const std::string& code, const std::string& hash) { return {code, hash, "1.0.0", "2026-09-11T00:00:00.000Z", 1}; }
+
+std::size_t notices_left(excubitor::db::SharedDatabase& database) {
+    return database.with([](excubitor::db::Database& db) { return db.all("SELECT id FROM deploy_notices").size(); });
+}
+
+const excubitor::test::FakeEnv& concordia_env() {
+    static const excubitor::test::FakeEnv env({{"EXCUBITOR_CONCORDIA_URL", "http://127.0.0.1:9/base"}, {"EXCUBITOR_CONCORDIA_DISPATCH_TOKEN", "t"}});
+    return env;
+}
+
+LAPILLI_TEST("deploy notice: only another commit than last time is told") {
+    excubitor::db::SharedDatabase database(":memory:", true);
+    database.with([](excubitor::db::Database& db) { excubitor::db::ensure_excubitor_schema(db); });
+    NoticeDesk desk;
+    sv::DeployNotifier notifier(database, concordia_env(), desk.fetch(), [](int, const std::string&, const Json&) {});
+    notifier.service_started(deployed("svc", "first"));
+    notifier.service_started(deployed("svc", "first"));
     notifier.service_started({"svc", std::nullopt, "1.0.0", "", 0});
-    start("second");
-    LAPILLI_CHECK(recorder.wait_for([&] { return recorder.rows.size() == 1; }));
-    LAPILLI_CHECK_EQ(recorder.rows[0], std::string(R"(POST http://127.0.0.1:9/v1/events/service-deployed {"code":"svc","previousHash":"first","currentHash":"second","version":"1.0.0","startedAt":"2026-09-11T00:00:00.000Z","restartCount":1})"));
-    offline = true;
-    start("third");
-    LAPILLI_CHECK(recorder.wait_for([&] { return recorder.rows.size() == 3; }));
-    LAPILLI_CHECK_EQ(recorder.rows[2], std::string(R"({"code":"svc","err":"offline"})"));
-    LAPILLI_CHECK(sv::record_deployment(database, {"svc", "third", "", "", 0}) == std::nullopt);
+    notifier.service_started(deployed("svc", "second"));
+    LAPILLI_CHECK(desk.seen.wait_for([&] { return desk.seen.rows.size() == 1; }));
+    LAPILLI_CHECK_EQ(desk.seen.rows[0], std::string(R"(POST http://127.0.0.1:9/v1/events/service-deployed {"code":"svc","previousHash":"first","currentHash":"second","version":"1.0.0","startedAt":"2026-09-11T00:00:00.000Z","restartCount":1})"));
+}
+
+LAPILLI_TEST("deploy notice: sent again until Concordia takes it, also by the next supervisor, and then no more") {
+    excubitor::db::SharedDatabase database(":memory:", true);
+    database.with([](excubitor::db::Database& db) { excubitor::db::ensure_excubitor_schema(db); });
+    NoticeDesk desk;
+    Recorder told;
+    const sv::DeployNotifier::Log log = [&told](int, const std::string&, const Json& fields) { told.add_row(lapilli::json::stringify(fields)); };
+    const sv::DeployNoticeTimes times{10ms, 20ms, 1h};
+    desk.answers = 0;
+    {
+        sv::DeployNotifier notifier(database, concordia_env(), desk.fetch(), log, times);
+        for (const char* hash : {"first", "second", "third"}) notifier.service_started(deployed("svc", hash));
+        LAPILLI_CHECK(desk.seen.wait_for([&] { return desk.seen.rows.size() >= 4; }));
+    }
+    // The first one alone was tried, and the same failure is said once.
+    for (const auto& row : desk.seen.rows) LAPILLI_CHECK(row.contains(R"("currentHash":"second")"));
+    LAPILLI_CHECK(told.rows == std::vector<std::string>{R"({"code":"svc","err":"offline"})"});
+    LAPILLI_CHECK_EQ(notices_left(database), std::size_t{2});
+
+    desk.seen.rows.clear();
+    desk.answers = 202;
+    {
+        sv::DeployNotifier notifier(database, concordia_env(), desk.fetch(), log, times);
+        LAPILLI_CHECK(desk.seen.wait_for([&] { return desk.seen.rows.size() == 2; }));
+        std::this_thread::sleep_for(60ms);
+    }
+    LAPILLI_CHECK_EQ(desk.seen.rows.size(), std::size_t{2});
+    LAPILLI_CHECK(desk.seen.rows[0].contains(R"("currentHash":"second")"));
+    LAPILLI_CHECK(desk.seen.rows[1].contains(R"("currentHash":"third")"));
+    LAPILLI_CHECK_EQ(notices_left(database), std::size_t{0});
+}
+
+LAPILLI_TEST("deploy notice: one that Concordia refuses doesn't hold up the others; one it will never take, or an old one, is given up") {
+    excubitor::db::SharedDatabase database(":memory:", true);
+    database.with([](excubitor::db::Database& db) {
+        excubitor::db::ensure_excubitor_schema(db);
+        db.run("INSERT INTO deploy_notices (service_code, body, created_at) VALUES ('old', '{}', 1)");
+    });
+    NoticeDesk desk;
+    Recorder told;
+    desk.answers = 503;
+    sv::DeployNotifier notifier(
+        database, concordia_env(), desk.fetch(), [&told](int, const std::string&, const Json& fields) { told.add_row(lapilli::json::stringify(fields)); },
+        {10ms, 20ms, 1h});
+    LAPILLI_CHECK(told.wait_for([&] { return told.rows.size() == 1; }));
+    LAPILLI_CHECK_EQ(told.rows[0], std::string(R"({"code":"old","err":"too old"})"));
+    for (const char* code : {"a", "b"}) {
+        notifier.service_started(deployed(code, "first"));
+        notifier.service_started(deployed(code, "second"));
+    }
+    LAPILLI_CHECK(told.wait_for([&] { return told.rows.size() == 3; }));
+    LAPILLI_CHECK_EQ(told.rows[2], std::string(R"({"code":"b","err":"HTTP 503"})"));
+    LAPILLI_CHECK_EQ(notices_left(database), std::size_t{2});
+    desk.answers = 400;
+    LAPILLI_CHECK(told.wait_for([&] { return told.rows.size() == 5; }));
+    for (const char* code : {"a", "b"}) {
+        LAPILLI_CHECK(std::find(told.rows.begin(), told.rows.end(), R"({"code":")" + std::string(code) + R"(","err":"HTTP 400"})") != told.rows.end());
+    }
 }
 
 LAPILLI_TEST("breakaway start failures: exited at once, or the start superseded by a stop") {

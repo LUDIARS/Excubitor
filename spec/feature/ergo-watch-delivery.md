@@ -100,6 +100,7 @@ x-excubitor-token: <EXCUBITOR_CONCORDIA_DISPATCH_TOKEN> (設定されている�
 {"source":"ergo-watch","runId":"<1〜128 字>","messages":[{"text":"<1〜1900 字>","private":<bool>}]}  (messages は 1〜20 件)
 ```
 
+- 答えが 202 の `{"pending": true}` のときは、Concordia が受け取って裏で投稿している。その束は送れた物として数え、送り直さない (C++ 版)。
 - URL・timeout・token の渡し方は service-deployed の通知 (`src/deploy/deployed-dispatch.ts`) と共用
   (`src/notify/concordia-endpoint.ts`)。URL の既定は loopback の Concordia。Concordia の認可は `/v1/events/service-deployed`
   と同じ (共有 token を設定していなければ loopback の Concordia は token 無しを受ける)。

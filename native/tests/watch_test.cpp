@@ -268,6 +268,16 @@ LAPILLI_TEST("ergo-watch: what Concordia did not take goes first the next time, 
     LAPILLI_CHECK_EQ(refused.told["unsent"], 0);
 }
 
+LAPILLI_TEST("ergo-watch: a batch that Concordia took and is still posting counts as sent") {
+    ErgoSite site;
+    site.status = 202;
+    site.body = R"({"pending":true})";
+    const auto taken = ergo_watch::run_job(site.input);
+    LAPILLI_CHECK(taken.ok);
+    LAPILLI_CHECK_EQ(taken.told["sent"], 4);
+    LAPILLI_CHECK_EQ(taken.told["unsent"], 0);
+}
+
 LAPILLI_TEST("ergo-watch: more than 20 messages become numbered batches") {
     Json messages = Json::array();
     for (int i = 0; i < 41; ++i) {

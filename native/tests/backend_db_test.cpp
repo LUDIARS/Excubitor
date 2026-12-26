@@ -60,7 +60,7 @@ LAPILLI_TEST("schema: every table Node creates, idempotent, with the later colum
                              "memory_samples", "launch_profile", "service_prefs", "service_deployments", "remote_peers",
                              "mesh_request_nonces", "federation_coverage_prefs", "federation_operations",
                              "aws_compute_identity", "aws_compute_targets", "aws_compute_jobs", "daily_update_state",
-                             "daily_update_runs", "daily_manual_updates", "colab_site_jobs"}) {
+                             "daily_update_runs", "daily_manual_updates", "colab_site_jobs", "deploy_notices"}) {
         LAPILLI_CHECK(tables.count(name) == 1);
     }
     const auto indexes = names_of(database, "index");

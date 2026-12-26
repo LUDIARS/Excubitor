@@ -62,6 +62,11 @@ bool post_batch(const Json& batch, const env::Reader& env, const Fetch& fetch, S
         result.error = "concordia HTTP " + std::to_string(response.status) + (reason ? " " + *reason : "");
         return false;
     }
+    if (fields::is_true(payload, "pending")) {
+        // Taken: Concordia posts the rest by itself.
+        result.sent += static_cast<long long>(batch["messages"].size());
+        return true;
+    }
     result.sent += static_cast<long long>(fields::number(payload, "delivered").value_or(0));
     if (const auto& failed = fields::list(payload, "failed"); !failed.empty()) {
         result.error = "concordia could not post " + std::to_string(failed.size()) + " message(s)";
