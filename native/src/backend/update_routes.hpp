@@ -1,7 +1,7 @@
 // Domain: http-api
 // Updates (src/update/router.ts, src/update/daily/router.ts):
 //   GET  /api/v1/updates[?fetch=1]           every checkout's distance from origin (cached, refreshed in the background)
-//   GET  /api/v1/services/:code/update       one, after a fetch       POST: fast-forward, install, build, restart
+//   GET  /api/v1/services/:code/update       one, after a fetch       POST: fast-forward, install, build, restart; with `ctx` as a chain
 //   GET  /api/v1/services/:code/commits | branches
 //   GET / PUT /api/v1/daily-update           POST /api/v1/daily-update/runs/:id/recover
 //   GET  /api/v1/deploy-status               new in C++ (duet-ops-requirements.md #9): how far the last change got
@@ -9,8 +9,10 @@
 
 #include "backend/api_router.hpp"
 #include "backend/catalog_state.hpp"
+#include "chain/http_chains.hpp"
 #include "common/background_job.hpp"
 #include "db/shared_database.hpp"
+#include "operations/operation_chains.hpp"
 #include "update/apply.hpp"
 
 #include <atomic>
@@ -68,6 +70,11 @@ struct UpdateRoutesDeps {
     const update::Checkouts* checkouts = nullptr;
     db::SharedDatabase* database = nullptr;
     update::ApplyDeps apply;
+    /** Unset: service.update is no chain here. */
+    chain::HttpChains* chains = nullptr;
+    operations::OperationChains* operation_chains = nullptr;
+    /** For the chain. */
+    operations::AcceptDeps accept;
 };
 
 void add_update_routes(ApiRouter& router, Updates& updates, UpdateRoutesDeps deps);

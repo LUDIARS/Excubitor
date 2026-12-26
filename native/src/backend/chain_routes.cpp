@@ -12,7 +12,9 @@ LocalResponse chain_response(portus::ChainHttpAnswer answer) {
     return response;
 }
 
-LocalResponse chain_refusal(int status, const std::string& code, const std::string& message) { return chain_response(portus::chain_http_refusal(status, {code, false, message})); }
+LocalResponse chain_refusal(int status, const std::string& code, const std::string& message, bool retryable) {
+    return chain_response(portus::chain_http_refusal(status, {code, retryable, message}));
+}
 
 void add_chain_routes(ApiRouter& router, chain::HttpChains& chains) {
     router.add("GET", "/api/chains/:chain/:call", [&chains](const ApiRequest& request) {

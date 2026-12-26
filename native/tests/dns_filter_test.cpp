@@ -68,7 +68,8 @@ Packet answer_to(const Packet& request, const std::string& name) {
 
 int code_of(const Packet& packet) { return packet.at(3) & 0x0f; }
 
-/** One port of 127.0.0.1 for UDP and TCP. The number given for UDP can be taken or reserved for TCP (Windows does that), so it asks again. */
+/** One port of 127.0.0.1 for UDP and TCP. The number given for UDP can be taken or reserved for TCP (Windows reserves
+ *  whole ranges of them, and hands out numbers in order), so it asks again often enough to leave such a range. */
 struct SharedPort {
     udp::socket datagrams;
     tcp::acceptor acceptor;
@@ -76,7 +77,7 @@ struct SharedPort {
     explicit SharedPort(asio::io_context& io) : datagrams(io), acceptor(io) {
         const auto here = asio::ip::make_address("127.0.0.1");
         boost::system::error_code ec;
-        for (int attempt = 0; attempt < 50; ++attempt) {
+        for (int attempt = 0; attempt < 2000; ++attempt) {
             datagrams = udp::socket(io, udp::endpoint(here, 0));
             acceptor = tcp::acceptor(io, tcp::v4());
             acceptor.bind(tcp::endpoint(here, number()), ec);

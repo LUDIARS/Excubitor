@@ -1,17 +1,22 @@
 // Domain: federation
-// The queue (src/federation/operations/runner.ts): requests run one at a time in the order they came, since two builds
-// or restarts at once get in each other's way. The queue is the database, so it goes on after a restart of
-// Excubitor. While the daily update runs, the first one waits and is tried again later.
+// The queue (src/federation/operations/runner.ts): requests run in the order they came. Node runs one at a time; here those
+// that are not in each other's way (update::WorkSlots) run side by side, and one that has to wait lets no later one with the
+// same service or checkout pass. The queue is the database, so it goes on after a restart of Excubitor. While the daily
+// update runs, all wait and are tried again later.
 #pragma once
 
 #include "federation/peer_store.hpp"
 #include "operations/permits.hpp"
 #include "operations/store.hpp"
+#include "update/progress.hpp"
+#include "update/work_slots.hpp"
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <functional>
+#include <list>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -29,6 +34,8 @@ struct Job {
     /** Excubitor stops. */
     const std::atomic<bool>* stopping = nullptr;
     std::function<void(const StepResult&)> record;
+    /** Never null. */
+    update::Progress* progress = &update::Progress::none();
 
     /** Records the steps up to the first that failed, and returns that one. */
     std::optional<StepResult> record_all(const std::vector<StepResult>& steps) const;
@@ -44,12 +51,24 @@ struct Outcome {
     static Outcome failed(const std::string& error) { return {false, error}; }
 };
 
+/** Follows one request to its end. */
+class Follower : public update::Progress {
+public:
+    /** Once, after everything else. */
+    virtual void end(const Outcome& outcome) = 0;
+};
+
 struct RunnerDeps {
     db::SharedDatabase* database = nullptr;
     OperationStore* store = nullptr;
     Permits* permits = nullptr;
     SiteTokens* site_tokens = nullptr;
     std::function<Outcome(const Job&)> execute;
+    update::WorkSlots* slots = nullptr;
+    /** What a request keeps the others from. */
+    std::function<update::Occupancy(const Record&)> occupies;
+    /** Who follows it; null when no one does. */
+    std::function<std::shared_ptr<Follower>(const std::string& id)> follower = [](const std::string&) { return nullptr; };
     /** recoverSelfService: the rest of a self-update after the backend came back. Throws the reason it failed. */
     std::function<void(Record&, const std::string& expected_hash, const std::atomic<bool>& stopping)> recover_self;
     std::function<std::optional<federation::RemotePeer>(const std::string& id)> find_peer;
@@ -58,9 +77,11 @@ struct RunnerDeps {
     std::function<long long()> now_ms;
     std::function<void(int level, const std::string& message, const Json& fields)> log;
     std::chrono::milliseconds daily_retry{30'000};
+    /** The wait before a request is tried again that something outside the queue keeps from its checkout. */
+    std::chrono::milliseconds blocked_retry{2'000};
 };
 
-/** Thread-safety: thread-safe (wake() and idle()), except start() and stop(), which are the owner's. Reentrancy: RunnerDeps is called without the lock held and may wake(), but never stop(): it waits for that thread. */
+/** Thread-safety: thread-safe (wake() and idle()), except start() and stop(), which are the owner's. Reentrancy: RunnerDeps is called without the lock held, `execute` from a thread of each request, and may wake(), but never stop(): it waits for them. */
 class OperationRunner {
 public:
     explicit OperationRunner(RunnerDeps deps) : deps_(std::move(deps)) {}
@@ -77,13 +98,20 @@ public:
     void wake();
     /** Waits until nothing is running or waiting to run (for tests). */
     void idle();
-    /** False when a request is still running after `grace`: the process should then end without waiting for it. */
+    /** Starts no more. False when a request is still running after `grace`: the process should then end without waiting for it. */
     bool stop(std::chrono::milliseconds grace);
 
 private:
-    /** The outcome, or nullopt while the daily update holds the slot. */
-    std::optional<Outcome> run_one(const Record& operation);
-    void drain();
+    struct Worker {
+        std::thread thread;
+        std::shared_ptr<std::atomic<bool>> done;
+    };
+    /** Starts what can run now. */
+    void dispatch();
+    /** False while the daily update keeps every request waiting. */
+    bool begin(const Record& operation, update::WorkSlots::Lease lease);
+    void run(const Record& operation);
+    [[nodiscard]] Outcome outcome_of(const Record& operation, Follower* follower);
     void settle_restarts(const std::optional<std::string>& boot_hash);
     void loop(const std::optional<std::string>& boot_hash);
 
@@ -92,8 +120,13 @@ private:
     std::mutex mutex_;
     std::condition_variable changed_;
     bool woken_ = false;
+    /** The queue is being looked at. */
     bool busy_ = false;
     bool ended_ = false;
+    std::size_t running_ = 0;
+    /** Excubitor restarts itself: the next process goes on with the queue. */
+    bool handed_over_ = false;
+    std::list<Worker> workers_;
     std::optional<std::chrono::steady_clock::time_point> retry_at_;
     std::thread thread_;
 };

@@ -11,7 +11,6 @@
 #include "process/git_head.hpp"
 #include "process/service_version.hpp"
 #include "supervisor/supervisor_version.hpp"
-#include "update/apply.hpp"
 
 #include <lapilli/text.hpp>
 
@@ -24,10 +23,17 @@ constexpr const char* kFrontend = "frontend";
 
 std::vector<StepResult> fetch_latest(const Job& job, const std::string& repo_dir, const std::string& branch, const std::optional<std::string>& repository,
                                      const ExecuteDeps& deps) {
-    if (job.operation.source != "mesh") return deps.steps->fast_forward(repo_dir, branch);
+    if (job.operation.source != "mesh") return deps.steps->fast_forward(repo_dir, branch, *job.progress);
     if (!job.requester) return {{"mesh_source", false, "取得元が mesh ですが依頼元の拠点がありません (他拠点からの依頼でだけ使えます)"}};
     if (!repository || repository->empty()) return {{"mesh_source", false, "catalog に repo が無いため依頼元の checkout を特定できません"}};
-    return fast_forward_from_mesh(*job.requester, *repository, repo_dir, branch, deps.mesh);
+    return fast_forward_from_mesh(*job.requester, *repository, repo_dir, branch, deps.mesh, *job.progress);
+}
+
+/** `work` once there is a place for a build. */
+std::optional<StepResult> build_step(const Job& job, const ExecuteDeps& deps, const std::function<std::optional<StepResult>()>& work) {
+    const auto place = deps.slots->build(job.stopping);
+    job.progress->enter("build");
+    return place ? work() : StepResult{"build", false, "Excubitor が止まるため、ビルドを始めませんでした"};
 }
 
 /** Services, one request each. */
@@ -38,13 +44,18 @@ public:
 
     Outcome run() const {
         const std::string& action = job_.operation.action;
-        if (action == "start" || action == "stop" || action == "restart") return control(action);
+        if (action == "start" || action == "stop" || action == "restart") return control("control", action);
         if (action == "reflect") return reflect();
         return update(action == "deploy");
     }
 
 private:
-    Outcome control(const std::string& action, bool built = false) const {
+    Outcome control(const std::string& unit, const std::string& action, bool built = false) const {
+        job_.progress->enter(unit);
+        if (const auto done = job_.progress->control({code_, action, job_.actor, built})) {
+            const auto bad = job_.record_all({*done});
+            return bad ? Outcome::failed_at(*bad) : Outcome{};
+        }
         const Json result = deps_.control->control(code_, action, job_.actor, built);
         const bool ok = fields::is_true(result, "ok");
         const std::string out = fields::text_or_empty(result, "stdout");
@@ -63,25 +74,34 @@ private:
     }
 
     Outcome update(bool deploy) const {
+        job_.progress->enter("check");
         const auto check = deps_.steps->check_ready(service_);
         if (!check.ready) return Outcome::failed_at(*job_.record_all({check.failure}));
+        job_.progress->result("branch", check.ready->branch);
+        job_.progress->result("gitHash", fields::or_null(process::read_head_hash(check.ready->repo_dir)));
         const auto pulled = fetch_latest(job_, check.ready->repo_dir, check.ready->branch, fields::text(service_, "repo"), deps_);
         if (const auto bad = job_.record_all(pulled)) return Outcome::failed_at(*bad);
         if (!deploy) return {};
         // A site without the internet looks into npm's cache first; what is missing there shows as a failed install.
+        job_.progress->enter("install");
         if (const auto installed = deps_.steps->install(check.ready->work_dir, job_.operation.source == "mesh")) {
             if (const auto bad = job_.record_all({*installed})) return Outcome::failed_at(*bad);
         }
-        if (const auto built = deps_.steps->build(service_, check.ready->repo_dir, true)) {
+        if (const auto built = build_step(job_, deps_, [&] { return deps_.steps->build(service_, check.ready->repo_dir, true); })) {
             if (const auto bad = job_.record_all({*built})) return Outcome::failed_at(*bad);
         }
-        return running() ? control("restart", update::build_is_the_one_of_start(service_)) : left_stopped();
+        return running() ? control("restart", "restart", update::build_is_the_one_of_start(service_)) : left_stopped();
     }
 
     Outcome reflect() const {
+        job_.progress->enter("check");
         const auto dir = update::repo_dir_of(service_);
-        if (!dir) return Outcome::failed("repo: このサービスには checkout がありません");
-        const auto built = deps_.steps->build(service_, *dir, true);
+        if (!dir) {
+            job_.progress->step({"repo", false, ""});
+            return Outcome::failed("repo: このサービスには checkout がありません");
+        }
+        job_.progress->result("gitHash", fields::or_null(process::read_head_hash(*dir)));
+        const auto built = build_step(job_, deps_, [&] { return deps_.steps->build(service_, *dir, true); });
         if (const auto bad = job_.record_all({built ? *built : StepResult{"build", true, "ビルド対象なし"}})) return Outcome::failed_at(*bad);
         if (!running()) return left_stopped();
         // A service that does not say its version may well be behind.
@@ -89,7 +109,7 @@ private:
             job_.record({"restart", true, "走っている版がディスクと一致しているため再起動しない"});
             return {};
         }
-        return control("restart", update::build_is_the_one_of_start(service_));
+        return control("restart", "restart", update::build_is_the_one_of_start(service_));
     }
 
     [[nodiscard]] bool runs_what_is_on_disk() const {
@@ -121,14 +141,22 @@ public:
 
 private:
     [[nodiscard]] process::GitHead head() const { return process::read_head(process::locate_git_checkout(self_.dir), self_.dir); }
-    [[nodiscard]] bool has_frontend() const { return update::has_build_script(node_path::join(self_.dir, kFrontend)); }
+    /** Where npm runs: the root and, when it has a build of its own, the frontend. */
+    [[nodiscard]] std::vector<std::string> places() const {
+        if (!update::has_build_script(node_path::join(self_.dir, kFrontend))) return {""};
+        return {"", kFrontend};
+    }
 
     std::optional<StepResult> build() const {
-        if (const auto bad = job_.record_all({deps_.steps->npm_build(self_.dir)})) return bad;
-        return has_frontend() ? job_.record_all({deps_.steps->npm_build(self_.dir, kFrontend)}) : std::nullopt;
+        for (const auto& place : places()) {
+            const auto built = build_step(job_, deps_, [&] { return std::optional(deps_.steps->npm_build(self_.dir, place)); });
+            if (const auto bad = job_.record_all({*built})) return bad;
+        }
+        return std::nullopt;
     }
 
     Outcome restart() const {
+        job_.progress->enter("restart-backend");
         const auto hash = head().hash;
         // Written first: the answer may already be this process's end.
         deps_.store->mark_restarting(job_.operation.id, Json{{"expected_hash", fields::or_null(hash)}});
@@ -140,7 +168,9 @@ private:
     }
 
     Outcome reflect() const {
+        job_.progress->enter("check");
         const auto now = head();
+        job_.progress->result("gitHash", fields::or_null(now.hash));
         const auto supervisor = supervisor::read_supervisor_version(self_.dir);
         if (now.hash && now.hash == deps_.boot_hash && supervisor && supervisor->hash == now.hash) {
             job_.record({"reflect", true, "走っている版 (" + *deps_.boot_hash + ") がディスクと同じため何もしない"});
@@ -152,6 +182,7 @@ private:
 
     Outcome update(bool deploy) const {
         const auto stop_at = [this](const StepResult& step) { return Outcome::failed_at(*job_.record_all({step})); };
+        job_.progress->enter("check");
         const auto status = deps_.exec("git", update::dirty_status_args(), self_.dir, std::chrono::seconds(5), false);
         if (!status.ok) return stop_at({"dirty_check", false, "git の状態を確認できません"});
         if (!lapilli::text::js_trim(status.stdout_text).empty()) {
@@ -159,12 +190,13 @@ private:
         }
         const auto now = head();
         if (!now.branch || now.branch->empty() || now.branch == "HEAD") return stop_at({"branch", false, "ブランチを特定できません"});
+        job_.progress->result("branch", *now.branch);
+        job_.progress->result("gitHash", fields::or_null(now.hash));
         if (const auto bad = job_.record_all(fetch_latest(job_, self_.dir, *now.branch, self_.repository, deps_))) return Outcome::failed_at(*bad);
         if (!deploy) return {};
         const bool offline = job_.operation.source == "mesh";
-        std::vector<std::string> places{""};
-        if (has_frontend()) places.emplace_back(kFrontend);
-        for (const auto& place : places) {
+        job_.progress->enter("install");
+        for (const auto& place : places()) {
             const auto installed = deps_.steps->install(self_.dir, offline, place);
             const auto bad = installed ? job_.record_all({*installed}) : std::nullopt;
             if (bad) return Outcome::failed_at(*bad);
@@ -182,9 +214,25 @@ Outcome stash(const Job& job, const Json& catalog, const Json* service, const Ex
     const auto dir = job.operation.target.self ? std::optional(self_checkout(catalog, deps.root).dir)
                      : service != nullptr      ? update::repo_dir_of(*service)
                                                : std::nullopt;
+    job.progress->enter("stash");
     if (!dir) return Outcome::failed("stash: 対象サービスの git checkout がありません");
-    const auto bad = job.record_all(stash_working_tree(*dir, job.operation.id, deps.workspace_root, deps.exec));
+    const auto steps = stash_working_tree(*dir, job.operation.id, deps.workspace_root, deps.exec);
+    constexpr std::string_view kCommit = "stash commit ";
+    if (const std::string& detail = steps.front().detail; detail.starts_with(kCommit)) job.progress->result("commit", detail.substr(kCommit.size(), detail.find(';') - kCommit.size()));
+    const auto bad = job.record_all(steps);
     return bad ? Outcome::failed_at(*bad) : Outcome{};
+}
+
+Outcome service_update(const Job& job, const Json& service, const ExecuteDeps& deps) {
+    const Json& meta = job.operation.meta;
+    const update::ApplyOptions options{fields::boolean(meta, "install").value_or(true), fields::boolean(meta, "restart").value_or(true)};
+    const Json done = update::run_update(service, fields::text(meta, "actor").value_or(job.actor), options, deps.apply, *job.progress);
+    for (const Json& step : done["steps"]) {
+        // The progress has seen them.
+        deps.store->append_step(job.operation.id, {step["step"], step["ok"], step["detail"]});
+        if (step["ok"] == false) return Outcome::failed_at({step["step"], false, step["detail"]});
+    }
+    return {};
 }
 
 } // namespace
@@ -203,6 +251,20 @@ std::optional<std::string> request_self_restart(const local_control::ServiceAdap
     }
 }
 
+update::Occupancy occupancy_of(const Record& operation, const Json& catalog, const std::string& ars_root) {
+    if (operation.target.self) return {{}, true};
+    // A stop leaves the checkout alone, and what Revisor asks to be built has a folder of its own.
+    const bool own_only = operation.action == "stop" || operation.action == kBuildAction || operation.action == kConcordiaSiteAction;
+    const Json* service = own_only ? nullptr : backend::find_service(catalog, operation.target.code);
+    auto out = service != nullptr ? update::occupancy_of(*service) : update::Occupancy{};
+    out.keys.insert("service:" + operation.target.code);
+    if (const Json* options = fields::member(operation.meta, "bootstrap")) {
+        const std::string repository = fields::text_or_empty(*options, "repository");
+        if (is_bootstrap_repository(repository)) out.keys.insert("checkout:" + node_path::join(ars_root, bootstrap_checkout_name(repository)));
+    }
+    return out;
+}
+
 Outcome execute(const Job& job, const ExecuteDeps& deps) {
     const auto catalog = deps.catalog();
     const Record& operation = job.operation;
@@ -214,6 +276,7 @@ Outcome execute(const Job& job, const ExecuteDeps& deps) {
     if (action == "bootstrap" || action == "data-export" || action == "data-import") return bootstrap::run(job, service, deps.bootstrap);
     if (action == kConcordiaSiteAction) return set_concordia_site(job, service, deps.concordia);
     if (service == nullptr) return Outcome::failed("service " + operation.target.code + " は catalog にありません");
+    if (action == kServiceUpdateAction) return service_update(job, *service, deps);
     return ServiceWork(job, *service, deps).run();
 }
 

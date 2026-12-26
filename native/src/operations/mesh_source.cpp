@@ -48,7 +48,8 @@ void require_approved_bundle(const env::Reader& env, const std::string& reposito
 }
 
 std::vector<StepResult> fast_forward_from_mesh(const RemotePeer& peer, const std::string& repository, const std::string& repo_dir, const std::string& branch,
-                                               const MeshSourceDeps& deps) {
+                                               const MeshSourceDeps& deps, update::Progress& progress) {
+    progress.enter("fetch");
     if (branch != "main") return {{"mesh_branch", false, "依頼元から受け取れるのは main だけです (この checkout は " + branch + ")"}};
     const auto git = [&](const std::vector<std::string>& args) { return deps.exec("git", args, repo_dir, kGitTimeout, false); };
     const TempFolder folder("excubitor-mesh-");
@@ -73,10 +74,13 @@ std::vector<StepResult> fast_forward_from_mesh(const RemotePeer& peer, const std
     const auto fetch = git({"fetch", "--quiet", file, std::string("+refs/heads/main:") + kMeshRemoteRef});
     steps.push_back({"mesh_import", fetch.ok, output_tail(fetch.stderr_text.empty() ? fetch.stdout_text : fetch.stderr_text)});
     if (!fetch.ok) return steps;
+    progress.enter("merge");
     const auto merge = git({"merge", "--ff-only", kMeshRemoteRef});
     steps.push_back({"pull", merge.ok,
                      output_tail(merge.ok ? merge.stdout_text : merge.stderr_text.empty() ? "ff-only マージ不可 (分岐あり)" : merge.stderr_text)});
     if (!merge.ok) return steps;
+    progress.result("gitHash", fields::or_null(process::read_head_hash(repo_dir)));
+    progress.enter("submodules");
     // The bundle carries this repository only: a submodule that moved has to be fetched, which shows here when it cannot.
     if (auto submodules = deps.steps->sync_submodules(repo_dir)) steps.push_back(std::move(*submodules));
     return steps;

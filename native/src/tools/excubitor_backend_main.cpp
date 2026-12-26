@@ -649,6 +649,7 @@ int main(int argc, char** argv) {
         chain_deps.options.max_body_bytes = portus::kChainJsonMaxEnvelopeBytes;
         auto operations = excubitor::chain::service_operations();
         std::ranges::move(excubitor::chain::launch_operations(), std::back_inserter(operations));
+        std::ranges::move(excubitor::operations::operation_chain_declarations(), std::back_inserter(operations));
         chains = std::make_unique<excubitor::chain::ServiceChains>(std::move(chain_deps), std::move(operations));
         chains->start();
         http_chains.use(*chains);
@@ -843,10 +844,7 @@ int main(int argc, char** argv) {
     const excubitor::update::Checkouts checkouts(excubitor::env::get("EXCUBITOR_ARS_ROOT"));
     const excubitor::update::UpdateSteps update_steps(checkouts, {});
     be::Updates updates({&catalog_state, &checkouts, epoch_ms, positive_env("EXCUBITOR_UPDATE_CACHE_MS", 300000), log_to("excubitor.update")});
-    be::add_update_routes(router, updates, {&catalog_state, &checkouts, control_db.get(),
-                                            {control_db.get(), &update_steps, &control, [] { return excubitor::local_control::random_uuid(); }}});
-
-    // What is asked of this node, one at a time. Its own connection: a step is written while a build runs for minutes.
+    // What is asked of this node. Its own connection: a step is written while a build runs for minutes.
     namespace ops = excubitor::operations;
     std::unique_ptr<excubitor::db::SharedDatabase> operations_db;
     try {
@@ -862,6 +860,8 @@ int main(int argc, char** argv) {
     };
     const auto new_id = [] { return excubitor::local_control::random_uuid(); };
     ops::OperationStore operation_store(*operations_db);
+    excubitor::update::WorkSlots work_slots;
+    const excubitor::update::ApplyDeps apply_deps{control_db.get(), &update_steps, &control, new_id, &work_slots};
     ops::Permits permits;
     ops::Approvals approvals;
     ops::SiteTokens site_tokens;
@@ -871,6 +871,8 @@ int main(int argc, char** argv) {
     execute_deps.database = operations_db.get();
     execute_deps.store = &operation_store;
     execute_deps.steps = &update_steps;
+    execute_deps.slots = &work_slots;
+    execute_deps.apply = apply_deps;
     execute_deps.control = &control;
     execute_deps.exec = run_command;
     execute_deps.root = root;
@@ -926,13 +928,31 @@ int main(int argc, char** argv) {
     runner_deps.reauthorize = [&reauthorize](const ops::Record& operation) { return ops::reauthorize_queued(operation, reauthorize); };
     runner_deps.now_ms = epoch_ms;
     runner_deps.log = log_to("excubitor.federation.operations");
+    runner_deps.slots = &work_slots;
+    const auto occupies = [&catalog_state, ars_root](const ops::Record& operation) { return ops::occupancy_of(operation, *catalog_state.get(), ars_root); };
+    runner_deps.occupies = occupies;
+    // Before the runner: it is followed until the last request ended.
+    std::optional<ops::OperationChains> operation_chains;
+    runner_deps.follower = [&operation_chains](const std::string& id) { return operation_chains->follower(id); };
     ops::OperationRunner operation_runner(std::move(runner_deps));
+    work_slots.on_freed([&operation_runner] { operation_runner.wake(); });
     operation_deps.emplace();
     operation_deps->env = &excubitor::env::process_reader();
     operation_deps->catalog = &catalog_state;
     operation_deps->store = &operation_store;
     operation_deps->accept = {&excubitor::env::process_reader(), operations_db.get(), &operation_store, &operation_runner, &permits, &site_tokens,
                               {&update_steps, run_command, root}, new_id, epoch_ms};
+    ops::OperationChainsDeps operation_chain_deps;
+    operation_chain_deps.chains = chains.get();
+    operation_chain_deps.lifecycle = &service_lifecycle;
+    operation_chain_deps.accept = operation_deps->accept;
+    operation_chain_deps.slots = &work_slots;
+    operation_chain_deps.occupies = occupies;
+    operation_chain_deps.log = log_to("excubitor.federation.operations");
+    operation_chains.emplace(std::move(operation_chain_deps));
+    operation_deps->chains = &http_chains;
+    operation_deps->operation_chains = &*operation_chains;
+    be::add_update_routes(router, updates, {&catalog_state, &checkouts, control_db.get(), apply_deps, &http_chains, &*operation_chains, operation_deps->accept});
     operation_deps->reauthorize = reauthorize;
     operation_deps->approvals = &approvals;
     operation_deps->builds = {&mesh_node->peers(),

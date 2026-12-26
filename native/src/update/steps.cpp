@@ -4,6 +4,8 @@
 
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
+#include "process/git_head.hpp"
+#include "update/progress.hpp"
 
 #include <lapilli/fs.hpp>
 #include <lapilli/text.hpp>
@@ -40,6 +42,11 @@ Json steps_json(const std::vector<StepResult>& steps) {
     return out;
 }
 
+Progress& Progress::none() {
+    static Progress nothing;
+    return nothing;
+}
+
 std::string output_tail(const std::string& text) {
     const std::string trimmed = lapilli::text::js_trim(text);
     return lapilli::text::js_length(trimmed) > 800 ? "…" + lapilli::text::js_slice(trimmed, -800) : trimmed;
@@ -62,20 +69,25 @@ RepoCheck UpdateSteps::check_ready(const Json& service) const {
     return {RepoReady{*repo_dir, *work_dir, *status.branch}, {}};
 }
 
-std::vector<StepResult> UpdateSteps::fast_forward(const std::string& repo_dir, const std::string& branch) const {
+std::vector<StepResult> UpdateSteps::fast_forward(const std::string& repo_dir, const std::string& branch, Progress& progress) const {
     const auto git = [&](const std::vector<std::string>& args) { return exec_("git", args, repo_dir, kGitTimeout, false); };
     std::vector<StepResult> steps;
+    progress.enter("fetch");
     auto main = git({"fetch", "--quiet", "origin", "main"});
+    if (main.ok && branch == "main") progress.enter("merge");
     if (main.ok) main = branch == "main" ? git({"merge", "--ff-only", "origin/main"}) : git({"fetch", "--quiet", "origin", "main:refs/heads/main"});
     steps.push_back({"main", main.ok, output_tail(first_text({main.stderr_text, main.stdout_text, main.ok ? "" : "main update failed"}))});
     if (!main.ok) return steps;
     const auto fetch = git({"fetch", "--quiet", "origin", branch});
     steps.push_back({"fetch", fetch.ok, output_tail(first_text({fetch.stderr_text, fetch.stdout_text}))});
     if (!fetch.ok) return steps;
+    progress.enter("merge");
     const auto pull = git({"merge", "--ff-only", "origin/" + branch});
     steps.push_back({"pull", pull.ok, output_tail(pull.ok ? pull.stdout_text + pull.stderr_text
                                                           : first_text({pull.stderr_text, "ff-only マージ不可 (分岐あり)"}))});
     if (!pull.ok) return steps;
+    progress.result("gitHash", fields::or_null(process::read_head_hash(repo_dir)));
+    progress.enter("submodules");
     if (auto submodules = sync_submodules(repo_dir)) steps.push_back(std::move(*submodules));
     return steps;
 }

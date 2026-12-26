@@ -6,6 +6,7 @@
 
 #include "federation/mesh_client.hpp"
 #include "process/exec_capture.hpp"
+#include "update/progress.hpp"
 #include "update/steps.hpp"
 
 #include <functional>
@@ -38,7 +39,7 @@ void require_approved_bundle(const env::Reader& env, const std::string& reposito
 
 /** fastForwardFromMesh: up to the first step that failed. */
 std::vector<update::StepResult> fast_forward_from_mesh(const federation::RemotePeer& peer, const std::string& repository, const std::string& repo_dir,
-                                                       const std::string& branch, const MeshSourceDeps& deps);
+                                                       const std::string& branch, const MeshSourceDeps& deps, update::Progress& progress);
 
 /** meshCloner: an empty `target` becomes a clone of main, with GitHub as its origin. Throws std::runtime_error. */
 void clone_from_mesh(const federation::RemotePeer& peer, const std::string& repository, const std::string& target, const std::string& root,

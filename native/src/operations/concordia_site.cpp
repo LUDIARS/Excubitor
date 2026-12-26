@@ -27,6 +27,7 @@ Outcome set_concordia_site(const Job& job, const Json* service, const ConcordiaS
         job.record({step, false, detail});
         return Outcome::failed(error);
     };
+    job.progress->enter("apply");
     const auto token = deps.tokens->take(job.operation.id);
     if (!token || token->empty()) {
         return refuse("validate", "token がありません (受け付け後に Excubitor が再起動した可能性)。依頼し直してください", "token_unavailable");

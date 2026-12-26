@@ -21,8 +21,8 @@
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
         "odeum-boost-1-87-0",
-        "pt-032c778e004f",
-        "celeritas-e59ac62f2c16"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -297,7 +297,8 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -412,7 +413,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -450,7 +451,8 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -489,7 +491,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -647,7 +649,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -764,7 +766,8 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -916,7 +919,8 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -1210,7 +1214,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -1230,7 +1234,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -1250,7 +1254,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -1270,7 +1274,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -1309,8 +1313,8 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f",
-        "celeritas-e59ac62f2c16"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -1330,7 +1334,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -1350,7 +1354,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -1370,8 +1374,8 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f",
-        "celeritas-e59ac62f2c16"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -1391,7 +1395,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -1411,7 +1415,7 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -1431,8 +1435,8 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "pt-032c778e004f",
-        "celeritas-e59ac62f2c16"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -4014,6 +4018,26 @@
       ]
     },
     {
+      "file": "native/src/operations/operation_chains.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4"
+      ]
+    },
+    {
       "file": "native/src/operations/permits.cpp",
       "standard": "c++23",
       "includes": [
@@ -6273,8 +6297,8 @@
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
         "odeum-boost-1-87-0",
-        "pt-032c778e004f",
-        "celeritas-e59ac62f2c16"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -6601,6 +6625,25 @@
       ]
     },
     {
+      "file": "native/src/update/work_slots.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/vault/vault.cpp",
       "standard": "c++23",
       "includes": [
@@ -6807,8 +6850,8 @@
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
         "odeum-boost-1-87-0",
-        "pt-032c778e004f",
-        "celeritas-e59ac62f2c16"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -7091,7 +7134,7 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -7184,7 +7227,7 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -7648,6 +7691,30 @@
       ]
     },
     {
+      "file": "native/tests/operation_chains_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0",
+        "pt-d92a3c3467f4"
+      ]
+    },
+    {
       "file": "native/tests/operations_test.cpp",
       "standard": "c++23",
       "includes": [
@@ -7709,8 +7776,8 @@
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
-        "pt-032c778e004f",
-        "celeritas-e59ac62f2c16"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -7867,7 +7934,8 @@
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
-        "excubitor-yaml-cpp-0-8-0"
+        "excubitor-yaml-cpp-0-8-0",
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -7960,7 +8028,7 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
-        "pt-032c778e004f"
+        "pt-d92a3c3467f4"
       ]
     },
     {
@@ -8007,8 +8075,8 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0",
-        "pt-032c778e004f",
-        "celeritas-e59ac62f2c16"
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -8234,7 +8302,8 @@
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
-        "excubitor-yaml-cpp-0-8-0"
+        "excubitor-yaml-cpp-0-8-0",
+        "pt-d92a3c3467f4"
       ]
     },
     {

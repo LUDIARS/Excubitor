@@ -16,6 +16,8 @@
 
 namespace excubitor::update {
 
+class Progress;
+
 struct StepResult {
     std::string step;
     bool ok = false;
@@ -43,8 +45,8 @@ public:
 
     /** checkRepoReady: a git checkout, nothing uncommitted, on a branch. */
     [[nodiscard]] RepoCheck check_ready(const Json& service) const;
-    /** fastForwardFromOrigin: main, then this branch, then the submodules; up to the first failure. */
-    [[nodiscard]] std::vector<StepResult> fast_forward(const std::string& repo_dir, const std::string& branch) const;
+    /** fastForwardFromOrigin: main, then this branch, then the submodules; up to the first failure. The units fetch, merge and submodules. */
+    [[nodiscard]] std::vector<StepResult> fast_forward(const std::string& repo_dir, const std::string& branch, Progress& progress) const;
     /** syncSubmodules: nullopt without .gitmodules. */
     [[nodiscard]] std::optional<StepResult> sync_submodules(const std::string& repo_dir) const;
     /** installDependencies: nullopt without a package.json. */

@@ -32,8 +32,8 @@ const EX_NATIVE_PACKAGES = [...CORE_DEPENDENT_PACKAGES, 'excubitor-sqlite-3-47-2
 const BOOST_PACKAGE = 'odeum-boost-1-87-0';
 // What a unit needs because it, or a header of ours that it includes, includes <portus/...> or
 // <celeritas/...>. Celeritas' own headers include Portus'.
-const PORTUS_PACKAGE = 'pt-032c778e004f';
-const CELERITAS_PACKAGE = 'celeritas-e59ac62f2c16';
+const PORTUS_PACKAGE = 'pt-d92a3c3467f4';
+const CELERITAS_PACKAGE = 'celeritas-e8af1982a062';
 // libssh2 at the commit that ExcubitorNativeDependencies.cmake pins (the terminal page).
 const LIBSSH2_PACKAGE = 'excubitor-libssh2-42e3e67ecf64';
 const BOOST_DEFINES = ['BOOST_ERROR_CODE_HEADER_ONLY', 'BOOST_ASIO_NO_DEPRECATED'];

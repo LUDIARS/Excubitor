@@ -30,7 +30,7 @@ status: draft
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人か AI が、更新、配備、退避、用意を頼む |
-| 口 | `POST /api/v1/operations`。チェーン (未実装) |
+| 口 | `POST /api/v1/operations`。チェーン。`ctx` が無ければ[今の形](#切り替え)で答える |
 | 版 | 1。`action` を足すのは互換 |
 | 認証と認可 | 共通 |
 | 副作用 | あり。checkout、生成物、プロセス、DB の記録 (`federation_operations`) |
@@ -60,8 +60,7 @@ status: draft
 
 ```text
 operation
-├─ authorize       ほかの拠点からの依頼だけ
-├─ check           after authorize
+├─ check
 ├─ fetch           after check         origin から。mesh なら頼んだ拠点の federation.git-bundle.read
 ├─ merge           after fetch
 ├─ submodules      after merge
@@ -72,42 +71,47 @@ operation
 
 ### 操作ごとの単位
 
+ほかの拠点からの依頼 ([operation.remote.request](#operationremoterequest)) では、どの操作も、最初に `authorize` が付く。根の名前は `operation-` に操作を続けたもの
+(`start`、`stop`、`restart` は `operation-control`、`data-*` は `operation-data`、`concordia-federation-site` は `operation-concordia-site`)。
+
 | `action` | 単位 (上から順に `after`) | `timeoutMs` | 根拠 |
 |---|---|---|---|
-| `update` | `authorize`、`check`、`fetch`、`merge`、`submodules` | 1500000 | 15 秒 + 60 秒 + 600 秒 + 300 秒 + 360 秒 |
+| `update` | `check`、`fetch`、`merge`、`submodules` | 1500000 | 15 秒 + 60 秒 + 600 秒 + 300 秒 + 360 秒 |
 | `deploy` | `update` の単位、`install`、`build`、`restart` | 5400000 | `update` + 300 秒 + 1800 秒 + `service.restart` のビルド抜き 500 秒。Excubitor 自身は、`restart` が下の 3 つになる |
-| `reflect` | `authorize`、`check`、`build`、`restart` | 3000000 | 動いている版がディスクと同じなら、`check` だけで成功する |
-| `start`、`stop`、`restart` | `authorize`、`control` | 2460000 | 下に [service-control.md](service-control.md) の単位が付く |
-| `stash` | `authorize`、`stash`、`verify` | 480000 | git 60 秒 × 7 回まで |
-| `bootstrap` | `authorize`、`clone`、`check`、`setup`、`start` | 4200000 | 600 秒 + 60 秒 + 900 秒 + `service.start` 2400 秒 |
-| `data-export`、`data-import` | `authorize`、`check`、`transfer` | 1080000 | `transfer` 900 秒 |
-| `concordia-federation-site` | `authorize`、`apply` | 36000 | Concordia への要求 15 秒 |
+| `reflect` | `check`、`build`、`restart` | 3000000 | 動いている版がディスクと同じなら、`build` と `restart` は何もせずに成功する |
+| `start`、`stop`、`restart` | `control` | 2460000 | 下に [service-control.md](service-control.md) の単位が付く |
+| `stash` | `stash` | 480000 | git 60 秒 × 7 回まで |
+| `bootstrap` | `clone`、`check`、`setup`、`start` | 4200000 | 600 秒 + 60 秒 + 900 秒 + `service.start` 2400 秒 |
+| `data-export`、`data-import` | `check`、`transfer` | 1080000 | `transfer` 900 秒 |
+| `concordia-federation-site` | `apply` | 36000 | Concordia への要求 15 秒 |
 
 | 単位 | 必須 | 結果 | 失敗の理由 | 実行する所 | 上限 |
 |---|---|---|---|---|---|
 | `authorize` | 必須 | なし (認可の中身は返さない) | `unauthorized` (再試行不可)、`authority-unavailable` (再試行可)。`none` | 頼んだ拠点と Cernere | 15 秒 |
-| `check` | 必須 | `branch, gitHash, upToDate:真偽` | `dirty-worktree`、`detached-head`、`not-fast-forward`、`not-stopped`、`manifest-invalid`。`none` | `excubitor` | 60 秒 |
-| `fetch` | 必須 | `target:ハッシュ, source:"origin"・"mesh"` | `fetch-failed` (再試行可、`none`)、`bundle-refused` (再試行不可) | `git`、頼んだ拠点 | `origin` 60 秒、`mesh` 600 秒 |
-| `merge` | 必須 | `before, after:ハッシュ` | `not-fast-forward` (`none`) | `git` | 300 秒 |
-| `submodules` | 必須 | `changed:真偽` | `submodules-failed` (再試行可、`partial`) | `git` | 360 秒 |
+| `check` | 必須 | `branch, gitHash` のうち分かったもの | `repo-not-found`、`dirty-worktree`、`detached-head`、ほかは `precondition-failed`。`none` | `excubitor` | 60 秒 |
+| `fetch` | 必須 | なし | `fetch-failed` (再試行可)、`mesh-source-unavailable`、`bundle-refused`。`none` | `git`、頼んだ拠点 | `origin` 60 秒、`mesh` 600 秒 |
+| `merge` | 必須 | `gitHash` | `not-fast-forward` (`none`) | `git` | 300 秒 |
+| `submodules` | 必須 | なし | `submodules-failed` (再試行可、`partial`) | `git` | 360 秒 |
 | `clone` | 必須 | `gitHash` | `clone-failed` (`partial`。残った folder は消さない) | `git`、頼んだ拠点 | 600 秒 |
 | `install` | 必須 | `outputTail:4000 文字まで` | `install-failed` (`partial`) | 子プロセス | 300 秒 |
-| `build` | 必須 | `exitCode, outputTail` | `build-failed`、`build-timeout` (`partial`) | 子プロセス | 1800 秒 |
-| `setup`、`transfer` | 必須 | `setup` はなし (サービスの出力は返さない)。`transfer` は `artifact, sha256` | `script-failed`、`script-timeout` (`unknown`) | サービスのスクリプト | 900 秒 |
-| `stash`、`verify` | 必須 | `commit:ハッシュか null`、`clean:真偽` | `stash-unconfirmed` (`unknown`)、`left-over` (`committed`) | `git` | 合わせて 420 秒 |
-| `apply` | 必須 | `running:真偽` | `refused`、`mismatch` (`committed`)、`unreachable` (`unknown`) | `concordia` の拠点の設定 | 15 秒 |
+| `build` | 必須 | `outputTail:4000 文字まで` | `build-failed` (`partial`。時間切れも同じ) | 子プロセス | 1800 秒 |
+| `setup`、`transfer` | 必須 | `setup` はなし (サービスの出力は返さない)。`transfer` は `artifact, sha256` | `script-failed` (`unknown`。時間切れも同じ) | サービスのスクリプト | 900 秒 |
+| `stash` | 必須 | `commit:ハッシュか null` | `stash-unconfirmed` (`unknown`)、`left-over` (`committed`。退避の後も変更が残った) | `git` | 420 秒 |
+| `apply` | 必須 | なし | `not-applied` (`unknown`) | `concordia` の拠点の設定 | 15 秒 |
 | `restart`、`start`、`control` | 必須 | [根の data](service-control.md#応答とエラー) | [単位の表](service-control.md#単位) | 自分 | 操作に従う |
 
-- 深さは 3、単位は 16 まで。並列の兄弟は無い。失敗したら、後の単位は `skipped` になる。
+- 深さは 3、単位は 17 まで。並列の兄弟は無い。失敗したら、後の単位は `skipped` になる。することが無かった単位は、何もせずに `succeeded` になる
+  (止まっているサービスの `restart` など)。
 - Excubitor 自身の `deploy`、`reflect`、`restart` では、`restart` の代わりに `restart-backend`、`restart-supervisor`、`refresh-viewer` を順に付ける。
-  本体が途中で入れ替わるので、`restart-backend` の前に `pending` で答え、新しい本体が、記録から木を続ける。新しい本体の版が期待と違えば、
+  本体が途中で入れ替わるので、`restart-backend` の前に `pending` で答える。新しい本体が記録から木を続けるのは未実装で、今は、木が `interrupted` で終わる。
+  仕事は新しい本体が続け、`operation.read` で終わりまで読める。続けられるようになったら、新しい本体の版が期待と違うときは
   `restart-backend` を `failed` (`version-mismatch`、`committed`) にする。一つの上限は 120 秒 (本体の起動は 1200 秒)。
 - 本体が別の理由で途中で止まったら、動いていた単位を `failed` (`interrupted`、`unknown`) で終える。続きは走らせない。
-- 途中の結果は表示にだけ使う。
+- 途中の結果は表示にだけ使う。サービスの出力は `outputTail` だけに入り、`error` には入れない。
 
 ### 応答とエラー
 
-`data` は `id, target, action, source, gitHash:文字列か null`。`pending` の間は `id` だけを入れる。`id` は `operation.read` の鍵にも使う。
+`data` は `id, target, action, source, gitHash:文字列か null`。`pending` の間も同じ形で、`gitHash` は分かるまで `null`。`id` は `operation.read` の鍵にも使う。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
@@ -123,7 +127,7 @@ operation
 | 409 | `operation_busy`、`daily_update_active` (新) | 1 | 上限、または毎日の更新の途中 | 終わりを待つ |
 | 500 | `invalid_update_source_config` | 0 | 拠点の設定の誤り | 設定を直す |
 
-根の失敗は `child-failed` か `interrupted`。
+根の失敗は `child-failed`、`interrupted`、始める前に列に入れられなかったときの `failed`。
 
 ### 状態と受け入れケース
 
@@ -137,11 +141,12 @@ operation
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| 最新のサービスに `update` | `check` で `upToDate: true`、1 秒以内に `succeeded` |
+| 最新のサービスに `update` | どの単位も `succeeded`。`gitHash` は前と同じ |
 | `deploy` に 12 分かかる | 1 秒で `pending`。単位が終わるごとに push、最後に `succeeded` |
 | `install` が失敗 | `build` と `restart` は `skipped`、根は `failed`。前の版が動き続ける |
 | Excubitor 自身の `deploy` | 途中で接続が切れる。つなぎ直して読むと、続きと終わりが読める |
 | 応答を受け取れず、同じ識別で出し直す | 仕事は一つ |
+| 同じ checkout の別のサービスが更新中 | 409 `operation_busy`。違う checkout なら並んで進む |
 
 ### 切り替え
 
@@ -150,7 +155,7 @@ operation
 | 今の口 | 202 と `operation` の要約 (`id, requested_by, target, action, status, source, error, last_step, created_at, started_at, finished_at`)。後は `operation.read` を繰り返し読む |
 | 今の状態の語 | `queued`、`running`、`restarting`、`succeeded`、`failed`。`queued` は `accepted`、`restarting` は `running` になる |
 | 今の相手 | 画面、MCP の `request_operation` |
-| 変わること | 終わりが push で届く。`steps` が木の単位になる。今は拠点で一つずつ列に並ぶが、違うサービスなら並んで進む。毎日の更新の途中は、並ばせずに断る |
+| 違うこと | 今の口は、場所が空くまで列に並んで待つ。チェーンは、並ばせずに `operation_busy` か `daily_update_active` で断る。どちらの仕事も同じ列と枠を使う |
 | 並べて動かす間 | 画面、MCP、古い版の拠点が移るまで、今の口と `steps` を同じ記録から作って返す |
 
 ## operation.list
@@ -337,7 +342,7 @@ peer-operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人か AI が、一つのサービスを `main` の最新へ更新して動かし直す |
-| 口 | `POST /api/v1/services/:code/update`。チェーン (未実装) |
+| 口 | `POST /api/v1/services/:code/update`。チェーン。`ctx` が無ければ[今の形](#serviceupdate)で答える |
 | 版 | 1 |
 | 認証と認可 | 共通 |
 | 副作用 | あり。checkout の枝の切り替え、生成物、プロセス |
@@ -347,8 +352,9 @@ peer-operation
 | 同時に進める数 | `operation.request` と同じ枠 |
 
 要求: `install:真偽` (既定は真)、`restart:真偽` (既定は真)。
-木は `operation.request` の `deploy` と同じで、違うのは次の 3 つ。`authorize` は無い。`check` の後に `switch-main` が入り、`main` でなければ `main` へ移る
-(git 60 秒 × 2、失敗は `switch-failed`、`none`)。`install` と `restart` は、要求が偽なら作らない。
+根は `service-update`。単位は `operation.request` の `deploy` と同じで、`install` と `restart` は、要求が偽なら作らない。取り込み元はいつも `origin`。
+checkout が `main` でなければ `main` へ移してから進める。仕事は `operation.request` と同じ列で行い、`federation_operations` に `service-update` として残る。
+この名前を `operation.request` の `action` に書くことはできない。
 
 拒否は 404 `not_found`、400 `invalid_body`、409 `use_excubitor_service_target`、409 `operation_busy`、409 `daily_update_active`。
 
@@ -362,7 +368,7 @@ peer-operation
 
 | 項目 | 内容 |
 |---|---|
-| 今の口 | 終わるまで答えない。`{ code, ok, steps: { step, ok, detail }[] }`。**どの失敗も 400**。毎日の更新の途中も、`busy` の段を入れた 400 |
+| 今の口 | 終わるまで答えない。`{ code, ok, steps: { step, ok, detail }[] }`。**どの失敗も 400**。毎日の更新の途中と、同じ checkout をほかの操作が使っている間も、`busy` の段を入れた 400 |
 | 今の相手 | 画面、MCP (300 秒で諦める) |
 | 変わること | `restart` に `build: never` を渡し、ビルドを一度にする |
 | 並べて動かす間 | 画面と MCP が移るまで残す |
