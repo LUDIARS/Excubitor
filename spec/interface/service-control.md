@@ -23,7 +23,7 @@ status: draft
 
 | 相手 | 口 |
 |---|---|
-| Concordia (サービス間) | [サービス共通操作契約](https://github.com/LUDIARS/AIFormat/blob/main/protocol/service-operations.md)の `Execute` (`0x0302`)。`target.pin` は `service: excubitor` と、下の `subject`、`version: 1.0.0`。操作の番号は増やさない |
+| Concordia (サービス間) | [実行の口](service-execute.md)。[サービス共通操作契約](https://github.com/LUDIARS/AIFormat/blob/main/protocol/service-operations.md)の `Execute` (`0x0302`)。`target.pin` は `service: excubitor` と、下の `subject`、`version: 1.0.0`。操作の番号は増やさない |
 | 画面、MCP、CLI | `POST /api/v1/services/:code/control`。本文に `ctx` があればチェーン ([画面からの始まり方](#画面からの始まり方))、無ければ[今の口](#今の口)。画面は `ctx` を送る (Node 版は見ずに、今の口として答える)。MCP と CLI は、まだ送っていない |
 
 ### `Execute` の始まり方
@@ -139,7 +139,7 @@ service-start                                service-restart                    
 | `pid`、`gitHash` | 整数、文字列、null | 今のプロセス |
 | `health` | `ok`、`alive`、`failed`、null | `health-check` の結論 |
 
-`Execute` では、この値を `result.refs` に入れる。`outcome` は `started`、`restarted`、`stopped`、`unchanged`。`entities` は空とする
+`Execute` では、成功した時だけ、この値を `result.refs` に入れる。名前と `outcome` は[実行の口](service-execute.md#封筒)に書く。`entities` は空とする
 (Excubitor はサービスに版の番号を持たない)。
 
 受け付ける前の拒否:
@@ -150,9 +150,9 @@ service-start                                service-restart                    
 | `not_found` 404 | `PRECONDITION_FAILED` | 0 | catalog に無い | 名前を確かめる |
 | `service_disabled` 400 | `PRECONDITION_FAILED` | 0 | 無効のサービス。停止は断らない | catalog を直す |
 | `use_excubitor_target` 409 (新) | `FORBIDDEN` | 0 | Excubitor 自身 | [excubitor.control](#excubitorcontrol) |
-| `service_busy` 409 (新) | `BUSY` | 1 | 同じサービスか checkout の操作が動いている | その終わりを待つ。同じ要求の出し直しなら、断らずに今の封筒を返す |
-| `daily_update_active` 409 (新) | `BUSY` | 1 | 毎日の更新が動いている | 終わりを待つ |
-| `local_control_unavailable` 503 | `UNAVAILABLE` | 1 | 監督役につながらない | 監督役を起動する |
+| `service_busy` 409 (新) | 受け付けた後の `failed` (`service-busy`) | 1 | 同じサービスか checkout の操作が動いている | その終わりを待つ。同じ要求の出し直しなら、断らずに今の封筒を返す |
+| `daily_update_active` 409 (新) | 受け付けた後の `failed` (`daily-update-active`) | 1 | 毎日の更新が動いている | 終わりを待つ |
+| `local_control_unavailable` 503 | 受け付けた後の `failed` (`supervisor-unavailable`) | 1 | 監督役につながらない | 監督役を起動する |
 
 根の失敗の `error.kind` は `child-failed`。監督役が途中で止まったときは `interrupted` で、`effect` は `unknown` とする。
 

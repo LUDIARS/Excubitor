@@ -97,7 +97,7 @@ status: draft
 |---|---|
 | 封筒、`ReadChain`、`CancelChain`、push | ステートフルプロセスチェーンの版 1 |
 | 受け付ける前の拒否の符号 | 今の `error` と同じ値。`ctx` と識別、読み直しと取消の error は `CHAIN_*`。同じ対象の仕事が動いている、上限に達した、という拒否は、定義に符号があればそれ、無ければ `CHAIN_BUSY` |
-| サービス間で運ぶとき | `Execute` で運ぶ操作だけ、[service-control.md](service-control.md) の表のとおりに番号のある `code` へ直す |
+| サービス間で運ぶとき | `Execute` で運ぶ操作だけ、[実行の口](service-execute.md#受け付ける前の拒否)の番号のある `code` で返す |
 | 子の終わり方 | 書いていない単位は必須。並列の兄弟は、一つが失敗しても最後まで進める |
 | `trace` に入れないもの | 秘密の値、資格、環境変数の値、コマンドの出力の全体、手元の path。出力は末尾の決めた長さだけを、秘密を伏せてから入れる |
 | 台帳 | `durable` が `true` の API は、`data/excubitor.sqlite` に単位の行を書いてから封筒を送る。保存してはいけない値を返す API は `status-only` とし、識別と単位の状態だけを残す。開くのは一つのプロセスだけで、lock を取れない間、チェーンの口は `CHAIN_UNAVAILABLE` を返す ([記録の持ち主](../feature/service-chain.md#記録の持ち主)) |

@@ -16,8 +16,8 @@ status: draft
 
 | 数え方 | 数 |
 |---|---|
-| 全部 | 257 |
-| 単発 | 161 |
+| 全部 | 261 |
+| 単発 | 165 |
 | チェーン | 85 |
 | 中継 | 3 |
 | ツールに従う | 3 |
@@ -45,6 +45,17 @@ status: draft
 | [`excubitor.control`](service-control.md#excubitorcontrol) | `POST /api/v1/excubitor/control` | チェーン (未実装) | 1000 / 1260000 | あり | browser、cli |
 | [`local-control.request`](service-control.md#local-controlrequest) | named pipe、unix socket (`protocol_version` 1) | チェーン (未実装) | 1000 / 頼む操作に従う | あり | excubitor (本体)、cli |
 | [`ctl.run`](service-control.md#ctlrun) | CLI `excubitorctl service・excubitor …` | チェーン (未実装)。`status` は単発 | 1000 / 頼む操作に従う | あり | cli |
+
+## [Concordia からの実行の口](service-execute.md)
+
+`service.start`、`service.restart`、`service.stop` を `Execute` で運ぶ形も、ここに書く。宣言は [capabilities.json](capabilities.json)。
+
+| 名前 | 口 | 答え方 | `waitMs` / `timeoutMs` | 副作用 | 使う相手 |
+|---|---|---|---|---|---|
+| [`excubitor.describe`](service-execute.md#excubitordescribe) | `Describe` (`0x0301`) | 単発 | 1000 / - | なし | concordia |
+| [`excubitor.execution.status.read`](service-execute.md#excubitorexecutionstatusread) | `GetStatus` (`0x0303`) | 単発 | 1000 / - | なし | concordia |
+| [`excubitor.execution.result.read`](service-execute.md#excubitorexecutionresultread) | `GetResult` (`0x0304`) | 単発 | 1000 / - | なし | concordia |
+| [`excubitor.execution.cancel`](service-execute.md#excubitorexecutioncancel) | `Cancel` (`0x0305`) | 単発 | 1000 / - | なし (途中では断る) | concordia |
 
 ## [更新と拠点への依頼の API](operations.md)
 
