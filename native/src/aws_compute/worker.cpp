@@ -139,7 +139,8 @@ void OrphanSweep::begin() {
         last_ = nullptr;
         return;
     }
-    Round& round = round_.emplace();
+    // Not emplace(): clang does not see that a nested class with default member values can be made from nothing.
+    Round& round = round_.emplace(Round{});
     round.owner = registry_.owner();
     for (const Json& target : targets) {
         round.targets[fields::text_or_empty(target, "id")] = target;
