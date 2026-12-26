@@ -3,7 +3,6 @@
 
 #include "backend/chain_routes.hpp"
 #include "common/json_fields.hpp"
-#include "common/node_path.hpp"
 #include "common/temp_folder.hpp"
 #include "operations/mesh_source.hpp"
 #include "revisor_build/exchange.hpp"
@@ -97,11 +96,11 @@ LocalResponse exchange_build(const OperationRoutesDeps& deps, const ApiRequest& 
     if (action != "dispatch" && action != "reconcile") return refused(404, "unknown_action");
     const std::string id = request.param("id");
     if (!revisor_build::is_request_id(id)) return refused(400, "invalid_build_request_id");
-    const std::string exchange = deps.env->get("EXCUBITOR_REVISOR_BUILD_EXCHANGE").value_or("");
-    if (exchange.empty() || !node_path::is_absolute(exchange)) return refused(503, "revisor_build_exchange_not_configured");
+    auto input = revisor_build::dispatch_input(*deps.env, *deps.catalog->get(), id);
+    if (!input) return refused(503, "revisor_build_exchange_not_configured");
     try {
-        const Json reply = revisor_build::dispatch_build(
-            {id, exchange, revisor_build::revisor_root(*deps.catalog->get()), deps.env->get("EXCUBITOR_REVISOR_BUILD_MACOS_PEER"), action == "reconcile"}, deps.builds);
+        input->reconcile_only = action == "reconcile";
+        const Json reply = revisor_build::dispatch_build(*input, deps.builds);
         return json_response(reply, reply["status"] == "accepted" ? 202 : 200);
     } catch (const revisor_build::BuildFileMissing&) {
         return refused(404, "build_request_or_input_missing");

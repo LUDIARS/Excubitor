@@ -1,6 +1,7 @@
 // Domain: secrets
 #include "vault/secret_chains.hpp"
 
+#include "chain/step_units.hpp"
 #include "vault/vault_source.hpp"
 
 #include <algorithm>
@@ -14,8 +15,6 @@ using portus::UnitEffect;
 /** The number and the version the ledger keeps. */
 constexpr std::uint16_t kRecorded = 15;
 constexpr const char* kScope = "secret:read";
-
-portus::Json value_of(const Json& value) { return portus::Json::parse(lapilli::json::stringify(value)); }
 
 struct Failure {
     portus::ChainProblem problem;
@@ -34,51 +33,6 @@ Failure failure_now(const char* otherwise) {
         return {{otherwise, false, {}}};
     }
 }
-
-/** The units of one request, written as they come. */
-class Units {
-public:
-    Units(chain::ServiceChains& chains, const portus::ChainKey& key) : chains_(chains), key_(key) {
-        chains_.change(key_, [&](portus::ChainTree& tree, std::int64_t now_ms) { (void)tree.start(key_.call, now_ms); });
-    }
-    void begin(const char* name) {
-        chains_.change(key_, [&](portus::ChainTree& tree, std::int64_t now_ms) {
-            portus::UnitSpec spec;
-            spec.name = name;
-            spec.after = unit_;
-            spec.start = true;
-            unit_ = tree.add(key_.call, spec, now_ms).unit;
-        });
-    }
-    void done(const Json& result) {
-        chains_.change(key_, [&](portus::ChainTree& tree, std::int64_t now_ms) {
-            (void)tree.set_result(unit_, value_of(result));
-            (void)tree.finish(unit_, now_ms, UnitEffect::none);
-        });
-    }
-    void failed(const Failure& failure) {
-        chains_.change(key_, [&](portus::ChainTree& tree, std::int64_t now_ms) {
-            (void)tree.fail(unit_, failure.problem, failure.effect, now_ms);
-            (void)tree.finish(key_.call, now_ms, UnitEffect::none);
-        });
-    }
-    /** The units went well, and yet there is nothing to give. */
-    void refused(const char* kind) {
-        chains_.change(key_, [&](portus::ChainTree& tree, std::int64_t now_ms) { (void)tree.fail(key_.call, {kind, false, {}}, UnitEffect::none, now_ms); });
-    }
-    void give(const Json& secrets) {
-        chains_.change(key_, [&](portus::ChainTree& tree, std::int64_t now_ms) {
-            const Json data{{"secrets", secrets}, {"project_id", nullptr}, {"environment", nullptr}, {"source", "vault"}};
-            if (tree.set_data(value_of(data), now_ms) == portus::ChainChange::ok) (void)tree.finish(key_.call, now_ms, UnitEffect::none);
-            else (void)tree.fail(key_.call, {"values-too-large", false, {}}, UnitEffect::none, now_ms);
-        });
-    }
-
-private:
-    chain::ServiceChains& chains_;
-    const portus::ChainKey& key_;
-    std::string unit_;
-};
 
 /** {"ctx": …, "keys": [...]}; nullopt: something else. */
 std::optional<std::vector<std::string>> keys_of(const portus::Json& params) {
@@ -120,31 +74,33 @@ std::optional<chain::ServiceChains::Run> SecretChains::run(SecretRequest request
 
 void SecretChains::resolve(const portus::ChainKey& key, const SecretRequest& request) const {
     const auto log_failure = [&](const std::string& kind) { deps_.log(40, "resolve failed", Json{{"service", request.service}, {"code", kind}}); };
-    Units units(*deps_.chains, key);
+    chain::StepUnits units(*deps_.chains, key);
+    std::string unit;
     Json values;
     const char* otherwise = "vault-unreadable";
     try {
-        units.begin("vault-read");
+        unit = units.add("vault-read");
         auto found = deps_.vault->with([&](Vault& own) { return look_up(request.service, own); });
         const bool here = !found.source_peer_id && !found.env.empty();
-        units.done(Json{{"bound", here}, {"source", here ? "local" : found.source_peer_id ? "head-office" : "none"}});
+        units.done(unit, UnitEffect::none, chain::chain_value(Json{{"bound", here}, {"source", here ? "local" : found.source_peer_id ? "head-office" : "none"}}));
         values = std::move(found.env);
         if (found.source_peer_id) {
             otherwise = "source-unavailable";
-            units.begin("source-fetch");
+            unit = units.add("source-fetch", {.after = unit});
             if (!deps_.source) throw SourceError(SourceError::kPeerUnavailable, "vault_source_not_available_here");
             auto sourced = deps_.source(*deps_.vault, request.service, deps_.cache_allowed(request.service), *found.source_peer_id);
             values = std::move(sourced.env);
-            units.done(Json{{"origin", sourced.from_cache ? "cache" : "head-office"}, {"count", values.size()}});
+            units.done(unit, UnitEffect::none, chain::chain_value(Json{{"origin", sourced.from_cache ? "cache" : "head-office"}, {"count", values.size()}}));
         }
     } catch (const std::exception&) {
         const Failure failure = failure_now(otherwise);
         log_failure(failure.problem.kind);
-        return units.failed(failure);
+        units.failed(unit, failure.problem, failure.effect);
+        return units.end(UnitEffect::none);
     }
     const auto refuse = [&](const char* kind) {
         log_failure(kind);
-        units.refused(kind);
+        units.end_failed(kind);
     };
     if (values.empty()) return refuse("no-mapping");
     if (!std::ranges::all_of(request.keys, [&](const std::string& name) { return values.contains(name); })) return refuse("keys-not-bound");
@@ -153,7 +109,7 @@ void SecretChains::resolve(const portus::ChainKey& key, const SecretRequest& req
         if (request.keys.empty() || std::ranges::find(request.keys, name) != request.keys.end()) chosen[name] = value;
     }
     deps_.log(30, "resolved secrets", Json{{"service", request.service}, {"count", chosen.size()}});
-    units.give(chosen);
+    units.end(UnitEffect::none, chain::chain_value(Json{{"secrets", chosen}, {"project_id", nullptr}, {"environment", nullptr}, {"source", "vault"}}));
 }
 
 celeritas::Operation SecretChains::operation(chain::NodeChains& carriage, std::function<bool(const std::string&, const std::string&)> has_scope) {

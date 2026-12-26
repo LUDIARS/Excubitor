@@ -4,6 +4,7 @@
 #include "backend/colab_routes.hpp"
 #include "colab/files.hpp"
 #include "db/excubitor_schema.hpp"
+#include "support/mesh_fixture.hpp"
 #include "support/test_support.hpp"
 
 #include <lapilli/crypto.hpp>
@@ -363,3 +364,45 @@ LAPILLI_TEST("a settings file with anything more is refused") {
     LAPILLI_CHECK_EQ(json::stringify(load_settings(std::nullopt)), std::string("{}"));
 }
 
+
+LAPILLI_TEST("the site this one leads is asked over the mesh, and what it says is checked") {
+    test::MeshFixture mesh;
+    mesh.write_policy(R"({"site-1":{"mode":"cr-v1","subject":"b/excubitor","audience":"b/excubitor"}})");
+    (void)mesh.add_peer("site-1");
+    const auto client = mesh.client();
+    std::vector<std::string> asked;
+    int status = 200;
+    std::string file = "model";
+    backend::ColabOptions options;
+    options.database = mesh.database.get();
+    options.settings = Json{{"hq", {{"sitePeerId", "site-1"}}}};
+    options.peers = mesh.peers.get();
+    options.client = &client;
+    options.fetch = [&](const lapilli::http::ClientRequest& request) {
+        asked.push_back(request.method + " " + request.url);
+        if (request.url.ends_with("/collect")) {
+            auto answer = test::MeshFixture::answer(200, file);
+            answer.headers = {{"content-type", "application/octet-stream"}, {"content-length", "5"}, {"x-artifact-sha256", lapilli::crypto::sha256_hex("model")}};
+            return answer;
+        }
+        return test::MeshFixture::answer(status, status == 200 ? "{}" : R"({"error":"colab_job_missing"})");
+    };
+    options.allow_launch = [] { return true; };
+    options.now_ms = [&mesh] { return mesh.now; };
+    options.new_id = [] { return std::string("id"); };
+    options.log = [](int, const std::string&, const Json&) {};
+    const backend::Colab service(std::move(options));
+    const std::string id = "11111111-2222-4333-8444-555555555555";
+    const auto collected = service.ask("site-1", kCollect, id, Json{{"name", "model.bin"}});
+    LAPILLI_CHECK_EQ(collected.status, 200);
+    LAPILLI_CHECK_EQ(collected.bytes, std::string("model"));
+    LAPILLI_CHECK_EQ(collected.value["sha256"], Json(lapilli::crypto::sha256_hex("model")));
+    file = "other";
+    LAPILLI_CHECK_EQ(service.ask("site-1", kCollect, id, Json{{"name", "model.bin"}}).status, 502);
+    // No receipt.
+    LAPILLI_CHECK_EQ(service.ask("site-1", kStatus, id, nullptr).status, 502);
+    status = 404;
+    LAPILLI_CHECK_EQ(service.ask("site-1", kCancel, id, Json::object()).value["error"], Json("colab_job_missing"));
+    LAPILLI_CHECK_EQ(asked.back(), "POST https://b.test/api/v1/federation/colab/jobs/" + id + "/cancel");
+    LAPILLI_CHECK_EQ(service.ask("site-2", kStatus, id, nullptr).value["error"], Json("colab_site_not_registered"));
+}

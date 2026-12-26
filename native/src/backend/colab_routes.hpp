@@ -6,6 +6,7 @@
 #pragma once
 
 #include "backend/api_router.hpp"
+#include "colab/peer_chains.hpp"
 #include "colab/runner.hpp"
 #include "federation/mesh_claims.hpp"
 #include "federation/mesh_node.hpp"
@@ -38,6 +39,11 @@ public:
     void add_routes(ApiRouter& router);
     /** `caller` is who the mesh door found the request to come from. nullopt: not such a route. */
     std::optional<LocalResponse> answer_peer(const federation::Caller& caller, const LocalRequest& request);
+
+    /** The site this one leads, when its entry is there and not shut. */
+    [[nodiscard]] std::optional<federation::RemotePeer> led_site(const std::string& id) const;
+    /** colab::PeerChainsDeps::ask */
+    [[nodiscard]] colab::PeerAnswer ask(const std::string& site, const char* action, const std::string& id, const lapilli::Json& payload) const;
 
     colab::Runner& runner() { return runner_; }
     void start() { runner_.start(); }

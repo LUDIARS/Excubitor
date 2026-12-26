@@ -187,6 +187,27 @@
       ]
     },
     {
+      "file": "native/src/aws_compute/job_chains.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
+      ]
+    },
+    {
       "file": "native/src/aws_compute/job_journal.cpp",
       "standard": "c++23",
       "includes": [
@@ -1527,6 +1548,26 @@
       ]
     },
     {
+      "file": "native/src/chain/step_units.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4"
+      ]
+    },
+    {
       "file": "native/src/cli/admin_commands.cpp",
       "standard": "c++23",
       "includes": [
@@ -1638,6 +1679,27 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3"
+      ]
+    },
+    {
+      "file": "native/src/colab/peer_chains.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -5266,6 +5328,27 @@
       ]
     },
     {
+      "file": "native/src/revisor_build/dispatch_chains.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
+      ]
+    },
+    {
       "file": "native/src/revisor_build/exchange.cpp",
       "standard": "c++23",
       "includes": [
@@ -7412,7 +7495,9 @@
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
-        "excubitor-yaml-cpp-0-8-0"
+        "excubitor-yaml-cpp-0-8-0",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -7436,6 +7521,31 @@
         "excubitor-json-3-11-3",
         "excubitor-openssl",
         "excubitor-yaml-cpp-0-8-0"
+      ]
+    },
+    {
+      "file": "native/tests/compute_chains_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {

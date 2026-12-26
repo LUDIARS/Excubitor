@@ -21,6 +21,8 @@ status: draft
   ([aws-compute.md](aws-compute.md#この文書で共通のこと) と同じ条件)。
 - 本文は 4096 バイトまで (共通の 64 MiB より小さい)。
 - `GET` のほかは、本文が要らない口でも `content-type: application/json` が要る。無ければ 415 `json_required`。
+- [サービス間の接続](service-link.md)では、`concordia` だけが `compute:control` で頼める。`peers` の口のチェーンはそこだけにあり、C++ 版だけにある。
+  拠点へは今までの口で聞くので、拠点の側が古くてもよい。
 - 拠点どうしの口 `/api/v1/federation/colab/jobs*` は、拠点間の専用の listener が Cernere の許可を確かめて受ける。ここでは、呼ぶ相手としてだけ扱う。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
@@ -65,7 +67,7 @@ status: draft
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 (再試行) | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
 | `peer-check` | - | 必須 | なし。通ったことだけを示す | なし。断るときは受付の前に拒否する | 自分 | すぐ |
-| `site-call` | `peer-check` | 必須 | 各 API の `data` | `site-unverified` (可)、`refused` (拠点が断った。不可) | 拠点の `excubitor` | 上限 30 秒 |
+| `site-call` | `peer-check` | 必須 | なし。根の `data` に入れる | `site-unverified` (可)。拠点が断れば、その符号から `colab_` を除きハイフンに直したもの (`job-missing` など。不可)。知らない符号は `refused` | 拠点の `excubitor` | 上限 30 秒 |
 
 - 深さは 2、単位の数は 3。並列の兄弟は無い。
 - 共通の値: 版 1、`waitMs` 1000、`timeoutMs` 35000 (拠点への呼び出しの上限 30 秒に、手元の 5 秒 (案) を足した)、
@@ -73,14 +75,15 @@ status: draft
 - 根の失敗は `child-failed`。固有の状態は「仕事の状態」の表だけ。受付、読み直し、期限は
   [ステートフルプロセスチェーン](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#状態と操作) に従う。
 
-要求を拒否する `code`。`colab.peer.job.submit` でも同じ。
+要求の拒否。`colab.peer.job.submit` でも同じ。
 
-| `code` | `retryable` | 条件 | 復旧 |
-|---|---|---|---|
-| `colab_loopback_required`、`colab_request_too_large` | 0 | 共通の表 | 同じ |
-| `colab_site_not_registered` | 0 | `:site` が設定の拠点でない、登録が無い、止めてある | 登録を確かめる |
-| `colab_job_missing` | 0 | `:id` が UUID でない。形が正しくて仕事が無いときは、拠点が断る | `id` を確かめる |
-| `CHAIN_BUSY` | 1 | 同時に進める数の上限 | 時間を置く |
+| 番号 | 理由 | `retryable` | 条件 | 復旧 |
+|---|---|---|---|---|
+| `0x0d03` | - | 0 | 要求の項目が定義と違う | 要求を直す |
+| `0x0d04` | - | 0 | `concordia` でない、`compute:control` が無い | 登録を確かめる |
+| `0x0d05` | - | 1 | 一回聞く API の、同時に進める数の上限 | 時間を置く |
+| `0x0d07` | `colab_site_not_registered` | 0 | `site` が設定の拠点でない、登録が無い、止めてある | 登録を確かめる |
+| `0x0d07` | `colab_job_missing` | 0 | `id` が UUID でない。形が正しくて仕事が無いときは、拠点が断る | `id` を確かめる |
 
 今の HTTP では、拠点の答えを次のように返す。拠点の `error` は `colab_` で始まるものだけを通す。
 
@@ -96,7 +99,7 @@ status: draft
 |---|---|
 | 拠点が 1 秒以内に答える | `succeeded` の応答一つ。push は無い |
 | 拠点が 5 秒で答える | 1 秒で `pending`、終わったら push |
-| 拠点につながらない | `site-call` は `failed` (`site-unverified`)、根は `failed` |
+| 拠点につながらない | `site-call` は `failed` (`site-unverified`)、根は `failed`。`cancel` では `effect` は `unknown` |
 
 共通の切り替え: 今は拠点が答えるまで待つ。相手は Concordia (TS の `src/cloud-work/colab-site-excubitor.ts`。35 秒で切る。
 C++ の側にはまだ無い)。変わることは、1 秒で答えることと、つながらないことと断られたことを見分けられること。Concordia の C++ の側が移るまで残す。
@@ -193,7 +196,7 @@ colab-site-check
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、本人が始めた仕事を拠点に 1 回だけ依頼し、解放まで見届ける |
-| 口 | `POST /api/v1/colab/peers/:site/jobs`。チェーン (未実装) |
+| 口 | チェーンは[サービス間の接続](service-link.md)の `0x0d0c`。`POST /api/v1/colab/peers/:site/jobs` は「切り替え」の表のまま |
 | 版 | 1。項目の追加は互換でない (拠点は知らない項目を断る) |
 | 認証と認可 | この文書で共通のこと。拠点の側で、本社の許可、`ownerId`、登録したプログラムを確かめる |
 | 副作用 | あり。Google の計算資源を割り当て、プログラムを実行する |
@@ -202,10 +205,10 @@ colab-site-check
 | `timeoutMs` | 43290000。拠点の実行の上限 (設定の最大 12 時間 = 43200000) に、拠点への依頼の 30 秒と、解放の 60 秒を足した |
 | `retainMs` | 3600000 |
 | `durable` | `true`。拠点の台帳には今も残る。本社の Excubitor には今は残らない |
-| `cancel` | `cooperative`。拠点の仕事を止めて、解放まで進める |
-| 同時に進める数 | 拠点ごとに 1 (解放が済むまで)。超えたら `site-job` を `refused` で終える |
+| `cancel` | `cooperative`。`CancelChain` で、拠点の仕事を止めて、解放まで進める |
+| 同時に進める数 | 拠点ごとに 1 (解放が済むまで)。超えたら `accept` を `site-busy` で終える |
 
-要求。ほかの項目は拒否する:
+要求。`0x0d0c` では、`ctx`、`site`、次の項目を持つ map の `job` を渡す。ほかの項目は拒否する:
 
 | 項目 | 型 | 必須 | 値域 |
 |---|---|---|---|
@@ -232,14 +235,16 @@ colab-peer-job
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 (再試行) | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
 | `peer-check` | - | 必須 | なし。通ったことだけを示す | なし。断るときは受付の前に拒否する | 自分 | すぐ |
-| `site-job` | `peer-check` | 必須 | Receipt | `refused` (不可。`res.code` に理由)、`site-unverified` (可。結果は不明)、`child-failed` | 拠点の `excubitor` | 上限 12 時間と 90 秒 |
-| `accept` | - | 必須 | `id:Id, deadlineAt:整数` | `start-not-allowed`、`program-mismatch`、`deadline-elapsed`、`idempotency-conflict` (どれも不可)、`site-busy`、`not-ready` (可) | 拠点の `excubitor` | 上限 15 秒 (CLI の確認) |
+| `site-job` | `peer-check` | 必須 | なし | `child-failed` | 拠点の `excubitor` | 上限 12 時間と 90 秒 |
+| `accept` | - | 必須 | `id:Id, deadlineAt:整数` | `start-not-allowed`、`program-mismatch`、`deadline-elapsed`、`idempotency-conflict` (どれも不可)、`site-busy`、`not-ready` (可)、`site-unverified` (可。結果は不明)、`refused` (ほかの理由で断った。不可) | 拠点の `excubitor` | 上限 15 秒 (CLI の確認) |
 | `session` | `accept` | 必須 | `outcome:文字列, released:真偽` | `child-failed`、`release-unknown` (不可) | 拠点の `excubitor` | 期限まで。解放の確認は上限 60 秒 |
 | `allocate` | - | 必須 | なし。割当の名前は拠点の外に出さない | `allocation-failed` (不可。割り当てられたかは不明) | `google-colab` (CLI) | 上限 90 秒と、一覧の照合 30 秒 |
 | `execute` | `allocate` | 必須 | なし。出力は拠点の外に出さない | `program-failed` (不可) | `google-colab` (CLI) | 仕事の期限まで |
-| `collect` | `execute` | 必須 | `files:{name, bytes, sha256}[], exitCode:整数` | `artifact-invalid` (不可) | `google-colab` (CLI) | 1 件 45 秒まで、最大 9 件。仕事の期限まで |
+| `collect` | `execute` | 必須 | `files:{name, bytes, sha256}[]` | `artifact-invalid` (不可) | `google-colab` (CLI) | 1 件 45 秒まで、最大 9 件。仕事の期限まで |
 
-- 深さは 4、単位の数は最大 8。並列の兄弟は無い。拠点に渡す `unitLimit` は、`site-job` 自身を含めて 6 とする。
+- 深さは 4、単位の数は最大 8。並列の兄弟は無い。
+- 拠点の側に木は無い。本社の Excubitor が 5 秒ごとに Receipt を聞き、`events` に出た段で単位を進める。拠点が答えない間は待ち、答えたときに追い付く。
+- 期限、停止、拠点の再起動で終わったときは、動いていた単位が `deadline-elapsed`、`cancelled`、`interrupted` で失敗する。このチェーンの取消で止まったときは `cancelled` で終わる。
 - **解放は `session` 自身の仕事とする。** 子が終わったら、失敗でも取消でも必ず行う。子の単位にすると、取消で `skipped` になる。
 - 残る副作用: 割当を頼む前の失敗は `none`。解放を確かめたら `committed` (使った分だけが残る)。確かめられなければ `unknown` で、課金が続くことがある。
 - 途中の結果は案である。`collect` の `files` は、根が `succeeded` になってから成果として使う。
@@ -255,11 +260,12 @@ colab-peer-job
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| 拠点が 1 秒以内に断る (`site-busy`) | `failed` の応答一つ。何も割り当てていない |
+| 拠点が 1 秒以内に断る (`site-busy`) | `accept` は `failed`、`failed` の応答一つ。何も割り当てていない |
 | ふつうの仕事 | 1 秒で `pending`。`accept`、`allocate`、`collect` の結果と終わりが push で届く |
 | 割当に失敗 | `allocate` は `failed`、`execute` と `collect` は `skipped`。`session` は解放を試みてから `failed` |
-| 依頼の答えを失う | `site-job` は `failed` (`site-unverified`)、`effect` は `unknown`。同じ `idempotencyKey` で出し直し、今の Receipt を得る |
+| 依頼の答えを失う | `accept` は `failed` (`site-unverified`)、`effect` は `unknown`。同じ `idempotencyKey` で出し直し、今の Receipt を得る |
 | 実行の途中で取消 | 拠点が止めて解放する。確かめたら `cancelled` |
+| 途中で本社の Excubitor が再起動 | 拠点の仕事は続き、チェーンは `interrupted`。同じ `idempotencyKey` を新しい `chain` で出すと、今の段まで進んだ木で続きが見える |
 
 切り替え:
 
@@ -275,13 +281,13 @@ colab-peer-job
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、拠点の仕事の今の状態を読む |
-| 口 | `GET /api/v1/colab/peers/:site/jobs/:id`。チェーン (未実装) |
+| 口 | `GET /api/v1/colab/peers/:site/jobs/:id`。チェーンは `0x0d0d` |
 | 認証と認可 | この文書で共通のこと。拠点の側で、本社の許可を確かめる |
 | 副作用 | なし |
 | 使う相手 | `concordia`。無い `id` を聞いて、拠点までの経路の確認にも使う |
 | `durable` | `false` |
 
-要求: path の `site` と `id`。ほかの値、木、エラー、切り替えは「拠点へ一回聞く API の木」に従う。
+要求: `site` と `id` (HTTP では path)。ほかの値、木、エラー、切り替えは「拠点へ一回聞く API の木」に従う。
 成功の `data`: Receipt。読取だけで、仕事の状態は変わらない。
 
 | 入力・状況 | 期待結果 |
@@ -293,13 +299,13 @@ colab-peer-job
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、拠点の仕事を止める。依頼のチェーンが終わったか、別の人が始めた仕事にも使える |
-| 口 | `POST /api/v1/colab/peers/:site/jobs/:id/cancel`。チェーン (未実装) |
+| 口 | `POST /api/v1/colab/peers/:site/jobs/:id/cancel`。チェーンは `0x0d0e` |
 | 認証と認可 | この文書で共通のこと。拠点の側で、本社の許可を確かめる |
 | 副作用 | あり。拠点の台帳に停止を書き、動いている処理に伝える |
 | 使う相手 | `concordia` |
 | `durable` | `true` |
 
-要求: path の `site` と `id`。ほかの値、木、エラー、切り替えは「拠点へ一回聞く API の木」に従う。
+要求: `site` と `id` (HTTP では path)。ほかの値、木、エラー、切り替えは「拠点へ一回聞く API の木」に従う。
 成功の `data`: 停止を記録した後の Receipt。解放の終わりは待たない。もう一度出してよい。
 
 | 入力・状況 | 期待結果 |
@@ -311,13 +317,13 @@ colab-peer-job
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、成果の一覧か、ファイルを一つ受け取る |
-| 口 | `POST /api/v1/colab/peers/:site/jobs/:id/collect`。チェーン (未実装) |
+| 口 | `POST /api/v1/colab/peers/:site/jobs/:id/collect`。チェーンは `0x0d0f` |
 | 認証と認可 | この文書で共通のこと。拠点の側で、本社の許可を確かめる |
 | 副作用 | なし。拠点に写しが残る |
 | 使う相手 | `concordia` |
 | `durable` | `false` |
 
-要求: path の `site` と `id`。本文は `name` (任意、120 文字以内のファイル名) だけ。
+要求: `site` と `id` (HTTP では path)。本文は `name` (任意、120 文字以内のファイル名) だけ。
 ほかの値、木、共通のエラー、切り替えは「拠点へ一回聞く API の木」に従う。
 
 成功の `data`:
@@ -327,7 +333,8 @@ colab-peer-job
 | `name` を省く | `files` に `{name, bytes, sha256}` の配列 (1〜9 件) |
 | `name` を書く | 今は、ファイルの中身を `application/octet-stream` で返す。`content-length`、`x-artifact-sha256`、`content-disposition` が付く |
 
-チェーンにしたとき、16 MiB の中身を封筒に入れない。`name`、`bytes`、`sha256` と、中身を取りに行く参照を返す。参照の形は決まっていない (未確定)。
+チェーンでは、中身を封筒に入れない。`name`、`bytes`、`sha256` と、中身を取りに行く名前の `ref` を返し、
+受け取る側が [`site.file.read`](service-link.md#sitefileread) で順に読む。`ref` で読めるのは、頼んだ相手だけ。
 
 | 固有の失敗 (今の HTTP) | `retryable` | 条件 | 復旧 |
 |---|---|---|---|

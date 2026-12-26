@@ -21,9 +21,18 @@ C++ 版だけにある。
 | `0x0d02` | `site.operation.request` | [下](#siteoperationrequest) | 無し。操作ごとの許可で決める | 拠点の間 |
 | `0x0d03` | `site.grant.renew` | [下](#sitegrantrenew) | 無し。頼んだ物の控えで決める | 拠点の間 |
 | `0x0d04` | `site.bundle.create` | [下](#sitebundlecreate) | 無し。`bundle` の許可で決める | 拠点の間 |
-| `0x0d05` | `site.file.read` | [下](#sitefileread) | 無し。その相手のために置いた物だけ | 拠点の間 |
+| `0x0d05` | `site.file.read` | [下](#sitefileread) | 無し。その相手のために置いた物だけ | 拠点の間。Colab の成果は `concordia` が同じ PC から |
 | `0x0d06` | `site.build.request` | [下](#sitebuildrequest) | 無し。操作の許可で決める | 拠点の間 |
 | `0x0d07` | `site.build.read` | [下](#sitebuildread) | 無し。`monitor` の許可で決める | 拠点の間 |
+| `0x0d08` | `aws.job.submit` | [aws-compute.md](aws-compute.md#awsjobsubmit) | `concordia` だけ。`compute:control` | 同じ PC だけ |
+| `0x0d09` | `aws.job.read` | [aws-compute.md](aws-compute.md#awsjobread) | 同上 | 同じ PC だけ |
+| `0x0d0a` | `aws.job.cancel` | [aws-compute.md](aws-compute.md#awsjobcancel) | 同上 | 同じ PC だけ |
+| `0x0d0b` | `aws.target.list` | [aws-compute.md](aws-compute.md#awstargetlist) | 同上 | 同じ PC だけ |
+| `0x0d0c` | `colab.peer.job.submit` | [colab.md](colab.md#colabpeerjobsubmit) | 同上 | 同じ PC だけ |
+| `0x0d0d` | `colab.peer.job.read` | [colab.md](colab.md#colabpeerjobread) | 同上 | 同じ PC だけ |
+| `0x0d0e` | `colab.peer.job.cancel` | [colab.md](colab.md#colabpeerjobcancel) | 同上 | 同じ PC だけ |
+| `0x0d0f` | `colab.peer.job.collect` | [colab.md](colab.md#colabpeerjobcollect) | 同上 | 同じ PC だけ |
+| `0x0d10` | `revisor-build.dispatch` | [operations.md](operations.md#revisor-builddispatch) | 同上 | 同じ PC だけ |
 
 - 契約の番号は `0x0d`、`contractVersion` は 1。番号は AIFormat の台帳へ登録するまでの仮の割り当てである。
 - 接続、認証、開く条件、`subjectAuth` の扱い、記録は、[service-execute.md の共通](service-execute.md#この文書で共通のこと)と同じ。

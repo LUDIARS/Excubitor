@@ -112,6 +112,7 @@ PeerCallResult MeshClient::call(const RemotePeer& peer, const Call& call) const 
         const std::chrono::milliseconds spent(call.grant_in_timeout ? std::max(0LL, options_.now_ms() - started) : 0LL);
         request.timeout = request.connect_timeout = std::max(call.timeout - spent, std::chrono::milliseconds(1));
         request.max_body = call.max_body;
+        request.cancel = call.cancel;
         request.user_agent = "excubitor";
         if (call.authorized) call.authorized();
         const auto response = options_.fetch(request);

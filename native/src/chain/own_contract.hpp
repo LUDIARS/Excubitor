@@ -12,8 +12,10 @@
 
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace excubitor::chain {
@@ -29,9 +31,21 @@ inline constexpr std::uint16_t kSiteFileRead = 0x0d05;
 /** (revisor_build/site_builds.hpp) */
 inline constexpr std::uint16_t kSiteBuildRequest = 0x0d06;
 inline constexpr std::uint16_t kSiteBuildRead = 0x0d07;
+/** From Concordia (aws_compute/job_chains.hpp). */
+inline constexpr std::uint16_t kAwsJobSubmit = 0x0d08;
+inline constexpr std::uint16_t kAwsJobRead = 0x0d09;
+inline constexpr std::uint16_t kAwsJobCancel = 0x0d0a;
+inline constexpr std::uint16_t kAwsTargetList = 0x0d0b;
+/** (colab/peer_chains.hpp) */
+inline constexpr std::uint16_t kColabJobSubmit = 0x0d0c;
+inline constexpr std::uint16_t kColabJobRead = 0x0d0d;
+inline constexpr std::uint16_t kColabJobCancel = 0x0d0e;
+inline constexpr std::uint16_t kColabJobCollect = 0x0d0f;
+/** (revisor_build/dispatch_chains.hpp) */
+inline constexpr std::uint16_t kBuildDispatch = 0x0d10;
 
-/** Only for a service on this machine, whatever its rights: what it answers never leaves the machine. */
-[[nodiscard]] constexpr bool only_on_this_machine(std::uint16_t operation) { return operation == kSecretsResolve; }
+/** Only for a service on this machine, whatever its rights: secrets never leave the machine, and Concordia is on it. */
+[[nodiscard]] constexpr bool only_on_this_machine(std::uint16_t operation) { return operation == kSecretsResolve || (operation >= kAwsJobSubmit && operation <= kBuildDispatch); }
 
 /** The numbers of an error frame. */
 enum class OwnError : std::uint16_t {
@@ -53,6 +67,15 @@ std::string reason_of(const celeritas::Refused& refused);
 
 /** The operation, answered on a worker of the connection. */
 celeritas::Operation own_operation(std::uint16_t number, std::function<void(celeritas::Request&& request, celeritas::Reply reply)> handle);
+
+/** False, and refused: `params` has something beside `names`. */
+bool only(const portus::Json& params, std::initializer_list<std::string_view> names, const celeritas::Reply& reply);
+/** `ctx` of `params`; nullopt, and refused, when it is not one. */
+std::optional<portus::ChainContext> context_of(const portus::Json& params, const celeritas::Reply& reply);
+/** The text of a member; empty when it is missing or something else. */
+std::string text_in(const portus::Json& params, const char* name);
+/** Answers with `body`. */
+void finish(const celeritas::Reply& reply, const portus::Json& body);
 
 /** What a chain begins with, once the caller and `params` were checked. */
 struct OwnStart {

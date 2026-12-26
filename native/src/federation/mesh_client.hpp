@@ -10,6 +10,7 @@
 
 #include <lapilli/http/client.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <optional>
@@ -56,6 +57,8 @@ public:
         std::size_t max_body = 16u << 20;
         /** Cernere gave its permission, and the request goes out now. */
         std::function<void()> authorized = {};
+        /** Once true, the peer is not waited for any more. */
+        const std::atomic<bool>* cancel = nullptr;
     };
     PeerCallResult call(const RemotePeer& peer, const Call& call) const;
     /** GET /api/v1/federation/health */

@@ -475,7 +475,7 @@ daily-recover
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、保存済みの OS 別のビルドの依頼を、担当の拠点へ送らせる |
-| 口 | `POST /api/v1/revisor-builds/:id/dispatch`。チェーン (未実装) |
+| 口 | チェーンは[サービス間の接続](service-link.md)の `0x0d10`。`POST /api/v1/revisor-builds/:id/dispatch` は「切り替え」の表のまま |
 | 版 | 1 |
 | 認証と認可 | 共通に加えて、中継を通らない loopback だけ (403 `loopback_required`) |
 | 副作用 | あり。依頼と入力を相手の拠点へ送る。相手でビルドが走る。結果を Revisor に渡す |
@@ -485,21 +485,24 @@ daily-recover
 | `retainMs` / `durable` / `cancel` | 3600000 / `true` / `none` |
 | 同時に進める数 | 4。同じ依頼は 1 |
 
-要求は path の `id` (依頼の番号) だけ。中身は Revisor と共有する folder の `requests/<id>.json` から読む。
+要求は `ctx` と `requestId` (依頼の番号。HTTP では path の `id`) だけ。中身は Revisor と共有する folder の `requests/<id>.json` から読む。
 
 ```text
 revisor-build
-├─ submit          相手へ送る。相手は revisor-build.remote.request。下に相手の単位が付く
+├─ submit          相手へ送り、終わるまで聞く。相手は revisor-build.remote.request
 └─ ingest          after submit      結果を Revisor の照合へ渡す
 ```
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `submit` | - | 必須 | 相手の `data` | `request_expired`、`macos_peer_unavailable` などの今の `reason` をハイフンに直したもの。応答の消失は `unreachable` (`unknown`)。送り直さない | 相手の `excubitor` | 依頼の期限まで |
+| `submit` | - | 必須 | なし | `request-expired`、`macos-peer-unavailable` などの今の `reason` をハイフンに直したもの。5 分のあいだ答えが無ければ `unreachable` (`unknown`)。送り直さない。folder の中身の誤りは `build-request-or-input-missing`、`invalid-build-exchange-files` (不可)、`exchange-failed` (可) | 相手の `excubitor` | 依頼の期限まで |
 | `ingest` | `submit` | 必須 | `classification` | `result-mismatch` (再試行不可)、`ingest-failed` (再試行可) | `revisor` の CLI | 上限 300 秒 |
 
-深さは 4、単位は 8 まで。並列は無い。相手のテストの失敗は `submit` の失敗にせず、結果として `ingest` へ渡す。
+深さは 2、単位は 3。並列は無い。相手には 5 秒ごとに聞く。相手のテストの失敗は `submit` の失敗にせず、結果として `ingest` へ渡す。
 `data` は `operationId, verdict:{ classification, … }`。
+
+チェーンの拒否は、`0x0d03` (番号の形)、`0x0d04` (権限)、`0x0d05` (同じ依頼が進んでいる)、`0x0d07` の `revisor_build_exchange_not_configured`。
+次の表は HTTP の口のもの。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
@@ -512,6 +515,7 @@ revisor-build
 | 入力・状況 | 期待結果 |
 |---|---|
 | 相手が無効 | 1 秒以内に `submit` が `failed` |
+| 途中で Excubitor が再起動 | 相手のビルドは続き、チェーンは `interrupted`。同じ依頼を新しい `chain` で出すと、送らずに結果を引き取る |
 | 相手のビルドに 40 分 | 1 秒で `pending`。終わると `ingest` が走り、`succeeded` と `classification` |
 | 送った後に応答が消える | 根は `failed`、`effect` は `unknown`。相手へは二度送らない |
 | 同じ依頼をもう一度 | 相手へは送らず、今の封筒 |
@@ -537,7 +541,7 @@ revisor-build
 
 木は `submit` が `ask-peer` (相手の `revisor-build.remote.read`、上限 60 秒) に替わる。終わっていなければ、`ingest` を作らずに `succeeded` と `data.state: "running"` で終わる。
 まだ送っていない依頼は `request-not-dispatched` で失敗し、送ることはしない。受け入れケースは、相手がまだ途中、終わって `ingest` まで進む (`pending` の後に push)、
-相手に届かない (`ask-peer` が `failed`) の 3 つ。`dispatch` がチェーンへ移れば、この口は要らなくなる。
+相手に届かない (`ask-peer` が `failed`) の 3 つ。`dispatch` のチェーンが結果まで引き取るので、Concordia が移れば、この口は要らなくなる。
 
 ## revisor-build.remote.request
 

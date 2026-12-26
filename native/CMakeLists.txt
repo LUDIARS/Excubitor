@@ -259,6 +259,7 @@ add_library(excubitor_native_chain STATIC
   src/chain/ledger_lock.cpp
   src/chain/node_chains.cpp
   src/chain/own_contract.cpp
+  src/chain/step_units.cpp
   src/chain/own_work.cpp
   src/chain/service_chains.cpp
   src/chain/service_contract.cpp
@@ -400,6 +401,7 @@ add_library(excubitor_native_backend STATIC
   src/aws_compute/credentials.cpp
   src/aws_compute/ec2.cpp
   src/aws_compute/fargate.cpp
+  src/aws_compute/job_chains.cpp
   src/aws_compute/job_journal.cpp
   src/aws_compute/target_schema.cpp
   src/aws_compute/worker.cpp
@@ -410,6 +412,7 @@ add_library(excubitor_native_backend STATIC
   src/colab/cli.cpp
   src/colab/files.cpp
   src/colab/journal.cpp
+  src/colab/peer_chains.cpp
   src/colab/protocol.cpp
   src/colab/runner.cpp
   src/auto_fix/concordia_dispatch.cpp
@@ -492,6 +495,7 @@ add_library(excubitor_native_backend STATIC
   src/overview/overview.cpp
   src/revisor_build/build_request.cpp
   src/revisor_build/dispatch.cpp
+  src/revisor_build/dispatch_chains.cpp
   src/revisor_build/exchange.cpp
   src/revisor_build/executor.cpp
   src/revisor_build/receive.cpp
@@ -654,6 +658,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_service_chain_routes PRIVATE excubitor_native_backend)
   excubitor_add_core_test(site_link)
   target_link_libraries(excubitor_native_test_site_link PRIVATE excubitor_native_backend OpenSSL::Crypto)
+  excubitor_add_core_test(compute_chains)
+  target_link_libraries(excubitor_native_test_compute_chains PRIVATE excubitor_native_backend OpenSSL::Crypto)
   excubitor_add_core_test(service_node)
   target_link_libraries(excubitor_native_test_service_node PRIVATE excubitor_native_chain OpenSSL::Crypto)
   excubitor_add_core_test(terminal)

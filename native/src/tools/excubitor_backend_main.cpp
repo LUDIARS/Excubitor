@@ -44,6 +44,7 @@
 // (SIGINT / SIGTERM elsewhere) end the child and exit 0. Listen failure: exit 1 before Node starts.
 #include "auto_fix/concordia_dispatch.hpp"
 #include "auto_fix/repair_runner.hpp"
+#include "aws_compute/job_chains.hpp"
 #include "backend/api_router.hpp"
 #include "backend/auto_fix_routes.hpp"
 #include "backend/aws_compute_routes.hpp"
@@ -109,6 +110,7 @@
 #include "process/git_head.hpp"
 #include "process/process_log.hpp"
 #include "process/topology.hpp"
+#include "revisor_build/dispatch_chains.hpp"
 #include "revisor_build/executor.hpp"
 #include "revisor_build/site_builds.hpp"
 #include "secrets/agent_token.hpp"
@@ -637,6 +639,8 @@ int main(int argc, char** argv) {
         },
         log_to("excubitor.chain"));
     excubitor::chain::LedgerLock chain_lock(lapilli::fs::to_utf8(lapilli::fs::from_utf8(db_path).parent_path() / "chains.lock"));
+    /** There before the first chain comes in; only its chains can be cancelled. */
+    std::unique_ptr<excubitor::colab::PeerChains> colab_chains;
     std::unique_ptr<excubitor::chain::ServiceChains> chains;
     try {
         chain_ledger = std::make_unique<excubitor::chain::ChainLedger>(*control_db);
@@ -647,13 +651,15 @@ int main(int argc, char** argv) {
         chain_deps.send = [&http_chains, &node_chains](const portus::ChainOutgoing& frame) {
             if (!node_chains.send(frame)) http_chains.send(frame);
         };
-        // HTTPS requests do not reuse their numbers, and no operation here can be cancelled.
+        // HTTPS requests do not reuse their numbers.
         chain_deps.release = [&node_chains](const portus::ChainDestination& to) { node_chains.release(to); };
         chain_deps.goes_on = [&control_db](const portus::ChainRecord& chain) {
             excubitor::operations::OperationStore asked_before(*control_db);
             return excubitor::operations::OperationChains::goes_on(chain, asked_before);
         };
-        chain_deps.stop_units = [](const portus::ChainKey&, const std::vector<std::string>&) {};
+        chain_deps.stop_units = [&colab_chains](const portus::ChainKey& key, const std::vector<std::string>&) {
+            if (colab_chains) colab_chains->stop_units(key);
+        };
         chain_deps.now_ms = epoch_ms;
         chain_deps.log = log_to("excubitor.chain");
         chain_deps.options.max_body_bytes = portus::kChainJsonMaxEnvelopeBytes;
@@ -663,6 +669,9 @@ int main(int argc, char** argv) {
         operations.push_back(excubitor::vault::secret_chain_declaration());
         operations.push_back(excubitor::operations::peer_operation_declaration());
         operations.push_back(excubitor::operations::bundle_chain_declaration());
+        operations.push_back(excubitor::aws_compute::job_chain_declaration());
+        std::ranges::move(excubitor::colab::peer_chain_declarations(), std::back_inserter(operations));
+        operations.push_back(excubitor::revisor_build::dispatch_chain_declaration());
         chains = std::make_unique<excubitor::chain::ServiceChains>(std::move(chain_deps), std::move(operations));
         chains->start();
         http_chains.use(*chains);
@@ -1004,6 +1013,19 @@ int main(int argc, char** argv) {
     excubitor::revisor_build::SiteBuilds site_builds({chains.get(), &node_chains, &held_files, &*operation_chains, &site_client, &mesh.auth(), is_link_key_of,
                                                       {&excubitor::env::process_reader(), execute_deps.catalog, operation_deps->accept, build_deps.is_mac, build_deps.arch}});
     excubitor::chain::OwnWork own_work;
+    // For Concordia alone: what is computed elsewhere costs money, and what is built runs what it is given.
+    const auto may_compute = [&service_node](const std::string& service) { return service == "concordia" && service_node.has_scope(service, "compute:control"); };
+    excubitor::revisor_build::DispatchDeps dispatched_builds = operation_deps->builds;
+    dispatched_builds.call = [&mesh_node, &links_over](const fed::RemotePeer& peer, const fed::MeshClient::Call& call) {
+        auto ends = call;
+        ends.cancel = &links_over;
+        return mesh_node->client().call(peer, ends);
+    };
+    dispatched_builds.ingest = [&node, &links_over](const std::string& revisor, const std::string& exchange, const std::string& directory) {
+        return excubitor::revisor_build::ingest_with_revisor(node, revisor, exchange, directory, &links_over);
+    };
+    const auto build_input = [&catalog_state](const std::string& id) { return excubitor::revisor_build::dispatch_input(excubitor::env::process_reader(), *catalog_state.get(), id); };
+    excubitor::revisor_build::DispatchChains dispatch_chains({chains.get(), &node_chains, build_input, dispatched_builds, may_compute, log_to("excubitor.federation.operations")});
     operation_deps->exec = run_command;
     operation_deps->now_ms = epoch_ms;
     operation_deps->is_mac = build_deps.is_mac;
@@ -1074,6 +1096,8 @@ int main(int argc, char** argv) {
     aws_options.log = log_to("excubitor.aws-compute");
     be::AwsCompute aws_compute(std::move(aws_options));
     aws_compute.add_routes(router);
+    excubitor::aws_compute::JobChains aws_chains({chains.get(), &node_chains, &aws_compute.registry(), &aws_compute.journal(), [&aws_compute] { return aws_compute.configured(); },
+                                                  [safe = mode.safe] { return !safe; }, may_compute, epoch_ms, log_to("excubitor.aws-compute")});
     be::ColabOptions colab_options;
     colab_options.database = control_db.get();
     colab_options.log = log_to("excubitor.colab");
@@ -1088,9 +1112,17 @@ int main(int argc, char** argv) {
     colab_options.run = [](const excubitor::colab::Command& command) { return excubitor::colab::run_colab(command, epoch_ms()); };
     colab_options.allow_launch = [safe = mode.safe] { return !safe; };
     colab_options.now_ms = epoch_ms;
+    colab_options.fetch = [&links_over](const lapilli::http::ClientRequest& request) {
+        auto call = request;
+        call.cancel = &links_over;
+        return lapilli::http::fetch(call);
+    };
     colab_options.new_id = [] { return excubitor::local_control::random_uuid(); };
     colab = std::make_unique<be::Colab>(std::move(colab_options));
     colab->add_routes(router);
+    colab_chains = std::make_unique<excubitor::colab::PeerChains>(excubitor::colab::PeerChainsDeps{
+        chains.get(), &node_chains, &held_files, [&colab](const std::string& site) { return colab->led_site(site).has_value(); },
+        [&colab](const std::string& site, const char* action, const std::string& id, const Json& payload) { return colab->ask(site, action, id, payload); }, may_compute, epoch_ms});
     be::add_mcp_routes(router, {"http://127.0.0.1:" + std::to_string(port), {}, std::chrono::seconds(15)});
     // The viewer's pages are its worker's (excubitor-viewer) alone.
     for (const char* path : {"/viewer", "/viewer/*", "/api/v1/viewer/*"}) {
@@ -1197,6 +1229,9 @@ int main(int argc, char** argv) {
         std::ranges::move(site_operations.operations(own_work), std::back_inserter(operations));
         std::ranges::move(site_sources.operations(own_work), std::back_inserter(operations));
         std::ranges::move(site_builds.operations(own_work), std::back_inserter(operations));
+        std::ranges::move(aws_chains.operations(), std::back_inserter(operations));
+        std::ranges::move(colab_chains->operations(), std::back_inserter(operations));
+        operations.push_back(dispatch_chains.operation());
         try {
             service_node.open(std::move(operations));
         } catch (const std::exception& error) {
@@ -1299,6 +1334,9 @@ int main(int argc, char** argv) {
     service_node.stop();
     own_work.stop();
     site_sources.stop();
+    aws_chains.stop();
+    colab_chains->stop();
+    dispatch_chains.stop();
     service_lifecycle.stop();
     secret_chains.stop();
     chains->stop();

@@ -3,6 +3,9 @@
 
 #include <portus/cbor.hpp>
 
+#include <algorithm>
+#include <stdexcept>
+
 namespace excubitor::chain {
 
 const char* to_string(OwnError error) {
@@ -42,6 +45,32 @@ celeritas::Operation own_operation(std::uint16_t number, std::function<void(cele
             .contract_versions = {kOwnContractVersion},
             .errors = {code(OwnError::version_unsupported), code(OwnError::unauthenticated), code(OwnError::busy), code(OwnError::unavailable)},
             .handle = std::move(handle)};
+}
+
+bool only(const portus::Json& params, std::initializer_list<std::string_view> names, const celeritas::Reply& reply) {
+    const auto& given = params.members();
+    const auto other = std::ranges::find_if(given, [&](const auto& member) { return std::ranges::find(names, member.first) == names.end(); });
+    if (other == given.end()) return true;
+    (void)reply.refuse(own_refusal(OwnError::invalid_argument, other->first + " is not a part of this request"));
+    return false;
+}
+
+std::optional<portus::ChainContext> context_of(const portus::Json& params, const celeritas::Reply& reply) {
+    const auto* ctx = params.find("ctx");
+    auto context = portus::parse_chain_context(ctx != nullptr ? *ctx : portus::Json());
+    if (!context.value) (void)reply.refuse(own_refusal(OwnError::invalid_argument, context.problem));
+    return std::move(context.value);
+}
+
+std::string text_in(const portus::Json& params, const char* name) {
+    const auto* value = params.find(name);
+    return value != nullptr && value->is_string() ? value->as_string() : std::string();
+}
+
+void finish(const celeritas::Reply& reply, const portus::Json& body) {
+    auto encoded = portus::cbor_encode(body);
+    if (!encoded.bytes) throw std::runtime_error("an answer that CBOR cannot carry");
+    (void)reply.finish(std::move(*encoded.bytes));
 }
 
 void start_chain(ServiceChains& chains, NodeChains& carriage, const std::string& caller, const celeritas::Reply& reply, OwnStart start) {
