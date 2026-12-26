@@ -1,6 +1,8 @@
 // Domain: http-api
 #include "backend/vault_routes.hpp"
 
+#include "backend/chain_routes.hpp"
+#include "chain/service_node.hpp"
 #include "common/body_reader.hpp"
 #include "common/json_fields.hpp"
 #include "secrets/service_agent_token.hpp"
@@ -227,6 +229,23 @@ LocalResponse resolved(const VaultRoutesDeps& deps, const std::string& service, 
     return json_response(Json{{"secrets", std::move(chosen)}, {"project_id", nullptr}, {"environment", nullptr}, {"source", "vault"}});
 }
 
+/** The same as a chain. Its caller is whoever has this token: the values are for no one else to read. */
+LocalResponse secret_chain(const VaultRoutesDeps& deps, const Caller& caller, vault::SecretRequest wanted, const ApiRequest& request) {
+    const auto start = portus::parse_chain_start(request.http.body);
+    if (!start.value) return chain_refusal(400, "CHAIN_INVALID_ARGUMENT", start.problem);
+    const auto operation = vault::secret_chain_declaration();
+    chain::HttpChains::Start chain{operation.operation, operation.contract_version, start.value->context,
+                                   portus::chain_request_digest(operation.operation, operation.contract_version, start.value->params), {},
+                                   // The code may be of any length; a name in the ledger may not.
+                                   chain::kTokenCallerPrefix + lapilli::crypto::sha256_hex((caller.service ? "own:" : "shared:") + wanted.service).substr(0, 32)};
+    const bool again = deps.chains->known(chain.context, chain.caller);
+    auto work = deps.secret_chains->run(std::move(wanted));
+    if (!work && !again) return chain_response(portus::chain_http_refusal(portus::ChainError::busy));
+    // One that is there already does not run again.
+    chain.run = work ? std::move(*work) : [](const portus::ChainKey&) {};
+    return chain_response(deps.chains->start(std::move(chain)));
+}
+
 LocalResponse resolve_secrets(const VaultRoutesDeps& deps, LegacyCallers& legacy, const ApiRequest& request) {
     const auto caller = authenticate(deps, request);
     if (!caller) return json_response(Json{{"error", "unauthorized"}}, 401);
@@ -245,6 +264,7 @@ LocalResponse resolve_secrets(const VaultRoutesDeps& deps, LegacyCallers& legacy
                      Json{{"service", *service}});
         }
     }
+    if (deps.chains != nullptr && body.given("ctx") != nullptr) return secret_chain(deps, *caller, {*service, keys.value_or(std::vector<std::string>{})}, request);
     return resolved(deps, *service, keys.value_or(std::vector<std::string>{}));
 }
 

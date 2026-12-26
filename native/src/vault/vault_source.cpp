@@ -66,7 +66,7 @@ std::string classify_fetch_failure(const std::optional<int>& status, const std::
     return *status >= 500 || *status == 408 || *status == 429 ? "transient" : "rejected";
 }
 
-Json fetch_from_source(const VaultSourceDeps& deps, SharedVault& vault, const std::string& code, bool cache_allowed, const std::string& peer_id) {
+SourcedEnv fetch_from_source(const VaultSourceDeps& deps, SharedVault& vault, const std::string& code, bool cache_allowed, const std::string& peer_id) {
     const auto site = vault.with([&code](Vault& own) { return own.override_env_for(code); });
     if (site && !site->missing.empty()) {
         throw MissingValuesError("service " + code + " has site overrides whose Vault values are not set: " + joined(site->missing));
@@ -79,7 +79,7 @@ Json fetch_from_source(const VaultSourceDeps& deps, SharedVault& vault, const st
         return env;
     };
     const auto peer = deps.peers->get(peer_id);
-    if (!peer || !peer->enabled) throw std::runtime_error("vault_source_not_authorized");
+    if (!peer || !peer->enabled) throw SourceError(SourceError::kPeerUnavailable, "vault_source_not_authorized");
 
     const auto result = deps.fetch(*peer, code);
     const auto answer = result.ok ? parse_answer(result.data) : std::nullopt;
@@ -93,22 +93,22 @@ Json fetch_from_source(const VaultSourceDeps& deps, SharedVault& vault, const st
             if (cache_allowed) own.cache_env(code, answer->env, answer->visibility, deps.now_ms());
             else own.drop_cached_env(code);
         });
-        return overlaid(answer->env);
+        return {overlaid(answer->env), false};
     }
 
     const std::string outcome = result.ok ? "rejected" : classify_fetch_failure(result.status, result.error);
-    if (outcome == "unbound") return overlaid(Json::object());
+    if (outcome == "unbound") return {overlaid(Json::object()), false};
     Json fields{{"code", code}, {"peer", peer->name}, {"status", excubitor::fields::or_null(result.status)}, {"error", excubitor::fields::or_null(result.error)}};
     const auto drop = [&] { vault.with([&code](Vault& own) { own.drop_cached_env(code); }); };
     if (outcome == "revoked") {
         drop();
         tell(deps, "cache-discarded", "本社 Vault が拒否 (失効) を返したため、控えを破棄し起動を止めました", fields, code);
-        throw std::runtime_error("vault_authorization_revoked");
+        throw SourceError(SourceError::kRevoked, "vault_authorization_revoked", true);
     }
     if (outcome == "transient" && !cache_allowed) {
         drop();
         tell(deps, "fallback-disabled", "本社 Vault に届かず、このサービスは控えでの起動が禁止されているため起動を止めました", fields, code);
-        throw std::runtime_error("vault_cache_fallback_disabled");
+        throw SourceError(SourceError::kUnavailable, "vault_cache_fallback_disabled", true);
     }
     std::optional<CachedEnv> cached;
     if (outcome == "transient") {
@@ -122,12 +122,12 @@ Json fetch_from_source(const VaultSourceDeps& deps, SharedVault& vault, const st
     if (!cached) {
         fields["outcome"] = outcome;
         deps.log("excubitor.vault.inject", 40, "vault authorization unavailable", fields);
-        throw std::runtime_error("vault_authorization_unavailable");
+        throw SourceError(outcome == "transient" ? SourceError::kUnavailable : SourceError::kRejected, "vault_authorization_unavailable");
     }
     fields["fetchedAt"] = cached->fetched_at;
     tell(deps, "cache-used", "本社 Vault に一時的に届かないため、最後に正常取得した控えで起動します", fields, code,
          " (控えの取得 " + process::iso_time(cached->fetched_at) + ")");
-    return overlaid(std::move(cached->env));
+    return {overlaid(std::move(cached->env)), true};
 }
 
 } // namespace excubitor::vault

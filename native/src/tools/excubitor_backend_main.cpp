@@ -122,6 +122,7 @@
 #include "viewer/manifest.hpp"
 #include "update/checkout.hpp"
 #include "update/steps.hpp"
+#include "vault/secret_chains.hpp"
 #include "vault/vault.hpp"
 
 #include <lapilli/crypto.hpp>
@@ -627,7 +628,8 @@ int main(int argc, char** argv) {
     std::unique_ptr<excubitor::chain::ExecutionStore> executions;
     excubitor::chain::NodeChains node_chains(
         [&](const portus::ChainKey& key, portus::ChainEnvelope& envelope, const portus::ChainUnit* root) {
-            excubitor::chain::ServiceExecutions::dress(*executions, *chain_ledger, epoch_ms(), key, envelope, root);
+            // The other operations' data is what the chain itself holds.
+            if (executions->of_chain(key)) excubitor::chain::ServiceExecutions::dress(*executions, *chain_ledger, epoch_ms(), key, envelope, root);
         },
         log_to("excubitor.chain"));
     excubitor::chain::LedgerLock chain_lock(lapilli::fs::to_utf8(lapilli::fs::from_utf8(db_path).parent_path() / "chains.lock"));
@@ -650,6 +652,7 @@ int main(int argc, char** argv) {
         auto operations = excubitor::chain::service_operations();
         std::ranges::move(excubitor::chain::launch_operations(), std::back_inserter(operations));
         std::ranges::move(excubitor::operations::operation_chain_declarations(), std::back_inserter(operations));
+        operations.push_back(excubitor::vault::secret_chain_declaration());
         chains = std::make_unique<excubitor::chain::ServiceChains>(std::move(chain_deps), std::move(operations));
         chains->start();
         http_chains.use(*chains);
@@ -679,15 +682,6 @@ int main(int argc, char** argv) {
                                                             .now_ms = epoch_ms,
                                                             .new_id = excubitor::local_control::random_uuid,
                                                             .log = log_to("excubitor.chain")});
-    if (service_link.link) {
-        try {
-            service_node.open(service_executions.operations());
-        } catch (const std::exception& error) {
-            log_named("excubitor.service-link", 50, "the entrance for other services cannot open; everything else goes on", Json{{"reason", error.what()}});
-        }
-    } else {
-        log_named("excubitor.service-link", 30, "the entrance for other services is shut", Json{{"reason", service_link.reason}});
-    }
     be::add_chain_routes(router, http_chains);
     be::add_control_routes(router, {&catalog_state, &control, control_db.get(), [&monitor] { monitor->sync_docker_soon(); },
                                     log_to("excubitor.control"), &http_chains, &service_lifecycle});
@@ -751,6 +745,9 @@ int main(int argc, char** argv) {
     }
     vault_deps.now_ms = epoch_ms;
     vault_deps.log = log_by_name;
+    excubitor::vault::SecretChains secret_chains({chains.get(), &vault, vault_deps.vault_source, vault_deps.cache_allowed, log_to("excubitor.secrets.agent")});
+    vault_deps.chains = &http_chains;
+    vault_deps.secret_chains = &secret_chains;
     be::add_vault_routes(router, vault_deps);
     be::add_release_routes(router, {root, [&catalog_state] { return *catalog_state.get(); }, log_to("excubitor.release")});
     be::ClusterRoutesDeps cluster_deps;
@@ -1147,6 +1144,17 @@ int main(int argc, char** argv) {
     mesh.start();
     operation_runner.start(boot_hash);
     mesh_listener->start();
+    if (service_link.link) {
+        auto operations = service_executions.operations();
+        operations.push_back(secret_chains.operation(node_chains, [&service_node](const std::string& service, const std::string& scope) { return service_node.has_scope(service, scope); }));
+        try {
+            service_node.open(std::move(operations));
+        } catch (const std::exception& error) {
+            log_named("excubitor.service-link", 50, "the entrance for other services cannot open; everything else goes on", Json{{"reason", error.what()}});
+        }
+    } else {
+        log_named("excubitor.service-link", 30, "the entrance for other services is shut", Json{{"reason", service_link.reason}});
+    }
     guards->start([&entrance_failed, &child](const std::string& error) {
         log_line(50, "Excubitor boot failed", Json{{"err", error}});
         entrance_failed = true;
@@ -1238,6 +1246,7 @@ int main(int argc, char** argv) {
     const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
     service_node.stop();
     service_lifecycle.stop();
+    secret_chains.stop();
     chains->stop();
     node_chains.shut();
     mesh.stop();

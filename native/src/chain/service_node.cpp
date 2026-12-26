@@ -1,6 +1,7 @@
 // Domain: service-chain
 #include "chain/service_node.hpp"
 
+#include "chain/own_contract.hpp"
 #include "common/json_fields.hpp"
 
 #include <portus/cbor.hpp>
@@ -16,8 +17,8 @@ namespace {
 constexpr const char* kService = "excubitor";
 constexpr const char* kAuthority = "cernere";
 
-/** The names the screens' chains are kept under (HttpChains): no service may have one of them. */
-bool is_screen(const std::string& service) { return service == "browser" || service == "browser-guest"; }
+/** The names the chains of HTTPS are kept under (HttpChains): no service may have one of them. */
+bool is_taken(const std::string& service) { return service == "browser" || service == "browser-guest" || service.starts_with(kTokenCallerPrefix); }
 
 } // namespace
 
@@ -58,9 +59,10 @@ void ServiceNode::open(std::vector<celeritas::Operation> operations) {
     const auto own_key = portus::tls_key_sha256(options.identity.certificate_pem);
     options.peer_check = [this](const celeritas::PeerKey& key) {
         auto service = trust_.service_for_key(key.sha256);
-        return service && is_screen(*service) ? std::nullopt : std::move(service);
+        return service && is_taken(*service) ? std::nullopt : std::move(service);
     };
     options.verify = [this](const celeritas::Credentials& credentials) -> std::optional<celeritas::Caller> {
+        if (credentials.route != celeritas::Route::Local && only_on_this_machine(credentials.operation)) return std::nullopt;
         // No operation here is a user's, and nothing tells when a user's proof ended.
         if (!credentials.subject_auth.empty() || !trust_.accepts({credentials.service_auth, credentials.connected_service, credentials.connected_key})) return std::nullopt;
         return celeritas::Caller{.service = credentials.connected_service, .subject = {}};

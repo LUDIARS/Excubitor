@@ -251,11 +251,13 @@ excubitor_configure_target(excubitor-viewer)
 # The chains other services and the screens ask for (AIFormat protocol/stateful-process-chain.md).
 add_library(excubitor_native_chain STATIC
   src/chain/capabilities.cpp
+  src/chain/chain_work.cpp
   src/chain/execution_store.cpp
   src/chain/http_chains.cpp
   src/chain/ledger.cpp
   src/chain/ledger_lock.cpp
   src/chain/node_chains.cpp
+  src/chain/own_contract.cpp
   src/chain/service_chains.cpp
   src/chain/service_contract.cpp
   src/chain/service_executions.cpp
@@ -443,6 +445,7 @@ add_library(excubitor_native_backend STATIC
   src/backend/terminal_routes.cpp
   src/backend/update_routes.cpp
   src/backend/vault_routes.cpp
+  src/vault/secret_chains.cpp
   src/bootstrap/bootstrap.cpp
   src/federation/alerts.cpp
   src/federation/health_payload.cpp
@@ -579,6 +582,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_compile_definitions(excubitor_native_test_log PRIVATE EXCUBITOR_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
   excubitor_add_core_test(settings)
   target_link_libraries(excubitor_native_test_settings PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(secret_chains)
+  target_link_libraries(excubitor_native_test_secret_chains PRIVATE excubitor_native_backend OpenSSL::Crypto)
   excubitor_add_core_test(vault_routes)
   target_link_libraries(excubitor_native_test_vault_routes PRIVATE excubitor_native_backend)
   excubitor_add_core_test(mesh)

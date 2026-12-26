@@ -30,6 +30,11 @@ public:
         portus::ChainContext context;
         std::string digest;
         ServiceChains::Run run;
+        /**
+         * Whose chain it is when not a screen's: someone who showed a credential of their own. No screen reads such a chain
+         * (GET /api/chains); the same request again gives what became of it.
+         */
+        std::string caller = {};
     };
 
     /** For ServiceChainsDeps. */
@@ -38,7 +43,7 @@ public:
 
     [[nodiscard]] portus::ChainHttpAnswer start(Start request);
     /** The chain was taken before and is still kept, whatever it was asked for. */
-    [[nodiscard]] bool known(const portus::ChainContext& context) const;
+    [[nodiscard]] bool known(const portus::ChainContext& context, const std::string& caller = {}) const;
     /** GET /api/chains/{chain}/{call}. `query` is not decoded. */
     [[nodiscard]] portus::ChainHttpAnswer read(const std::string& chain, const std::string& call, const std::string& query);
     /** POST /api/chains/{chain}/{call}/cancel */
