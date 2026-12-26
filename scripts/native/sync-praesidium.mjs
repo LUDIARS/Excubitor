@@ -71,6 +71,11 @@ const native = tracked.map((file) => {
     packages: [...packages, ...(boost ? [BOOST_PACKAGE] : []), ...(ssh ? [LIBSSH2_PACKAGE] : [])],
   };
 });
+// The review compiles a changed header with the first unit of this list that sees it, so that unit also needs what our
+// headers include: Boost.Regex (log/error_detector.hpp), and Portus for the headers of native/src/chain in the next stage.
+const first = native[0];
+first.defines = [...new Set([...first.defines, ...BOOST_DEFINES])];
+first.packages = [...new Set([...first.packages, BOOST_PACKAGE, 'portus-2753196'])];
 const text = `${JSON.stringify({ version: 1, native }, null, 2)}\n`;
 
 if (check) {

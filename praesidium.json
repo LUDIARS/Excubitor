@@ -12,12 +12,16 @@
         "WIN32_LEAN_AND_MEAN",
         "_WIN32_WINNT=0x0A00",
         "UNICODE",
-        "_UNICODE"
+        "_UNICODE",
+        "BOOST_ERROR_CODE_HEADER_ONLY",
+        "BOOST_ASIO_NO_DEPRECATED"
       ],
       "packages": [
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "odeum-boost-1-87-0",
+        "portus-2753196"
       ]
     },
     {
