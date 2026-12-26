@@ -27,7 +27,7 @@ struct Fixture {
         deps.vault = &vault;
         deps.cache_allowed = [](const std::string& service) { return service == "demo"; };
         deps.vault_source = [](vault::SharedVault&, const std::string& code, bool cache_allowed, const std::string& peer) {
-            return Json{{"A", code + (cache_allowed ? " may use its cache, " : ", ") + "from " + peer}};
+            return vault::SourcedEnv{Json{{"A", code + (cache_allowed ? " may use its cache, " : ", ") + "from " + peer}}, false};
         };
         deps.peer_exists = [](const std::string& id) { return id == "head-office"; };
         deps.master_secret = [] { return std::string("master"); };

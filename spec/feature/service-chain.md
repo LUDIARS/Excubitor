@@ -121,6 +121,19 @@ Concordia からの起動、停止、再起動は、[設定](#サービスへの
 - チェーンで始めた行は、本体が再起動したら続けず、`interrupted` で終える。木も同じに終わるので、二つの答えは食い違わない。
 - Concordia の拠点の設定に使う `token` は、同じ要求かを比べる値からも、台帳からも、列の行からも除く。
 
+## ほかのサービスへの自分の契約
+
+- `Execute` は、宣言した操作を Concordia が頼む形なので、ほかのサービスが使う物には契約 `0x0d` を使う。番号は[一覧](../interface/service-link.md)に置く。
+- 操作は一つずつ、相手に要る権限を持つ。接続できることと、頼めることは別にする。
+- 待つ仕事は `ChainWork` の糸でする。`ServiceChains` の糸と、接続の働き手を止めない。
+
+## 秘密の値
+
+- 操作は `status-only`。台帳には、単位の名前と終わり方だけが残る。再起動の後は、同じ要求に `CHAIN_GONE` か `interrupted` で答え、二度は動かない。
+- HTTPS で始めたチェーンは、画面の名前ではなく、示した token の持ち主の名前で台帳に置く。画面の `GET /api/chains/…` は、あることも示さない。
+- 値を渡すのは、全部の単位が成功し、頼まれた名前が全部そろったときだけにする。
+- 失敗の理由は決まった語だけにする。中のエラーの文には、置き場や変数の名前が入ることがあるため。
+
 ## 受け入れ条件
 
 - 保存より先に、仕事が始まらず、答えも push も出ない。
@@ -141,5 +154,8 @@ Concordia からの起動、停止、再起動は、[設定](#サービスへの
 - 配備は、済んだ単位から順に読め、`restart` の下に監督役の単位が付く。ビルドが失敗したら再起動せず、後の単位は `skipped` になる。
 - 同じ識別の配備は一度しか動かない。同じ checkout への二つ目は断り、違う checkout の配備は並んで進む。
 
+- 秘密の値は、台帳とログに一文字も残らず、token の違う相手には、チェーンがあることも示さない。
+- 本社の答えが遅いとき、規定時間で `pending` を返し、同じ要求で続きを受け取れる。
+
 試験は `native/tests/chain_test.cpp`、`native/tests/service_chain_routes_test.cpp`、`native/tests/service_node_test.cpp`、
-`native/tests/operation_chains_test.cpp`。鍵は試験の中で作り、残さない。
+`native/tests/operation_chains_test.cpp`、`native/tests/secret_chains_test.cpp`。鍵は試験の中で作り、残さない。

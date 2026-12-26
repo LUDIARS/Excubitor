@@ -6,11 +6,13 @@
 #pragma once
 
 #include "federation/mesh_client.hpp"
-#include "vault/vault.hpp"
+#include "vault/vault_inject.hpp"
 
 #include <functional>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace excubitor::vault {
 
@@ -24,8 +26,25 @@ struct VaultSourceDeps {
     std::function<void(const std::string& logger, int level, const std::string& message, const Json& fields)> log;
 };
 
-/** Throws std::runtime_error with the reason the service must not start. */
-Json fetch_from_source(const VaultSourceDeps& deps, SharedVault& vault, const std::string& code, bool cache_allowed, const std::string& peer_id);
+/** The head office gave no values and those it gave last are not to be used. */
+class SourceError : public std::runtime_error {
+public:
+    /** Not reached, and nothing kept that may be used. */
+    static constexpr std::string_view kUnavailable = "source-unavailable";
+    static constexpr std::string_view kRevoked = "source-revoked";
+    /** An answer that is none of the known ones. */
+    static constexpr std::string_view kRejected = "source-rejected";
+    /** The Vault names a node that is not registered or not enabled. */
+    static constexpr std::string_view kPeerUnavailable = "source-peer-unavailable";
+
+    SourceError(std::string_view why, const std::string& message, bool cache_dropped = false) : std::runtime_error(message), kind(why), dropped(cache_dropped) {}
+    std::string kind;
+    /** What was kept is gone. */
+    bool dropped = false;
+};
+
+/** Throws MissingValuesError or SourceError: the service must not start. */
+SourcedEnv fetch_from_source(const VaultSourceDeps& deps, SharedVault& vault, const std::string& code, bool cache_allowed, const std::string& peer_id);
 
 /** classifyVaultFetchFailure: transient, revoked, unbound or rejected. */
 std::string classify_fetch_failure(const std::optional<int>& status, const std::optional<std::string>& error);

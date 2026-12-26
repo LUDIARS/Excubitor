@@ -6,6 +6,8 @@
 #pragma once
 
 #include "backend/api_router.hpp"
+#include "chain/http_chains.hpp"
+#include "vault/secret_chains.hpp"
 #include "vault/vault_inject.hpp"
 
 #include <functional>
@@ -26,6 +28,9 @@ struct VaultRoutesDeps {
     /** The shared token from before every service had its own; empty when it is no longer taken. */
     std::string legacy_token;
     std::function<long long()> now_ms;
+    /** secrets.resolve as a chain, for a request with `ctx`; null: only the answer at the end. */
+    chain::HttpChains* chains = nullptr;
+    vault::SecretChains* secret_chains = nullptr;
     std::function<void(const std::string& logger, int level, const std::string& message, const lapilli::Json& fields)> log;
 };
 

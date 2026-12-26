@@ -49,6 +49,7 @@ status: draft
 ## [Concordia からの実行の口](service-execute.md)
 
 `service.start`、`service.restart`、`service.stop` を `Execute` で運ぶ形も、ここに書く。宣言は [capabilities.json](capabilities.json)。
+ほかのサービスが使う自分の契約 (`0x0d`) の番号は [service-link.md](service-link.md) にある。
 
 | 名前 | 口 | 答え方 | `waitMs` / `timeoutMs` | 副作用 | 使う相手 |
 |---|---|---|---|---|---|
@@ -203,7 +204,7 @@ status: draft
 
 | 名前 | 口 | 答え方 | `waitMs` / `timeoutMs` | 副作用 | 使う相手 |
 |---|---|---|---|---|---|
-| [`secrets.resolve`](secrets.md#secretsresolve) | `POST /api/v1/secrets/resolve` | チェーン (未実装) | 1000 / 16000 | あり | actio、ostiarius |
+| [`secrets.resolve`](secrets.md#secretsresolve) | [`0x0d01`](service-link.md)、`POST /api/v1/secrets/resolve` | チェーン | 1000 / 9000 | あり | actio、ostiarius |
 
 ## [この PC のデータベース の API](local-databases.md)
 

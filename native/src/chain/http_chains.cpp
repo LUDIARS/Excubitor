@@ -53,12 +53,14 @@ portus::ChainHttpAnswer HttpChains::exchange(std::chrono::milliseconds longest, 
 portus::ChainHttpAnswer HttpChains::start(Start request) {
     const std::chrono::milliseconds longest(std::min<std::int64_t>(request.context.wait_ms.value_or(portus::kChainMaxWaitMs), portus::kChainMaxWaitMs));
     return exchange(longest, [&](const portus::ChainDestination& to) -> std::optional<portus::ChainError> {
-        const auto admission = chains_->accept(kScreen, request.operation, request.contract_version, request.context, request.digest, to, request.run);
+        const auto admission = chains_->accept(request.caller.empty() ? kScreen : portus::ChainPeer{request.caller, ""}, request.operation, request.contract_version, request.context, request.digest, to, request.run);
         return admission.kind == portus::ChainAdmission::Kind::refused ? std::optional(admission.error) : std::nullopt;
     });
 }
 
-bool HttpChains::known(const portus::ChainContext& context) const { return chains_->known({kScreen.service, context.chain, context.call}); }
+bool HttpChains::known(const portus::ChainContext& context, const std::string& caller) const {
+    return chains_->known({caller.empty() ? kScreen.service : caller, context.chain, context.call});
+}
 
 portus::ChainHttpAnswer HttpChains::read(const std::string& chain, const std::string& call, const std::string& query) {
     const auto request = portus::parse_chain_http_read(chain, call, query);

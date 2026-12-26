@@ -30,7 +30,7 @@ status: draft
 | 項目 | 内容 |
 |---|---|
 | 目的 | サービスが、起動時か更新時に、自分に紐付いた秘密を受け取る |
-| 口 | `POST /api/v1/secrets/resolve`。チェーン (未実装) |
+| 口 | `POST /api/v1/secrets/resolve`。`ctx` があればチェーン、無ければ[今の形](#切り替え)。サービス間の接続では [`0x0d01`](#サービス間の接続での形) |
 | 版 | 共通。応答への項目の追加は互換 |
 | 認証と認可 | 共通に加えて `authorization: Bearer <token>`。下の表 |
 | 副作用 | あり。本社に聞いたとき、控えを書き換えるか捨てる。控えの使用と失効は Discord に知らせる |
@@ -39,6 +39,7 @@ status: draft
 | `timeoutMs` | 9000。本社への認可の問い合わせと値の取得を合わせた上限 8 秒に、結果をまとめる 1 秒 (案) を足した。待つ側 (Actio、Ostiarius) の 10 秒より短い |
 | `retainMs` | 60000。値を長く持たないため、既定より短くする。接続を張り直して読み直す分だけ残す |
 | `durable` | [`status-only`](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#呼ばれた側が再起動したとき)。値は保存しない。再起動したら、途中のものは `interrupted` で終え、終わったものは `CHAIN_GONE` を返す |
+| 続きの読み方 | HTTPS では、同じ `ctx` の同じ要求を、同じ token で出し直す。`GET /api/chains/…` では読めない (`CHAIN_NOT_FOUND`)。値を、token を示さない相手へ渡さないため |
 | `cancel` | `none` |
 | 同時に進める数 | サービスごとに 2。超えたら `CHAIN_BUSY` |
 
@@ -88,12 +89,13 @@ secret-resolve
 | `unauthorized` | 401 `unauthorized` | 0 | token が無い、合わない、主鍵を読めない | token を配り直す (Excubitor から起動し直す) |
 | `invalid_body` | 400 `invalid_body` | 0 | 要求の表に合わない。`detail` は値を含まない | 要求を直す |
 | `service_mismatch` | 403 `service_mismatch` | 0 | token と `service` が違う | 正しい token を使う |
-| `CHAIN_BUSY` | 無し | 1 | 同時に進める数の上限 | 時間を置いて出し直す |
+| `CHAIN_BUSY` | 429 (チェーンだけ) | 1 | 同時に進める数の上限 | 時間を置いて出し直す |
 
 根の失敗の `error.kind`:
 
 | `error.kind` | 今の HTTP と `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
+| `values-too-large` | 無し | 不可 | 値の合計が封筒の上限を超える | `keys` で分けて受け取る |
 | `no-mapping` | 404 `no_mapping` | 不可 | 渡す値が一つも無い | Vault で紐付ける |
 | `keys-not-bound` | 403 `keys_not_bound` | 不可 | `keys` に、紐付いていない名前が一つでもある。部分的には渡さない | 名前か紐付けを直す |
 | `child-failed` | 502 `fetch_failed` | 単位の表に従う | 単位が失敗した | 単位の `error.kind` を見る |
@@ -127,18 +129,24 @@ secret-resolve
 | 応答の大きさ | 値は一つ 64KiB まで | 16MiB まで読めること |
 | 再試行 | 読み直しと控えの更新だけなので、何度でもよい | - |
 
-### サービス間 transport へ移すときに要ること
+### サービス間の接続での形
 
-サービスとサービスの間の口なので、HTTP ではなく
-[サービス間 transport](https://github.com/LUDIARS/AIFormat/blob/main/protocol/service-transport.md) に載せる候補になる。次は**未確定**で、ここでは決めない。
+[サービス間 transport](https://github.com/LUDIARS/AIFormat/blob/main/protocol/service-transport.md) では、契約 `0x0d` の `0x0d01` で受ける。
+番号、error、共通の決まりは [service-link.md](service-link.md) に書く。
 
-- 操作の番号と、値を運ぶことを許すかどうか。transport は TLS 1.3 の相互認証なので、loopback の平文の HTTP より経路の保護は強くなる。
-- `serviceAuth` との対応。今の `exsa1` の token は、Excubitor の主鍵から作る固定の値で、期限も宛先も無い。Cernere の service token に替えるか、
-  `serviceAuth` に `exsa1` を入れるか。Cernere に替えるなら、Cernere を起動する値をどう渡すか (Cernere 自身の起動が先になる)。
-- `service` の項目を残すか。`serviceAuth` で相手が決まれば要らない。残すなら、`ostiarius-acme` のような道具の名前を誰の資格で許すか。
-- 旧い共有 token をやめる時期。共有 token のままでは、transport の「呼び出し元のサービス」が決まらない。
-- `ReadChain` で値を読み直せる時間 (`retainMs`)。
-- Excubitor の外で動く道具 (Ostiarius の証明書のコマンド) に、鍵をどう配るか。
+| 項目 | 内容 |
+|---|---|
+| 要求 | `ctx` と、任意の `keys`。`service` は無い。値は、接続の相手の、Cernere に登録した名前に紐付いたものだけを渡す |
+| 認証と認可 | `exsa1` の token は使わない。Cernere の資格と、登録の `service_scopes` の `secret:read` が要る。無ければ `EXCUBITOR_FORBIDDEN` |
+| 経路 | 同じ PC の相手だけ。別の PC からの要求は `EXCUBITOR_UNAUTHENTICATED` |
+| チェーンの形、時間、結果 | HTTPS と同じ。続きは push で届き、切れたら `ReadChain` で読む |
+| 同時に進める数の上限 | `EXCUBITOR_BUSY` |
+
+次は HTTPS のまま残る。
+
+- 登録の名前と Vault の名前が違うもの (`ostiarius-acme` のような道具) と、Excubitor の外で動く道具。
+- Cernere 自身と、Cernere より先に起動するサービス。資格を出す相手がまだ居ない。
+- 旧い共有 token の相手。
 
 ### 切り替え
 
@@ -146,5 +154,5 @@ secret-resolve
 |---|---|
 | 今の口 | `POST /api/v1/secrets/resolve`。値が揃うか失敗するまで答えない |
 | 今の相手 | Actio は `cpp/areas/platform/settings_source.cpp` (TS 版は `src/config/excubitor/`)、Ostiarius は `native/src/acme/excubitor_token.cpp` (TS 版は `server/acme/excubitor-token.ts`) |
-| 変わること | 拠点で本社を待つ間も、1 秒で答える。失敗の種類が分かれる |
+| 違うこと | 今の口は本社を待つ間、最長 8 秒答えない。チェーンは 1 秒で答え、失敗の種類が分かれる |
 | 並べて動かす間 | 二つの相手と、未確認の Tirocinium を替えるまで今の口を残す。呼び出しが無くなったのをログの件数で確かめてから消す |

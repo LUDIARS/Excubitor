@@ -18,8 +18,13 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+/** What a head office gave, or what it gave last. */
+struct SourcedEnv {
+    Json env = Json::object();
+    bool from_cache = false;
+};
 /** The values from the node `peer_id`; `cache_allowed` is the catalog's vault_cache_fallback. Throws when the service must not start. */
-using VaultSource = std::function<Json(SharedVault& vault, const std::string& code, bool cache_allowed, const std::string& peer_id)>;
+using VaultSource = std::function<SourcedEnv(SharedVault& vault, const std::string& code, bool cache_allowed, const std::string& peer_id)>;
 
 /** Where the values of a service are: its own, or only the peer to ask. */
 struct VaultLookup {

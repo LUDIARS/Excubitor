@@ -18,6 +18,9 @@
 
 namespace excubitor::chain {
 
+/** Begins the name a caller's chains are kept under that came over HTTPS with a token of this service's own. */
+inline constexpr const char* kTokenCallerPrefix = "secret-agent-";
+
 /** `serviceLink` in the runtime config of `excubitor` (config.enc). */
 struct ServiceLink {
     /** Ed25519, PEM. Secret. */

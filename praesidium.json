@@ -939,7 +939,9 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {
@@ -1218,6 +1220,25 @@
       ]
     },
     {
+      "file": "native/src/chain/chain_work.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3"
+      ]
+    },
+    {
       "file": "native/src/chain/execution_store.cpp",
       "standard": "c++23",
       "includes": [
@@ -1298,6 +1319,27 @@
     },
     {
       "file": "native/src/chain/node_chains.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
+      ]
+    },
+    {
+      "file": "native/src/chain/own_contract.cpp",
       "standard": "c++23",
       "includes": [
         "native/src"
@@ -6644,6 +6686,27 @@
       ]
     },
     {
+      "file": "native/src/vault/secret_chains.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
+      ]
+    },
+    {
       "file": "native/src/vault/vault.cpp",
       "standard": "c++23",
       "includes": [
@@ -7939,6 +8002,31 @@
       ]
     },
     {
+      "file": "native/tests/secret_chains_test.cpp",
+      "standard": "c++23",
+      "includes": [
+        "native/src",
+        "native/tests"
+      ],
+      "defines": [
+        "NOMINMAX",
+        "WIN32_LEAN_AND_MEAN",
+        "_WIN32_WINNT=0x0A00",
+        "UNICODE",
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
+      ],
+      "packages": [
+        "lp-ddb3a35b0099",
+        "lr-bf6e494bb709",
+        "excubitor-json-3-11-3",
+        "excubitor-openssl",
+        "excubitor-yaml-cpp-0-8-0",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
+      ]
+    },
+    {
       "file": "native/tests/secrets_test.cpp",
       "standard": "c++23",
       "includes": [
@@ -8326,7 +8414,9 @@
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
         "excubitor-openssl",
-        "excubitor-yaml-cpp-0-8-0"
+        "excubitor-yaml-cpp-0-8-0",
+        "pt-d92a3c3467f4",
+        "celeritas-e8af1982a062"
       ]
     },
     {

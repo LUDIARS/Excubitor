@@ -32,7 +32,7 @@ Json resolve_vault_env(const std::string& code, bool cache_allowed, SharedVault&
     VaultLookup found = vault.with([&code](Vault& own) { return look_up(code, own); });
     if (!found.source_peer_id) return std::move(found.env);
     if (!source) throw std::runtime_error("vault_source_not_available_here");
-    return source(vault, code, cache_allowed, *found.source_peer_id);
+    return source(vault, code, cache_allowed, *found.source_peer_id).env;
 }
 
 } // namespace excubitor::vault
