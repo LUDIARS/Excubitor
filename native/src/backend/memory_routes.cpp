@@ -71,7 +71,8 @@ Json card(const Json& catalog, const std::vector<const Json*>& rows, db::SharedD
         }
         return nullptr;
     };
-    const Json& main = of_source(source) != nullptr ? *of_source(source) : *rows[0];
+    const Json* primary = of_source(source);
+    const Json& main = primary != nullptr ? *primary : *rows[0];
     const Json* metrics = of_source("metrics");
     const auto metric = [metrics](const char* column) { return metrics == nullptr ? Json(nullptr) : (*metrics)[column]; };
 
