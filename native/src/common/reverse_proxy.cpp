@@ -407,10 +407,25 @@ awaitable<void> ReverseProxy::Impl::send_body(ExchangePtr exchange, bool chunked
     exchange->body_sent = true;
     if (exchange->answered) co_return;
     // From here on only the client's leaving can come, or its next request.
-    const auto [stopped] = co_await client.socket.async_wait(tcp::socket::wait_read, plain());
-    if (stopped || exchange->answered || !client.socket.is_open()) co_return;
-    error_code ec;
-    if (client.socket.available(ec) == 0 || ec) client.close();
+    asio::steady_timer pause(io);
+    while (true) {
+        const auto [stopped] = co_await client.socket.async_wait(tcp::socket::wait_read, plain());
+        if (stopped || exchange->answered || !client.socket.is_open()) co_return;
+        // On Windows the wait can end with nothing there, and the answer may still be on its way: only the end of the
+        // connection closes it.
+        error_code ec;
+        std::array<char, 1> next{};
+        client.socket.non_blocking(true, ec);
+        if (!ec) (void)client.socket.receive(asio::buffer(next), tcp::socket::message_peek, ec);
+        if (!ec) co_return;
+        if (ec != asio::error::would_block && ec != asio::error::try_again) {
+            client.close();
+            co_return;
+        }
+        pause.expires_after(std::chrono::milliseconds(10));
+        (void)co_await pause.async_wait(plain());
+        if (exchange->answered || !client.socket.is_open()) co_return;
+    }
 }
 
 awaitable<bool> ReverseProxy::Impl::read_answer(ExchangePtr exchange, beast::flat_buffer& buffer, std::optional<ResponseParser>& answer, bool head) {
