@@ -1,3 +1,4 @@
+// Domain: federation
 #include "operations/supervisor_restart.hpp"
 
 #include "process/exec_capture.hpp"

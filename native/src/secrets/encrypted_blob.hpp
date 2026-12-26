@@ -1,3 +1,4 @@
+// Domain: secrets
 // The EncryptedBlob of src/secrets/crypto.ts: {v: 1, salt, iv, tag, data}, all base64;
 // key = scrypt(master secret, salt, 32), AES-256-GCM over JSON.stringify(value).
 #pragma once

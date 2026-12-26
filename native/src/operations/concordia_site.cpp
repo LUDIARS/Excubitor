@@ -1,3 +1,4 @@
+// Domain: federation
 #include "operations/concordia_site.hpp"
 
 #include "common/json_fields.hpp"

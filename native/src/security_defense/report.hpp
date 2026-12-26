@@ -1,3 +1,4 @@
+// Domain: intrusion
 // The daily message (src/security-defense/report.ts, daily-delivery.ts): what was counted and what could not be watched, as plain
 // observations. The day is claimed before anything is sent, so an uncertain delivery is never repeated.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: federation
 #include "operations/accept.hpp"
 
 #include "backend/catalog_state.hpp"

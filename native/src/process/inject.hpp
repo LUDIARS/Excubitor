@@ -1,3 +1,4 @@
+// Domain: env-management-and-injection
 // resolveInjectEnv (src/process/inject.ts): the environment Excubitor gives a service it starts,
 // later sources winning:
 //   LUDIARS_ROOT < VESTIGIUM_LOGS_DIR < catalog global.env < topology < service env:

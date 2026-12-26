@@ -1,3 +1,4 @@
+// Domain: network-watch
 // IP addresses as text and as ranges (src/netwatch/address-scope.ts, cidr.ts, isIP of node:net).
 #pragma once
 

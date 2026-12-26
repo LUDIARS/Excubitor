@@ -1,3 +1,4 @@
+// Domain: service-startup
 // A child whose bytes are read while it runs, with its own environment and its input written as it comes. lapilli::process::run
 // waits for a child's end and keeps everything instead. The child ends with this object, and on Windows also with this process (Job Object).
 #pragma once

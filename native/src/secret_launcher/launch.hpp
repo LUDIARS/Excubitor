@@ -1,3 +1,4 @@
+// Domain: secret-launcher
 // Starts a program that needs secrets without putting them on its command line, in its environment or in a log
 // (src/secret-launcher/launch.ts, SPEC-EX-SECRET-LAUNCHER):
 //   1. secret files left by a launch that was killed are removed,

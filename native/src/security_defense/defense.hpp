@@ -1,3 +1,4 @@
+// Domain: intrusion
 // The daily defense watch put together (src/security-defense/runtime.ts): every minute it sees whether a look at the machine or yesterday's
 // report is due, and it counts what the gateway decided.
 #pragma once

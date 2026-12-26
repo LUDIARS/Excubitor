@@ -1,3 +1,4 @@
+// Domain: service-startup
 // recoverGitLock (src/shared/git-lock-recovery.ts): when git says a lock file exists in this checkout,
 // Structor (%LOCALAPPDATA%\Structor\bin\structor.exe) checks whether the lock is a leftover and clears it.
 // git is not run again: it may already have changed something, so repeating is the caller's choice.

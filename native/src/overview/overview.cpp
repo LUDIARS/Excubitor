@@ -1,3 +1,4 @@
+// Domain: scanner
 #include "overview/overview.hpp"
 
 #include "common/js_object.hpp"

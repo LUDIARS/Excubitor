@@ -1,3 +1,4 @@
+// Domain: cross-service-logging
 #include "notify/discord_messages.hpp"
 
 #include "common/text_scan.hpp"

@@ -1,3 +1,4 @@
+// Domain: federation
 #include "operations/git_stash.hpp"
 
 #include "common/node_path.hpp"

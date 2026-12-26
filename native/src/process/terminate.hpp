@@ -1,3 +1,4 @@
+// Domain: service-startup
 // treeKill (manager.ts): end a process and everything it started.
 //   Windows: `taskkill /PID <pid> /T /F`, as Node. It returns once the tree is gone; the pid is
 //            not polled afterwards (Windows may already have handed it to another process).

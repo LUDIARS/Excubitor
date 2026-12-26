@@ -1,3 +1,4 @@
+// Domain: intrusion
 // What is looked at on this machine (src/security-defense/file-inventory.ts, native-observation.ts, windows-inventory.ts): a fixed list of
 // small files and folders, and what the OS says about accounts, scheduled tasks and sign-ins over SSH. Only fingerprints leave
 // this file; no link is followed and no content kept.

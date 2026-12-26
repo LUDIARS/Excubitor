@@ -1,3 +1,4 @@
+// Domain: pg-backup
 // The files of the backups (src/pg-backup/generations.ts, records.ts, lock.ts, paths.ts):
 //   <root>\generations\<stamp>\   <database>.dump.enc and, written last, manifest.json; a run that failed leaves failed.json alone
 //   <root>\restores\<id>.json     a restore: names and which steps are done

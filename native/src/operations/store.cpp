@@ -1,3 +1,4 @@
+// Domain: federation
 #include "operations/store.hpp"
 
 #include "common/json_fields.hpp"

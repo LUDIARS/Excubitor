@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "remote_mcp/config.hpp"
 
 #include "catalog/zod.hpp"

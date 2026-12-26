@@ -1,3 +1,4 @@
+// Domain: pg-backup
 // The backup's operations that need the Vault or the superuser (src/pg-backup/admin.ts): the key, removing what is past its age, the
 // restore drill, and the way back into use (restore, steps, publish).
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // The remote MCP server's HTTP side (src/remote-mcp/app.ts and its routers): what Duet (claude.ai) reaches through Excubitor's public entrance.
 //   GET  /health                                         without the database
 //   GET  /.well-known/oauth-protected-resource[/mcp]     RFC 9728

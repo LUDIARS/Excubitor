@@ -1,3 +1,4 @@
+// Domain: network-watch
 // What one packet says about where this machine talks to (src/netwatch/types.ts, tshark-command.ts,
 // tshark-line.ts). tshark prints one line a packet, only the fields named here; never the payload.
 #pragma once

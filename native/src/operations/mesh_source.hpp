@@ -1,3 +1,4 @@
+// Domain: federation
 // The mesh as a source of updates (src/federation/operations/mesh-source.ts, bundle-server.ts,
 // security/artifact.ts): a site that cannot reach GitHub gets a repository's main branch from the site that asked for
 // the update, as a git bundle whose SHA-256 this site's administrator approved in the mesh security file.

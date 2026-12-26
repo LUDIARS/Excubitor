@@ -1,3 +1,4 @@
+// Domain: federation
 // The rest of an update of Excubitor itself, after its backend came back (src/federation/operations/self-recovery.ts,
 // self-viewer.ts): the supervisor is restarted too, then the viewer when it was running. Each step is written down
 // before it is taken, so that a step whose end nobody saw is never taken twice.

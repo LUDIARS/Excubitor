@@ -1,3 +1,4 @@
+// Domain: service-startup
 // runServiceBuild (process/build.ts): the catalog's build_command, run through the shell before a
 // start or restart, with the build-start / build-failed records in the service's process log.
 #pragma once

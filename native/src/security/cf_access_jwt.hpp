@@ -1,3 +1,4 @@
+// Domain: http-api
 // Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) verification (src/security/cf-access-jwt.ts and
 // admin-access.ts). RS256 only; the key comes from https://<team>/cdn-cgi/access/certs by kid;
 // iss, aud and the exp / nbf window (60 s skew) are checked. The keys are kept for one hour, an

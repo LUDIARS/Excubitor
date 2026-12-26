@@ -1,3 +1,4 @@
+// Domain: network-watch
 // Where this machine talks to, one entry an address (src/netwatch/destination-store.ts, dns-answer-cache.ts,
 // observation-ingest.ts, locality.ts, suspicion.ts). Being abroad is no reason for suspicion; an address nobody looked up
 // by name and an unusual port are. The judgement is shown, nothing is stopped by it.

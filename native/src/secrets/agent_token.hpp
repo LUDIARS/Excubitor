@@ -1,3 +1,4 @@
+// Domain: secrets
 // The shared secret-agent token (src/secrets/agent-token.ts), from before every service had its own:
 // EXCUBITOR_AGENT_TOKEN, else the text of secret-agent.token, which is made when it is missing.
 #pragma once

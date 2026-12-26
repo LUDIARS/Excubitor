@@ -1,3 +1,4 @@
+// Domain: http-api
 // Browser-origin boundary decisions for the management API (src/security/browser-allowlist.ts, pure).
 // Default (empty allowlist): loopback Host only. An administrator lists exact origins in
 // EXCUBITOR_ADMIN_ALLOWED_ORIGINS (per-site env). Host / Origin are client-chosen, so they only bound

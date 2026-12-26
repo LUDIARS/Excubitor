@@ -1,3 +1,4 @@
+// Domain: service-startup
 // runtime `native`: a service that is its own executable (Conflux's bin/conflux, for one), started
 // directly with no shell, no PATH search and no interpreter in between.
 //

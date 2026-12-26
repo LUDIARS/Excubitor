@@ -1,3 +1,4 @@
+// Domain: release
 #include "release/manifest.hpp"
 
 #include "catalog/yaml_js.hpp"

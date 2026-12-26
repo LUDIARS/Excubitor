@@ -1,3 +1,4 @@
+// Domain: secret-launcher
 #include "secret_launcher/redactor.hpp"
 
 #include <algorithm>

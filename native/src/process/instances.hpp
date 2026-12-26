@@ -1,3 +1,4 @@
+// Domain: service-startup
 // The service_instances writes the supervisor makes (reconcile.ts and manager.ts
 // updateInstanceStatus), with the same SQL so both versions leave the same rows.
 #pragma once

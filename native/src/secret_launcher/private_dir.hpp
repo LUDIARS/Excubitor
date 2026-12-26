@@ -1,3 +1,4 @@
+// Domain: secret-launcher
 // A folder for temporary secret files that only this OS user may enter (src/secret-launcher/private-dir.ts). Its access list is
 // set again and checked at every launch.
 #pragma once

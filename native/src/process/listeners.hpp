@@ -1,3 +1,4 @@
+// Domain: service-startup
 // scanner/ports.ts listListeners: TCP ports in LISTEN, grouped by port with their pids, process
 // names and bindings (address + pid). Windows reads the IPv4 TCP table and the process list
 // through the API (what `netstat -ano -p TCP` and `tasklist` show, without starting them);

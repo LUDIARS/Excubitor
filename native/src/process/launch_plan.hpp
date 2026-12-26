@@ -1,3 +1,4 @@
+// Domain: service-startup
 // How a service is started (manager.ts spawnReservedService, before the spawn itself):
 //   - start_script wins for node / python / dev-process-md (an existing start-<service>.bat)
 //   - app: exec + exec_args

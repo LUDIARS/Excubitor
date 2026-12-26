@@ -1,3 +1,4 @@
+// Domain: federation
 // Building for Revisor on a Mac (src/revisor-build/operation.ts, process.ts and the running half of revisor.ts). The
 // site's own file says which tests of which repository may run here and what the machine is; a request can only name
 // them. Their output is the build's log, 16 MiB at most, and nothing outlives the request's end.

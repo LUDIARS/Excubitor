@@ -1,3 +1,4 @@
+// Domain: federation
 // The asking side of a build (src/revisor-build/source.ts and ingestRevisorBuild of revisor.ts): Revisor writes a
 // request into its exchange folder and asks this node to send it ("dispatch"), then to fetch the result
 // ("reconcile"). A request goes to one peer, once; when nobody knows whether it arrived, only the result is asked

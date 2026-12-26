@@ -1,3 +1,4 @@
+// Domain: service-startup
 #include "process/lifecycle.hpp"
 
 #include "db/sqlite.hpp"

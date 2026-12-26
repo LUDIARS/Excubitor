@@ -1,3 +1,4 @@
+// Domain: secrets
 // The settings Excubitor keeps in config.enc (src/secrets/config-store.ts), read and written: the domain
 // root, the Discord webhooks, the Cloudflare Tunnel host names and the runtime config of each service.
 // The Node backend reads the same file by its time stamp, so it sees what is written here.

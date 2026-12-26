@@ -1,3 +1,4 @@
+// Domain: service-startup
 // identity.ts: a pid is one of ours only if its creation time matches the recorded one (pids are
 // reused). The creation time comes straight from the OS (GetProcessTimes / /proc / sysctl), not
 // from a PowerShell or ps child per lookup as in Node. "Exited" is reported only when the pid is

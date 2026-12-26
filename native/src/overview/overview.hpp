@@ -1,3 +1,4 @@
+// Domain: scanner
 // The first screen's traffic lights (src/overview/model.ts, snapshot.ts): every site with its services by project,
 // from the last health round and the peers' last answers. A service nobody looked at is never shown as well.
 #pragma once
