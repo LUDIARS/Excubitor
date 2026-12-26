@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/duckdb.hpp"
 
 #include "common/node_path.hpp"

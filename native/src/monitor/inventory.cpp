@@ -1,3 +1,4 @@
+// Domain: scanner
 #include "monitor/inventory.hpp"
 
 #include "common/json_fields.hpp"

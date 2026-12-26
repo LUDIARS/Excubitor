@@ -1,3 +1,4 @@
+// Domain: intrusion
 // What is looked at in one request from outside and what makes it suspicious (src/intrusion/detection.ts, decision.ts,
 // foreign-country-exemption.ts, foreign-country-sources.ts): where it says it comes from, paths nobody asks for honestly, and
 // how often one address asks. Fixed rules only; nothing of the request is ever run as one.

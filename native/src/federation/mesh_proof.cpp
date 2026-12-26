@@ -1,3 +1,4 @@
+// Domain: federation
 #include "federation/mesh_proof.hpp"
 
 #include "federation/mesh_policy.hpp"

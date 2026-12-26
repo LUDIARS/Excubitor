@@ -1,3 +1,4 @@
+// Domain: local-control
 // Newline-delimited JSON frames (src/local-control/line-framer.ts): lines end at '\n', a trailing
 // '\r' is dropped, empty lines are skipped, and a line or the pending remainder longer than the
 // limit (UTF-8 bytes) is an error.

@@ -1,3 +1,4 @@
+// Domain: federation
 // This node's side of the mesh put together for one executable: the known peers, the signed requests to them,
 // and the Vault values a site PC gets from the head office.
 #pragma once

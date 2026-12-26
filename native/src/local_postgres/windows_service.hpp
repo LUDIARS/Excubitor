@@ -1,3 +1,4 @@
+// Domain: local-postgres
 // Postgres as a Windows service under its own account (src/local-postgres/windows-service.ts, provision-plan.ts, provision.ts):
 // `NT SERVICE\ludiars-pg-local`, which is no administrator and has no password to look after. The user Excubitor runs as may ask
 // after it, start and stop it.

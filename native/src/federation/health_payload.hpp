@@ -1,3 +1,4 @@
+// Domain: federation
 // What this node tells the others about itself (src/federation/coverage.ts, coverage-prefs.ts, node-snapshot.ts,
 // node-info.ts, node-health.ts, settings.ts and the read side of operations/store.ts). Everything is there
 // already: the last health round, the database, what was noted at the start. Nothing here probes a service or

@@ -1,3 +1,4 @@
+// Domain: federation
 // What the last question to each peer brought (src/federation/peer-cache.ts, peer-response.ts, peer-probe.ts,
 // monitoring-block.ts), in memory. The screens and this node's own health answer read it; only the poller and
 // the connection test ask a peer.

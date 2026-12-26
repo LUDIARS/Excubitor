@@ -1,3 +1,4 @@
+// Domain: scanner
 // Every process of this machine in one read (src/memory/process-sampler.ts listProcesses): pid, parent,
 // resident memory, cumulative CPU time, name, start time and command line. Windows asks the kernel
 // (NtQuerySystemInformation and NtQueryInformationProcess) instead of starting PowerShell; elsewhere it

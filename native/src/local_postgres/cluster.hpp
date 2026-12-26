@@ -1,3 +1,4 @@
+// Domain: local-postgres
 // The settings of the Postgres clusters on this PC (src/local-postgres/cluster-config.ts, cluster.ts, src/pg-test/config.ts): TCP
 // from this machine only, SCRAM only, no statement, parameter or value in the server's log, the log kept for seven days.
 #pragma once

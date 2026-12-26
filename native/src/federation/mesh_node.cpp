@@ -1,3 +1,4 @@
+// Domain: federation
 #include "federation/mesh_node.hpp"
 
 #include "secrets/agent_token.hpp"

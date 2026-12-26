@@ -1,3 +1,4 @@
+// Domain: dns-filter
 // The last questions and how many there were (src/dnsfilter/query-log.ts). In memory only: which names someone looks up is
 // close to what they read, so it is written to no file and no database.
 #pragma once

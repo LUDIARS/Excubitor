@@ -1,3 +1,4 @@
+// Domain: federation
 // The other Excubitor nodes this one knows (src/federation/store.ts, secret-box.ts): the remote_peers table.
 // Tokens and Cloudflare Access secrets are sealed with the master key and leave this class only to sign or
 // authenticate a request; what the screens get is a hint.

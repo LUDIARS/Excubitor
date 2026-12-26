@@ -1,3 +1,4 @@
+// Domain: garnet-app
 // Garnet, started for the two KVSs of this PC (src/garnet-app/server.ts, server-args.ts, orphans.ts, paths.ts, SPEC-EX-GARNET-APP):
 // from this machine only, with an access list, in memory only.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: intrusion
 // Refuses suspicious requests one by one (src/intrusion/request-filter.ts): nobody else is shut out and nothing at Cloudflare is
 // changed. The first refusal in a minute is reported to Discord.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: dns-filter
 // The DNS filter's settings (src/dnsfilter/settings.ts, endpoint.ts, client-policy.ts): the shared `dns_filter` part of the
 // catalog, and where this machine listens and asks. Without both variables it does not listen; no upstream is guessed.
 #pragma once

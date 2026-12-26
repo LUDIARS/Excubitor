@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 // What a series of samples says (src/memory/leak.ts, cpu-alert.ts, cpu-rate.ts, resource-alert-rules.ts):
 // memory that keeps growing, a CPU that stays busy, and the alerts about this machine's disks, memory and
 // CPU. No I/O.

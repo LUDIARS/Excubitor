@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/vestigium.hpp"
 
 #include "common/json_fields.hpp"

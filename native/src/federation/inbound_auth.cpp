@@ -1,3 +1,4 @@
+// Domain: federation
 #include "federation/inbound_auth.hpp"
 
 #include "common/json_fields.hpp"

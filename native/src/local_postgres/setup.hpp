@@ -1,3 +1,4 @@
+// Domain: local-postgres
 // Sets up the control DB from inside the backend, so that only the Vault's owner writes it (src/local-postgres/setup.ts,
 // SPEC-EX-LOCAL-POSTGRES). A password is made and kept in the Vault before it is used.
 #pragma once

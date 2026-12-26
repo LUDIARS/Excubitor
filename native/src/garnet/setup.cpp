@@ -1,3 +1,4 @@
+// Domain: garnet-app
 #include "garnet/setup.hpp"
 
 #include "common/json_fields.hpp"

@@ -1,3 +1,4 @@
+// Domain: scanner
 #include "monitor/port_report.hpp"
 
 #include "common/json_fields.hpp"

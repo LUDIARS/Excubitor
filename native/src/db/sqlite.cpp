@@ -1,3 +1,4 @@
+// Domain: persistence
 #include "db/sqlite.hpp"
 
 #include <sqlite3.h>

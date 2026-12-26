@@ -1,3 +1,4 @@
+// Domain: federation
 #include "federation/peer_states.hpp"
 
 #include "catalog/zod.hpp"

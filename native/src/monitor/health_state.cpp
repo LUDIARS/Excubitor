@@ -1,3 +1,4 @@
+// Domain: scanner
 #include "monitor/health_state.hpp"
 
 #include "process/process_log.hpp"

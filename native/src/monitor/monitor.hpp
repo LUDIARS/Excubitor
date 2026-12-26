@@ -1,3 +1,4 @@
+// Domain: scanner
 // The watching half of Excubitor (src/scanner/loop.ts, health-loop.ts, inventory-loop.ts, health-cache.ts,
 // src/process-snapshot/loop.ts) in excubitor-backend.exe:
 //   processes   every 60 s: the process list

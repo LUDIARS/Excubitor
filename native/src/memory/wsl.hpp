@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 // The memory WSL uses (src/memory/wsl-sampler.ts), on Windows only: inside each distribution through
 // wsl.exe, and the virtual machine's own process (vmmem) from the process list.
 // A wsl.exe that does not answer leaves handles and orphans behind, so after three failures in a row the

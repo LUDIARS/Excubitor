@@ -1,3 +1,4 @@
+// Domain: federation
 // The signatures on requests between nodes: HMAC-SHA256 with the shared mesh token
 // (src/federation/request-signature.ts) and Ed25519 with the workload's own key (security/proof.ts).
 #pragma once

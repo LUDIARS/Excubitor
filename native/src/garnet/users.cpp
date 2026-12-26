@@ -1,3 +1,4 @@
+// Domain: garnet-app
 #include "garnet/users.hpp"
 
 #include <lapilli/crypto.hpp>

@@ -1,3 +1,4 @@
+// Domain: scanner
 // One health check of every service (src/scanner/health.ts, health-body.ts, host-process.ts,
 // native-ownership.ts): HTTP, TCP, a command, a process name, or the declared port. The OS is read once
 // per round for all services, and probes run a few at a time.

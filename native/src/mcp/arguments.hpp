@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // Checks a call's arguments against the tool's inputSchema, with the words zod uses (the MCP SDK hands them to the client).
 // Knows the parts of JSON Schema the tools use: type (one, or boolean|null), enum, minLength / maxLength, pattern, format uuid and
 // date-time, minimum / exclusiveMinimum / maximum, default, items, properties / required, additionalProperties, a local $ref.

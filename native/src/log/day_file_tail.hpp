@@ -1,3 +1,4 @@
+// Domain: logging
 // startFileTail (src/log/file-tail.ts): follows today's JSONL file of every service that writes Vestigium
 // logs: the catalog's `log_path` folders and every folder under the shared root. It begins at the end of
 // the file and goes on to the next day's file at midnight UTC.

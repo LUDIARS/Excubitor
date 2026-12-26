@@ -1,3 +1,4 @@
+// Domain: logging
 // The JSONL logs services write with Vestigium (src/log/vestigium-reader.ts, logs-root.ts; the format is
 // LUDIARS/Vestigium DESIGN.md 2.2): <root>/<code>/YYYY-MM-DD.jsonl, one record a line.
 #pragma once

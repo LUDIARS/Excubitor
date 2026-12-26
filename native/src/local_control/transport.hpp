@@ -1,3 +1,4 @@
+// Domain: local-control
 // One request/response exchange over the local-control endpoint, with the failure messages of
 // the Node client (node:net): "connect ENOENT <endpoint>", "read ECONNRESET", an idle timeout
 // ("local-control request timed out after <n>ms") and an early close

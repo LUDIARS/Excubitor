@@ -1,3 +1,4 @@
+// Domain: logging
 // queryLogs (src/log/query-engine.ts): the past logs under the shared root, between two times. A day is a
 // JSONL file or, once packed, a Parquet file (which wins when both are there); Parquet needs DuckDB.
 #pragma once

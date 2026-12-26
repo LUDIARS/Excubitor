@@ -1,3 +1,4 @@
+// Domain: local-control
 // A connected local-control stream (named pipe on Windows, Unix socket elsewhere). Each platform
 // file implements connect_endpoint(); errors are TransportError with Node's message text.
 #pragma once

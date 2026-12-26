@@ -1,3 +1,4 @@
+// Domain: scanner
 // The process list everything here shares (src/process-snapshot/): one loop reads the OS every minute,
 // readers take the last good copy. A copy older than 150 s counts as unavailable.
 #pragma once

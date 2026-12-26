@@ -1,3 +1,4 @@
+// Domain: intrusion
 // data/intrusion.sqlite (src/intrusion/store.ts), the file the Node version keeps too: the one incident, whether this process
 // ended cleanly, and how the tunnels were before they were closed. Nothing here ever deletes an incident.
 #pragma once

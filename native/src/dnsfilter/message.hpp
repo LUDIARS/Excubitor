@@ -1,3 +1,4 @@
+// Domain: dns-filter
 // The parts of a DNS message (RFC 1035) a filter in between needs (src/dnsfilter/dns-message.ts): the one question of a
 // query, answers with only a code, and the addresses of an answer after checking that it belongs to the query. The query
 // itself goes on unchanged.

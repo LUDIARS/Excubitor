@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "mcp/mcp_json.hpp"
 
 #include "common/node_path.hpp"

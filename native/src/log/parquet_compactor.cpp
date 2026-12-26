@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/parquet_compactor.hpp"
 
 #include "common/node_path.hpp"

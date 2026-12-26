@@ -1,3 +1,4 @@
+// Domain: persistence
 // Every table the Node backend creates in data/excubitor.sqlite: applyMigrations (src/db/schema.ts,
 // with src/aws-compute/schema.ts and the daily update's tables) and the colab site runner's journal
 // (src/colab/journal.ts). The statements are Node's, verbatim, so a database either side created is

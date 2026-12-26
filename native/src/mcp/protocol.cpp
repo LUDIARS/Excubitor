@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "mcp/protocol.hpp"
 
 #include <array>

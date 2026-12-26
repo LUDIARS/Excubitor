@@ -1,3 +1,4 @@
+// Domain: federation
 #include "federation/alerts.hpp"
 
 #include "common/json_fields.hpp"

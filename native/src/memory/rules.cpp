@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 #include "memory/rules.hpp"
 
 #include "common/json_fields.hpp"

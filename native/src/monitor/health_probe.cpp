@@ -1,3 +1,4 @@
+// Domain: scanner
 #include "monitor/health_probe.hpp"
 
 #include "common/json_fields.hpp"

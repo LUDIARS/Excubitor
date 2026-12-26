@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // <arsRoot>/.mcp.json (src/mcp/mcp-json.ts): the file Claude Code reads its MCP servers from. The backend keeps its own
 // entry there, {"type": "http", "url": "http://127.0.0.1:<port>/mcp"}, and leaves the others alone.
 #pragma once

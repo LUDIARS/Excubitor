@@ -1,3 +1,4 @@
+// Domain: scanner
 // The Docker Engine API without the docker CLI (src/docker/): the endpoint (`docker.host` of the catalog,
 // DOCKER_HOST, the platform default), GET of a JSON document over TCP, a Unix socket or a named pipe, and
 // the container list in the shape the scanner and the memory sampler use.

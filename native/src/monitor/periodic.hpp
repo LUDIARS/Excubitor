@@ -1,3 +1,4 @@
+// Domain: scanner
 // startPeriodicTask (src/shared/periodic.ts): runs once right away (or after a delay), then `interval`
 // after each run ended, so a slow run never overlaps the next. The interval is read again every time. A
 // run's exception goes to `on_error` and the period goes on.

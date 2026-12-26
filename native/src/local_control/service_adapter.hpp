@@ -1,3 +1,4 @@
+// Domain: local-control
 // The backend's side of the supervisor (src/local-control/service-adapter.ts): one operation asked over
 // the local-control pipe, a refusal or a missing supervisor turned into the same result shape.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: local-postgres
 // The pinned downloads of the databases this PC runs itself (src/local-postgres/release.ts, install.ts, archive.ts and
 // src/garnet-app/release.ts, install.ts). Changing one means changing version, asset, url and sha256 together, after measuring the
 // digest again (spec/feature/local-postgres.md, garnet-app.md).
