@@ -1619,6 +1619,7 @@
         "_WIN32_WINNT=0x0A00",
         "UNICODE",
         "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED",
         "BOOST_ERROR_CODE_HEADER_ONLY",
         "BOOST_ASIO_NO_DEPRECATED"
       ],
@@ -1626,6 +1627,7 @@
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
+        "excubitor-openssl",
         "odeum-boost-1-87-0"
       ]
     },
