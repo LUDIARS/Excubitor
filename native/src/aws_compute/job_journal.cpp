@@ -255,6 +255,10 @@ std::optional<ComputeJob> JobJournal::get(const std::string& id) {
     return database_.with([&id](db::Database& db) { return job_in(db, "WHERE id = ?1", {id}); });
 }
 
+std::optional<ComputeJob> JobJournal::named(const std::string& job_id) {
+    return database_.with([&job_id](db::Database& db) { return job_in(db, "WHERE job_id = ?1", {job_id}); });
+}
+
 std::vector<ComputeJob> JobJournal::list(bool active, long long limit, long long offset) {
     const auto rows = database_.with([&](db::Database& db) {
         return db.all(std::string(kColumns) + (active ? "WHERE release IN ('pending', 'requested') " : "") + "ORDER BY created_at DESC, id DESC LIMIT ?1 OFFSET ?2",

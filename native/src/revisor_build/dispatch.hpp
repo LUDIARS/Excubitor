@@ -5,10 +5,12 @@
 // for. Whether a result counts is for Revisor to say: `revisor cloud-build ingest`.
 #pragma once
 
+#include "common/env.hpp"
 #include "federation/mesh_client.hpp"
 #include "operations/permits.hpp"
 #include "revisor_build/build_request.hpp"
 
+#include <atomic>
 #include <functional>
 #include <optional>
 #include <string>
@@ -27,6 +29,9 @@ struct DispatchInput {
     bool reconcile_only = false;
 };
 
+/** EXCUBITOR_REVISOR_BUILD_EXCHANGE, EXCUBITOR_REVISOR_BUILD_MACOS_PEER and Revisor's checkout; nullopt: no folder is set. */
+std::optional<DispatchInput> dispatch_input(const env::Reader& env, const Json& catalog, const std::string& request_id);
+
 struct DispatchDeps {
     federation::PeerStore* peers = nullptr;
     std::function<federation::PeerCallResult(const federation::RemotePeer& peer, const federation::MeshClient::Call& call)> call;
@@ -42,7 +47,8 @@ struct DispatchDeps {
 /** dispatchBuild: {"status", "reason"?, "operationId"?, "verdict"?}. Throws BuildError. */
 Json dispatch_build(const DispatchInput& input, const DispatchDeps& deps);
 
-/** `node <revisor>/src/cli.mjs cloud-build ingest`: the verdict it prints. Throws BuildError. */
-Json ingest_with_revisor(const std::string& node, const std::string& revisor, const std::string& exchange, const std::string& directory);
+/** `node <revisor>/src/cli.mjs cloud-build ingest`: the verdict it prints. `cancel`: once true it is ended. Throws BuildError. */
+Json ingest_with_revisor(const std::string& node, const std::string& revisor, const std::string& exchange, const std::string& directory,
+                         const std::atomic<bool>* cancel = nullptr);
 
 } // namespace excubitor::revisor_build

@@ -85,6 +85,8 @@ public:
     };
     Reservation reserve(const SubmitJob& input, long long now, bool configured);
     std::optional<ComputeJob> get(const std::string& id);
+    /** By the name whoever asked for it gave it. */
+    std::optional<ComputeJob> named(const std::string& job_id);
     std::vector<ComputeJob> list(bool active, long long limit, long long offset);
     /** The next job to look at; it comes again at `retry_at`. */
     std::optional<ComputeJob> take_due(long long now, long long retry_at, bool allow_launch);

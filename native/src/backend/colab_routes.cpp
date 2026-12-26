@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <string_view>
 
 namespace excubitor::backend {
 namespace {
@@ -96,6 +97,29 @@ LocalResponse Colab::ask_site(const federation::RemotePeer& peer, const char* ac
     }
 }
 
+std::optional<federation::RemotePeer> Colab::led_site(const std::string& id) const {
+    const Json* hq = fields::member(options_.settings, "hq");
+    auto site = hq != nullptr && fields::text(*hq, "sitePeerId") == id ? options_.peers->get(id) : std::nullopt;
+    return site && site->enabled ? site : std::nullopt;
+}
+
+colab::PeerAnswer Colab::ask(const std::string& site, const char* action, const std::string& id, const Json& payload) const {
+    try {
+        const auto peer = led_site(site);
+        if (!peer) return {404, Json{{"error", "colab_site_not_registered"}}};
+        const std::string_view what = action;
+        const std::string suffix = id.empty() ? "" : "/" + id + (what == colab::kCancel ? "/cancel" : what == colab::kCollect ? "/collect" : "");
+        const std::string file = what == colab::kCollect ? fields::text_or_empty(payload, "name") : "";
+        auto answer = ask_site(*peer, action, suffix, what == colab::kStatus ? std::nullopt : std::optional(payload), file);
+        if (file.empty() || answer.status >= 300) return {answer.status, lapilli::json::parse(answer.body)};
+        const auto digest = std::ranges::find(answer.headers, std::string("x-artifact-sha256"), [](const auto& header) { return header.first; });
+        const Json value{{"name", file}, {"bytes", answer.body.size()}, {"sha256", digest->second}};
+        return {answer.status, value, std::move(answer.body)};
+    } catch (const std::exception&) {
+        return {502, Json{{"error", "colab_site_response_unverified"}}};
+    }
+}
+
 LocalResponse Colab::collect(const std::string& id, const LocalRequest& request) {
     const auto job = colab::is_job_id(id) ? runner_.get(id) : std::nullopt;
     if (!job) return no_job();
@@ -158,10 +182,8 @@ void Colab::add_routes(ApiRouter& router) {
     using Ask = std::function<LocalResponse(const federation::RemotePeer& site, const ApiRequest& request)>;
     const auto ask = [this, add](const char* method, const std::string& path, Ask answer) {
         add(method, "/peers/:site/jobs" + path, [this, answer = std::move(answer)](const ApiRequest& request) {
-            const std::string id = request.param("site");
-            const Json* hq = fields::member(options_.settings, "hq");
-            const auto site = hq != nullptr && fields::text(*hq, "sitePeerId") == id ? options_.peers->get(id) : std::nullopt;
-            if (!site || !site->enabled) return refused(404, "colab_site_not_registered");
+            const auto site = led_site(request.param("site"));
+            if (!site) return refused(404, "colab_site_not_registered");
             if (!request.param("id").empty() && !colab::is_job_id(request.param("id"))) return no_job();
             return answer(*site, request);
         });

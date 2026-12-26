@@ -38,7 +38,7 @@ C++ 版だけにある。確かめた版: 枝 `native/b3-service-execute`。
 | `0x0304` | `GetResult` | `kick` から確定した結果を引く |
 | `0x0305` | `Cancel` | 途中では `CANCEL_UNSUPPORTED`。止められる仕事は無い |
 | `0x0401` | `ReadChain` | 切れた後に、封筒の続きを受け取る |
-| `0x0402` | `CancelChain` | `CHAIN_CANCEL_UNSUPPORTED` |
+| `0x0402` | `CancelChain` | `Execute` で始めたチェーンには `CHAIN_CANCEL_UNSUPPORTED`。[自分の契約](service-link.md)のチェーンは、その定義に従う |
 
 ## 宣言
 

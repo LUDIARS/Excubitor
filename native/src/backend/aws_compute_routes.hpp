@@ -34,6 +34,11 @@ public:
     /** Waits for the turn in progress. */
     void stop() { loop_.stop(); }
 
+    /** For aws_compute::JobChains. */
+    aws_compute::ComputeRegistry& registry() { return registry_; }
+    aws_compute::JobJournal& journal() { return journal_; }
+    [[nodiscard]] bool configured() const { return credentials_.configured(); }
+
 private:
     LocalResponse put_target(const ApiRequest& request);
     LocalResponse submit(const ApiRequest& request);

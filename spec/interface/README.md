@@ -74,7 +74,7 @@ status: draft
 | [`daily-update.read`](operations.md#daily-updateread) | `GET /api/v1/daily-update` | 単発 | 1000 / - | なし | browser |
 | [`daily-update.save`](operations.md#daily-updatesave) | `PUT /api/v1/daily-update` | 単発 | 1000 / - | あり | browser |
 | [`daily-update.recover`](operations.md#daily-updaterecover) | `POST /api/v1/daily-update/runs/:id/recover` | チェーン (未実装) | 1000 / 7200000 | あり | browser |
-| [`revisor-build.dispatch`](operations.md#revisor-builddispatch) | `POST /api/v1/revisor-builds/:id/dispatch` | チェーン (未実装) | 1000 / 86400000 まで | あり | concordia (TS 版) |
+| [`revisor-build.dispatch`](operations.md#revisor-builddispatch) | [`0x0d10`](service-link.md)、`POST /api/v1/revisor-builds/:id/dispatch` | チェーン (`0x0d10`) | 1000 / 86400000 まで | あり | concordia (TS 版) |
 | [`revisor-build.reconcile`](operations.md#revisor-buildreconcile) | `POST /api/v1/revisor-builds/:id/reconcile` | チェーン (未実装) | 1000 / 362000 | あり | concordia (TS 版) |
 | [`revisor-build.remote.request`](operations.md#revisor-buildremoterequest) | [`0x0d06`](service-link.md#sitebuildrequest)、`POST /api/v1/federation/operations/revisor-build` (17335) | チェーン (`0x0d06`) | 1000 / 86400000 まで | あり | excubitor (本社) |
 | [`revisor-build.remote.read`](operations.md#revisor-buildremoteread) | [`0x0d07`](service-link.md#sitebuildread)、`GET /api/v1/federation/operations/revisor-build/:id` (17335) | 単発 | 1000 / - | なし | excubitor (本社) |
@@ -289,14 +289,14 @@ status: draft
 
 | 名前 | 口 | 答え方 | `waitMs` / `timeoutMs` | 副作用 | 使う相手 |
 |---|---|---|---|---|---|
-| [`aws.target.list`](aws-compute.md#awstargetlist) | `GET /api/v1/aws-compute/targets` | 単発 | 1000 / - | なし | browser、concordia |
+| [`aws.target.list`](aws-compute.md#awstargetlist) | [`0x0d0b`](service-link.md)、`GET /api/v1/aws-compute/targets` | 単発 | 1000 / - | なし | browser、concordia |
 | [`aws.target.save`](aws-compute.md#awstargetsave) | `PUT /api/v1/aws-compute/targets/:id` | 単発 | 1000 / - | あり | browser |
 | [`aws.target.remove`](aws-compute.md#awstargetremove) | `DELETE /api/v1/aws-compute/targets/:id` | 単発 | 1000 / - | あり | browser |
 | [`aws.orphan.read`](aws-compute.md#awsorphanread) | `GET /api/v1/aws-compute/orphans` | 単発 | 1000 / - | なし | browser |
-| [`aws.job.submit`](aws-compute.md#awsjobsubmit) | `POST /api/v1/aws-compute/jobs` | チェーン (未実装) | 1000 / 60000 | あり | concordia、mcp |
+| [`aws.job.submit`](aws-compute.md#awsjobsubmit) | [`0x0d08`](service-link.md)、`POST /api/v1/aws-compute/jobs` | チェーン (`0x0d08`) | 1000 / 60000 | あり | concordia、mcp |
 | [`aws.job.list`](aws-compute.md#awsjoblist) | `GET /api/v1/aws-compute/jobs` | 単発 | 1000 / - | なし | browser、concordia、mcp |
-| [`aws.job.read`](aws-compute.md#awsjobread) | `GET /api/v1/aws-compute/jobs/:id` | 単発 | 1000 / - | なし | concordia、mcp |
-| [`aws.job.cancel`](aws-compute.md#awsjobcancel) | `POST /api/v1/aws-compute/jobs/:id/cancel` | 単発 | 1000 / - | あり | browser、concordia、mcp |
+| [`aws.job.read`](aws-compute.md#awsjobread) | [`0x0d09`](service-link.md)、`GET /api/v1/aws-compute/jobs/:id` | 単発 | 1000 / - | なし | concordia、mcp |
+| [`aws.job.cancel`](aws-compute.md#awsjobcancel) | [`0x0d0a`](service-link.md)、`POST /api/v1/aws-compute/jobs/:id/cancel` | 単発 | 1000 / - | あり | browser、concordia、mcp |
 
 ## [Colab の計算 の API](colab.md)
 
@@ -305,10 +305,10 @@ status: draft
 | [`colab.site.read`](colab.md#colabsiteread) | `GET /api/v1/colab/site` | 単発 | 1000 / - | なし | browser |
 | [`colab.site.check`](colab.md#colabsitecheck) | `POST /api/v1/colab/site/readiness` | チェーン (未実装) | 1000 / 20000 | なし | browser |
 | [`colab.site.job.cancel`](colab.md#colabsitejobcancel) | `POST /api/v1/colab/site/jobs/:id/cancel` | 単発 | 1000 / - | あり | browser |
-| [`colab.peer.job.submit`](colab.md#colabpeerjobsubmit) | `POST /api/v1/colab/peers/:site/jobs` | チェーン (未実装) | 1000 / 43290000 | あり | concordia |
-| [`colab.peer.job.read`](colab.md#colabpeerjobread) | `GET /api/v1/colab/peers/:site/jobs/:id` | チェーン (未実装) | 1000 / 35000 | なし | concordia |
-| [`colab.peer.job.cancel`](colab.md#colabpeerjobcancel) | `POST /api/v1/colab/peers/:site/jobs/:id/cancel` | チェーン (未実装) | 1000 / 35000 | あり | concordia |
-| [`colab.peer.job.collect`](colab.md#colabpeerjobcollect) | `POST /api/v1/colab/peers/:site/jobs/:id/collect` | チェーン (未実装) | 1000 / 35000 | なし | concordia |
+| [`colab.peer.job.submit`](colab.md#colabpeerjobsubmit) | [`0x0d0c`](service-link.md)、`POST /api/v1/colab/peers/:site/jobs` | チェーン (`0x0d0c`) | 1000 / 43290000 | あり | concordia |
+| [`colab.peer.job.read`](colab.md#colabpeerjobread) | [`0x0d0d`](service-link.md)、`GET /api/v1/colab/peers/:site/jobs/:id` | チェーン (`0x0d0d`) | 1000 / 35000 | なし | concordia |
+| [`colab.peer.job.cancel`](colab.md#colabpeerjobcancel) | [`0x0d0e`](service-link.md)、`POST /api/v1/colab/peers/:site/jobs/:id/cancel` | チェーン (`0x0d0e`) | 1000 / 35000 | あり | concordia |
+| [`colab.peer.job.collect`](colab.md#colabpeerjobcollect) | [`0x0d0f`](service-link.md)、`POST /api/v1/colab/peers/:site/jobs/:id/collect` | チェーン (`0x0d0f`) | 1000 / 35000 | なし | concordia |
 
 ## [統合ビューと公開の入口 の API](viewer.md)
 

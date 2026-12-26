@@ -85,7 +85,8 @@
 | `service` | 拠点が 2 つ以上のとき | Cernere に登録した自分の名前。既定は `excubitor`。拠点ごとに別の名前と鍵にする |
 | `listen` | ほかの拠点から受けるとき | `<IP>:<port>`。IPv6 は `[…]:<port>`。無ければ同じ PC からだけ |
 
-- Cernere の側には、Excubitor と Concordia の公開鍵、`concordia` から `excubitor` への組、`concordia` の `service_scopes` の `service:control` が要る。
+- Cernere の側には、Excubitor と Concordia の公開鍵、`concordia` から `excubitor` への組、`concordia` の `service_scopes` の
+  `service:control` が要る。AWS、Colab、Revisor のビルドも頼ませるなら `compute:control` を足す。
 - 止める順は、口、仕事、台帳。口を先に閉じるので、止まりかけの本体は新しい要求を受けない。
 
 ## Concordia からの実行
@@ -136,6 +137,16 @@
 - `Execute` は、宣言した操作を Concordia が頼む形なので、ほかのサービスが使う物には契約 `0x0d` を使う。番号は[一覧](../interface/service-link.md)に置く。
 - 操作は一つずつ、相手に要る権限を持つ。接続できることと、頼めることは別にする。
 - 待つ仕事は `ChainWork` の糸でする。`ServiceChains` の糸と、接続の働き手を止めない。
+
+## 計算とビルドの依頼
+
+- AWS、Colab、Revisor のビルドは、入力に決まった型の無い文字列や大きい成果があり、`Execute` の宣言に書けない。契約 `0x0d` で受ける。
+- お金のかかる物と、渡された物を動かす操作なので、相手を `concordia` に限り、`service:control` とは別の権限にする。同じ PC の接続だけで受ける。
+- 仕事そのものは、前からある台帳と loop がする。チェーンは、それを読んで木に写すだけで、二つ目の実行経路は作らない。
+- 本体が再起動したら、仕事は続き、チェーンは `interrupted` で終わる。どれも呼ぶ側の番号 (`job_id`、`idempotencyKey`、依頼の番号) で重なりを見分けるので、
+  新しいチェーンで同じ物を頼むと、二度は動かさずに続きが見える。
+- 頼まれた入力はチェーンの台帳に入れない。失敗の理由は決まった語だけにする。
+- 取消があるのは Colab の依頼だけ。拠点が計算資源を返したことを確かめてから `cancelled` にする。
 
 ## ほかの拠点への依頼
 

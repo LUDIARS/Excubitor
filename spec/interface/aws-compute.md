@@ -21,6 +21,7 @@ status: draft
   `cf-connecting-ip`、`cf-access-jwt-assertion`) が一つでもあれば拒否する。
 - 本文は 128 KiB まで (共通の 64 MiB より小さい)。
 - `GET` のほかは、本文が要らない口でも `content-type: application/json` が要る。無ければ 415 `json_required`。
+- [サービス間の接続](service-link.md)では、`concordia` だけが `compute:control` で頼める。`params` の知らない項目は断る。C++ 版だけにある。
 - **どの口も AWS を呼ばない。** 台帳 (SQLite) に書いて答え、裏の loop が 1 秒ごとに 1 件ずつ進める。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
@@ -61,7 +62,7 @@ status: draft
 | 項目 | 内容 |
 |---|---|
 | 目的 | 運用者と Concordia が、使える実行先と準備の状態を見る |
-| 口 | `GET /api/v1/aws-compute/targets` |
+| 口 | `GET /api/v1/aws-compute/targets`。サービス間の接続では `0x0d0b`。要求に項目は無い |
 | 副作用 | なし |
 | 使う相手 | `browser`、`concordia` |
 
@@ -165,7 +166,7 @@ status: draft
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia か AI が、登録した runner を 1 回だけ起動する |
-| 口 | `POST /api/v1/aws-compute/jobs`。チェーン (未実装) |
+| 口 | チェーンは[サービス間の接続](service-link.md)の `0x0d08`。`POST /api/v1/aws-compute/jobs` は「切り替え」の表のまま |
 | 版 | 1。項目の追加は互換 |
 | 認証と認可 | この文書で共通のこと。安全モードでは受けない |
 | 副作用 | あり。AWS に課金される資源を作る |
@@ -180,7 +181,7 @@ status: draft
 **このチェーンは、起動を確かめた所で終わる。** 仕事の長さは 7 日まであり、チェーンの `Ms` の上限 (24 時間) に収まらない。
 その後の観測と終わりは `aws.job.read` で読む。
 
-要求。ほかの項目は拒否する:
+要求。`0x0d08` では、`ctx` と、次の項目を持つ map の `job` を渡す。ほかの項目は拒否する:
 
 | 項目 | 型 | 必須 | 値域 |
 |---|---|---|---|
@@ -197,25 +198,25 @@ aws-job-submit
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 (再試行) | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `reserve` | - | 必須 | `operationId:Id, deadline:Time` | なし。断るときは受付の前に拒否する | 自分 | すぐ |
+| `reserve` | - | 必須 | `operationId:Id, deadline:Time` | `target-busy` (可)、`target-not-found`、`runner-not-found`、`invalid-inputs`、`deadline-elapsed`、`credentials-unavailable`、`job-conflict` (不可)、`journal-unavailable` (可。`unknown`) | 自分 | すぐ |
 | `launch` | `reserve` | 必須 | `resourceId:文字列, kind:文字列` | `launch-rejected`、`invalid-runner-configuration`、`credentials-unavailable`、`cancelled-before-submit`、`deadline-elapsed` (どれも、同じ `job_id` では再試行不可) | `aws` | 上限 59 秒 |
 
 - 深さは 2、単位の数は 3。並列の兄弟は無い。
 - `reserve` の `operationId` は、`pending` の間から照会と停止に使ってよい。
+- 予約できない理由は、拒否ではなく `reserve` の失敗で答える。予約するのは、チェーンを台帳に残した後にする。
 - 残る副作用: `launch` の `failed` は `none` (AWS が確かに断ったか、呼ぶ前)。`timed_out` は `unknown` で、資源があるかもしれない。
   Excubitor は照合を続ける。呼ぶ側は `aws.job.read` で確かめ、別の `job_id` で出し直さない。
 
 成功の `data`: Receipt。`pending` の間は入れない。
 
-| `code` | `retryable` | 条件 | 復旧 |
-|---|---|---|---|
-| `loopback_required`、`payload_too_large` | 0 | 共通の表 | 同じ |
-| `launch_disabled` | 0 | 安全モード | 安全モードを解く |
-| `invalid_job`、`invalid_inputs`、`deadline_elapsed` | 0 | 要求の表に合わない、許していない入力、過ぎた期限 | 要求を直す |
-| `credentials_unavailable` | 0 | Vault に資格情報が無い | 登録する |
-| `target_not_found`、`runner_not_found` | 0 | 登録に無い | 一覧を確かめる |
-| `target_busy` | 1 | 解放の済んでいない仕事がある | 終わるのを待つ |
-| `job_conflict` | 0 | 同じ `job_id` で内容が違う | 前の仕事を確かめる。新しい仕事なら `job_id` を変える |
+| 番号 | 理由 | `retryable` | 条件 | 復旧 |
+|---|---|---|---|---|
+| `0x0d03` | - | 0 | 要求の表に合わない | 要求を直す |
+| `0x0d04` | - | 0 | `concordia` でない、`compute:control` が無い | 登録を確かめる |
+| `0x0d07` | `launch_disabled` | 0 | 安全モード | 安全モードを解く |
+
+`reserve` の失敗の復旧は、`target-busy` なら終わるのを待つ。`credentials-unavailable` なら登録する。`job-conflict` なら前の仕事を確かめ、新しい仕事なら
+`job_id` を変える。ほかは一覧か要求を直す。
 
 根の失敗は `child-failed`。固有の状態は「仕事の状態」の表。`job_id` はチェーンの識別と別に、いつまでも重なりを見分ける。
 
@@ -226,6 +227,7 @@ aws-job-submit
 | AWS が容量の不足で断る | `launch` は `failed` (`launch-rejected`)、根は `failed`。資源は無い |
 | 起動の答えを失い、照合でも見えない | 60 秒で `timed_out`、`effect` は `unknown`。`aws.job.read` の `submission` は `unknown` |
 | 同じ `job_id` と同じ内容を、新しい `chain` で出す | 新しく起動しない。今の仕事の `launch` の結果で答える |
+| 途中で Excubitor が再起動 | 仕事は続き、チェーンは `interrupted`。同じ `job_id` を新しい `chain` で出すと、今の仕事で答える |
 
 切り替え:
 
@@ -233,7 +235,7 @@ aws-job-submit
 |---|---|
 | 今の口 | `POST /api/v1/aws-compute/jobs`。予約して 202 と Receipt。同じ内容の出し直しは 200。拒否は 400、404、409、503 と `{"error": 符号}` |
 | 今の相手 | Concordia (TS の `src/cloud-work/aws-excubitor.ts`。1 回 10 秒、全体 20 秒で切る。C++ の側にはまだ無い)、MCP (10 秒) |
-| 変わること | 起動したことと断られたことが push で届く。問い合わせを繰り返すのは、起動の後だけになる |
+| 変わること | 口が `0x0d08` になる。起動したことと断られたことが push で届く。問い合わせを繰り返すのは、起動の後だけになる |
 | 並べて動かす間 | Concordia の C++ の側と MCP が移るまで残す |
 
 ## aws.job.list
@@ -263,11 +265,13 @@ aws-job-submit
 | 項目 | 内容 |
 |---|---|
 | 目的 | 投入した側が、仕事の進み、終了コード、解放を読む |
-| 口 | `GET /api/v1/aws-compute/jobs/:id` |
+| 口 | `GET /api/v1/aws-compute/jobs/:id`。サービス間の接続では `0x0d09` |
 | 副作用 | なし。AWS へは聞かず、最後の観測を返す |
 | 使う相手 | `concordia`、`mcp` (`excubitor_aws_compute_status`) |
 
 要求: path の `id` (`operation_id`)。成功の `data`: Receipt。いつの観測かは `observed_at` で分かる。
+`0x0d09` では `operationId` か `jobId` のどちらか一つを渡す。成功は `job` に Receipt、無ければ `0x0d07` (`job_not_found`)。
+答えを失った投入は `jobId` で探せるので、一覧をめくらなくてよい。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
@@ -285,14 +289,14 @@ aws-job-submit
 | 項目 | 内容 |
 |---|---|
 | 目的 | 運用者か Concordia が、仕事を期限より早く止める |
-| 口 | `POST /api/v1/aws-compute/jobs/:id/cancel` |
+| 口 | `POST /api/v1/aws-compute/jobs/:id/cancel`。サービス間の接続では `0x0d0a` |
 | 副作用 | あり。停止の要求を台帳に書く。AWS へ頼むのは裏の loop |
 | 使う相手 | `browser`、`concordia`、`mcp` (`excubitor_aws_compute_cancel`) |
 
 台帳に書くだけで答えるので `単発` とする。止まったことは `aws.job.read` の `release` で確かめる。
 
 要求: path の `id`。本文は読まないが、`content-type: application/json` が要る。
-成功: まだ終わっていなければ 202、もう終わっていれば 200。`data` は Receipt。
+成功: まだ終わっていなければ 202、もう終わっていれば 200。`data` は Receipt。`0x0d0a` では `operationId` を渡し、`job` に Receipt が返る。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|

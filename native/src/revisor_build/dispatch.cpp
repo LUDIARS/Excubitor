@@ -5,6 +5,7 @@
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
 #include "revisor_build/exchange.hpp"
+#include "revisor_build/executor.hpp"
 
 #include <lapilli/crypto.hpp>
 #include <lapilli/fs.hpp>
@@ -145,9 +146,15 @@ private:
 
 } // namespace
 
+std::optional<DispatchInput> dispatch_input(const env::Reader& env, const Json& catalog, const std::string& request_id) {
+    const std::string exchange = env.get("EXCUBITOR_REVISOR_BUILD_EXCHANGE").value_or("");
+    if (exchange.empty() || !node_path::is_absolute(exchange)) return std::nullopt;
+    return DispatchInput{request_id, exchange, revisor_root(catalog), env.get("EXCUBITOR_REVISOR_BUILD_MACOS_PEER")};
+}
+
 Json dispatch_build(const DispatchInput& input, const DispatchDeps& deps) { return Dispatch(input, deps).run(); }
 
-Json ingest_with_revisor(const std::string& node, const std::string& revisor, const std::string& exchange, const std::string& directory) {
+Json ingest_with_revisor(const std::string& node, const std::string& revisor, const std::string& exchange, const std::string& directory, const std::atomic<bool>* cancel) {
     constexpr int kRefusedResult = 2;  // the verdict says so itself
     lapilli::process::Spec spec;
     spec.argv = {node, node_path::join(revisor, "src/cli.mjs"), "cloud-build", "ingest", "--exchange", exchange, "--result", directory};
@@ -155,8 +162,8 @@ Json ingest_with_revisor(const std::string& node, const std::string& revisor, co
     spec.max_stdout = 1u << 20;
     spec.stderr_tail_only = true;
     spec.max_stderr = 4096;
-    const auto result = lapilli::process::run(spec);
-    const bool ended = !result.spawn_error && !result.timed_out && !result.output_overflow && (result.exit_code == 0 || result.exit_code == kRefusedResult);
+    const auto result = lapilli::process::run(spec, cancel);
+    const bool ended = !result.spawn_error && !result.timed_out && !result.cancelled && !result.output_overflow && (result.exit_code == 0 || result.exit_code == kRefusedResult);
     auto verdict = ended ? lapilli::json::try_parse(result.out) : std::nullopt;
     if (!verdict) throw BuildError("revisor_ingest_failed");
     return std::move(*verdict);
