@@ -97,6 +97,13 @@ const native = tracked.map((file) => {
     packages: [...packages, ...(boost ? [BOOST_PACKAGE] : []), ...services],
   };
 });
+// The review compiles a changed header with the first unit of this list that sees it, so those units also need what our
+// headers include: Boost.Regex (log/error_detector.hpp), Portus and Celeritas (native/src/chain, native/tests/support).
+for (const root of INCLUDE_ROOTS) {
+  const first = native.find((unit) => unit.includes.includes(root));
+  first.defines = [...new Set([...first.defines, ...BOOST_DEFINES])];
+  first.packages = [...new Set([...first.packages, BOOST_PACKAGE, PORTUS_PACKAGE, CELERITAS_PACKAGE])];
+}
 const text = `${JSON.stringify({ version: 1, native }, null, 2)}\n`;
 
 if (check) {
