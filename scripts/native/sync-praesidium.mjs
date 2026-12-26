@@ -29,6 +29,8 @@ const EX_NATIVE_PACKAGES = [...CORE_DEPENDENT_PACKAGES, 'excubitor-sqlite-3-47-2
 // Boost directly (the stage-4 HTTP front). The host already carries this exact version under
 // Odeum's name, so Excubitor reuses it instead of adding a second copy.
 const BOOST_PACKAGE = 'odeum-boost-1-87-0';
+// libssh2 at the commit that ExcubitorNativeDependencies.cmake pins (the terminal page).
+const LIBSSH2_PACKAGE = 'excubitor-libssh2-42e3e67ecf64';
 const BOOST_DEFINES = ['BOOST_ERROR_CODE_HEADER_ONLY', 'BOOST_ASIO_NO_DEPRECATED'];
 // The definitions excubitor_configure_target() gives every target on MSVC.
 const DEFINES = ['NOMINMAX', 'WIN32_LEAN_AND_MEAN', '_WIN32_WINNT=0x0A00', 'UNICODE', '_UNICODE'];
@@ -57,6 +59,7 @@ const native = tracked.map((file) => {
   const source = readFileSync(join(ROOT, file), 'utf8');
   const sqlite = exNative || /#include\s*<sqlite3\.h>/.test(source);
   const boost = /#include\s*<boost\//.test(source);
+  const ssh = /#include\s*<libssh2(_\w+)?\.h>/.test(source);
   const openssl = core || /#include\s*<(openssl|boost\/asio\/ssl)\b/.test(source);
   const defines = openssl ? [...DEFINES, 'OPENSSL_SUPPRESS_DEPRECATED'] : DEFINES;
   const packages = sqlite ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : openssl ? OPENSSL_PACKAGES : CORE_PACKAGES;
@@ -65,7 +68,7 @@ const native = tracked.map((file) => {
     standard: 'c++23',
     includes: coreTest ? ['native/src', 'native/tests'] : ['native/src'],
     defines: boost ? [...defines, ...BOOST_DEFINES] : defines,
-    packages: boost ? [...packages, BOOST_PACKAGE] : packages,
+    packages: [...packages, ...(boost ? [BOOST_PACKAGE] : []), ...(ssh ? [LIBSSH2_PACKAGE] : [])],
   };
 });
 const text = `${JSON.stringify({ version: 1, native }, null, 2)}\n`;
