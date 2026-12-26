@@ -253,11 +253,13 @@ add_library(excubitor_native_chain STATIC
   src/chain/capabilities.cpp
   src/chain/chain_work.cpp
   src/chain/execution_store.cpp
+  src/chain/held_files.cpp
   src/chain/http_chains.cpp
   src/chain/ledger.cpp
   src/chain/ledger_lock.cpp
   src/chain/node_chains.cpp
   src/chain/own_contract.cpp
+  src/chain/own_work.cpp
   src/chain/service_chains.cpp
   src/chain/service_contract.cpp
   src/chain/service_executions.cpp
@@ -482,7 +484,9 @@ add_library(excubitor_native_backend STATIC
   src/operations/request.cpp
   src/operations/runner.cpp
   src/operations/self_recovery.cpp
+  src/operations/site_client.cpp
   src/operations/site_operations.cpp
+  src/operations/site_sources.cpp
   src/operations/store.cpp
   src/operations/supervisor_restart.cpp
   src/overview/overview.cpp
@@ -490,6 +494,8 @@ add_library(excubitor_native_backend STATIC
   src/revisor_build/dispatch.cpp
   src/revisor_build/exchange.cpp
   src/revisor_build/executor.cpp
+  src/revisor_build/receive.cpp
+  src/revisor_build/site_builds.cpp
   src/update/apply.cpp
   src/update/steps.cpp
   src/update/work_slots.cpp

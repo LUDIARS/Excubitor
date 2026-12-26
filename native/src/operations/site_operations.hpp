@@ -6,9 +6,7 @@
 // Who a connected service is, and what it may, comes from the administrator's file and from Cernere, as over HTTPS.
 #pragma once
 
-#include "chain/chain_work.hpp"
-#include "chain/own_contract.hpp"
-#include "chain/places.hpp"
+#include "chain/own_work.hpp"
 #include "federation/inbound_auth.hpp"
 #include "operations/operation_chains.hpp"
 #include "operations/reauthorize.hpp"
@@ -28,6 +26,10 @@ std::string site_approval_of(const std::string& chain, const std::string& call);
 /** What stays the same when a request is sent again: `request` without the token of Concordia's site, which is written nowhere. */
 std::string site_digest_of(const Json& request);
 
+/** What a site's request is refused with: the reason in this service's own word. */
+celeritas::Refusal link_refusal(const federation::Refusal& refusal);
+celeritas::Refusal link_refusal(const Rejection& rejection);
+
 struct SiteOperationsDeps {
     chain::ServiceChains* chains = nullptr;
     chain::NodeChains* carriage = nullptr;
@@ -41,27 +43,19 @@ struct SiteOperationsDeps {
     std::function<long long()> now_ms;
 };
 
-/** Thread-safety: thread-safe, except stop() and the destructor, which are the owner's. Reentrancy: none needed. */
+/** Thread-safety: thread-safe. Reentrancy: none needed. */
 class SiteOperations {
 public:
     explicit SiteOperations(SiteOperationsDeps deps) : deps_(std::move(deps)) {}
 
-    /** For ServiceNode::open. */
-    [[nodiscard]] std::vector<celeritas::Operation> operations();
-
-    /** After the node. */
-    void stop() { work_.stop(); }
+    /** For ServiceNode::open. This object is used until `work` stopped. */
+    [[nodiscard]] std::vector<celeritas::Operation> operations(chain::OwnWork& work);
 
 private:
-    /** Cernere and git are asked in it: neither may hold up the connection. */
-    celeritas::Operation aside(std::uint16_t number, void (SiteOperations::*work)(const celeritas::Request&, const celeritas::Reply&) const);
     void request(const celeritas::Request& request, const celeritas::Reply& reply) const;
     void renew(const celeritas::Request& request, const celeritas::Reply& reply) const;
 
     const SiteOperationsDeps deps_;
-    /** By service. */
-    const chain::Places places_{4};
-    chain::ChainWork work_;
 };
 
 /** ReauthorizeDeps::renew: asks the site that sent the request, and checks what it gives. `call`: ServiceNode::call to that site. */

@@ -514,7 +514,7 @@ error は[拠点間の error](#認証)だけ。読取だけで、状態は変わ
 | 項目 | 内容 |
 |---|---|
 | 目的 | 外へ出られない拠点が、repo の `main` を受け取る |
-| 口 | `GET /api/v1/federation/git/bundle`。チェーン (未実装) |
+| 口 | `GET /api/v1/federation/git/bundle`。チェーンは [`site.bundle.create`](service-link.md#sitebundlecreate) |
 | 版 | 1 |
 | 認証と認可 | [拠点間](#拠点間の口の共通)の `cr-v1` だけ。`bundle` と `repository:<owner/name>` の許可 |
 | 副作用 | なし。一時フォルダにファイルを作り、送り終えたら消す |
@@ -523,7 +523,7 @@ error は[拠点間の error](#認証)だけ。読取だけで、状態は変わ
 | `timeoutMs` | 910000。git の 1 回の上限 5 分を 3 回と、照会や準備の 10 秒 |
 | `retainMs` | 3600000 |
 | `durable` | `false`。副作用が無いので、消えたらやり直せる |
-| `cancel` | `cooperative`。今は git を途中で止めない |
+| `cancel` | `none`。git を途中で止めない |
 | 同時に進める数 | repo ごとに 1。超えたら `CHAIN_BUSY` |
 
 ### 要求
@@ -531,7 +531,7 @@ error は[拠点間の error](#認証)だけ。読取だけで、状態は変わ
 | 項目 | 型 | 必須 | 値域 |
 |---|---|---|---|
 | `repo` | 文字列 | 必須 | `owner/name` |
-| `have` | 文字列 | 任意 | 相手が持つ commit。渡すと差分だけになる。今の呼ぶ側は渡さない (承認が全量の bundle の SHA-256 だから) |
+| `have` | 文字列 | 任意 | HTTPS だけ。相手が持つ commit。渡すと差分だけになる。今の呼ぶ側は渡さない (承認が全量の bundle の SHA-256 だから) |
 
 ### チェーンの形
 
@@ -543,17 +543,17 @@ git-bundle
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `find-main` | - | 必須 | `main:commit, upToDate:真偽` | `repository-not-found`、`main-not-found` (再試行不可) | 自分 (git) | 未確認。上限 300 秒 |
+| `find-main` | - | 必須 | `main:commit` | `repository-not-found`、`main-not-found` (再試行不可) | 自分 (git) | 未確認。上限 300 秒 |
 | `create-bundle` | `find-main` | 必須 | `ref:Id, bytes:整数, sha256:文字列` | `git-failed` (再試行可) | 自分 (git) | 未確認。上限 600 秒 |
 
-- 深さ 2、単位 3。並列は無い。`upToDate` なら `create-bundle` を足さずに終える。
+- 深さ 2、単位 3。並列は無い。
 - どの単位も残る副作用は無い。
 - `sha256` は途中の確認に使う。取り込んでよいかは、受け取る側の承認済みの値で決める。
 
 ### 応答とエラー
 
-成功の `data` は `upToDate:真偽, main:commit, ref:Id か null, bytes, sha256`。中身は大きいので封筒に入れず、`ref` で別に受け取る。
-**受け取り方は未確定。** `pending` の間は `data` を入れない。
+成功の `data` は `upToDate:真偽, main:commit, ref:Id か null, bytes, sha256`。中身は大きいので封筒に入れず、`ref` を [`site.file.read`](service-link.md#sitefileread) で読む。
+`pending` の間は `data` を入れない。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
@@ -570,7 +570,7 @@ git-bundle
 |---|---|
 | 小さい repo で、1 秒以内に作れる | `succeeded` の応答一つ |
 | 作るのに 3 分かかる | 1 秒で `pending`。`create-bundle` が終わると `ref` が届く |
-| `have` が今の `main` と同じ | `succeeded`、`upToDate:true`、`ref` は null |
+| `have` が今の `main` と同じ (HTTPS) | 204 |
 | git が失敗する | `create-bundle` が `failed`、根は `child-failed`。やり直してよい |
 | 作る間に、受け付けたときの token の期限が切れる | 仕事は続く。中身を受け取るときに、新しい資格を確かめる |
 
@@ -581,4 +581,4 @@ git-bundle
 | 今の口 | 同じ。作り終わるまで答えず、200 `application/octet-stream` で全体を流す。新しいものが無ければ 204。repo か `main` が無ければ 404、git の失敗は 500 で `error` に文。作る間に token の期限が切れると 403 `bundle_grant_expired` |
 | 今の相手 | `native/src/federation/mesh_client.cpp` の `bundle`。10 分待つ |
 | 変わること | 作るのに 60 秒を超える repo でも渡せる。待ちが途中で見える |
-| 並べて動かす間 | 全部の拠点が新しい口を使うまで残す。拠点ごとに版が違うので、最後の拠点の更新を確かめてから消す |
+| 並べて動かす間 | `link` の無い拠点は今の口を使う。全部の拠点に `link` が付いたのを確かめてから消す |

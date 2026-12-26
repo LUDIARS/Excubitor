@@ -126,8 +126,22 @@ celeritas::Answer ServiceNode::call(const celeritas::PeerAddress& address, std::
     return node_->peer(address).call(std::move(request), wait);
 }
 
+std::shared_ptr<celeritas::ChainClient> ServiceNode::chains_at(const celeritas::PeerAddress& address) {
+    std::lock_guard lock(clients_mutex_);
+    if (!is_open()) return nullptr;
+    auto& client = clients_[{address.service, address.url}];
+    if (!client) client = std::make_shared<celeritas::ChainClient>(node_->peer(address));
+    return client;
+}
+
 void ServiceNode::stop() {
-    opened_ = false;
+    std::map<std::pair<std::string, std::string>, std::shared_ptr<celeritas::ChainClient>> clients;
+    {
+        std::lock_guard lock(clients_mutex_);
+        opened_ = false;
+        clients.swap(clients_);
+    }
+    for (const auto& [address, client] : clients) client->stop();
     // The node first, so that a request of the session does not wait for its answer.
     if (node_) node_->stop();
     if (session_) session_->stop();

@@ -34,6 +34,9 @@ struct DispatchDeps {
     std::function<long long()> now_ms;
     /** Revisor's verdict on the result in a folder. Throws. */
     std::function<Json(const std::string& revisor, const std::string& exchange, const std::string& directory)> ingest;
+    /** `call` for a build over the connection between services (operations/site_client.hpp); nullopt: the peer has no link. Unset: none has. */
+    std::function<std::optional<federation::PeerCallResult>(const federation::RemotePeer& peer, const std::string& operation_id, const std::string& body)> request_linked = {};
+    std::function<std::optional<federation::PeerCallResult>(const federation::RemotePeer& peer, const std::string& operation_id)> read_linked = {};
 };
 
 /** dispatchBuild: {"status", "reason"?, "operationId"?, "verdict"?}. Throws BuildError. */

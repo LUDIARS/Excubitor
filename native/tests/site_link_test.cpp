@@ -2,7 +2,14 @@
 // Two sites that ask each other over the connection between services (spec/interface/operations.md, operation.peer.request),
 // each with a real queue and a real wss entrance: what becomes of a request, who is refused, and a peer from before all that.
 #include "federation/inbound_auth.hpp"
+#include "operations/mesh_source.hpp"
+#include "operations/site_client.hpp"
 #include "operations/site_operations.hpp"
+#include "operations/site_sources.hpp"
+#include "revisor_build/dispatch.hpp"
+#include "revisor_build/executor.hpp"
+#include "revisor_build/exchange.hpp"
+#include "revisor_build/site_builds.hpp"
 #include "support/fake_authority.hpp"
 #include "support/operation_site.hpp"
 
@@ -14,6 +21,7 @@ using test::parse;
 using test::units;
 namespace fed = excubitor::federation;
 namespace ops = excubitor::operations;
+namespace rb = excubitor::revisor_build;
 
 namespace {
 
@@ -71,7 +79,12 @@ struct LinkedSite {
     fed::InboundAuth auth;
     ops::Approvals approvals;
     std::unique_ptr<chain::ServiceNode> node;
+    chain::OwnWork work;
+    chain::HeldFiles files{now_ms};
     std::unique_ptr<ops::SiteOperations> entrance;
+    std::unique_ptr<ops::SiteClient> client_there;
+    std::unique_ptr<ops::SiteSources> sources;
+    std::unique_ptr<rb::SiteBuilds> builds;
     std::unique_ptr<ops::PeerOperations> outgoing;
 
     LinkedSite(std::string workload, std::string name, Permissions& permissions)
@@ -89,7 +102,8 @@ struct LinkedSite {
     void stop() {
         if (outgoing) outgoing->stop();
         if (node) node->stop();
-        if (entrance) entrance->stop();
+        work.stop();
+        if (sources) sources->stop();
     }
 
     [[nodiscard]] test::FakeAuthority::Member member(std::set<std::string> may_call) const { return {celeritas::public_key_sha256(identity.certificate_pem).value(), std::move(may_call), {}}; }
@@ -106,14 +120,23 @@ struct LinkedSite {
 
         chain::ServiceLink link{service, identity.private_key_pem, authority.key(), "", test::FakeAuthority::client_id(service), test::FakeAuthority::client_secret(service), celeritas::RemoteListener{.address = "127.0.0.1", .port = 0}};
         node = std::make_unique<chain::ServiceNode>(std::move(link), chain::ServiceNodeNames{service + "-" + lapilli::crypto::random_hex(4), authority_name}, [](const std::string&) {});
-        node->open(entrance->operations());
+        client_there = std::make_unique<ops::SiteClient>(ops::SiteClientDeps{&site.env, &client, &files,
+                                                                             [this](const fed::PeerLink& peer, std::uint16_t operation, const portus::Json& params, std::chrono::milliseconds wait) { return node->call(address(peer), operation, 1, params, wait); },
+                                                                             [this](const fed::PeerLink& peer) { return node->chains_at(address(peer)); }, [this](const std::string& to) { return node->credential(to); }, [] { return true; }});
+        sources = std::make_unique<ops::SiteSources>(ops::SiteSourcesDeps{site.chains.get(), &site.carriage, &files, &auth, is_key_of, site.execute.catalog, site.execute.exec, now_ms});
+        builds = std::make_unique<rb::SiteBuilds>(rb::SiteBuildsDeps{site.chains.get(), &site.carriage, &files, site.operations.get(), client_there.get(), &auth, is_key_of,
+                                                                     {&site.env, site.execute.catalog, site.accept, true, rb::machine_arch()}});
+        auto operations = entrance->operations(work);
+        std::ranges::move(sources->operations(work), std::back_inserter(operations));
+        std::ranges::move(builds->operations(work), std::back_inserter(operations));
+        node->open(std::move(operations));
 
         ops::PeerOperationsDeps asked;
         asked.chains = site.chains.get();
         asked.env = &site.env;
         asked.client = &client;
         asked.approvals = &approvals;
-        asked.peer = [this](const fed::PeerLink& peer) { return std::optional(node->peer(address(peer))); };
+        asked.chains_at = [this](const fed::PeerLink& peer) { return node->chains_at(address(peer)); };
         asked.credential = [this](const std::string& to) { return node->credential(to); };
         asked.now_ms = now_ms;
         asked.first_answer = std::chrono::seconds(5);
@@ -312,3 +335,106 @@ LAPILLI_TEST("a peer without a link: over HTTPS, its steps read until the end") 
     (void)sites.here.ask("c-3", kDeploy);
     LAPILLI_CHECK_EQ(units(sites.here.site.ended("c-3")), std::string("peer-operation:failed:child-failed approve remote:failed:unreachable "));
 }
+
+LAPILLI_TEST("a repository's main from the other site: whole, and only for who may have it") {
+    Pair sites;
+    // More than one piece.
+    std::string large;
+    while (large.size() < 1'500'000) large += lapilli::crypto::random_hex(32);
+    sites.there.site.repos.push("large.txt", large);
+    sites.there.site.catalog.set(Json{{"services", Json::array({Json{{"code", "alpha"}, {"name", "A"}, {"repo", "LUDIARS/Alpha"}, {"cwd", sites.there.site.repos.other}}})}});
+    test::git(sites.there.site.repos.other, {"branch", "-f", "-M", "main"});
+    const auto peer = *sites.here.peers.get("p1");
+    const std::string file = sites.here.site.repos.dir.file("main.bundle");
+    const auto got = sites.here.client_there->bundle(peer, "LUDIARS/Alpha", file);
+    LAPILLI_CHECK_EQ(got->error.value_or("fine"), std::string("fine"));
+    LAPILLI_CHECK(got->ok && !got->up_to_date && std::filesystem::file_size(file) > 512 * 1024);
+    LAPILLI_CHECK(test::git(sites.here.site.repos.work, {"bundle", "list-heads", file}).find("refs/heads/main") != std::string::npos);
+    LAPILLI_CHECK_EQ(sites.here.client_there->bundle(peer, "LUDIARS/Beta", file)->error.value_or(""), std::string("repository-not-found"));
+
+    // Someone who may not have it; a name no one gave out; a file that is another service's.
+    Json asked{{"ctx", Json{{"chain", "b-1"}, {"call", "1"}, {"unitLimit", 8}}}, {"grant", sites.grant("bundle", "repository:LUDIARS/Beta")}, {"repo", "LUDIARS/Alpha"}};
+    LAPILLI_CHECK_EQ(sites.send(chain::kSiteBundleCreate, asked), std::string("4 bundle_grant_required"));
+    LAPILLI_CHECK_EQ(sites.send(chain::kSiteFileRead, Json{{"ref", "made-up"}, {"offset", 0}}), std::string("4 file_not_held"));
+    const auto note = sites.there.files.hold("actio", file, nullptr);
+    LAPILLI_CHECK_EQ(sites.send(chain::kSiteFileRead, Json{{"ref", note.ref}, {"offset", 0}}), std::string("4 file_not_held"));
+    const auto guarded = sites.there.files.hold("excubitor-a", file, nullptr, [](const std::string& grant) { return grant == "good" ? std::nullopt : std::optional<std::string>("bundle_grant_required"); });
+    LAPILLI_CHECK_EQ(sites.send(chain::kSiteFileRead, Json{{"ref", guarded.ref}, {"offset", 524288}, {"grant", "good"}}), std::string("4 file_not_opened"));
+    LAPILLI_CHECK_EQ(sites.send(chain::kSiteFileRead, Json{{"ref", guarded.ref}, {"offset", 0}, {"grant", "bad"}}), std::string("4 bundle_grant_required"));
+    LAPILLI_CHECK_EQ(sites.send(chain::kSiteFileRead, Json{{"ref", guarded.ref}, {"offset", 0}, {"grant", "good"}}), std::string("ok"));
+}
+
+#ifndef _WIN32
+namespace {
+
+/** Revisor's exchange folder at the asking site, and a building site that has the two tests it names. */
+struct Building {
+    Pair& sites;
+    const std::string exchange;
+
+    explicit Building(Pair& given) : sites(given), exchange(given.here.site.repos.dir.file("exchange")) {
+        const std::string source = std::string(700'000, 'x') + "\n";
+        Json request = parse(R"({"schema":"revisor.cloud-build.request/1","requestId":"run-1","headSha":"","shardId":"1of1","runId":"run","shard":{"index":0,"count":1},"nonce":"",
+            "pullRequest":{"id":"pr","number":1,"repository":"LUDIARS/Example"},"tests":["build","unit"],"environment":{"os":"macos","arch":"","toolchain":{"name":"clang","version":"17"}},"inputs":[]})");
+        request["headSha"] = std::string(40, 'a');
+        request["nonce"] = std::string(32, 'b');
+        request["environment"]["arch"] = rb::machine_arch();
+        request["issuedAt"] = portus::iso_time(now_ms() - 1000);
+        request["expiresAt"] = portus::iso_time(now_ms() + 600'000);
+        request["inputs"].push_back(Json{{"path", "src/source.txt"}, {"size", source.size()}, {"sha256", lapilli::crypto::sha256_hex(source)}, {"gitBlob", std::string(40, 'c')}});
+        auto& asking = sites.here.site.repos.dir;
+        asking.write("exchange/requests/run-1.json", lapilli::json::stringify(request));
+        asking.write("exchange/outbox/run-1/inputs/src/source.txt", source);
+
+        auto& site = sites.there.site;
+        const auto test = [](const char* name, const char* script) { return Json{{"name", name}, {"cwd", "src"}, {"command", "/bin/sh"}, {"args", Json::array({"-c", script})}, {"timeoutMs", 30000}}; };
+        site.repos.dir.write("site.json", lapilli::json::stringify(Json{{"environment", request["environment"]},
+                                                                        {"repositories", Json{{"LUDIARS/Example", Json::array({test("build", "wc -c < source.txt"), test("unit", "echo broken; exit 3")})}}}}));
+        site.env.set("EXCUBITOR_REVISOR_BUILD_SITE_CONFIG", site.repos.dir.file("site.json"));
+        site.env.set("EXCUBITOR_REVISOR_BUILD_STATE", site.repos.dir.file("builds"));
+        std::filesystem::create_directory(site.repos.dir.file("builds"));
+        site.catalog.set(Json{{"services", Json::array({Json{{"code", "revisor"}, {"name", "R"}, {"cwd", site.repos.dir.str()}}})}});
+        rb::ExecutorDeps executor{&site.env, now_ms, [](int, const std::string&, const Json&) {}, true, rb::machine_arch()};
+        site.execute.build = [executor](const ops::Job& job, const Json&) { return rb::execute_build(job, executor); };
+    }
+    Json dispatch() {
+        rb::DispatchDeps deps;
+        deps.peers = &sites.here.peers;
+        deps.call = [](const fed::RemotePeer&, const fed::MeshClient::Call&) -> fed::PeerCallResult { throw std::runtime_error("nothing goes over HTTPS"); };
+        deps.approvals = &sites.here.approvals;
+        deps.now_ms = now_ms;
+        deps.ingest = [](const std::string&, const std::string&, const std::string& directory) { return Json{{"classification", "failed"}, {"log", rb::read_build_file(directory + "/build.log", 1000)}}; };
+        deps.request_linked = [this](const fed::RemotePeer& peer, const std::string& id, const std::string& body) { return sites.here.client_there->request_build(peer, id, body); };
+        deps.read_linked = [this](const fed::RemotePeer& peer, const std::string& id) { return sites.here.client_there->read_build(peer, id); };
+        return rb::dispatch_build({"run-1", exchange, "/", "p1", false}, deps);
+    }
+};
+
+} // namespace
+
+LAPILLI_TEST("a build for Revisor at the other site: its files there, its log back") {
+    Pair sites;
+    Building building(sites);
+    LAPILLI_CHECK_EQ(building.dispatch()["status"], Json("accepted"));
+    Json last;
+    for (int i = 0; i < 500; ++i) {
+        last = building.dispatch();
+        if (last["status"] != "pending") break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    LAPILLI_CHECK_EQ(last["status"], Json("ingested"));
+    LAPILLI_CHECK_EQ(last["verdict"]["log"], Json("700001\nbroken\n"));
+    // The chain at the other site has a unit for each test, and the one that failed is no failure of the work.
+    const std::string chain = lapilli::crypto::sha256_hex(rb::operation_id_of("run-1")).substr(0, 32);
+    // In the order they ended.
+    std::string seen;
+    for (int i = 0; i < 500 && !seen.ends_with("revisor-build-run:succeeded "); ++i) {
+        seen.clear();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        const auto saved = sites.there.site.ledger->find({"excubitor-a", chain, "1"});
+        if (!saved) continue;
+        for (const auto& unit : saved->envelope.trace) seen += unit.name + (unit.key.empty() ? "" : "=" + unit.key) + ":" + std::string(portus::to_string(unit.status)) + " ";
+    }
+    LAPILLI_CHECK_EQ(seen, std::string("authorize:succeeded test=build:succeeded test=unit:failed tests:succeeded revisor-build-run:succeeded "));
+}
+#endif

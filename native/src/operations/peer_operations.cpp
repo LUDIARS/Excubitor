@@ -199,26 +199,6 @@ std::optional<chain::ServiceChains::Run> PeerOperations::run(PeerRequest request
     };
 }
 
-void PeerOperations::stop() {
-    std::map<std::pair<std::string, std::string>, std::shared_ptr<celeritas::ChainClient>> clients;
-    {
-        std::lock_guard lock(mutex_);
-        stopped_ = true;
-        clients.swap(clients_);
-    }
-    for (const auto& [address, client] : clients) client->stop();
-    work_.stop();
-}
-
-std::shared_ptr<celeritas::ChainClient> PeerOperations::client_of(const federation::PeerLink& link) {
-    const auto peer = deps_.peer ? deps_.peer(link) : std::nullopt;
-    std::lock_guard lock(mutex_);
-    if (!peer || stopped_) return nullptr;
-    auto& client = clients_[{link.service, link.url}];
-    if (!client) client = std::make_shared<celeritas::ChainClient>(*peer);
-    return client;
-}
-
 void PeerOperations::work(const portus::ChainKey& key, const PeerRequest& request, const chain::Places::Lease& lease, const std::atomic<bool>& stopping) {
     federation::MeshPolicy policy;
     try {
@@ -244,7 +224,7 @@ void PeerOperations::over_link(const portus::ChainKey& key, const PeerRequest& r
     units->approved();
     const std::string unit = units->call(policy.link->service, "site.operation.request", shown_of(request.offered));
     const auto context = unit.empty() ? std::nullopt : deps_.chains->child_context(key, unit);
-    const auto client = client_of(*policy.link);
+    const auto client = deps_.chains_at(*policy.link);
     if (!context || !client) return units->fail_remote({"unreachable", true, {}}, UnitEffect::none);
 
     const Json body = request.offered.json();
@@ -258,7 +238,7 @@ void PeerOperations::over_link(const portus::ChainKey& key, const PeerRequest& r
     sent.timing.timeout_ms = chain_timeout_ms_of(request.offered.action);
     sent.durable = true;
     sent.retain_ms = kRetainMs;
-    sent.credentials = [this, service = policy.link->service](std::uint16_t) { return celeritas::ChainCredentials{.service_auth = deps_.credential(service)}; };
+    sent.credentials = [credential = deps_.credential, service = policy.link->service](std::uint16_t) { return celeritas::ChainCredentials{.service_auth = credential(service)}; };
     const auto heard = std::make_shared<std::atomic<bool>>(false);
     celeritas::ChainEvents events;
     events.advanced = [units, unit, heard](const portus::ChainCall&, const portus::ChainEnvelope& envelope) {

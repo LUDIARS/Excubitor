@@ -22,17 +22,20 @@ Json as_json(const portus::Json& value) { return lapilli::json::parse(value.dump
 portus::Json as_params(const Json& value) { return portus::Json::parse(lapilli::json::stringify(value)); }
 
 void refuse(const celeritas::Reply& reply, OwnError error, const std::string& message = {}) { (void)reply.refuse(chain::own_refusal(error, message)); }
-void refuse(const celeritas::Reply& reply, const Refusal& refusal) {
-    const bool later = refusal.error == "authority_unavailable";
-    (void)reply.refuse(chain::own_refusal(refusal.status == 503 ? OwnError::unavailable : OwnError::forbidden, refusal.error, later));
-}
-void refuse(const celeritas::Reply& reply, const Rejection& rejection) {
-    const bool later = may_try_later(rejection);
-    const bool busy = rejection.error == "operation_busy" || rejection.error == "daily_update_active";
-    (void)reply.refuse(chain::own_refusal(busy ? OwnError::busy : rejection.status == 400 ? OwnError::invalid_argument : OwnError::rejected, rejection.error, later));
-}
+void refuse(const celeritas::Reply& reply, const Refusal& refusal) { (void)reply.refuse(link_refusal(refusal)); }
+void refuse(const celeritas::Reply& reply, const Rejection& rejection) { (void)reply.refuse(link_refusal(rejection)); }
 
 } // namespace
+
+celeritas::Refusal link_refusal(const Refusal& refusal) {
+    return chain::own_refusal(refusal.status == 503 ? OwnError::unavailable : OwnError::forbidden, refusal.error, refusal.error == "authority_unavailable");
+}
+
+celeritas::Refusal link_refusal(const Rejection& rejection) {
+    const bool busy = rejection.error == "operation_busy" || rejection.error == "daily_update_active";
+    const auto error = busy ? OwnError::busy : rejection.status == 400 ? OwnError::invalid_argument : rejection.status == 503 ? OwnError::unavailable : OwnError::rejected;
+    return chain::own_refusal(error, rejection.error, may_try_later(rejection));
+}
 
 std::string site_approval_of(const std::string& chain, const std::string& call) { return "chain:" + chain + ":" + call; }
 
@@ -42,22 +45,9 @@ std::string site_digest_of(const Json& request) {
     return portus::chain_request_digest(chain::kSiteOperationRequest, chain::kOwnContractVersion, as_params(told));
 }
 
-std::vector<celeritas::Operation> SiteOperations::operations() {
-    return {aside(chain::kSiteOperationRequest, &SiteOperations::request), aside(chain::kSiteGrantRenew, &SiteOperations::renew)};
-}
-
-celeritas::Operation SiteOperations::aside(std::uint16_t number, void (SiteOperations::*work)(const celeritas::Request&, const celeritas::Reply&) const) {
-    return chain::own_operation(number, [this, work](celeritas::Request&& asked, const celeritas::Reply& reply) {
-        auto lease = places_.take(asked.caller.service);
-        if (!lease) return refuse(reply, OwnError::busy);
-        work_.start([this, work, asked = std::make_shared<celeritas::Request>(std::move(asked)), reply, lease = std::move(lease)](const std::atomic<bool>&) {
-            try {
-                (this->*work)(*asked, reply);
-            } catch (const std::exception&) {
-                refuse(reply, OwnError::unavailable);
-            }
-        });
-    });
+std::vector<celeritas::Operation> SiteOperations::operations(chain::OwnWork& work) {
+    return {work.operation(chain::kSiteOperationRequest, [this](const auto& asked, const auto& reply) { request(asked, reply); }),
+            work.operation(chain::kSiteGrantRenew, [this](const auto& asked, const auto& reply) { renew(asked, reply); })};
 }
 
 void SiteOperations::request(const celeritas::Request& request, const celeritas::Reply& reply) const {

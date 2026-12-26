@@ -18,9 +18,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
-#include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
@@ -35,8 +33,8 @@ struct PeerOperationsDeps {
     const env::Reader* env = nullptr;
     const federation::MeshClient* client = nullptr;
     Approvals* approvals = nullptr;
-    /** ServiceNode::peer; nullopt while the connection between services is not set up here. */
-    std::function<std::optional<celeritas::Peer>(const federation::PeerLink&)> peer;
+    /** ServiceNode::chains_at; null while the connection between services is not set up here. */
+    std::function<std::shared_ptr<celeritas::ChainClient>(const federation::PeerLink&)> chains_at;
     /** ServiceNode::credential */
     std::function<std::string(const std::string& service)> credential;
     std::function<long long()> now_ms;
@@ -73,23 +71,17 @@ public:
 
     /** nullopt: four for this peer are under way. */
     [[nodiscard]] std::optional<chain::ServiceChains::Run> run(PeerRequest request);
-    /** Before the node of the connection between services. The peers go on with what they took. */
-    void stop();
+    /** The peers go on with what they took. */
+    void stop() { work_.stop(); }
 
 private:
     void work(const portus::ChainKey& key, const PeerRequest& request, const chain::Places::Lease& lease, const std::atomic<bool>& stopping);
     void over_link(const portus::ChainKey& key, const PeerRequest& request, const federation::MeshConfig& config, const federation::PeerPolicy& policy, const chain::Places::Lease& lease,
                    const std::atomic<bool>& stopping);
     void over_https(const portus::ChainKey& key, const PeerRequest& request, const std::atomic<bool>& stopping);
-    /** Null while there is no connection. */
-    std::shared_ptr<celeritas::ChainClient> client_of(const federation::PeerLink& link);
 
     const PeerOperationsDeps deps_;
     const chain::Places places_{4};
-    std::mutex mutex_;
-    /** By service and address. */
-    std::map<std::pair<std::string, std::string>, std::shared_ptr<celeritas::ChainClient>> clients_;
-    bool stopped_ = false;
     chain::ChainWork work_;
 };
 

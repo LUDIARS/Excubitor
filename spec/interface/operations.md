@@ -542,13 +542,13 @@ revisor-build
 | 項目 | 内容 |
 |---|---|
 | 目的 | 本社の Excubitor が、この拠点の OS でのビルドと試験を頼む |
-| 口 | `POST /api/v1/federation/operations/revisor-build` (17335)。チェーン (未実装) |
+| 口 | `POST /api/v1/federation/operations/revisor-build` (17335)。チェーンは [`site.build.request`](service-link.md#sitebuildrequest) |
 | 版 | 1 |
 | 認証と認可 | [他拠点向けの口](federation.md)。`revisor-build` の許可。実行の直前にも確かめる |
 | 副作用 | あり。入力を folder に置き、登録済みの試験を動かす |
 | 使う相手 | `excubitor` (本社) |
 | `waitMs` | 1000 |
-| `timeoutMs` | 依頼の `expires_at` まで。上限は 86400000 |
+| `timeoutMs` | 86400000。依頼の `expires_at` を過ぎたら `tests` が失敗する |
 | `retainMs` / `durable` / `cancel` | 3600000 / `true` / `none`。ビルドの結果の folder はその後も残る |
 | 同時に進める数 | [operation.request](#基本) と同じ枠。本文は 87MiB まで |
 
@@ -564,10 +564,10 @@ revisor-build-run
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
 | `authorize` | - | 必須 | なし | `unauthorized` (再試行不可)、`authority-unavailable` (再試行可) | 本社と `cernere` | 上限 15 秒 |
-| `tests` | `authorize` | 必須 | `result, logRef` | `build-inputs-invalid`、`expired` | `excubitor` | 依頼の期限まで |
-| `test` | 前の試験 | 任意 | `exitCode, timedOut` | `test-failed`、`test-timeout` | 子プロセス | 上限は登録の値。1 時間まで |
+| `tests` | `authorize` | 必須 | なし。結果は `revisor-build.remote.read` | `tests-not-run` (最後まで動かせなかった。`partial`) | `excubitor` | 依頼の期限まで |
+| `test` | - (前の試験が終わってから足す) | 任意 | `name, exitCode` | `test-failed`、`test-timeout`、`not-run` | 子プロセス | 上限は登録の値。1 時間まで |
 
-深さ 3、単位は `3 + 試験の数`、64 まで。試験は同じ folder を使うので並列にしない。試験の失敗は結果であり、根の失敗にしない。
+深さ 3、単位は `3 + 試験の数`。`unitLimit` に収まらない試験は木に出さない。試験は同じ folder を使うので並列にしない。試験の失敗は結果であり、根の失敗にしない。
 ログの全体 (16MiB まで) は `trace` に入れず、`revisor-build.remote.read` で受け取る。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
@@ -592,7 +592,7 @@ revisor-build-run
 | 項目 | 内容 |
 |---|---|
 | 目的 | 本社の Excubitor が、頼んだビルドの状態と結果を受け取る |
-| 口 | `GET /api/v1/federation/operations/revisor-build/:id` (17335) |
+| 口 | `GET /api/v1/federation/operations/revisor-build/:id` (17335)。`link` のある拠点の間では [`site.build.read`](service-link.md#sitebuildread) |
 | 認証と認可 | [他拠点向けの口](federation.md)。監視の許可があり、頼んだ拠点であること |
 | 副作用 | なし |
 | 使う相手 | `excubitor` (本社) |

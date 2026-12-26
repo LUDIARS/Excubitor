@@ -13,6 +13,7 @@
 #include "operations/execute.hpp"
 #include "operations/operation_chains.hpp"
 #include "operations/peer_operations.hpp"
+#include "operations/site_sources.hpp"
 #include "support/fake_supervisor.hpp"
 #include "support/git_repos.hpp"
 
@@ -111,6 +112,7 @@ struct OperationSite {
         chain_deps.log = log;
         auto declared = ops::operation_chain_declarations();
         declared.push_back(ops::peer_operation_declaration());
+        declared.push_back(ops::bundle_chain_declaration());
         chains = std::make_unique<chain::ServiceChains>(std::move(chain_deps), std::move(declared));
         chains->start();
         http.use(*chains);

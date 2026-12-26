@@ -41,6 +41,7 @@ const std::vector<Kind>& kinds() {
         {"data-export", 12, "operation-data", 1'080'000, {"check", "transfer"}},
         {"data-import", 12, "operation-data", 1'080'000, {"check", "transfer"}},
         {kConcordiaSiteAction, 13, "operation-concordia-site", 36'000, {"apply"}},
+        {kBuildAction, 18, "revisor-build-run", 86'400'000, {"tests"}},
         {kServiceUpdateAction, 14, "service-update", 5'400'000, {"check", "fetch", "merge", "submodules", "install", "build", "restart"}},
     };
     return kKinds;
@@ -74,7 +75,7 @@ bool controls(std::string_view unit) { return unit == "restart" || unit == "cont
 
 /** What a unit leaves when it ends well. */
 UnitEffect effect_of(std::string_view unit) {
-    static const std::vector<std::string_view> kChanging{"merge", "submodules", "install", "build", "stash", "clone", "setup", "transfer", "apply"};
+    static const std::vector<std::string_view> kChanging{"merge", "submodules", "install", "build", "stash", "clone", "setup", "transfer", "apply", "tests"};
     return std::ranges::find(kChanging, unit) != kChanging.end() ? UnitEffect::committed : UnitEffect::none;
 }
 
@@ -110,6 +111,7 @@ Failure failure_of(std::string_view unit, std::string_view step) {
         {"install", {{"install-failed", false, {}}, UnitEffect::partial}},
         {"build", {{"build-failed", false, {}}, UnitEffect::partial}},
         {"stash", {{"stash-unconfirmed", false, {}}, UnitEffect::unknown}},
+        {"tests", {{"tests-not-run", false, {}}, UnitEffect::partial}},
         {"clone", {{"clone-failed", false, {}}, UnitEffect::partial}},
         {"setup", {{"script-failed", false, {}}, UnitEffect::unknown}},
         {"transfer", {{"script-failed", false, {}}, UnitEffect::unknown}},
@@ -178,6 +180,25 @@ public:
         if (failed_ && unit == "authorize" && (step.detail == "authorization_check_failed" || step.detail.starts_with("requester_unreachable"))) failed_->problem = {"authority-unavailable", true, {}};
     }
 
+    void begin_part(const std::string& name, const std::string& key) override {
+        part_.clear();
+        if (at_ < 0 || left_) return;
+        change([&](portus::ChainTree& tree, std::int64_t now_ms) {
+            // What finds no room is left out: the unit's own result still says how it went.
+            if (tree.units_left() == 0) return;
+            part_ = tree.add(id(), {.name = name, .key = key, .required = false, .start = true}, now_ms).unit;
+        });
+    }
+    void end_part(const Json& result, const std::string& problem) override {
+        if (part_.empty()) return;
+        change([&](portus::ChainTree& tree, std::int64_t now_ms) {
+            (void)tree.set_result(part_, value_of(result));
+            if (problem.empty()) (void)tree.finish(part_, now_ms, UnitEffect::none);
+            else (void)tree.fail(part_, {problem, false, {}}, UnitEffect::none, now_ms);
+        });
+        part_.clear();
+    }
+
     std::optional<StepResult> control(const update::Control& control) override {
         if (at_ < 0 || left_) return std::nullopt;
         const auto outcome = deps_.lifecycle->follow(key_, id(), {control.code, control.action, control.built, control.actor});
@@ -236,6 +257,8 @@ private:
     bool left_ = true;
     Json result_ = Json::object();
     std::optional<Failure> failed_;
+    /** begin_part(): the unit below the one under way; empty for none. */
+    std::string part_;
 };
 
 } // namespace

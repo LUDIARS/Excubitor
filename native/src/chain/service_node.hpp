@@ -5,6 +5,7 @@
 // (Cernere spec/interface/service-link.md); portus::ServiceTrust checks it, portus::ServiceSession keeps it up to date.
 #pragma once
 
+#include <celeritas/chain_client.hpp>
 #include <celeritas/node.hpp>
 #include <lapilli/json.hpp>
 #include <portus/service_session.hpp>
@@ -14,9 +15,12 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace excubitor::chain {
@@ -76,8 +80,8 @@ public:
     /** The port other machines come in at; 0: none. */
     [[nodiscard]] std::uint16_t remote_port() const { return node_ ? node_->remote_port() : 0; }
 
-    /** For a chain at another service. Only after open(). */
-    [[nodiscard]] celeritas::Peer peer(const celeritas::PeerAddress& address) const { return node_->peer(address); }
+    /** What follows the chains at another service, one for each address; null before open() and after stop(). */
+    [[nodiscard]] std::shared_ptr<celeritas::ChainClient> chains_at(const celeritas::PeerAddress& address);
     /** The credential for one request to it; empty while Cernere gives none. May wait for Cernere. */
     [[nodiscard]] std::string credential(const std::string& service) const { return is_open() ? session_->token_for(service).value_or("") : std::string(); }
     /** One request that is answered once. */
@@ -100,6 +104,9 @@ private:
     std::unique_ptr<portus::ServiceSession> session_;
     /** Set last by open(): what other threads look at before they use the two above. */
     std::atomic<bool> opened_ = false;
+    std::mutex clients_mutex_;
+    /** By service and URL. */
+    std::map<std::pair<std::string, std::string>, std::shared_ptr<celeritas::ChainClient>> clients_;
 };
 
 } // namespace excubitor::chain

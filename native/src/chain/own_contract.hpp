@@ -23,6 +23,12 @@ inline constexpr std::uint16_t kSecretsResolve = 0x0d01;
 /** From another site's Excubitor (operations/site_operations.hpp). */
 inline constexpr std::uint16_t kSiteOperationRequest = 0x0d02;
 inline constexpr std::uint16_t kSiteGrantRenew = 0x0d03;
+/** (operations/site_sources.hpp) */
+inline constexpr std::uint16_t kSiteBundleCreate = 0x0d04;
+inline constexpr std::uint16_t kSiteFileRead = 0x0d05;
+/** (revisor_build/site_builds.hpp) */
+inline constexpr std::uint16_t kSiteBuildRequest = 0x0d06;
+inline constexpr std::uint16_t kSiteBuildRead = 0x0d07;
 
 /** Only for a service on this machine, whatever its rights: what it answers never leaves the machine. */
 [[nodiscard]] constexpr bool only_on_this_machine(std::uint16_t operation) { return operation == kSecretsResolve; }

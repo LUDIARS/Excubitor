@@ -176,15 +176,6 @@ Record enqueue(const Prepared& prepared, const Requester& requester, const Accep
 std::variant<Record, Rejection> accept(const Json& body, const Json& catalog, const Requester& requester, const AcceptDeps& deps) {
     auto prepared = prepare(body, catalog, requester, deps);
     if (auto* refused = std::get_if<Rejection>(&prepared)) return std::move(*refused);
-    if (requester.build) {
-        // Two of the same may arrive at once.
-        if (auto known = deps.store->get(requester.build->id)) {
-            const bool same = known->action == kBuildAction && known->requester_peer_id == requester.peer_id &&
-                              fields::text(known->meta, "build_digest") == requester.build->digest;
-            if (same) return std::move(*known);
-            return conflict("request_identity_conflict");
-        }
-    }
     return enqueue(std::get<Prepared>(prepared), requester, deps);
 }
 

@@ -20,6 +20,10 @@ C++ 版だけにある。
 | `0x0d01` | `secrets.resolve` | [secrets.md](secrets.md#サービス間の接続での形) | `secret:read` | 同じ PC だけ |
 | `0x0d02` | `site.operation.request` | [下](#siteoperationrequest) | 無し。操作ごとの許可で決める | 拠点の間 |
 | `0x0d03` | `site.grant.renew` | [下](#sitegrantrenew) | 無し。頼んだ物の控えで決める | 拠点の間 |
+| `0x0d04` | `site.bundle.create` | [下](#sitebundlecreate) | 無し。`bundle` の許可で決める | 拠点の間 |
+| `0x0d05` | `site.file.read` | [下](#sitefileread) | 無し。その相手のために置いた物だけ | 拠点の間 |
+| `0x0d06` | `site.build.request` | [下](#sitebuildrequest) | 無し。操作の許可で決める | 拠点の間 |
+| `0x0d07` | `site.build.read` | [下](#sitebuildread) | 無し。`monitor` の許可で決める | 拠点の間 |
 
 - 契約の番号は `0x0d`、`contractVersion` は 1。番号は AIFormat の台帳へ登録するまでの仮の割り当てである。
 - 接続、認証、開く条件、`subjectAuth` の扱い、記録は、[service-execute.md の共通](service-execute.md#この文書で共通のこと)と同じ。
@@ -95,3 +99,68 @@ C++ 版だけにある。
 | 入力・状況 | 期待結果 |
 |---|---|
 | 同じ控えで二度目 | `approval_not_found` |
+
+## site.bundle.create
+
+[`federation.git-bundle.read`](federation.md#federationgit-bundleread) のチェーンの形。目的、木、`data` はそこに書く。`link` のある拠点の間で使う。
+
+| 項目 | 内容 |
+|---|---|
+| 口 | `0x0d04`。チェーン |
+| 認証と認可 | [`site.operation.request`](#siteoperationrequest) と同じ確かめ方で、`bundle` と `repository:<owner/name>` の許可 |
+| `waitMs` / `timeoutMs` | 1000 / 910000 |
+| `retainMs` / `durable` / `cancel` | 3600000 / `false` / `none` |
+
+要求は `ctx`、`grant` (必須)、`repo` (必須、`owner/name`)。理由は `peer_not_registered`、`bundle_grant_required` など [`site.operation.request`](#siteoperationrequest) と
+同じ語で、同じ repo の bundle を作っている途中なら `0x0d05`。
+
+## site.file.read
+
+封筒に入らない大きさの中身を、置いた側から少しずつ読む。
+
+| 項目 | 内容 |
+|---|---|
+| 口 | `0x0d05`。単発。30 秒待つ |
+| 認証と認可 | `ref` を渡した相手だけ。bundle では、最初の一つを読むときに `grant` をもう一度確かめる |
+| 副作用 | なし |
+
+| 項目 | 型 | 必須 | 値域 |
+|---|---|---|---|
+| `ref` | 文字列 | 必須 | 置いた側が付けた名前。推測できない 64 文字 |
+| `offset` | 整数 | 必須 | 0 から。最初は必ず 0 |
+| `grant` | 文字列 | 中身による | `offset` が 0 のときだけ見る |
+
+成功は `data` (base64、元の大きさで 512KiB まで) と `last:真偽`。読む側は、先に知らされた `bytes` と `sha256` を最後に確かめ、違えば捨てる。
+置いた物は、15 分読まれなければ消える。一つの相手に 8 つまでで、超えたら古い物から消える。
+
+| 番号 | 理由 | `retryable` | 条件 |
+|---|---|---|---|
+| `0x0d04` | `file_not_held` | 0 | 無い、消えた、ほかの相手の物 |
+| `0x0d04` | `file_not_opened`、`invalid_offset` | 0 | 最初を読まずに続きを頼んだ、終わりより後ろ |
+| `0x0d04` | 許可の理由 | 0 | `grant` が通らない |
+
+## site.build.request
+
+[`revisor-build.remote.request`](operations.md#revisor-buildremoterequest) のチェーンの形。目的、木、依頼の決まりはそこに書く。
+
+| 項目 | 内容 |
+|---|---|
+| 口 | `0x0d06`。チェーン。頼む側は受付を 60 秒待つ |
+| 認証と認可 | [`site.operation.request`](#siteoperationrequest) と同じ確かめ方で、`operation:revisor-build` の許可。実行の直前にも確かめる |
+| `retainMs` / `durable` / `cancel` | 3600000 / `true` / `none` |
+
+要求は `ctx`、`grant`、`payload:{ ref, bytes, sha256 }`。`payload` は今の口の本文で、受ける側が頼んだ拠点から [`site.file.read`](#sitefileread) で取る。
+同じ要求かは `sha256` で比べる。場所が空いていなければ、断らずに列で待つ。理由の語は今の口の `error` と同じ。同じ依頼が別の `ctx` で前に来ていれば
+`0x0d07` の `build_known_already` で、続きは `site.build.read` で読む。
+
+## site.build.read
+
+[`revisor-build.remote.read`](operations.md#revisor-buildremoteread) と同じもの。
+
+| 項目 | 内容 |
+|---|---|
+| 口 | `0x0d07`。単発。60 秒待つ |
+| 認証と認可 | `monitor` の許可があり、頼んだ拠点であること |
+
+要求は `grant` と `id`。成功は `operation` の要約と、終わっていれば `result` と `log:{ ref, bytes, sha256 }`。ログは [`site.file.read`](#sitefileread) で取る。
+理由は `forbidden`、`not_found`、`build_result_unavailable`。

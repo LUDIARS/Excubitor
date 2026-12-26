@@ -76,8 +76,8 @@ status: draft
 | [`daily-update.recover`](operations.md#daily-updaterecover) | `POST /api/v1/daily-update/runs/:id/recover` | チェーン (未実装) | 1000 / 7200000 | あり | browser |
 | [`revisor-build.dispatch`](operations.md#revisor-builddispatch) | `POST /api/v1/revisor-builds/:id/dispatch` | チェーン (未実装) | 1000 / 86400000 まで | あり | concordia (TS 版) |
 | [`revisor-build.reconcile`](operations.md#revisor-buildreconcile) | `POST /api/v1/revisor-builds/:id/reconcile` | チェーン (未実装) | 1000 / 362000 | あり | concordia (TS 版) |
-| [`revisor-build.remote.request`](operations.md#revisor-buildremoterequest) | `POST /api/v1/federation/operations/revisor-build` (17335) | チェーン (未実装) | 1000 / 86400000 まで | あり | excubitor (本社) |
-| [`revisor-build.remote.read`](operations.md#revisor-buildremoteread) | `GET /api/v1/federation/operations/revisor-build/:id` (17335) | 単発 | 1000 / - | なし | excubitor (本社) |
+| [`revisor-build.remote.request`](operations.md#revisor-buildremoterequest) | [`0x0d06`](service-link.md#sitebuildrequest)、`POST /api/v1/federation/operations/revisor-build` (17335) | チェーン (`0x0d06`) | 1000 / 86400000 まで | あり | excubitor (本社) |
+| [`revisor-build.remote.read`](operations.md#revisor-buildremoteread) | [`0x0d07`](service-link.md#sitebuildread)、`GET /api/v1/federation/operations/revisor-build/:id` (17335) | 単発 | 1000 / - | なし | excubitor (本社) |
 
 ## [サービスの状態の API](services.md)
 
@@ -394,7 +394,7 @@ status: draft
 | [`federation.health.read`](federation.md#federationhealthread) | `GET /api/v1/federation/health` (17335 と 17332) | 単発 | 1000 / - | なし | excubitor (ほかの拠点) |
 | [`federation.node.read`](federation.md#federationnoderead) | `GET /api/v1/federation/node` (17335 と 17332) | 単発 | 1000 / - | なし | 見つからない |
 | [`federation.vault-env.read`](federation.md#federationvault-envread) | `POST /api/v1/federation/vault/env` (17335) | 単発 | 1000 / - | なし | excubitor (ほかの拠点) |
-| [`federation.git-bundle.read`](federation.md#federationgit-bundleread) | `GET /api/v1/federation/git/bundle` (17335) | チェーン (未実装) | 1000 / 910000 | なし | excubitor (ほかの拠点) |
+| [`federation.git-bundle.read`](federation.md#federationgit-bundleread) | [`0x0d04`](service-link.md#sitebundlecreate)、`GET /api/v1/federation/git/bundle` (17335) | チェーン (`0x0d04`) | 1000 / 910000 | なし | excubitor (ほかの拠点) |
 
 ## [CLI の API](cli.md)
 
