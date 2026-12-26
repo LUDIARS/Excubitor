@@ -8,6 +8,7 @@
 #include "process/breakaway.hpp"
 #include "process/identity.hpp"
 #include "process/service_spawn.hpp"
+#include "process/shell_run.hpp"
 #include "support/test_support.hpp"
 
 #include <lapilli/crypto.hpp>
@@ -24,6 +25,7 @@
 #include <windows.h>
 #else
 #include <csignal>
+#include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -154,6 +156,25 @@ LAPILLI_TEST("spawn_service_process writes to the logs with the given environmen
     LAPILLI_CHECK(out.find("out value-42") != std::string::npos);
     LAPILLI_CHECK(read_text(request.stderr_path).find("err") != std::string::npos);
 }
+
+#ifndef _WIN32
+LAPILLI_TEST("a service and a shell command get the standard streams and nothing else that is open here") {
+    TempDir dir;
+    const int here = open("/dev/null", O_RDONLY);
+    LAPILLI_CHECK(here > 2);
+    const std::string look = "if [ -e /dev/fd/" + std::to_string(here) + " ]; then echo kept; else echo left; fi";
+    pr::SpawnRequest request;
+    request.env = current_env();
+    request.stdout_path = dir.file("svc.out.log");
+    request.stderr_path = dir.file("svc.err.log");
+    request.shell = true;
+    request.command = look;
+    wait_exit(pr::spawn_service_process(request));
+    LAPILLI_CHECK_EQ(read_text(request.stdout_path), std::string("left\n"));
+    LAPILLI_CHECK_EQ(pr::run_shell(look, dir.str(), std::chrono::seconds(10)).stdout_text, std::string("left\n"));
+    close(here);
+}
+#endif
 
 LAPILLI_TEST("spawn_service_process starts an executable directly and reports a missing one") {
     TempDir dir;

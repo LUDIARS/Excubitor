@@ -7,6 +7,7 @@
 #include "local_control/connection.hpp"
 #include "local_control/protocol.hpp"
 #include "local_control/transport.hpp"
+#include "supervisor/listener.hpp"
 #include "supervisor/response.hpp"
 #include "supervisor/server.hpp"
 
@@ -14,6 +15,12 @@
 #include <filesystem>
 #include <future>
 #include <thread>
+
+#ifndef _WIN32
+#include <csignal>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 using excubitor::supervisor::Dispatch;
 using excubitor::supervisor::Json;
@@ -181,6 +188,42 @@ LAPILLI_TEST("one endpoint has one owner; close releases it and drops idle clien
     LAPILLI_CHECK_EQ(round_trip(endpoint, kStatusLine)["state"], Json("completed"));
     again.close();
 }
+
+#ifndef _WIN32
+LAPILLI_TEST("an owner that was killed leaves the endpoint free, though a service it started goes on") {
+    const std::string endpoint = test_endpoint();
+    int told[2];
+    LAPILLI_CHECK(pipe(told) == 0);
+    const pid_t owner = fork();
+    if (owner == 0) {
+        const auto listener = sv::listen_endpoint(endpoint);
+        const pid_t service = fork();
+        if (service == 0) {
+            execl("/bin/sleep", "sleep", "30", static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        // Long enough for the exec.
+        std::this_thread::sleep_for(300ms);
+        (void)!write(told[1], &service, sizeof service);
+        for (;;) pause();
+    }
+    pid_t service = 0;
+    LAPILLI_CHECK(read(told[0], &service, sizeof service) == static_cast<ssize_t>(sizeof service));
+    kill(owner, SIGKILL);
+    waitpid(owner, nullptr, 0);
+    LAPILLI_CHECK(kill(service, 0) == 0);
+    std::string failed;
+    try {
+        sv::listen_endpoint(endpoint)->release();
+    } catch (const ListenError& error) {
+        failed = error.what();
+    }
+    kill(service, SIGKILL);
+    close(told[0]);
+    close(told[1]);
+    LAPILLI_CHECK_EQ(failed, std::string());
+}
+#endif
 
 LAPILLI_TEST("concurrent clients are served in parallel") {
     const std::string endpoint = test_endpoint();

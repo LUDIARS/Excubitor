@@ -498,6 +498,9 @@ revisor-build
 | `submit` | - | 必須 | なし | `request-expired`、`macos-peer-unavailable` などの今の `reason` をハイフンに直したもの。5 分のあいだ答えが無ければ `unreachable` (`unknown`)。送り直さない。folder の中身の誤りは `build-request-or-input-missing`、`invalid-build-exchange-files` (不可)、`exchange-failed` (可) | 相手の `excubitor` | 依頼の期限まで |
 | `ingest` | `submit` | 必須 | `classification` | `result-mismatch` (再試行不可)、`ingest-failed` (再試行可) | `revisor` の CLI | 上限 300 秒 |
 
+`submit` が失敗したときの `effect` は、送った控え (`dispatch/<id>.json`) で決まる。一度も送っていなければ `none`、送った後に相手が失敗か断りを返せば `committed`、
+送ったかもしれないのに終わりが分からなければ `unknown`。
+
 深さは 2、単位は 3。並列は無い。相手には 5 秒ごとに聞く。相手のテストの失敗は `submit` の失敗にせず、結果として `ingest` へ渡す。
 `data` は `operationId, verdict:{ classification, … }`。
 
@@ -518,6 +521,7 @@ revisor-build
 | 途中で Excubitor が再起動 | 相手のビルドは続き、チェーンは `interrupted`。同じ依頼を新しい `chain` で出すと、送らずに結果を引き取る |
 | 相手のビルドに 40 分 | 1 秒で `pending`。終わると `ingest` が走り、`succeeded` と `classification` |
 | 送った後に応答が消える | 根は `failed`、`effect` は `unknown`。相手へは二度送らない |
+| 依頼か入力のファイルが無い、中身が違う | まだ送っていなければ `submit` が `failed`、`effect` は `none` |
 | 同じ依頼をもう一度 | 相手へは送らず、今の封筒 |
 
 切り替え:

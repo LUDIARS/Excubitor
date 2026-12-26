@@ -1,6 +1,8 @@
 // Domain: service-startup
 #include "process/shell_run.hpp"
 
+#include "process/inherited_fds.hpp"
+
 #include <lapilli/text.hpp>
 
 #include <atomic>
@@ -213,8 +215,7 @@ ShellResult run_shell(const std::string& command, const std::string& cwd, std::c
         if (null_in >= 0) dup2(null_in, 0);
         dup2(out_pipe[1], 1);
         dup2(err_pipe[1], 2);
-        close(out_pipe[0]);
-        close(err_pipe[0]);
+        leave_only_standard_streams();
         if (!cwd.empty() && chdir(cwd.c_str()) != 0) _exit(127);
         execl("/bin/sh", "sh", "-c", command.c_str(), static_cast<char*>(nullptr));
         _exit(127);

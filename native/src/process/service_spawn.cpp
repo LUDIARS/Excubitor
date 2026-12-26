@@ -2,6 +2,7 @@
 #include "process/service_spawn.hpp"
 
 #include "common/node_path.hpp"
+#include "process/inherited_fds.hpp"
 
 #include <lapilli/text.hpp>
 
@@ -282,6 +283,7 @@ long long spawn_service_process(const SpawnRequest& request) {
         if (null_in >= 0) dup2(null_in, 0);
         dup2(out, 1);
         dup2(err, 2);
+        leave_only_standard_streams();
         int error = 0;
         if (request.cwd && !request.cwd->empty() && chdir(request.cwd->c_str()) != 0) {
             error = errno;

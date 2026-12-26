@@ -13,10 +13,12 @@
 #include "support/throwaway_identity.hpp"
 
 #include <lapilli/crypto.hpp>
+#include <lapilli/fs.hpp>
 #include <lapilli/test/check.hpp>
 
 #include <algorithm>
 #include <condition_variable>
+#include <filesystem>
 #include <mutex>
 #include <thread>
 
@@ -534,12 +536,29 @@ LAPILLI_TEST("a build nobody can tell about, one that failed, and one that canno
         LAPILLI_CHECK_EQ(effect_of(lost, "submit"), std::string("unknown"));
         LAPILLI_CHECK_EQ(site.sent(), 1);
         site.answer("failed", "tests-not-run");
-        LAPILLI_CHECK_EQ(shown(site.ended("c-2")), std::string("revisor-build(child-failed) submit(tests-not-run)"));
+        const Json failed = site.ended("c-2");
+        LAPILLI_CHECK_EQ(shown(failed), std::string("revisor-build(child-failed) submit(tests-not-run)"));
+        LAPILLI_CHECK_EQ(effect_of(failed, "submit"), std::string("committed"));
         LAPILLI_CHECK_EQ(refusal(site.entrance.ask(chain::kBuildDispatch, Entrance::with_ctx("c-3", Json{{"requestId", "../x"}}))), std::string("EXCUBITOR_INVALID_ARGUMENT"));
         LAPILLI_CHECK_EQ(refusal(site.entrance.ask(chain::kBuildDispatch, Entrance::with_ctx("c-3", Json{{"requestId", BuildSite::kRequest}}), "actio")), std::string("EXCUBITOR_FORBIDDEN"));
         const Json none = site.entrance.ended(chain::kBuildDispatch, "c-3", Json{{"requestId", "none"}});
         LAPILLI_CHECK_EQ(shown(none), std::string("revisor-build(child-failed) submit(build-request-or-input-missing)"));
+        LAPILLI_CHECK_EQ(effect_of(none, "submit"), std::string("none"));
+        // The first chain sent this one: that its request is gone since says nothing of the build.
+        std::filesystem::remove(lapilli::fs::from_utf8(site.mesh.dir.file(std::string("x/requests/") + BuildSite::kRequest + ".json")));
+        const Json gone = site.ended("c-4");
+        LAPILLI_CHECK_EQ(shown(gone), std::string("revisor-build(child-failed) submit(build-request-or-input-missing)"));
+        LAPILLI_CHECK_EQ(effect_of(gone, "submit"), std::string("unknown"));
         site.set_up = false;
-        LAPILLI_CHECK_EQ(refusal(site.entrance.ask(chain::kBuildDispatch, Entrance::with_ctx("c-4", Json{{"requestId", BuildSite::kRequest}}))), std::string("EXCUBITOR_REJECTED revisor_build_exchange_not_configured"));
+        LAPILLI_CHECK_EQ(refusal(site.entrance.ask(chain::kBuildDispatch, Entrance::with_ctx("c-5", Json{{"requestId", BuildSite::kRequest}}))), std::string("EXCUBITOR_REJECTED revisor_build_exchange_not_configured"));
+    }
+    {
+        // Its input is not what the request says: found before anything is sent.
+        BuildSite site;
+        site.mesh.dir.write(std::string("x/outbox/") + BuildSite::kRequest + "/inputs/source.txt", "other source\n");
+        const Json wrong = site.ended("c-1");
+        LAPILLI_CHECK_EQ(shown(wrong), std::string("revisor-build(child-failed) submit(invalid-build-exchange-files)"));
+        LAPILLI_CHECK_EQ(effect_of(wrong, "submit"), std::string("none"));
+        LAPILLI_CHECK_EQ(site.sent(), 0);
     }
 }

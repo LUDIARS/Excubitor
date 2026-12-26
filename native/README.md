@@ -111,6 +111,7 @@ npm run native:crypto-fixtures
 
 - 監督役の応答が JSON として壊れているとき・スキーマに合わないときのエラー文言 (Node は V8 / zod の文、C++ は自前の文)。
 - Windows のパイプ名を作るときのアカウント名の小文字化: Node は ICU、C++ は `LCMapStringEx(en-US)`。ASCII と一般的な文字は同じで、トルコ語の İ のような特殊な対応だけ違いうる。
+- POSIX では、起動するサービスとシェルのコマンドに、標準の 3 本のほかの fd を渡さない (`process/inherited_fds.hpp`)。待ち受けのソケットも exec で閉じるので、監督役が強制終了されても、動き続けるサービスが口を塞がない。
 - POSIX のソケットの置き場は末尾の `/` だけを整える (Node の `path.join` は `..` なども正規化する)。
 - `ex-native dump env` は取得元ピアのある Vault を読まない (Node 版はピアから取り、控えを書く)。
 - js-yaml の例外文と行・桁の表示は yaml-cpp のもの (壊れたファイルを issues に載せる点は同じ)。

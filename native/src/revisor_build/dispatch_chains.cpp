@@ -3,6 +3,7 @@
 
 #include "chain/step_units.hpp"
 #include "common/json_fields.hpp"
+#include "revisor_build/exchange.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -21,6 +22,15 @@ void refuse(const celeritas::Reply& reply, OwnError error, const std::string& me
 
 /** Nobody will know more later. */
 bool is_final(const std::string& reason) { return reason == "expired_result_unknown" || reason == "build_execution_interrupted" || reason == "macos_peer_unavailable"; }
+
+/** The request was never sent, by this chain or an earlier one: whoever sends it writes the receipt first. */
+bool never_sent(const DispatchInput& input) {
+    try {
+        return !read_receipt(input.exchange, input.request_id);
+    } catch (const std::exception&) {
+        return false;
+    }
+}
 
 /** Why the folder's files cannot be sent, as the HTTP route tells them apart. */
 portus::ChainProblem problem_now() {
@@ -124,7 +134,8 @@ void DispatchChains::follow(const portus::ChainKey& key, const DispatchInput& in
                 return units.fail({"result-mismatch", false, {}}, UnitEffect::committed);
             }
             const bool sent = reply.contains("operationId") && reason != "macos_peer_unavailable";
-            if (status == "failed") return units.fail({chain::kind_of(reason, "", "build-failed"), false, {}}, sent ? UnitEffect::unknown : UnitEffect::none);
+            // The peer said so: what became of it is known.
+            if (status == "failed") return units.fail({chain::kind_of(reason, "", "build-failed"), false, {}}, sent ? UnitEffect::committed : UnitEffect::none);
             if (status != "unknown") heard = deps_.builds.now_ms();
             else if (is_final(reason) || deps_.builds.now_ms() - heard >= deps_.silence.count()) return units.fail({is_final(reason) ? chain::kind_of(reason, "", "unreachable") : "unreachable", false, {}}, UnitEffect::unknown);
             if (!chain::wait_for(stopping, deps_.look_every)) return;
@@ -132,7 +143,7 @@ void DispatchChains::follow(const portus::ChainKey& key, const DispatchInput& in
     } catch (const std::exception& error) {
         const auto problem = units.ingesting() ? portus::ChainProblem{"ingest-failed", true, {}} : problem_now();
         deps_.log(50, "Revisor build request failed", Json{{"request", input.request_id}, {"kind", problem.kind}});
-        units.fail(problem, UnitEffect::unknown);
+        units.fail(problem, !units.ingesting() && never_sent(input) ? UnitEffect::none : UnitEffect::unknown);
     }
 }
 
