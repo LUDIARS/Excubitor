@@ -79,7 +79,17 @@ struct AcceptDeps {
     std::function<long long()> now_ms;
 };
 
-/** acceptOperation: puts the request into the queue. */
+/** A request that was checked and is not in the queue yet. */
+struct Prepared {
+    NewOperation operation;
+    /** Kept in memory only. */
+    std::optional<std::string> site_token;
+};
+std::variant<Prepared, Rejection> prepare(const Json& body, const Json& catalog, const Requester& requester, const AcceptDeps& deps);
+/** Puts it into the queue. */
+Record enqueue(const Prepared& prepared, const Requester& requester, const AcceptDeps& deps);
+
+/** acceptOperation: both. */
 std::variant<Record, Rejection> accept(const Json& body, const Json& catalog, const Requester& requester, const AcceptDeps& deps);
 
 } // namespace excubitor::operations

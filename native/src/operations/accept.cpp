@@ -130,7 +130,7 @@ std::optional<Rejection> preflight(const Request& request, const std::string& so
     return std::nullopt;
 }
 
-std::variant<Record, Rejection> accept(const Json& body, const Json& catalog, const Requester& requester, const AcceptDeps& deps) {
+std::variant<Prepared, Rejection> prepare(const Json& body, const Json& catalog, const Requester& requester, const AcceptDeps& deps) {
     auto parsed = parse_request(body);
     if (auto* issues = std::get_if<Json>(&parsed)) return Rejection{400, "invalid_body", std::move(*issues)};
     const auto source = update_source(*deps.env);
@@ -141,17 +141,9 @@ std::variant<Record, Rejection> accept(const Json& body, const Json& catalog, co
     if (request.action == kBuildAction && !requester.build) return Rejection{400, "use_revisor_build_exchange"};
     if (auto refused = preflight(request, *source, catalog, requester.peer_id.has_value(), deps.preflight)) return std::move(*refused);
 
-    NewOperation given;
+    Prepared out;
+    NewOperation& given = out.operation;
     given.id = requester.build ? requester.build->id : deps.new_id();
-    if (requester.build) {
-        // Two of the same may arrive at once.
-        if (auto known = deps.store->get(given.id)) {
-            const bool same = known->action == kBuildAction && known->requester_peer_id == requester.peer_id &&
-                              fields::text(known->meta, "build_digest") == requester.build->digest;
-            if (same) return std::move(*known);
-            return conflict("request_identity_conflict");
-        }
-    }
     given.requested_by = requester.requested_by;
     given.requester_peer_id = requester.peer_id;
     given.target = request.target;
@@ -159,15 +151,36 @@ std::variant<Record, Rejection> accept(const Json& body, const Json& catalog, co
     given.source = *source;
     given.meta = meta_of(request, requester);
     given.now_ms = deps.now_ms();
+    if (request.federation_site) out.site_token = (*request.federation_site)["token"].get<std::string>();
+    return out;
+}
+
+Record enqueue(const Prepared& prepared, const Requester& requester, const AcceptDeps& deps) {
+    const NewOperation& given = prepared.operation;
     // What only memory holds is there before the queue can take the row.
     if (requester.authorize) deps.permits->hold(given.id, requester.expires_at, requester.authorize, given.now_ms);
-    if (request.federation_site) deps.site_tokens->hold(given.id, (*request.federation_site)["token"].get<std::string>());
+    if (prepared.site_token) deps.site_tokens->hold(given.id, *prepared.site_token);
     const Record record = deps.store->create(given);
     if (deps.database->with([](db::Database& db) { return daily::DailyStore(db).active_run().has_value(); })) {
         deps.store->append_step(record.id, {"queued", true, "日次更新の実行中のため、完了してから実行します"});
     }
     deps.runner->wake();
     return record;
+}
+
+std::variant<Record, Rejection> accept(const Json& body, const Json& catalog, const Requester& requester, const AcceptDeps& deps) {
+    auto prepared = prepare(body, catalog, requester, deps);
+    if (auto* refused = std::get_if<Rejection>(&prepared)) return std::move(*refused);
+    if (requester.build) {
+        // Two of the same may arrive at once.
+        if (auto known = deps.store->get(requester.build->id)) {
+            const bool same = known->action == kBuildAction && known->requester_peer_id == requester.peer_id &&
+                              fields::text(known->meta, "build_digest") == requester.build->digest;
+            if (same) return std::move(*known);
+            return conflict("request_identity_conflict");
+        }
+    }
+    return enqueue(std::get<Prepared>(prepared), requester, deps);
 }
 
 } // namespace excubitor::operations

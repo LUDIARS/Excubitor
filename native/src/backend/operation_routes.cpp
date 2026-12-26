@@ -1,6 +1,7 @@
 // Domain: http-api
 #include "backend/operation_routes.hpp"
 
+#include "backend/chain_routes.hpp"
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
 #include "common/temp_folder.hpp"
@@ -108,6 +109,21 @@ LocalResponse exchange_build(const OperationRoutesDeps& deps, const ApiRequest& 
         const bool files = code.starts_with("invalid_build_") || code == "build_input_mismatch" || code == "build_inputs_too_large";
         return files ? refused(400, "invalid_build_exchange_files") : refused(503, "revisor_build_exchange_failed");
     }
+}
+
+/** operation.request as a chain: answered in time with `pending`, done when the last unit is. */
+LocalResponse operation_chain(const OperationRoutesDeps& deps, const ApiRequest& request) {
+    const auto start = portus::parse_chain_start(request.http.body);
+    if (!start.value) return chain_refusal(400, "CHAIN_INVALID_ARGUMENT", start.problem);
+    Json body = request.json_or_null();
+    body.erase("ctx");
+    const std::string action = fields::text_or_empty(body, "action");
+    if (operations::chain_operation_of(action) == 0 || action == operations::kServiceUpdateAction) return chain_refusal(400, "invalid_body", "action is not one this operation takes");
+    // The token of Concordia's site is kept nowhere, not even as part of a digest.
+    Json told = body;
+    if (auto* site = told.contains("federation_site") && told["federation_site"].is_object() ? &told["federation_site"] : nullptr) site->erase("token");
+    const OperationChainStart wanted{deps.chains, deps.operation_chains, start.value->context, portus::Json::parse(lapilli::json::stringify(told)), action};
+    return start_operation_chain(wanted, [&] { return operations::prepare(body, *deps.catalog->get(), {}, deps.accept); });
 }
 
 // ----- from a peer ------------------------------------------------------------------------------
@@ -261,6 +277,23 @@ std::optional<std::string> last_segment(const std::string& path, const std::stri
 
 } // namespace
 
+LocalResponse start_operation_chain(const OperationChainStart& start, const std::function<std::variant<operations::Prepared, Rejection>()>& prepare) {
+    const auto operation = operations::chain_operation_of(start.action);
+    chain::HttpChains::Start wanted{operation, 1, start.context, portus::chain_request_digest(operation, 1, start.params), {}};
+    const auto refuse = [](const Rejection& refused) {
+        const bool later = refused.error == "operation_busy" || refused.error == "daily_update_active" || refused.error == "git_status_unavailable";
+        return chain_refusal(refused.status, refused.error, refused.detail.is_string() ? refused.detail.get<std::string>() : refused.error, later);
+    };
+    if (!start.chains->known(wanted.context)) {
+        auto prepared = prepare();
+        if (const auto* refused = std::get_if<Rejection>(&prepared)) return refuse(*refused);
+        auto& request = std::get<operations::Prepared>(prepared);
+        if (const auto busy = start.operations->busy(request)) return refuse(*busy);
+        wanted.run = start.operations->run(std::move(request));
+    }
+    return chain_response(start.chains->start(std::move(wanted)));
+}
+
 bool is_loopback_request(const LocalRequest& request) {
     for (const char* name : {"forwarded", "x-forwarded-for", "x-forwarded-host", "cf-connecting-ip", "cf-access-jwt-assertion"}) {
         if (request.header(name)) return false;
@@ -277,6 +310,7 @@ bool is_loopback_request(const LocalRequest& request) {
 void add_operation_routes(ApiRouter& router, const OperationRoutesDeps& deps) {
     constexpr int kListed = 50;
     router.add("POST", "/api/v1/operations", [deps](const ApiRequest& request) {
+        if (const Json body = request.json_or_null(); deps.chains != nullptr && body.is_object() && body.contains("ctx")) return operation_chain(deps, request);
         const auto result = operations::accept(request.json_or_null(), *deps.catalog->get(), {}, deps.accept);
         if (const auto* rejection = std::get_if<Rejection>(&result)) return refused(*rejection);
         return taken(std::get<Record>(result));

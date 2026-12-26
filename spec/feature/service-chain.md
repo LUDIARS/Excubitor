@@ -110,6 +110,17 @@ Concordia からの起動、停止、再起動は、[設定](#サービスへの
 - 一つの失敗は、ほかのサービスも次の段も止めない。段と根が、何が動かなかったかを持つ。
 - `unitLimit` に収まらない数なら、サービスの下の単位を省く。それでも収まらなければ、始める前に断る。
 
+## 更新と配備
+
+- 仕事は、前からある操作の列 (`OperationRunner`) がする。チェーンは、列が今どの単位にいるかを木に写すだけで、二つ目の実行経路は作らない。
+  列の行は残るので、`operation.list` と `operation.read` からも同じ仕事が見える。
+- 受け付ける前に、対象、checkout、場所の空きを調べ、始まらない要求は木を作らずに断る。受け付けたら、単位を全部足してから列へ入れる。
+- 違うサービスは並べて進める (拠点で 4、ビルドは 2)。同じサービスか同じ checkout は重ねない。Excubitor 自身への操作は、ほかが全部終わってから一つだけで動く。
+  場所は `WorkSlots` が一か所で数え、今の口の更新、チェーン、ほかの拠点からの依頼が同じ枠を使う。
+- 仕事が中で決まる段の名前 (`dirty_check` など) から、単位の失敗の種類を選ぶ。子プロセスの出力は `outputTail` だけに入れる。
+- チェーンで始めた行は、本体が再起動したら続けず、`interrupted` で終える。木も同じに終わるので、二つの答えは食い違わない。
+- Concordia の拠点の設定に使う `token` は、同じ要求かを比べる値からも、台帳からも、列の行からも除く。
+
 ## 受け入れ条件
 
 - 保存より先に、仕事が始まらず、答えも push も出ない。
@@ -127,4 +138,8 @@ Concordia からの起動、停止、再起動は、[設定](#サービスへの
 - 接続が切れても、本体が再起動しても、同じ `Execute` で二度は動かない。
 - 登録していない鍵と画面の名前では、つながらない。
 
-試験は `native/tests/chain_test.cpp`、`native/tests/service_chain_routes_test.cpp`、`native/tests/service_node_test.cpp`。鍵は試験の中で作り、残さない。
+- 配備は、済んだ単位から順に読め、`restart` の下に監督役の単位が付く。ビルドが失敗したら再起動せず、後の単位は `skipped` になる。
+- 同じ識別の配備は一度しか動かない。同じ checkout への二つ目は断り、違う checkout の配備は並んで進む。
+
+試験は `native/tests/chain_test.cpp`、`native/tests/service_chain_routes_test.cpp`、`native/tests/service_node_test.cpp`、
+`native/tests/operation_chains_test.cpp`。鍵は試験の中で作り、残さない。

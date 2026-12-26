@@ -8,7 +8,10 @@
       "pathPattern": "^native/src/chain/"
     },
     {
-      "pathPattern": "^native/tests/(chain|service_chain_routes|service_node)_test\\.cpp$"
+      "pathPattern": "^native/src/operations/operation_chains\\.[ch]pp$"
+    },
+    {
+      "pathPattern": "^native/tests/(chain|operation_chains|service_chain_routes|service_node)_test\\.cpp$"
     },
     {
       "pathPattern": "^native/tests/parity/service_node_probe\\.cpp$"

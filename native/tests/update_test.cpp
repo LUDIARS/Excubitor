@@ -6,6 +6,7 @@
 #include "db/excubitor_schema.hpp"
 #include "process/exec_capture.hpp"
 #include "process/git_lock_recovery.hpp"
+#include "support/git_repos.hpp"
 #include "support/test_support.hpp"
 #include "update/apply.hpp"
 #include "update/checkout.hpp"
@@ -25,35 +26,8 @@ namespace lc = excubitor::local_control;
 
 namespace {
 
-std::string git(const std::string& cwd, std::vector<std::string> args) {
-    std::vector<std::string> all{"-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"};
-    all.insert(all.end(), args.begin(), args.end());
-    const auto result = pr::exec_capture("git", all, cwd, std::chrono::seconds(20));
-    LAPILLI_CHECK(result.ok);
-    return result.stdout_text;
-}
-
-/** An origin, a clone in `work`, and a second clone that commits to the origin. */
-struct Repos {
-    test::TempDir dir;
-    std::string work = dir.file("work");
-    std::string other = dir.file("other");
-    Repos() {
-        dir.write("other/server/a.txt", "1\n");
-        git(other, {"init", "-q"});
-        git(other, {"add", "-A"});
-        git(other, {"commit", "-q", "-m", "first"});
-        git(dir.str(), {"clone", "-q", "--bare", other, dir.file("origin.git")});
-        git(other, {"remote", "add", "origin", dir.file("origin.git")});
-        git(dir.str(), {"clone", "-q", dir.file("origin.git"), work});
-    }
-    void push(const std::string& file, const std::string& text) {
-        dir.write("other/" + file, text);
-        git(other, {"add", "-A"});
-        git(other, {"commit", "-q", "-m", "change " + file});
-        git(other, {"push", "-q", "origin", "HEAD"});
-    }
-};
+using test::git;
+using test::Repos;
 
 std::string names(const std::vector<up::StepResult>& steps) {
     std::string out;
@@ -127,14 +101,14 @@ LAPILLI_TEST("update steps: main and the branch are fast-forwarded; a split bran
     git(repos.work, {"checkout", "-q", "-b", "side"});
     git(repos.work, {"push", "-q", "origin", "side"});
     repos.push("b.txt", "2\n");
-    LAPILLI_CHECK_EQ(names(steps.fast_forward(repos.work, "side")), std::string("main+ fetch+ pull+ "));
+    LAPILLI_CHECK_EQ(names(steps.fast_forward(repos.work, "side", up::Progress::none())), std::string("main+ fetch+ pull+ "));
     LAPILLI_CHECK_EQ(git(repos.work, {"rev-parse", "main"}), git(repos.other, {"rev-parse", "HEAD"}));
     git(repos.work, {"checkout", "-q", "main"});
     repos.dir.write("work/own.txt", "x");
     git(repos.work, {"add", "-A"});
     git(repos.work, {"commit", "-q", "-m", "own"});
     repos.push("c.txt", "3\n");
-    LAPILLI_CHECK_EQ(names(steps.fast_forward(repos.work, "main")), std::string("main- "));
+    LAPILLI_CHECK_EQ(names(steps.fast_forward(repos.work, "main", up::Progress::none())), std::string("main- "));
 }
 
 LAPILLI_TEST("update steps: submodules, install and build run what the catalog and package.json ask for") {
@@ -185,7 +159,8 @@ LAPILLI_TEST("apply: stops at the first failure, restarts only a running service
         asked.push_back(input.action + " " + input.target.code + " by " + input.actor + (input.built ? " built" : ""));
         return lapilli::json::parse(R"({"payload":{"kind":"control-result","value":{"ok":true,"stdout":"back","stderr":"","exit_code":0,"command":"c"}}})");
     });
-    const up::ApplyDeps deps{&database, &steps, &control, [] { return std::string("u1"); }};
+    up::WorkSlots slots;
+    const up::ApplyDeps deps{&database, &steps, &control, [] { return std::string("u1"); }, &slots};
     const Json service{{"code", "s"}, {"cwd", repos.work}, {"build_command", "echo built"}};
     repos.dir.write("work/dirty.txt", "x");
     LAPILLI_CHECK_EQ(up::apply_update(service, "me", {}, deps)["steps"][0]["step"], Json("dirty_check"));
@@ -203,6 +178,10 @@ LAPILLI_TEST("apply: stops at the first failure, restarts only a running service
     LAPILLI_CHECK_EQ(up::apply_update(service, "me", {true, false}, deps)["steps"].back()["detail"], Json("skipped (restart=false)"));
     const auto audits = database.with([](db::Database& db) { return db.all("SELECT payload FROM audit_log WHERE action = 'service.update' ORDER BY id"); });
     LAPILLI_CHECK_EQ(audits.size(), std::size_t{4});
+    // Nor beside another operation in the same checkout.
+    auto place = slots.take({up::occupancy_of(service).keys, false});
+    LAPILLI_CHECK_EQ(up::apply_update(Json{{"code", "other"}, {"cwd", repos.work + "/server"}}, "me", {}, deps)["steps"][0]["step"], Json("busy"));
+    place.reset();
     // Never beside the daily update, and the slot is given back each time.
     LAPILLI_CHECK(database.with([](db::Database& db) { return db.all("SELECT 1 FROM daily_manual_updates"); }).empty());
     database.with([](db::Database& db) { return daily::DailyStore(db).begin_run("2026-12-24", "r", "t").has_value(); });

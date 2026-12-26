@@ -18,6 +18,9 @@ namespace excubitor::operations {
 
 using update::StepResult;
 
+/** In `meta`: it was asked for as a chain, which does not outlive the process. */
+inline constexpr const char* kChainMeta = "chain";
+
 struct Record {
     std::string id;
     std::string requested_by;

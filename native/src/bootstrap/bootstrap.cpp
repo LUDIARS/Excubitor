@@ -199,29 +199,37 @@ Outcome run_steps(const Job& job, const Json* existing, const Deps& deps, std::s
     } else if (bootstrap) {
         clone = [&](const std::string& repo, const std::string& target, const std::string& root) { clone_from_github(repo, target, root, deps.exec); };
     }
+    if (bootstrap) job.progress->enter("clone");
     const std::string checkout = service_checkout(*repository, clone, deps);
     job.record({step, true, *repository + " main checkout verified"});
     step = "preflight";
+    job.progress->enter("check");
     const Manifest manifest = read_manifest(checkout, code);
     (void)catalog_service(code, checkout, *repository, deps);
     require_stopped(code, job.actor, deps);
     job.record({step, true, "Contract and stopped state verified"});
     if (!bootstrap) {
         step = operation.action;
+        job.progress->enter("transfer");
         const std::string artifact = options == nullptr ? "" : fields::text_or_empty(*options, "artifact");
         if (!operations::is_artifact_name(artifact)) throw runtime_error("Invalid artifact identifier");
         const std::string detail = operation.action == "data-export" ? export_data(checkout, manifest, artifact, deps) : import_data(checkout, manifest, *options, deps);
+        job.progress->result("artifact", artifact);
+        if (const auto at = detail.find("sha256="); at != std::string::npos) job.progress->result("sha256", detail.substr(at + 7));
         job.record({step, true, detail});
         return {};
     }
     step = "setup";
+    job.progress->enter("setup");
     run_hook(checkout, manifest.setup, {}, manifest.service, deps);
     job.record({step, true, "Service-owned setup completed"});
     if (!fields::boolean(*options, "start").value_or(true)) return {};
     step = "start";
+    job.progress->enter("start");
     // Read again: the setup must not have moved the service elsewhere.
     (void)catalog_service(code, checkout, *repository, deps);
-    if (!fields::is_true(deps.control->control(code, "start", job.actor), "ok")) throw runtime_error("Supervisor start failed; inspect service logs");
+    const auto started = job.progress->control({code, "start", job.actor, false});
+    if (started ? !started->ok : !fields::is_true(deps.control->control(code, "start", job.actor), "ok")) throw runtime_error("Supervisor start failed; inspect service logs");
     job.record({step, true, "Supervisor start completed"});
     return {};
 }

@@ -4,6 +4,9 @@
 #include "common/json_fields.hpp"
 #include "daily/daily_store.hpp"
 
+#include <algorithm>
+#include <set>
+
 namespace excubitor::operations {
 
 std::optional<StepResult> Job::record_all(const std::vector<StepResult>& steps) const {
@@ -23,12 +26,18 @@ OperationRunner::~OperationRunner() {
         changed_.notify_all();
     }
     if (thread_.joinable()) thread_.join();
+    for (auto& worker : workers_) worker.thread.join();
 }
 
 void OperationRunner::start(const std::optional<std::string>& boot_hash) {
-    for (const auto& operation : deps_.store->with_status("running")) {
-        deps_.store->append_step(operation.id, {"interrupted", false, "実行中に Excubitor が止まった"});
-        deps_.store->finish(operation.id, "interrupted: 実行中に Excubitor が止まった", deps_.now_ms());
+    const auto interrupted = [this](const std::string& id, const std::string& why) {
+        deps_.store->append_step(id, {"interrupted", false, why});
+        deps_.store->finish(id, "interrupted: " + why, deps_.now_ms());
+    };
+    for (const auto& operation : deps_.store->with_status("running")) interrupted(operation.id, "実行中に Excubitor が止まった");
+    // The chain it was asked with ended with the process, so no one waits for it any more.
+    for (const auto& operation : deps_.store->with_status("queued")) {
+        if (fields::is_true(operation.meta, kChainMeta)) interrupted(operation.id, "始める前に Excubitor が止まった");
     }
     std::lock_guard lock(mutex_);
     busy_ = true;
@@ -43,7 +52,7 @@ void OperationRunner::wake() {
 
 void OperationRunner::idle() {
     std::unique_lock lock(mutex_);
-    changed_.wait(lock, [this] { return ended_ || (!busy_ && !woken_); });
+    changed_.wait(lock, [this] { return ended_ || (!busy_ && !woken_ && running_ == 0); });
 }
 
 bool OperationRunner::stop(std::chrono::milliseconds grace) {
@@ -52,7 +61,7 @@ bool OperationRunner::stop(std::chrono::milliseconds grace) {
     std::unique_lock lock(mutex_);
     changed_.notify_all();
     if (!thread_.joinable()) return true;
-    return changed_.wait_for(lock, grace, [this] { return ended_; });
+    return changed_.wait_for(lock, grace, [this] { return ended_ && running_ == 0; });
 }
 
 void OperationRunner::loop(const std::optional<std::string>& boot_hash) {
@@ -65,7 +74,7 @@ void OperationRunner::loop(const std::optional<std::string>& boot_hash) {
     };
     guarded("self-service recovery failed", [&] { settle_restarts(boot_hash); });
     while (!stopping_) {
-        guarded("operation runner failed", [this] { drain(); });
+        guarded("operation runner failed", [this] { dispatch(); });
         std::unique_lock lock(mutex_);
         busy_ = false;
         changed_.notify_all();
@@ -82,30 +91,121 @@ void OperationRunner::loop(const std::optional<std::string>& boot_hash) {
     changed_.notify_all();
 }
 
-std::optional<Outcome> OperationRunner::run_one(const Record& operation) {
-    const std::string& id = operation.id;
+void OperationRunner::dispatch() {
+    std::list<Worker> over;
+    bool go_on = false;
+    {
+        std::lock_guard lock(mutex_);
+        for (auto at = workers_.begin(); at != workers_.end();) {
+            const auto next = std::next(at);
+            if (at->done->load()) over.splice(over.end(), workers_, at);
+            at = next;
+        }
+        go_on = !handed_over_;
+    }
+    for (auto& worker : over) worker.thread.join();
+    if (!go_on) return;
+    const auto retry = [this](std::chrono::milliseconds wait) {
+        std::lock_guard lock(mutex_);
+        retry_at_ = std::chrono::steady_clock::now() + wait;
+    };
+    // What a request that has to wait keeps from the later ones.
+    std::set<std::string> held;
+    for (const auto& operation : deps_.store->with_status("queued")) {
+        if (stopping_) return;
+        const auto wanted = deps_.occupies(operation);
+        const bool passes = std::ranges::none_of(wanted.keys, [&](const std::string& key) { return held.contains(key); });
+        auto lease = passes ? deps_.slots->take(wanted) : nullptr;
+        if (!lease) {
+            held.insert(wanted.keys.begin(), wanted.keys.end());
+            retry(deps_.blocked_retry);
+            if (wanted.alone) return;
+            continue;
+        }
+        if (!begin(operation, std::move(lease))) {
+            deps_.log(30, "operation deferred while daily update is active", Json{{"id", operation.id}, {"retry_ms", deps_.daily_retry.count()}});
+            retry(deps_.daily_retry);
+            return;
+        }
+    }
+}
+
+bool OperationRunner::begin(const Record& operation, update::WorkSlots::Lease lease) {
+    const std::string id = operation.id;
     const auto daily = [this](const auto& work) { return deps_.database->with([&](db::Database& db) { return work(daily::DailyStore(db)); }); };
-    if (!daily([&](daily::DailyStore store) { return store.begin_manual_update(id); })) return std::nullopt;
-    struct Slot {
+    if (!daily([&](daily::DailyStore store) { return store.begin_manual_update(id); })) return false;
+    struct Held {
+        Held(std::function<void()> on_end, update::WorkSlots::Lease place) : release(std::move(on_end)), lease(std::move(place)) {}
+        Held(const Held&) = delete;
+        Held& operator=(const Held&) = delete;
         std::function<void()> release;
-        ~Slot() {
+        update::WorkSlots::Lease lease;
+        ~Held() {
             try {
                 release();
             } catch (const std::exception&) {
                 // The supervisor clears a slot left behind at its next boot.
             }
         }
-    } slot{[&] {
+    };
+    const auto release = [this, daily, id] {
         // Gone too when the request was not allowed to run.
         (void)deps_.site_tokens->take(id);
         daily([&](daily::DailyStore store) { store.end_manual_update(id); return true; });
-    }};
+    };
+    auto held = std::make_shared<Held>(release, std::move(lease));
+    deps_.store->mark_running(id, deps_.now_ms());
+    deps_.log(30, "operation started",
+              Json{{"id", id}, {"target", operation.target.json()}, {"action", operation.action}, {"by", operation.requested_by}});
+    auto done = std::make_shared<std::atomic<bool>>(false);
+    std::lock_guard lock(mutex_);
+    ++running_;
+    workers_.push_back({std::thread([this, operation, held, done]() mutable {
+                            run(operation);
+                            held.reset();
+                            *done = true;
+                            std::lock_guard ended(mutex_);
+                            --running_;
+                            woken_ = true;
+                            changed_.notify_all();
+                        }),
+                        done});
+    return true;
+}
+
+void OperationRunner::run(const Record& operation) {
+    const auto follower = deps_.follower(operation.id);
     try {
-        deps_.store->mark_running(id, deps_.now_ms());
-        Job job{operation, "local", std::nullopt, &stopping_, [this, &id](const StepResult& step) { deps_.store->append_step(id, step); }};
+        const Outcome outcome = outcome_of(operation, follower.get());
+        if (outcome.restarting) {
+            // This process ends soon; the next one goes on with the queue.
+            deps_.log(30, "operation handed off to self restart", Json{{"id", operation.id}});
+            std::lock_guard lock(mutex_);
+            handed_over_ = true;
+            return;
+        }
+        deps_.store->finish(operation.id, outcome.error, deps_.now_ms());
+        deps_.log(30, "operation finished", Json{{"id", operation.id}, {"ok", !outcome.error}, {"error", fields::or_null(outcome.error)}});
+        if (follower) follower->end(outcome);
+    } catch (const std::exception& error) {
+        deps_.log(50, "operation runner failed", Json{{"id", operation.id}, {"err", error.what()}});
+        if (follower) follower->end(Outcome::failed("unexpected"));
+    }
+}
+
+Outcome OperationRunner::outcome_of(const Record& operation, Follower* follower) {
+    const std::string& id = operation.id;
+    try {
+        Job job{operation, "local", std::nullopt, &stopping_, {}};
+        if (follower != nullptr) job.progress = follower;
+        job.record = [this, &id, &progress = *job.progress](const StepResult& step) {
+            deps_.store->append_step(id, step);
+            progress.step(step);
+        };
         if (operation.requester_peer_id) {
             job.actor = "federation:" + operation.requested_by;
             job.requester = deps_.find_peer(*operation.requester_peer_id);
+            job.progress->enter("authorize");
             const Denial denied = deps_.permits->consume(id, [&] { return deps_.reauthorize(operation); }, deps_.now_ms());
             if (denied) {
                 job.record({"authorize", false, *denied});
@@ -115,31 +215,6 @@ std::optional<Outcome> OperationRunner::run_one(const Record& operation) {
         return deps_.execute(job);
     } catch (const std::exception& error) {
         return Outcome::failed("unexpected: " + std::string(error.what()));
-    }
-}
-
-void OperationRunner::drain() {
-    while (!stopping_) {
-        const auto queued = deps_.store->with_status("queued");
-        if (queued.empty()) return;
-        const Record& next = queued.front();
-        deps_.log(30, "operation started",
-                  Json{{"id", next.id}, {"target", next.target.json()}, {"action", next.action}, {"by", next.requested_by}});
-        const auto outcome = run_one(next);
-        if (!outcome) {
-            // It stays first in the queue.
-            deps_.log(30, "operation deferred while daily update is active", Json{{"id", next.id}, {"retry_ms", deps_.daily_retry.count()}});
-            std::lock_guard lock(mutex_);
-            retry_at_ = std::chrono::steady_clock::now() + deps_.daily_retry;
-            return;
-        }
-        if (outcome->restarting) {
-            // This process ends soon; the next one goes on with the queue.
-            deps_.log(30, "operation handed off to self restart", Json{{"id", next.id}});
-            return;
-        }
-        deps_.store->finish(next.id, outcome->error, deps_.now_ms());
-        deps_.log(30, "operation finished", Json{{"id", next.id}, {"ok", !outcome->error}, {"error", fields::or_null(outcome->error)}});
     }
 }
 

@@ -472,6 +472,7 @@ add_library(excubitor_native_backend STATIC
   src/operations/execute.cpp
   src/operations/git_stash.cpp
   src/operations/mesh_source.cpp
+  src/operations/operation_chains.cpp
   src/operations/permits.cpp
   src/operations/reauthorize.cpp
   src/operations/request.cpp
@@ -486,6 +487,7 @@ add_library(excubitor_native_backend STATIC
   src/revisor_build/executor.cpp
   src/update/apply.cpp
   src/update/steps.cpp
+  src/update/work_slots.cpp
   src/security/browser_allowlist.cpp
   src/security/cf_access_jwt.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -585,6 +587,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_mesh_service PRIVATE excubitor_native_backend)
   excubitor_add_core_test(operations)
   target_link_libraries(excubitor_native_test_operations PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(operation_chains)
+  target_link_libraries(excubitor_native_test_operation_chains PRIVATE excubitor_native_backend)
   excubitor_add_core_test(bootstrap)
   target_link_libraries(excubitor_native_test_bootstrap PRIVATE excubitor_native_backend)
   excubitor_add_core_test(revisor_build)

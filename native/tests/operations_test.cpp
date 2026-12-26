@@ -14,6 +14,9 @@
 
 #include <lapilli/test/check.hpp>
 
+#include <condition_variable>
+#include <mutex>
+#include <set>
 #include <stdexcept>
 #include <thread>
 
@@ -55,6 +58,8 @@ struct Queue : test::MeshFixture {
     OperationStore store{*database};
     Permits permits;
     SiteTokens tokens;
+    update::WorkSlots slots;
+    Json catalog = catalog_json();
     std::vector<std::string> done;
     std::function<Outcome(const Job&)> execute = [](const Job&) { return Outcome{}; };
     Denial renewed = "requester_refused: HTTP 404";
@@ -76,6 +81,9 @@ struct Queue : test::MeshFixture {
             recovered.push_back(operation.id + " " + hash);
             if (recovery_error) throw std::runtime_error(*recovery_error);
         };
+        deps.slots = &slots;
+        deps.occupies = [this](const Record& operation) { return occupancy_of(operation, catalog, "/site"); };
+        deps.blocked_retry = std::chrono::milliseconds(20);
         deps.find_peer = [this](const std::string& id) { return peers->get(id); };
         deps.reauthorize = [this](const Record&) { return renewed; };
         deps.now_ms = [this] { return now; };
@@ -83,12 +91,12 @@ struct Queue : test::MeshFixture {
         deps.daily_retry = std::chrono::milliseconds(20);
         return std::make_unique<OperationRunner>(std::move(deps));
     }
-    Record add(const std::string& id, const std::optional<std::string>& peer_id = std::nullopt, const std::string& action = "restart") {
+    Record add(const std::string& id, const std::optional<std::string>& peer_id = std::nullopt, const std::string& action = "restart", const std::string& code = "web") {
         NewOperation given;
         given.id = id;
         given.requested_by = peer_id ? "b/excubitor" : "local";
         given.requester_peer_id = peer_id;
-        given.target.code = "web";
+        given.target = {code == kSelfService, code};
         given.action = action;
         given.source = "origin";
         given.now_ms = now + next++;
@@ -169,6 +177,87 @@ LAPILLI_TEST("the queue: one at a time, in order, with the steps kept") {
     const auto recent = queue.store.recent(2);
     LAPILLI_CHECK_EQ(recent.size(), std::size_t{2});
     LAPILLI_CHECK_EQ(recent.at(0).id, std::string("three"));
+}
+
+LAPILLI_TEST("the queue: other services side by side, the same one in turn, and Excubitor's own alone") {
+    Queue queue;
+    queue.add("web-1");
+    queue.add("web-2");
+    queue.add("concordia-1", std::nullopt, "restart", "concordia");
+    queue.add("self", std::nullopt, "update", kSelfService);
+    queue.add("revisor-1", std::nullopt, "restart", "revisor");
+    std::mutex mutex;
+    std::condition_variable changed;
+    std::set<std::string> under_way;
+    std::set<std::string> free;
+    std::vector<std::string> seen;
+    queue.execute = [&](const Job& job) {
+        const std::string& id = job.operation.id;
+        std::unique_lock lock(mutex);
+        std::string beside;
+        for (const auto& other : under_way) beside += " " + other;
+        seen.push_back(id + ":" + beside);
+        under_way.insert(id);
+        changed.notify_all();
+        changed.wait(lock, [&] { return free.contains(id); });
+        under_way.erase(id);
+        return Outcome{};
+    };
+    const auto wait_for = [&](const std::set<std::string>& wanted) {
+        std::unique_lock lock(mutex);
+        LAPILLI_CHECK(changed.wait_for(lock, std::chrono::seconds(20), [&] { return under_way == wanted; }));
+    };
+    const auto let = [&](const std::string& id) {
+        std::lock_guard lock(mutex);
+        free.insert(id);
+        changed.notify_all();
+    };
+    auto runner = queue.runner();
+    runner->start(std::nullopt);
+    wait_for({"web-1", "concordia-1"});
+    LAPILLI_CHECK_EQ(queue.state("web-2") + " " + queue.state("revisor-1"), std::string("queued queued"));
+    let("web-1");
+    wait_for({"web-2", "concordia-1"});
+    let("web-2");
+    let("concordia-1");
+    wait_for({"self"});
+    LAPILLI_CHECK_EQ(queue.state("revisor-1"), std::string("queued"));
+    let("revisor-1");
+    let("self");
+    runner->idle();
+    for (const char* id : {"web-1", "web-2", "concordia-1", "self", "revisor-1"}) LAPILLI_CHECK_EQ(queue.state(id), std::string("succeeded"));
+    LAPILLI_CHECK_EQ(seen.back(), std::string("revisor-1:"));
+}
+
+LAPILLI_TEST("the queue: a place taken outside it is waited for, and what a chain left waiting does not run after a restart") {
+    Queue queue;
+    queue.add("web-1");
+    {
+        auto runner = queue.runner();
+        auto place = queue.slots.take({{"service:web"}, false});
+        LAPILLI_CHECK(place && !queue.slots.has_room({{"service:web"}, false}) && queue.slots.has_room({{"service:other"}, false}));
+        LAPILLI_CHECK(!queue.slots.take({{}, true}));
+        runner->start(std::nullopt);
+        runner->idle();
+        LAPILLI_CHECK_EQ(queue.state("web-1"), std::string("queued"));
+        place.reset();
+        for (int i = 0; i < 500 && queue.state("web-1") != "succeeded"; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        LAPILLI_CHECK_EQ(queue.state("web-1"), std::string("succeeded"));
+    }
+    queue.add("asked");
+    queue.store.set_meta("asked", Json{{kChainMeta, true}});
+    queue.run_all();
+    LAPILLI_CHECK(queue.state("asked").starts_with("failed: interrupted"));
+}
+
+LAPILLI_TEST("work slots: two builds at once, and a wait for one ends when Excubitor stops") {
+    update::WorkSlots slots;
+    auto one = slots.build();
+    const auto two = slots.build();
+    std::atomic<bool> stopping{true};
+    LAPILLI_CHECK(one && two && !slots.build(&stopping));
+    one.reset();
+    LAPILLI_CHECK(slots.build() != nullptr);
 }
 
 LAPILLI_TEST("the queue: a peer's request runs only with its permission") {
@@ -378,7 +467,7 @@ LAPILLI_TEST("the mesh as a source: names, hashes and the approved file") {
     // Only main comes this way, and nothing is fetched for another branch.
     MeshSourceDeps deps;
     deps.download = [](const federation::RemotePeer&, const std::string&, const std::string&) -> federation::MeshClient::Download { throw std::runtime_error("asked"); };
-    const auto steps = fast_forward_from_mesh({}, "LUDIARS/Web", mesh.dir.str(), "topic", deps);
+    const auto steps = fast_forward_from_mesh({}, "LUDIARS/Web", mesh.dir.str(), "topic", deps, update::Progress::none());
     LAPILLI_CHECK_EQ(steps.size(), std::size_t{1});
     LAPILLI_CHECK_EQ(steps.at(0).step, std::string("mesh_branch"));
 }

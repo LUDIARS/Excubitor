@@ -1,6 +1,8 @@
 // Domain: http-api
 #include "backend/update_routes.hpp"
 
+#include "backend/chain_routes.hpp"
+#include "backend/operation_routes.hpp"
 #include "backend/service_routes.hpp"
 #include "common/body_reader.hpp"
 #include "common/json_fields.hpp"
@@ -26,11 +28,37 @@ long long commit_limit(const ApiRequest& request) {
     return std::isfinite(value) ? static_cast<long long>(std::max(1.0, std::min(50.0, value))) : 5;
 }
 
-LocalResponse apply(const ApiRequest& request, const UpdateRoutesDeps& deps) {
+constexpr const char* kUseOwnTarget = "Federation の Excubitor サービス本体からデプロイしてください";
+bool is_own(const std::string& code) { return code == "excubitor" || code == "excubitor-viewer-dmz"; }
+
+/** service.update as a chain, through the queue of the other operations. */
+LocalResponse update_chain(const ApiRequest& request, const UpdateRoutesDeps& deps) {
+    const auto start = portus::parse_chain_start(request.http.body);
+    if (!start.value) return chain_refusal(400, "CHAIN_INVALID_ARGUMENT", start.problem);
     const std::string code = request.param("code");
-    if (code == "excubitor" || code == "excubitor-viewer-dmz") {
+    update::ApplyOptions options;
+    for (const auto& [key, value] : start.value->params.members()) {
+        if (key == "ctx") continue;
+        bool* wanted = key == "install" ? &options.install : key == "restart" ? &options.restart : nullptr;
+        if (wanted == nullptr || !value.is_bool()) return chain_refusal(400, "invalid_body", key + " is not a value this operation takes");
+        *wanted = value.as_bool();
+    }
+    auto params = start.value->params;
+    params.set("code", code);
+    const OperationChainStart wanted{deps.chains, deps.operation_chains, start.value->context, std::move(params), operations::kServiceUpdateAction};
+    return start_operation_chain(wanted, [&]() -> std::variant<operations::Prepared, operations::Rejection> {
+        if (is_own(code)) return operations::Rejection{409, "use_excubitor_service_target", kUseOwnTarget};
+        if (find_service(*deps.catalog->get(), code) == nullptr) return operations::Rejection{404, "not_found", "service " + code + " is not in the catalog"};
+        return operations::prepare_service_update(code, request.actor("launcher"), options, deps.accept);
+    });
+}
+
+LocalResponse apply(const ApiRequest& request, const UpdateRoutesDeps& deps) {
+    if (const Json asked = request.json_or_empty(); deps.chains != nullptr && asked.is_object() && asked.contains("ctx")) return update_chain(request, deps);
+    const std::string code = request.param("code");
+    if (is_own(code)) {
         return json_response(Json{{"error", "use_excubitor_service_target"},
-                                  {"detail", "Federation の Excubitor サービス本体からデプロイしてください"},
+                                  {"detail", kUseOwnTarget},
                                   {"target", Json{{"kind", "excubitor"}}}}, 409);
     }
     const auto catalog = deps.catalog->get();

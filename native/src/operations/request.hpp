@@ -23,6 +23,8 @@ inline constexpr const char* kConcordiaSiteAction = "concordia-federation-site";
 inline constexpr const char* kConcordiaService = "concordia";
 inline constexpr const char* kBuildAction = "revisor-build";
 inline constexpr const char* kBuildService = "revisor";
+/** service.update as an operation of the queue; no one can ask for it as operation.request. */
+inline constexpr const char* kServiceUpdateAction = "service-update";
 inline constexpr const char* kSelfService = "excubitor";
 
 struct Target {
