@@ -79,6 +79,8 @@
 #include "backend/vault_routes.hpp"
 #include "catalog/root_catalog.hpp"
 #include "catalog/roots.hpp"
+#include "chain/service_executions.hpp"
+#include "chain/service_node.hpp"
 #include "common/env.hpp"
 #include "common/json_fields.hpp"
 #include "common/node_path.hpp"
@@ -610,19 +612,28 @@ int main(int argc, char** argv) {
     const auto log_to = [](const char* name) {
         return [name](int level, const std::string& message, const Json& fields) { log_named(name, level, message, fields); };
     };
-    // The chains the screens start: kept in the database, so they are known after a restart too.
+    // The chains the screens and the other services start: kept in the database, so they are known after a restart too.
     excubitor::chain::HttpChains http_chains;
     std::unique_ptr<excubitor::chain::ChainLedger> chain_ledger;
+    std::unique_ptr<excubitor::chain::ExecutionStore> executions;
+    excubitor::chain::NodeChains node_chains(
+        [&](const portus::ChainKey& key, portus::ChainEnvelope& envelope, const portus::ChainUnit* root) {
+            excubitor::chain::ServiceExecutions::dress(*executions, *chain_ledger, epoch_ms(), key, envelope, root);
+        },
+        log_to("excubitor.chain"));
     excubitor::chain::LedgerLock chain_lock(lapilli::fs::to_utf8(lapilli::fs::from_utf8(db_path).parent_path() / "chains.lock"));
     std::unique_ptr<excubitor::chain::ServiceChains> chains;
     try {
         chain_ledger = std::make_unique<excubitor::chain::ChainLedger>(*control_db);
+        executions = std::make_unique<excubitor::chain::ExecutionStore>(*control_db);
         excubitor::chain::ServiceChainsDeps chain_deps;
         chain_deps.ledger = chain_ledger.get();
         chain_deps.lock = &chain_lock;
-        chain_deps.send = [&http_chains](const portus::ChainOutgoing& frame) { http_chains.send(frame); };
+        chain_deps.send = [&http_chains, &node_chains](const portus::ChainOutgoing& frame) {
+            if (!node_chains.send(frame)) http_chains.send(frame);
+        };
         // HTTPS requests do not reuse their numbers, and no operation here can be cancelled.
-        chain_deps.release = [](const portus::ChainDestination&) {};
+        chain_deps.release = [&node_chains](const portus::ChainDestination& to) { node_chains.release(to); };
         chain_deps.stop_units = [](const portus::ChainKey&, const std::vector<std::string>&) {};
         chain_deps.now_ms = epoch_ms;
         chain_deps.log = log_to("excubitor.chain");
@@ -632,6 +643,7 @@ int main(int argc, char** argv) {
         chains = std::make_unique<excubitor::chain::ServiceChains>(std::move(chain_deps), std::move(operations));
         chains->start();
         http_chains.use(*chains);
+        node_chains.use(*chains);
     } catch (const std::exception& error) {
         log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
         relay.stop();
@@ -643,6 +655,21 @@ int main(int argc, char** argv) {
     lifecycle_deps.log = log_to("excubitor.chain");
     excubitor::chain::ServiceLifecycle service_lifecycle(*chains, std::move(lifecycle_deps));
     excubitor::chain::ServiceLaunch service_launch(*chains, service_lifecycle);
+    excubitor::chain::ServiceExecutions service_executions({.chains = chains.get(),
+                                                            .lifecycle = &service_lifecycle,
+                                                            .carriage = &node_chains,
+                                                            .ledger = chain_ledger.get(),
+                                                            .store = executions.get(),
+                                                            .catalog = [&catalog_state] { return catalog_state.get(); },
+                                                            .now_ms = epoch_ms,
+                                                            .new_id = excubitor::local_control::random_uuid,
+                                                            .log = log_to("excubitor.chain")});
+    // Shut until the form of `serviceAuth` is settled: no key, no caller and no verifier is configured anywhere.
+    excubitor::chain::ServiceNodeOptions service_node_options;
+    service_node_options.operations = service_executions.operations();
+    service_node_options.log = [](const std::string& message) { log_named("excubitor.service-node", 30, message, Json::object()); };
+    const auto service_node = excubitor::chain::open_service_node(std::move(service_node_options));
+    if (!service_node.node) log_named("excubitor.service-node", 30, "the entrance for other services is shut", Json{{"reason", service_node.reason}});
     be::add_chain_routes(router, http_chains);
     be::add_control_routes(router, {&catalog_state, &control, control_db.get(), [&monitor] { monitor->sync_docker_soon(); },
                                     log_to("excubitor.control"), &http_chains, &service_lifecycle});
@@ -1172,8 +1199,10 @@ int main(int argc, char** argv) {
     (void)colab->stop(std::chrono::seconds(5));
     // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
     const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
+    if (service_node.node) service_node.node->stop();
     service_lifecycle.stop();
     chains->stop();
+    node_chains.shut();
     mesh.stop();
     mesh_node->stop();
     updates.stop();

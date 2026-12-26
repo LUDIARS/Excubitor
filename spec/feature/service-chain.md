@@ -2,7 +2,8 @@
 
 ほかのサービスと画面が Excubitor に頼む仕事を、AIFormat の
 [ステートフルプロセスチェーン](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md) として
-受け付け、答え、残す部分。C++ 版 (`native/src/chain/`) だけにある。使っているのは、画面からの起動、停止、再起動と、まとめての起動と停止だけ。
+受け付け、答え、残す部分。C++ 版 (`native/src/chain/`) だけにある。使っているのは、画面からの起動、停止、再起動と、まとめての起動と停止。
+Concordia からの起動、停止、再起動は書いてあるが、口は[まだ開かない](#サービスへの口)。
 
 どの操作がどの単位を持つかは [定義書](../interface/README.md) に、状態と番号の決まりは上の正本にある。ここには、Excubitor が決めたことだけを書く。
 
@@ -14,8 +15,10 @@
 | `ServiceChains` | 排他、時計、保存の順、自分のスレッド 1 本 |
 | `ChainLedger` | 表 `process_chains`。1 行が 1 チェーン |
 | `LedgerLock` | 台帳の持ち主を一つのプロセスに決める lock |
-| 接続の側 | 相手の確認、権限、`params` の検査、送信。Celeritas、HTTPS、WebSocket のどれでも同じ。HTTPS は `HttpChains` |
+| 接続の側 | 相手の確認、権限、`params` の検査、送信。Celeritas、HTTPS、WebSocket のどれでも同じ。HTTPS は `HttpChains`、Celeritas は `NodeChains` |
 | 仕事の側 | 単位を足し、進み具合を `change()` で知らせる。サービスの操作は `ServiceLifecycle` |
+| `ServiceExecutions` | Concordia の `Execute` などを、チェーンの受付と読み直しに直す。`ExecutionStore` は、表 `service_executions` に、チェーンごとに `kick` と `idem` を持つ |
+| `ServiceNode` | Celeritas の `Node`。相手の鍵の表と、資格を確かめる部品を受け取る |
 
 ## 受け付けてから答えるまで
 
@@ -54,6 +57,34 @@
 - 保存が間に合わず、規定時間に 5 秒を足しても答えが無ければ `CHAIN_UNAVAILABLE` (503) で返す。チェーンは残っていて、同じ要求で読める。
 - 呼び出し元は `browser`、利用者は空とする。理由は[認証と認可](../interface/common.md#認証と認可)に書く。
 
+## サービスへの運び方
+
+- Celeritas の `Reply` 一つを、一つの接続として扱う (`NodeChains`)。番号は画面の要求と重ならない所から付ける。
+- 途中なら `pending` で答え、続きは相手が読む速さに合わせて一つずつ渡す。読まれるまでの間の変化は、次の一つにまとまる。
+- 接続が切れても仕事は続く。続きは、つなぎ直した相手の `ReadChain` で渡す。
+- Celeritas の `ChainService` は使わない。台帳は画面と共用の一つで、保存してから始めることと、持ち主でない間は断ることを、`ServiceChains`
+  が既に決めているため。
+
+## サービスへの口
+
+- 名前は `excubitor`。同じ PC からだけ受け、port は使わない。
+- 自分の鍵、相手の鍵の表、`serviceAuth` を確かめる部品の三つがそろうまで開かない。資格の形が AIFormat で決まっていないので、今の本体はどれも
+  渡さず、起動の記録に「閉じている」と残す。
+- `browser` と `browser-guest` は画面のチェーンの名前なので、相手の表にあっても外す。
+- 止める順は、口、仕事、台帳。口を先に閉じるので、止まりかけの本体は新しい要求を受けない。
+
+## Concordia からの実行
+
+形は[定義書](../interface/service-execute.md)に書く。ここには、Excubitor の中の決め方だけを書く。
+
+- `Execute` は一つずつ受ける。`kick`、`idem` と `attempt`、`chain` と `call` のどれかが同じ行を探し、全部が同じ内容なら今の封筒を返し、
+  違えば `IDEM_CONFLICT` にする。
+- `service_executions` の行は、チェーンを受け付ける前に書く。行だけがあってチェーンが無ければ、何も始まっておらず、誰にも答えていないので、
+  新しい要求と同じに期限と前提を確かめて受ける。受け付けなかったときは行を消す。
+- 封筒の `data` (`snapshot` と `result`) は、送る時に、根の行と保存した記録から作る。台帳には入れない。
+- `GetStatus` と `GetResult` は、保存した記録から答える。封筒で見た状態より戻ることは無い。
+- 行は、チェーンの行が消えた後、次の受付のときに消す。
+
 ## サービスの操作
 
 - 仕事をするのは監督役で、[単位ごとの答え](service-units.md)を受け取って木に写す。単位の `after` は一つ前の単位、値の名前は `git_hash` から `gitHash` のように変える。
@@ -80,4 +111,8 @@
 - 画面からの起動は規定時間で `pending` を返し、`GET` で単位ごとに読め、死活確認が通ってから `succeeded` になる。
 - `ctx` の無い要求の答えは、前と変わらない。
 
-試験は `native/tests/chain_test.cpp` と `native/tests/service_chain_routes_test.cpp`。
+- Concordia からの `Execute` は、規定時間を過ぎたら `pending` で答え、単位が進むたびに push が届き、最後の封筒に結果が入る。
+- 接続が切れても、本体が再起動しても、同じ `Execute` で二度は動かない。
+- 登録していない鍵と画面の名前では、つながらない。
+
+試験は `native/tests/chain_test.cpp`、`native/tests/service_chain_routes_test.cpp`、`native/tests/service_node_test.cpp`。鍵は試験の中で作り、残さない。

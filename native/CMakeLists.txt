@@ -250,14 +250,20 @@ excubitor_configure_target(excubitor-viewer)
 
 # The chains other services and the screens ask for (AIFormat protocol/stateful-process-chain.md).
 add_library(excubitor_native_chain STATIC
+  src/chain/capabilities.cpp
+  src/chain/execution_store.cpp
   src/chain/http_chains.cpp
   src/chain/ledger.cpp
   src/chain/ledger_lock.cpp
+  src/chain/node_chains.cpp
   src/chain/service_chains.cpp
+  src/chain/service_contract.cpp
+  src/chain/service_executions.cpp
   src/chain/service_launch.cpp
-  src/chain/service_lifecycle.cpp)
+  src/chain/service_lifecycle.cpp
+  src/chain/service_node.cpp)
 target_include_directories(excubitor_native_chain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_chain PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process portus::portus)
+target_link_libraries(excubitor_native_chain PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process portus::portus Celeritas::celeritas)
 excubitor_configure_target(excubitor_native_chain)
 
 # Stage 5i: SSH for the terminal page.
@@ -629,6 +635,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_chain PRIVATE excubitor_native_chain)
   excubitor_add_core_test(service_chain_routes)
   target_link_libraries(excubitor_native_test_service_chain_routes PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(service_node)
+  target_link_libraries(excubitor_native_test_service_node PRIVATE excubitor_native_chain OpenSSL::Crypto)
   excubitor_add_core_test(terminal)
   target_link_libraries(excubitor_native_test_terminal PRIVATE excubitor_native_backend)
   excubitor_add_core_test(catalog_watch)

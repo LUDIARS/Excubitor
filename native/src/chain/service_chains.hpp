@@ -77,6 +77,11 @@ public:
     bool change(const portus::ChainKey& key, const std::function<void(portus::ChainTree&, std::int64_t now_ms)>& work);
     /** The chain is kept, or no one can tell now (its row cannot be read, the ledger is not ours): accept() then has the answer. */
     [[nodiscard]] bool known(const portus::ChainKey& key);
+    /** Chains can be asked for now: the ledger is ours, and stop() did not come. */
+    [[nodiscard]] bool available() const {
+        std::lock_guard lock(mutex_);
+        return !closed();
+    }
     /** The `ctx` for a unit that calls another service. */
     [[nodiscard]] std::optional<portus::ChainContext> child_context(const portus::ChainKey& key, const std::string& unit) const;
 

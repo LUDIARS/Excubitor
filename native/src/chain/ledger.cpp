@@ -58,6 +58,15 @@ void ChainLedger::save(const portus::ChainRecord& record, std::int64_t now_ms) {
     });
 }
 
+std::optional<portus::ChainRecord> ChainLedger::find(const portus::ChainKey& key) {
+    const auto text = database_.with([&](db::Database& db) -> std::optional<std::string> {
+        const auto rows = db.all("SELECT record FROM process_chains WHERE service = ?1 AND chain = ?2 AND call = ?3", {key.service, key.chain, key.call});
+        return rows.empty() ? std::nullopt : db::as_text(rows.front()[0]);
+    });
+    auto record = text ? record_in(*text) : std::nullopt;
+    return record && record->key == key ? std::move(record) : std::nullopt;
+}
+
 void ChainLedger::forget(const portus::ChainKey& key) {
     database_.with([&](db::Database& db) {
         db.run("DELETE FROM process_chains WHERE service = ?1 AND chain = ?2 AND call = ?3", {key.service, key.chain, key.call});

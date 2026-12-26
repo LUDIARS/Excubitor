@@ -131,6 +131,7 @@ C++ 版だけにある。確かめた版: 枝 `native/b3-service-execute`。
 |---|---|
 | `snapshot.seq` | 根の行の `seq`。封筒の `seq` ではない |
 | `snapshot.observedAt` | その封筒を作った時刻 |
+| `snapshot.effect` | 始まる前は `none`、途中は `unknown`。途中までに残った副作用は、`trace` の単位ごとの `effect` で見る |
 | `outcome` | `service.start` は `started` か `unchanged` (もう動いていた)、`service.restart` は `restarted`、`service.stop` は `stopped` か `unchanged` (もう止まっていた) |
 | `refs` | 名前と型は宣言の `gives`。値の無いもの (`pid`、`git-hash`) は key ごと省く。`git-hash` は短い形のことがある |
 | `error.kind` | 失敗した単位の理由。どの単位も失敗していなければ、根の理由。宣言の `errors` のどれかか、共通の `interrupted` |

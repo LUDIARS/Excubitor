@@ -1,12 +1,14 @@
 # Dependencies of Excubitor native. Every download is pinned by commit or by SHA-256.
 #   - Lapilli native: the lib/lapilli submodule (the same commit the Node side pins), crypto on,
 #     net on since stage 3d-2b (the supervisor's HTTPS to Cernere; it fetches the pinned Boost 1.87 headers), one_shot off. It brings Lorica, nlohmann_json and OpenSSL.
+#   - Lorica bf6e494: newer than the commit Lapilli pins, because Celeritas needs it. The first declaration of a name wins.
 #   - OpenSSL 3 or later (DEV-DT-123 has 4.1.1). OPENSSL_SUPPRESS_DEPRECATED keeps OpenSSL 4's
 #     deprecation warnings out of /W4 builds.
 #   - SQLite amalgamation 3.47.2 (stage 2: the excubitor.sqlite tables).
 #   - yaml-cpp 0.8.0 (stage 2: excubitor.catalog.yaml and excubitor.config.yaml).
 #   - libssh2 (stage 5i: the terminal page), its main branch of 2026-12-21: the last release, 1.11.1, is without the security fixes of 2025 and 2026.
 #   - Portus: the ledger and the messages of a chain (AIFormat protocol/stateful-process-chain.md), shared by the C++ services.
+#   - Celeritas: the connection between services on it (AIFormat protocol/service-transport.md).
 # FETCHCONTENT_SOURCE_DIR_<NAME> points a declaration at a local copy, as FetchContent allows.
 include_guard(GLOBAL)
 include(FetchContent)
@@ -20,6 +22,9 @@ endif()
 find_package(Threads REQUIRED)
 find_package(OpenSSL 3 REQUIRED)
 set_property(TARGET OpenSSL::Crypto APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS OPENSSL_SUPPRESS_DEPRECATED)
+FetchContent_Declare(lorica
+  GIT_REPOSITORY https://github.com/LUDIARS/Lorica.git
+  GIT_TAG bf6e494bb709b9c567e1f73c40968e35553dffe1)
 set(LAPILLI_NATIVE_CRYPTO ON CACHE BOOL "" FORCE)
 set(LAPILLI_NATIVE_ONE_SHOT ON CACHE BOOL "" FORCE)
 set(LAPILLI_NATIVE_NET ON CACHE BOOL "" FORCE)
@@ -80,3 +85,14 @@ FetchContent_Declare(excubitor_portus
   URL_HASH SHA256=d6ea44d76bb111053e5fe9663f67756f7b9a4a5c5beb43a77211b708263541d5
   SOURCE_SUBDIR cpp)
 FetchContent_MakeAvailable(excubitor_portus)
+
+# --- Celeritas ---------------------------------------------------------------------------------
+# It takes the Portus and the Lorica above.
+FetchContent_Declare(excubitor_celeritas
+  URL https://github.com/LUDIARS/Celeritas/archive/e59ac62f2c1635d1f325eebc95b90a10e45600d0.tar.gz
+  URL_HASH SHA256=36b4115c1bdafe6d38592822884ee18aceab4df9ee205ea02afc055f19f80573)
+FetchContent_MakeAvailable(excubitor_celeritas)
+if(WIN32)
+  # Whatever links Celeritas needs this library beside it, or it ends before main().
+  set_target_properties(lorica_contracts PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+endif()

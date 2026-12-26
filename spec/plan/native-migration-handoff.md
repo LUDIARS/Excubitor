@@ -96,7 +96,7 @@ node D:/LUDIARS/Revisor/src/cli.mjs pr show <番号>
 
 1. `D:\LUDIARS\Excubitor` (main) で `npm run build` (Node 本体の dist)。
 2. **ブランチの切り替えや rebase の後は必ずビルドし直す**。worktree の HEAD が main と同じことを `git diff --stat HEAD <main の hash> -- native src` で確かめる。
-3. `Stop-ScheduledTask Excubitor` → 監督役のプロセスが消えるまで待つ (15 秒では足りないことがある) → `excubitor-supervisor.exe`・`excubitorctl.exe`・`ex-native.exe` を上書き → 動いている `excubitor-backend.exe` は名前を変えて退避してから新しいものを置く → `Start-ScheduledTask Excubitor`。監督役が止まっても本体とサービスは残る。
+3. `Stop-ScheduledTask Excubitor` → 監督役のプロセスが消えるまで待つ (15 秒では足りないことがある) → `excubitor-supervisor.exe`・`excubitorctl.exe`・`ex-native.exe` を上書き → `lorica_contracts.dll` を同じフォルダに置く (Celeritas を使う `excubitor-backend.exe` は、これが無いと起動の時点で止まる) → 動いている `excubitor-backend.exe` は名前を変えて退避してから新しいものを置く → `Start-ScheduledTask Excubitor`。監督役が止まっても本体とサービスは残る。
 4. `excubitorctl.exe excubitor restart --json` で本体を新しい exe にする。`curl http://127.0.0.1:17332/health` で ok と node_pid を見る。
 
 ## つまずいた所

@@ -10,6 +10,7 @@
 #include <portus/chain_host.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace excubitor::chain {
@@ -29,6 +30,8 @@ public:
     Loaded load(std::int64_t now_ms);
     /** Throws SqliteError. */
     void save(const portus::ChainRecord& record, std::int64_t now_ms);
+    /** The chain as it was saved last. Nullopt: it is not there, or no one can read it. Throws SqliteError. */
+    std::optional<portus::ChainRecord> find(const portus::ChainKey& key);
     /** Throws SqliteError. */
     void forget(const portus::ChainKey& key);
 

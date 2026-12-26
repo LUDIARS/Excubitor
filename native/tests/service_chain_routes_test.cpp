@@ -8,6 +8,7 @@
 #include "chain/service_launch.hpp"
 #include "chain/service_lifecycle.hpp"
 #include "db/excubitor_schema.hpp"
+#include "support/fake_supervisor.hpp"
 #include "support/test_support.hpp"
 
 #include <lapilli/fs.hpp>
@@ -32,64 +33,7 @@ constexpr const char* kControl = "/api/v1/services/alpha/control";
 
 Json parse(const std::string& text) { return lapilli::json::parse(text); }
 
-/** The supervisor: each step is told in turn once the test lets it. */
-class Supervisor {
-public:
-    Json operator()(const lc::UnitRequest& request, const std::function<void(const Json&)>& units, const lc::ClientOptions& options) {
-        std::unique_lock lock(mutex_);
-        asked.push_back(request);
-        changed_.notify_all();
-        if (answer) {
-            ++under_way_;
-            most_ = std::max(most_, under_way_);
-            lock.unlock();
-            const Json out = answer(request);
-            lock.lock();
-            --under_way_;
-            return out;
-        }
-        while (true) {
-            while (steps_.empty()) {
-                if (changed_.wait_for(lock, std::chrono::milliseconds(10)) == std::cv_status::timeout && !options.keep_waiting()) throw std::runtime_error("timed out");
-            }
-            const Json step = steps_.front();
-            steps_.pop_front();
-            if (step.contains("throw")) throw std::runtime_error(step.at("throw").get<std::string>());
-            if (step.contains("state")) return step;
-            lock.unlock();
-            units(step);
-            lock.lock();
-        }
-    }
-    void tell(const std::string& step) {
-        {
-            std::lock_guard lock(mutex_);
-            steps_.push_back(parse(step));
-        }
-        changed_.notify_all();
-    }
-    std::vector<lc::UnitRequest> requests(std::size_t count) {
-        std::unique_lock lock(mutex_);
-        changed_.wait_for(lock, std::chrono::seconds(10), [&] { return asked.size() >= count; });
-        return asked;
-    }
-
-    /** Set before the first request: answers each at once, without steps. */
-    std::function<Json(const lc::UnitRequest&)> answer;
-    /** The most requests there were at one time. */
-    int most() {
-        std::lock_guard lock(mutex_);
-        return most_;
-    }
-
-private:
-    std::mutex mutex_;
-    int under_way_ = 0;
-    int most_ = 0;
-    std::condition_variable changed_;
-    std::deque<Json> steps_;
-    std::vector<lc::UnitRequest> asked;
-};
+using test::Supervisor;
 
 /** The routes as the backend has them, on a database that stays. */
 struct Backend {
