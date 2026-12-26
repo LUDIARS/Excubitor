@@ -31,7 +31,7 @@ const BOOST_PACKAGE = 'odeum-boost-1-87-0';
 // What a unit needs because it, or a header of ours that it includes, includes <portus/...> or
 // <celeritas/...>. Celeritas' own headers include Portus'.
 const PORTUS_PACKAGE = 'pt-d92a3c3467f4';
-const CELERITAS_PACKAGE = 'celeritas-e59ac62f2c16';
+const CELERITAS_PACKAGE = 'celeritas-e8af1982a062';
 const BOOST_DEFINES = ['BOOST_ERROR_CODE_HEADER_ONLY', 'BOOST_ASIO_NO_DEPRECATED'];
 // The definitions excubitor_configure_target() gives every target on MSVC.
 const DEFINES = ['NOMINMAX', 'WIN32_LEAN_AND_MEAN', '_WIN32_WINNT=0x0A00', 'UNICODE', '_UNICODE'];

@@ -89,8 +89,8 @@ FetchContent_MakeAvailable(excubitor_portus)
 # --- Celeritas ---------------------------------------------------------------------------------
 # It takes the Portus and the Lorica above.
 FetchContent_Declare(excubitor_celeritas
-  URL https://github.com/LUDIARS/Celeritas/archive/e59ac62f2c1635d1f325eebc95b90a10e45600d0.tar.gz
-  URL_HASH SHA256=36b4115c1bdafe6d38592822884ee18aceab4df9ee205ea02afc055f19f80573)
+  URL https://github.com/LUDIARS/Celeritas/archive/e8af1982a062bc1b41d443e94394db87e0f5804e.tar.gz
+  URL_HASH SHA256=60dbfe1441484469206b2a954db9df8e53bed3dfeb1c5b157f62c00f10fbe563)
 FetchContent_MakeAvailable(excubitor_celeritas)
 if(WIN32)
   # Whatever links Celeritas needs this library beside it, or it ends before main().
