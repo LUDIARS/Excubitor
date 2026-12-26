@@ -10,6 +10,7 @@
 #include "operations/runner.hpp"
 #include "update/apply.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -52,6 +53,10 @@ public:
     [[nodiscard]] std::optional<Rejection> busy(const Prepared& prepared) const;
     /** ServiceChains::Run for a request that was checked. */
     [[nodiscard]] chain::ServiceChains::Run run(Prepared prepared, Requester requester = {});
+    /** ServiceChainsDeps::goes_on: a restart of Excubitor itself that was asked for as a chain, and whose end this process will see. */
+    [[nodiscard]] static bool goes_on(const portus::ChainRecord& chain, OperationStore& store);
+    /** RunnerDeps::resumed: writes on in the chain the request was asked with; null when it has none, or none that goes on. */
+    [[nodiscard]] std::shared_ptr<Follower> resumed(const Record& operation, const std::atomic<bool>& stopping) const;
     /** RunnerDeps::follower */
     [[nodiscard]] std::shared_ptr<Follower> follower(const std::string& id);
 

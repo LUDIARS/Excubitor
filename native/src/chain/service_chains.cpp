@@ -31,12 +31,17 @@ void ServiceChains::start() {
 bool ServiceChains::open() {
     if (!deps_.lock->take()) return false;
     const auto loaded = deps_.ledger->load(now());
+    // Asked without the lock: it may look into the database.
+    std::set<portus::ChainKey> going_on;
+    for (const auto& record : loaded.records) {
+        if (record.envelope.state == portus::ChainState::pending && deps_.goes_on(record)) going_on.insert(record.key);
+    }
     std::unique_lock lock(mutex_);
     unreadable_.insert(loaded.unreadable.begin(), loaded.unreadable.end());
     for (const auto& record : loaded.records) {
         const auto* operation = declared(record.operation, record.contract_version);
         portus::ChainHostOutput out;
-        if (!operation || !host_.restore(record, *operation, now(), out)) {
+        if (!operation || !host_.restore(record, *operation, now(), out, going_on.contains(record.key) ? portus::ChainRestore::resume : portus::ChainRestore::interrupt)) {
             // Nothing can ask for it any more, or it may have been done.
             if (record.deadline_ms + portus::kChainIdentityMs <= now()) out.forget.push_back(record.key);
             else unreadable_.insert(record.key);

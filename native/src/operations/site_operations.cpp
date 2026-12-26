@@ -4,6 +4,7 @@
 #include "common/body_reader.hpp"
 #include "common/json_fields.hpp"
 
+#include <lapilli/crypto.hpp>
 #include <portus/cbor.hpp>
 
 #include <utility>
@@ -37,7 +38,7 @@ celeritas::Refusal link_refusal(const Rejection& rejection) {
     return chain::own_refusal(error, rejection.error, may_try_later(rejection));
 }
 
-std::string site_approval_of(const std::string& chain, const std::string& call) { return "chain:" + chain + ":" + call; }
+std::string site_approval_of(const std::string& chain, const std::string& call) { return "chain-" + lapilli::crypto::sha256_hex(chain + ":" + call); }
 
 std::string site_digest_of(const Json& request) {
     Json told = request;

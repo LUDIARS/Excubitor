@@ -58,7 +58,11 @@ struct OperationSite {
     std::unique_ptr<chain::ChainLedger> ledger;
     std::unique_ptr<chain::ServiceChains> chains;
     std::unique_ptr<chain::ServiceLifecycle> lifecycle;
-    lc::ServiceAdapter control{[](const lc::RequestInput&, const lc::ClientOptions&) -> Json { throw std::runtime_error("the chain asks for units instead"); }};
+    /** What the supervisor says to a request that is no chain's: a restart of Excubitor itself. */
+    std::function<Json(const lc::RequestInput&)> plain = [](const lc::RequestInput&) -> Json { throw std::runtime_error("the chain asks for units instead"); };
+    lc::ServiceAdapter control{[this](const lc::RequestInput& input, const lc::ClientOptions&) { return plain(input); }};
+    /** What is left of a restart of Excubitor itself once its backend is back. */
+    std::function<void(ops::Record&, const std::string&, const std::atomic<bool>&, update::Progress&)> recover_self = [](ops::Record&, const std::string&, const std::atomic<bool>&, update::Progress&) {};
     std::unique_ptr<update::Checkouts> checkouts;
     std::unique_ptr<update::UpdateSteps> steps;
     update::WorkSlots slots;
@@ -96,6 +100,10 @@ struct OperationSite {
                                                    Json{{"code", "twin"}, {"name", "T"}, {"cwd", repos.work + "/server"}},
                                                    Json{{"code", "concordia"}, {"name", "C"}},
                                                    Json{{"code", "excubitor"}, {"name", "E"}, {"cwd", repos.dir.file("other")}}})}});
+        boot(std::nullopt);
+    }
+    /** What a start of the backend puts together. */
+    void boot(const std::optional<std::string>& hash) {
         const auto log = [](int, const std::string&, const Json&) {};
         const auto now = [] { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); };
         const auto new_id = [] { return lc::random_uuid(); };
@@ -107,6 +115,10 @@ struct OperationSite {
             if (!carriage.send(frame)) http.send(frame);
         };
         chain_deps.release = [this](const portus::ChainDestination& to) { carriage.release(to); };
+        chain_deps.goes_on = [this](const portus::ChainRecord& chain) {
+            ops::OperationStore asked_before(*database);
+            return ops::OperationChains::goes_on(chain, asked_before);
+        };
         chain_deps.stop_units = [](const portus::ChainKey&, const std::vector<std::string>&) {};
         chain_deps.now_ms = now;
         chain_deps.log = log;
@@ -160,6 +172,8 @@ struct OperationSite {
             }
             return ops::execute(job, execute);
         };
+        runner_deps.recover_self = [this](ops::Record& operation, const std::string& expected, const std::atomic<bool>& stopping, update::Progress& units) { recover_self(operation, expected, stopping, units); };
+        runner_deps.resumed = [this](const ops::Record& operation, const std::atomic<bool>& stopping) { return operations->resumed(operation, stopping); };
         runner_deps.slots = &slots;
         runner_deps.occupies = occupies;
         runner_deps.follower = [this](const std::string& id) { return operations->follower(id); };
@@ -177,7 +191,7 @@ struct OperationSite {
         deps.occupies = occupies;
         deps.log = log;
         operations = std::make_unique<ops::OperationChains>(std::move(deps));
-        runner->start(std::nullopt);
+        runner->start(hash);
 
         route_deps.env = &env;
         route_deps.catalog = &catalog;
@@ -200,12 +214,14 @@ struct OperationSite {
         be::add_operation_routes(*router, route_deps);
         be::add_update_routes(*router, *updates, {&catalog, checkouts.get(), database.get(), execute.apply, &http, operations.get(), accept});
     }
-    ~OperationSite() {
+    /** The process ends. */
+    void halt() {
         may_build(true);
         lifecycle->stop();
         runner.reset();
         chains->stop();
     }
+    ~OperationSite() { halt(); }
     OperationSite(const OperationSite&) = delete;
     OperationSite& operator=(const OperationSite&) = delete;
 

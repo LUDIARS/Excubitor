@@ -649,6 +649,10 @@ int main(int argc, char** argv) {
         };
         // HTTPS requests do not reuse their numbers, and no operation here can be cancelled.
         chain_deps.release = [&node_chains](const portus::ChainDestination& to) { node_chains.release(to); };
+        chain_deps.goes_on = [&control_db](const portus::ChainRecord& chain) {
+            excubitor::operations::OperationStore asked_before(*control_db);
+            return excubitor::operations::OperationChains::goes_on(chain, asked_before);
+        };
         chain_deps.stop_units = [](const portus::ChainKey&, const std::vector<std::string>&) {};
         chain_deps.now_ms = epoch_ms;
         chain_deps.log = log_to("excubitor.chain");
@@ -942,8 +946,9 @@ int main(int argc, char** argv) {
     runner_deps.permits = &permits;
     runner_deps.site_tokens = &site_tokens;
     runner_deps.execute = [&execute_deps](const ops::Job& job) { return ops::execute(job, execute_deps); };
-    runner_deps.recover_self = [&recovery](ops::Record& operation, const std::string& expected, const std::atomic<bool>& stopping) {
-        ops::recover_self(operation, expected, stopping, recovery);
+    runner_deps.recover_self = [&recovery](ops::Record& operation, const std::string& expected, const std::atomic<bool>& stopping,
+                                            excubitor::update::Progress& progress) {
+        ops::recover_self(operation, expected, stopping, recovery, progress);
     };
     runner_deps.find_peer = [&mesh_node](const std::string& id) { return mesh_node->peers().get(id); };
     runner_deps.reauthorize = [&reauthorize](const ops::Record& operation) { return ops::reauthorize_queued(operation, reauthorize); };
@@ -954,6 +959,7 @@ int main(int argc, char** argv) {
     runner_deps.occupies = occupies;
     // Before the runner: it is followed until the last request ended.
     std::optional<ops::OperationChains> operation_chains;
+    runner_deps.resumed = [&operation_chains](const ops::Record& operation, const std::atomic<bool>& stopping) { return operation_chains->resumed(operation, stopping); };
     runner_deps.follower = [&operation_chains](const std::string& id) { return operation_chains->follower(id); };
     ops::OperationRunner operation_runner(std::move(runner_deps));
     work_slots.on_freed([&operation_runner] { operation_runner.wake(); });

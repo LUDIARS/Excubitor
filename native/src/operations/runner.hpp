@@ -70,7 +70,9 @@ struct RunnerDeps {
     /** Who follows it; null when no one does. */
     std::function<std::shared_ptr<Follower>(const std::string& id)> follower = [](const std::string&) { return nullptr; };
     /** recoverSelfService: the rest of a self-update after the backend came back. Throws the reason it failed. */
-    std::function<void(Record&, const std::string& expected_hash, const std::atomic<bool>& stopping)> recover_self;
+    std::function<void(Record&, const std::string& expected_hash, const std::atomic<bool>& stopping, update::Progress&)> recover_self;
+    /** Who follows a request that goes on after the restart; null when no one does. */
+    std::function<std::shared_ptr<Follower>(const Record&, const std::atomic<bool>& stopping)> resumed = [](const Record&, const std::atomic<bool>&) { return nullptr; };
     std::function<std::optional<federation::RemotePeer>(const std::string& id)> find_peer;
     /** A new permission for a request that waited too long. */
     std::function<Denial(const Record&)> reauthorize;
