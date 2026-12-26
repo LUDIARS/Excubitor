@@ -221,7 +221,7 @@ public:
         change([&](portus::ChainTree& tree, std::int64_t now_ms) {
             // What finds no room is left out: the unit's own result still says how it went.
             if (tree.units_left() == 0) return;
-            part_ = tree.add(id(), {.name = name, .key = key, .after = {}, .required = false, .start = true}, now_ms).unit;
+            part_ = tree.add(id(), {.name = name, .key = key, .after = {}, .required = false, .start = true, .req = {}}, now_ms).unit;
         });
     }
     void end_part(const Json& result, const std::string& problem) override {
