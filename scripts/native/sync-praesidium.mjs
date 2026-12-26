@@ -30,7 +30,7 @@ const EX_NATIVE_PACKAGES = [...CORE_DEPENDENT_PACKAGES, 'excubitor-sqlite-3-47-2
 const BOOST_PACKAGE = 'odeum-boost-1-87-0';
 // What a unit needs because it, or a header of ours that it includes, includes <portus/...> or
 // <celeritas/...>. Celeritas' own headers include Portus'.
-const PORTUS_PACKAGE = 'pt-032c778e004f';
+const PORTUS_PACKAGE = 'pt-670817f09863';
 const CELERITAS_PACKAGE = 'celeritas-e59ac62f2c16';
 const BOOST_DEFINES = ['BOOST_ERROR_CODE_HEADER_ONLY', 'BOOST_ASIO_NO_DEPRECATED'];
 // The definitions excubitor_configure_target() gives every target on MSVC.
