@@ -5,6 +5,7 @@
 #pragma once
 
 #include "chain/chain_work.hpp"
+#include "chain/places.hpp"
 #include "chain/own_contract.hpp"
 #include "chain/service_chains.hpp"
 #include "vault/vault_inject.hpp"
@@ -54,17 +55,11 @@ public:
     celeritas::Operation operation(chain::NodeChains& carriage, std::function<bool(const std::string& service, const std::string& scope)> has_scope);
 
 private:
-    /** How many are under way for each service. Shared with the leases, which may outlive this object. */
-    struct Places {
-        std::mutex mutex;
-        std::map<std::string, int> active;
-    };
-    using Lease = std::shared_ptr<void>;
-    [[nodiscard]] Lease take(const std::string& service) const;
     void resolve(const portus::ChainKey& key, const SecretRequest& request) const;
 
     const SecretChainsDeps deps_;
-    const std::shared_ptr<Places> places_ = std::make_shared<Places>();
+    /** By service. */
+    const chain::Places places_{2};
     chain::ChainWork work_;
 };
 

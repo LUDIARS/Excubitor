@@ -12,6 +12,7 @@
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
+#include <openssl/x509.h>
 
 #include <memory>
 #include <utility>
@@ -100,6 +101,16 @@ bool verify_proof(const std::string& public_key_pem, const SignedRequest& reques
 }
 
 bool is_ed25519_public_key(const std::string& pem) { return read_key(pem, false) != nullptr; }
+
+std::string public_key_fingerprint(const std::string& pem) {
+    const Key key = read_key(pem, false);
+    unsigned char* der = nullptr;
+    const int length = key ? i2d_PUBKEY(key.get(), &der) : 0;
+    if (length <= 0) return {};
+    const std::string text(der, der + length);
+    OPENSSL_free(der);
+    return lapilli::crypto::sha256_hex(text);
+}
 
 lapilli::http::Headers token_headers(const std::string& token, const std::string& node, const SignedRequest& request) {
     return {{kNodeHeader, lapilli::url::encode_uri_component(node)},

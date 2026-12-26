@@ -476,11 +476,13 @@ add_library(excubitor_native_backend STATIC
   src/operations/git_stash.cpp
   src/operations/mesh_source.cpp
   src/operations/operation_chains.cpp
+  src/operations/peer_operations.cpp
   src/operations/permits.cpp
   src/operations/reauthorize.cpp
   src/operations/request.cpp
   src/operations/runner.cpp
   src/operations/self_recovery.cpp
+  src/operations/site_operations.cpp
   src/operations/store.cpp
   src/operations/supervisor_restart.cpp
   src/overview/overview.cpp
@@ -644,6 +646,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_chain PRIVATE excubitor_native_chain)
   excubitor_add_core_test(service_chain_routes)
   target_link_libraries(excubitor_native_test_service_chain_routes PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(site_link)
+  target_link_libraries(excubitor_native_test_site_link PRIVATE excubitor_native_backend OpenSSL::Crypto)
   excubitor_add_core_test(service_node)
   target_link_libraries(excubitor_native_test_service_node PRIVATE excubitor_native_chain OpenSSL::Crypto)
   excubitor_add_core_test(terminal)

@@ -42,50 +42,52 @@ LocalResponse passed_on(const federation::PeerCallResult& answer) {
     return json_response(Json{{"error", fields::or_null(answer.error)}, {"peer_status", fields::or_null(answer.status)}, {"peer_body", answer.data}}, status);
 }
 
-/** withBootstrapFallback: a peer that does not have the service yet can clone the repository this catalog names. */
-operations::Request with_bootstrap(operations::Request request, const Json& catalog) {
-    if (request.bootstrap || (request.action != "update" && request.action != "deploy") || request.target.self) return request;
-    const Json* service = find_service(catalog, request.target.code);
-    const std::string repository = service == nullptr ? "" : fields::text_or_empty(*service, "repo");
-    if (operations::is_bootstrap_repository(repository)) request.bootstrap = Json{{"repository", repository}, {"start", request.action == "deploy"}};
-    return request;
+/** The peer of the path and what is asked of it, or why not. */
+std::variant<operations::PeerRequest, LocalResponse> peer_request_of(const OperationRoutesDeps& deps, const ApiRequest& request, const Json& body) {
+    const auto peer = deps.reauthorize.peers->get(request.param("id"));
+    if (!peer) return refused(404, "peer_not_found");
+    auto parsed = operations::parse_request(body);
+    if (const auto* issues = std::get_if<Json>(&parsed)) return refused({400, "invalid_body", *issues});
+    const auto& given = std::get<operations::Request>(parsed);
+    return operations::PeerRequest{*peer, given, operations::with_bootstrap(given, *deps.catalog->get())};
 }
 
 LocalResponse send_to_peer(const OperationRoutesDeps& deps, const ApiRequest& request) {
-    const auto peer = deps.reauthorize.peers->get(request.param("id"));
-    if (!peer) return refused(404, "peer_not_found");
-    auto parsed = operations::parse_request(request.json_or_null());
-    if (const auto* issues = std::get_if<Json>(&parsed)) return refused({400, "invalid_body", *issues});
-    const auto& given = std::get<operations::Request>(parsed);
-    const auto send = [&](const operations::Request& sent) {
-        const Scope scope = operations::scope_of(sent.target, sent.action);
-        MeshClient::Call call;
-        call.method = "POST";
-        call.path = kOperations;
-        call.action = scope.action;
-        call.resource = scope.resource;
-        call.body = lapilli::json::stringify(sent.json());
-        call.timeout = std::chrono::seconds(15);
-        auto answer = deps.reauthorize.client->call(*peer, call);
-        const Json* operation = fields::member(answer.data, "operation");
-        const auto id = operation == nullptr ? std::nullopt : fields::text(*operation, "id");
-        // The administrator asked for exactly this: the peer may ask for a new token for it later.
-        if (answer.ok && id) deps.approvals->record(peer->id, {*id, scope, lapilli::crypto::sha256_hex(call.body)}, deps.now_ms());
-        return answer;
-    };
-    const auto offered = with_bootstrap(given, *deps.catalog->get());
-    auto answer = send(offered);
-    // A node from before that addition refuses it: once more as it was asked.
-    if (offered.bootstrap && !given.bootstrap && !answer.ok && answer.status == 400) answer = send(given);
-    return passed_on(answer);
+    const auto wanted = peer_request_of(deps, request, request.json_or_null());
+    if (const auto* refusal = std::get_if<LocalResponse>(&wanted)) return *refusal;
+    return passed_on(operations::send_operation(*deps.reauthorize.client, *deps.approvals, std::get<operations::PeerRequest>(wanted), deps.now_ms()));
+}
+
+/** Without what must not be kept, not even as part of a digest: the token of Concordia's site. */
+Json without_site_token(Json body) {
+    if (body.contains("federation_site") && body["federation_site"].is_object()) body["federation_site"].erase("token");
+    return body;
+}
+
+/** operation.peer.request as a chain. */
+LocalResponse peer_chain(const OperationRoutesDeps& deps, const ApiRequest& request) {
+    const auto start = portus::parse_chain_start(request.http.body);
+    if (!start.value) return chain_refusal(400, "CHAIN_INVALID_ARGUMENT", start.problem);
+    Json body = request.json_or_null();
+    body.erase("ctx");
+    const Json told{{"peer", request.param("id")}, {"request", without_site_token(body)}};
+    const auto declared = operations::peer_operation_declaration();
+    chain::HttpChains::Start wanted{declared.operation, declared.contract_version, start.value->context,
+                                    portus::chain_request_digest(declared.operation, declared.contract_version, portus::Json::parse(lapilli::json::stringify(told))), {}};
+    if (!deps.chains->known(wanted.context)) {
+        auto asked = peer_request_of(deps, request, body);
+        if (const auto* refusal = std::get_if<LocalResponse>(&asked)) return chain_refusal(refusal->status, refusal->status == 404 ? "peer_not_found" : "invalid_body", "this cannot be asked of a peer");
+        auto run = deps.peer_operations->run(std::move(std::get<operations::PeerRequest>(asked)));
+        if (!run) return chain_refusal(409, "operation_busy", "four requests to this peer are under way", true);
+        wanted.run = std::move(*run);
+    }
+    return chain_response(deps.chains->start(std::move(wanted)));
 }
 
 LocalResponse ask_peer(const OperationRoutesDeps& deps, const ApiRequest& request) {
     const auto peer = deps.reauthorize.peers->get(request.param("id"));
     if (!peer) return refused(404, "peer_not_found");
-    MeshClient::Call call;
-    call.path = std::string(kOperations) + "/" + lapilli::url::encode_uri_component(request.param("opId"));
-    return passed_on(deps.reauthorize.client->call(*peer, call));
+    return passed_on(operations::read_operation(*deps.reauthorize.client, *peer, request.param("opId")));
 }
 
 LocalResponse exchange_build(const OperationRoutesDeps& deps, const ApiRequest& request) {
@@ -119,10 +121,7 @@ LocalResponse operation_chain(const OperationRoutesDeps& deps, const ApiRequest&
     body.erase("ctx");
     const std::string action = fields::text_or_empty(body, "action");
     if (operations::chain_operation_of(action) == 0 || action == operations::kServiceUpdateAction) return chain_refusal(400, "invalid_body", "action is not one this operation takes");
-    // The token of Concordia's site is kept nowhere, not even as part of a digest.
-    Json told = body;
-    if (auto* site = told.contains("federation_site") && told["federation_site"].is_object() ? &told["federation_site"] : nullptr) site->erase("token");
-    const OperationChainStart wanted{deps.chains, deps.operation_chains, start.value->context, portus::Json::parse(lapilli::json::stringify(told)), action};
+    const OperationChainStart wanted{deps.chains, deps.operation_chains, start.value->context, portus::Json::parse(lapilli::json::stringify(without_site_token(body))), action};
     return start_operation_chain(wanted, [&] { return operations::prepare(body, *deps.catalog->get(), {}, deps.accept); });
 }
 
@@ -281,8 +280,7 @@ LocalResponse start_operation_chain(const OperationChainStart& start, const std:
     const auto operation = operations::chain_operation_of(start.action);
     chain::HttpChains::Start wanted{operation, 1, start.context, portus::chain_request_digest(operation, 1, start.params), {}};
     const auto refuse = [](const Rejection& refused) {
-        const bool later = refused.error == "operation_busy" || refused.error == "daily_update_active" || refused.error == "git_status_unavailable";
-        return chain_refusal(refused.status, refused.error, refused.detail.is_string() ? refused.detail.get<std::string>() : refused.error, later);
+        return chain_refusal(refused.status, refused.error, refused.detail.is_string() ? refused.detail.get<std::string>() : refused.error, operations::may_try_later(refused));
     };
     if (!start.chains->known(wanted.context)) {
         auto prepared = prepare();
@@ -324,7 +322,10 @@ void add_operation_routes(ApiRouter& router, const OperationRoutesDeps& deps) {
         const auto record = deps.store->get(request.param("id"));
         return record ? json_response(Json{{"operation", record->detail()}}) : refused(404, "not_found");
     });
-    router.add("POST", "/api/v1/peers/:id/operations", [deps](const ApiRequest& request) { return send_to_peer(deps, request); });
+    router.add("POST", "/api/v1/peers/:id/operations", [deps](const ApiRequest& request) {
+        if (const Json body = request.json_or_null(); deps.peer_operations != nullptr && body.is_object() && body.contains("ctx")) return peer_chain(deps, request);
+        return send_to_peer(deps, request);
+    });
     router.add("GET", "/api/v1/peers/:id/operations/:opId", [deps](const ApiRequest& request) { return ask_peer(deps, request); });
     router.add("POST", "/api/v1/revisor-builds/:id/:action", [deps](const ApiRequest& request) { return exchange_build(deps, request); });
 }

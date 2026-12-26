@@ -3,7 +3,7 @@
 // peer-operation-routes.ts, public-routes.ts, reauthorize-routes.ts, bundle-routes.ts, src/revisor-build/
 // mesh-routes.ts, source-routes.ts):
 //   /api/v1/operations[/:id]                   this node's own, from its screen; with `ctx` as a chain
-//   /api/v1/peers/:id/operations[/:opId]       sent on to a peer, signed
+//   /api/v1/peers/:id/operations[/:opId]       sent on to a peer, signed; the first with `ctx` as a chain
 //   /api/v1/revisor-builds/:id/:action         a build Revisor on this machine wants done elsewhere
 // and, from a peer whose caller is known already (federation/mesh_service):
 //   /api/v1/federation/operations[/:id], .../operations/reauthorize, .../operations/revisor-build[/:id]
@@ -16,6 +16,7 @@
 #include "federation/inbound_auth.hpp"
 #include "operations/accept.hpp"
 #include "operations/operation_chains.hpp"
+#include "operations/peer_operations.hpp"
 #include "operations/reauthorize.hpp"
 #include "revisor_build/dispatch.hpp"
 
@@ -42,6 +43,8 @@ struct OperationRoutesDeps {
     /** Unset: operation.request is no chain here. */
     chain::HttpChains* chains = nullptr;
     operations::OperationChains* operation_chains = nullptr;
+    /** Unset: operation.peer.request is no chain here. */
+    operations::PeerOperations* peer_operations = nullptr;
 };
 
 /** One request that starts an operation as a chain. */

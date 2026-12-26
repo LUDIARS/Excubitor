@@ -65,11 +65,11 @@ status: draft
 | [`operation.request`](operations.md#operationrequest) | `POST /api/v1/operations` | チェーン | 1000 / 5400000 (`action` による) | あり | browser、mcp |
 | [`operation.list`](operations.md#operationlist) | `GET /api/v1/operations` | 単発 | 1000 / - | なし | browser、mcp |
 | [`operation.read`](operations.md#operationread) | `GET /api/v1/operations/:id` | 単発 | 1000 / - | なし | browser、mcp |
-| [`operation.peer.request`](operations.md#operationpeerrequest) | `POST /api/v1/peers/:id/operations` | チェーン (未実装) | 1000 / 5460000 (`action` による) | あり | browser、mcp |
+| [`operation.peer.request`](operations.md#operationpeerrequest) | `POST /api/v1/peers/:id/operations` | チェーン | 1000 / 5460000 (`action` による) | あり | browser、mcp |
 | [`operation.peer.read`](operations.md#operationpeerread) | `GET /api/v1/peers/:id/operations/:opId` | チェーン (未実装) | 1000 / 7000 | なし | browser、mcp |
-| [`operation.remote.request`](operations.md#operationremoterequest) | `POST /api/v1/federation/operations` (17335 と 17332) | チェーン (未実装) | 1000 / 5400000 (`action` による) | あり | excubitor (ほかの拠点) |
+| [`operation.remote.request`](operations.md#operationremoterequest) | [`0x0d02`](service-link.md#siteoperationrequest)、`POST /api/v1/federation/operations` (17335 と 17332) | チェーン (`0x0d02`) | 1000 / 5400000 (`action` による) | あり | excubitor (ほかの拠点) |
 | [`operation.remote.read`](operations.md#operationremoteread) | `GET /api/v1/federation/operations/:id` (17335 と 17332) | 単発 | 1000 / - | なし | excubitor (ほかの拠点) |
-| [`operation.remote.reauthorize`](operations.md#operationremotereauthorize) | `POST /api/v1/federation/operations/reauthorize` (17335) | チェーン (未実装) | 1000 / 15000 | あり | excubitor (ほかの拠点) |
+| [`operation.remote.reauthorize`](operations.md#operationremotereauthorize) | [`0x0d03`](service-link.md#sitegrantrenew)、`POST /api/v1/federation/operations/reauthorize` (17335) | 単発 | 1000 / 15000 | あり | excubitor (ほかの拠点) |
 | [`service.update`](operations.md#serviceupdate) | `POST /api/v1/services/:code/update` | チェーン | 1000 / 5400000 | あり | browser、mcp |
 | [`daily-update.read`](operations.md#daily-updateread) | `GET /api/v1/daily-update` | 単発 | 1000 / - | なし | browser |
 | [`daily-update.save`](operations.md#daily-updatesave) | `PUT /api/v1/daily-update` | 単発 | 1000 / - | あり | browser |

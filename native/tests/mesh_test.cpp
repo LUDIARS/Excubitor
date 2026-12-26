@@ -125,9 +125,20 @@ LAPILLI_TEST("the policy: nothing, the migration switch, the administrator's fil
     LAPILLI_CHECK_EQ(describe_mesh_auth(mesh.env)["mode"].get<std::string>(), std::string("cr-v1"));
     LAPILLI_CHECK_EQ(describe_mesh_auth(mesh.env)["warning"].get<std::string>(),
                      std::string("1 拠点が legacy-monitor (共有鍵・監視のみ) のままです。cr-v1 へ移行してください"));
+    // Where a peer is in the connections between services.
+    mesh.write_policy(R"({"p1":{"mode":"cr-v1","subject":"b/excubitor","audience":"b/excubitor","link":{"service":"excubitor-b","url":"wss://b.test:17336"}}})");
+    const auto linked = read_mesh_policy(mesh.env);
+    LAPILLI_CHECK(linked.config && linked.config->peer("p1")->link && linked.config->peer("p1")->link->url == "wss://b.test:17336");
+    LAPILLI_CHECK_EQ(linked.config->linked_peer("excubitor-b").value_or(""), std::string("p1"));
+    LAPILLI_CHECK(!linked.config->linked_peer("concordia"));
     // A broken file never falls back to the migration switch.
     for (const char* peers : {R"({"p1":{"mode":"cr-v1","subject":"a/excubitor","audience":"a/excubitor"}})",
                               R"({"p1":{"mode":"cr-v1","subject":"b/excubitor","audience":"c/excubitor"}})",
+                              R"({"p1":{"mode":"cr-v1","subject":"b/excubitor","audience":"b/excubitor","link":{"service":"excubitor-b","url":"ws://b.test"}}})",
+                              R"({"p1":{"mode":"cr-v1","subject":"b/excubitor","audience":"b/excubitor","link":{"service":"excubitor-b","url":"wss://user:word@b.test"}}})",
+                              R"({"p1":{"mode":"cr-v1","subject":"b/excubitor","audience":"b/excubitor","link":{"service":"excubitor-b"}}})",
+                              R"({"p1":{"mode":"cr-v1","subject":"b/excubitor","audience":"b/excubitor","link":{"service":"excubitor-b","url":"wss://b.test"}},
+                                  "p2":{"mode":"cr-v1","subject":"c/excubitor","audience":"c/excubitor","link":{"service":"excubitor-b","url":"wss://c.test"}}})",
                               R"({"p1":{"mode":"disabled","extra":1}})", R"({"p1":{"mode":"open"}})"}) {
         mesh.write_policy(peers);
         LAPILLI_CHECK_EQ(describe_mesh_auth(mesh.env)["mode"].get<std::string>(), std::string("invalid"));

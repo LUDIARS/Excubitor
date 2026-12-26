@@ -54,7 +54,13 @@ Denial reauthorize_queued(const Record& operation, const ReauthorizeDeps& deps) 
     }
     if (!policy.config) return "mesh_security_unavailable";
 
-    const ApprovedScope approved{operation.id, scope_of(operation.target, operation.action), *digest};
+    const Scope scope = scope_of(operation.target, operation.action);
+    if (const auto approval = fields::text(operation.meta, kSiteApprovalMeta)) {
+        const auto* known = policy.config->peer(peer->id);
+        if (known == nullptr || !known->link || !deps.renew) return "requester_peer_not_registered";
+        return deps.renew(*known->link, {*approval, scope, *digest});
+    }
+    const ApprovedScope approved{operation.id, scope, *digest};
     federation::MeshClient::Call ask;
     ask.method = "POST";
     ask.path = kReauthorizePath;

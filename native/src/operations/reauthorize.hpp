@@ -18,6 +18,8 @@ namespace excubitor::operations {
 inline constexpr const char* kReauthorizePath = "/api/v1/federation/operations/reauthorize";
 /** The meta key of the SHA-256 of the body a request came with. */
 inline constexpr const char* kRequestDigestMeta = "request_digest";
+/** The meta key of the name the asking site knows a request under that came over the connection between services. */
+inline constexpr const char* kSiteApprovalMeta = "site_approval";
 
 /** executionProofTarget: what is signed, so that the new token is good for this one run only. */
 federation::SignedRequest execution_target(const ApprovedScope& approved);
@@ -28,6 +30,8 @@ struct ReauthorizeDeps {
     const federation::MeshClient* client = nullptr;
     federation::InboundAuth* auth = nullptr;
     std::function<long long()> now_ms;
+    /** The same question over the connection between services: `peer` may ask again whether `approved` may run. */
+    std::function<Denial(const federation::PeerLink& peer, const ApprovedScope& approved)> renew = {};
 };
 
 /** reauthorizeQueuedOperation: the receiving side. */

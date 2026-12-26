@@ -39,6 +39,8 @@ std::string sign_proof(const std::string& private_key_pem, const SignedRequest& 
 bool verify_proof(const std::string& public_key_pem, const SignedRequest& request, const std::string& audience, const std::string& token,
                   const std::string& signature);
 bool is_ed25519_public_key(const std::string& pem);
+/** The SHA-256 of the key itself (SubjectPublicKeyInfo, DER), as the connections between services name it; empty for no such key. */
+std::string public_key_fingerprint(const std::string& pem);
 
 /** signatureHeaders: the shared token's headers. `node` is percent-encoded, since a header takes no Japanese. */
 lapilli::http::Headers token_headers(const std::string& token, const std::string& node, const SignedRequest& request);

@@ -71,10 +71,15 @@ Json meta_of(const Request& request, const Requester& requester) {
         meta["build_digest"] = requester.build->digest;
     }
     if (requester.request_digest) meta[kRequestDigestMeta] = *requester.request_digest;
+    if (requester.approval) meta[kSiteApprovalMeta] = *requester.approval;
     return meta;
 }
 
 } // namespace
+
+bool may_try_later(const Rejection& rejection) {
+    return rejection.error == "operation_busy" || rejection.error == "daily_update_active" || rejection.error == "git_status_unavailable";
+}
 
 std::optional<std::string> update_source(const env::Reader& env) {
     const std::string text = lapilli::text::js_trim(env.get("EXCUBITOR_UPDATE_SOURCE").value_or(""));

@@ -54,6 +54,8 @@ public:
         /** `timeout` is for everything, the grant from Cernere included; otherwise only for the peer's answer. */
         bool grant_in_timeout = false;
         std::size_t max_body = 16u << 20;
+        /** Cernere gave its permission, and the request goes out now. */
+        std::function<void()> authorized = {};
     };
     PeerCallResult call(const RemotePeer& peer, const Call& call) const;
     /** GET /api/v1/federation/health */

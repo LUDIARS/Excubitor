@@ -26,6 +26,9 @@ std::vector<portus::ChainOperation> operation_chain_declarations();
 /** The number of an action's operation, 0 for one that is no chain. It names the saved record; no one outside sees it. */
 std::uint16_t chain_operation_of(const std::string& action);
 
+/** How long such a chain may take. */
+std::int64_t chain_timeout_ms_of(const std::string& action);
+
 /** service.update of a service of the catalog. */
 Prepared prepare_service_update(const std::string& code, const std::string& actor, const update::ApplyOptions& options, const AcceptDeps& deps);
 
@@ -48,7 +51,7 @@ public:
     /** The refusal of a request that would have to wait: another runs in its way, or the daily update does. */
     [[nodiscard]] std::optional<Rejection> busy(const Prepared& prepared) const;
     /** ServiceChains::Run for a request that was checked. */
-    [[nodiscard]] chain::ServiceChains::Run run(Prepared prepared);
+    [[nodiscard]] chain::ServiceChains::Run run(Prepared prepared, Requester requester = {});
     /** RunnerDeps::follower */
     [[nodiscard]] std::shared_ptr<Follower> follower(const std::string& id);
 

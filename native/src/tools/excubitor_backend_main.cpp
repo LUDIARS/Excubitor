@@ -101,7 +101,9 @@
 #include "memory/memory_monitor.hpp"
 #include "monitor/monitor.hpp"
 #include "operations/execute.hpp"
+#include "operations/peer_operations.hpp"
 #include "operations/self_recovery.hpp"
+#include "operations/site_operations.hpp"
 #include "process/breakaway.hpp"
 #include "process/git_head.hpp"
 #include "process/process_log.hpp"
@@ -653,6 +655,7 @@ int main(int argc, char** argv) {
         std::ranges::move(excubitor::chain::launch_operations(), std::back_inserter(operations));
         std::ranges::move(excubitor::operations::operation_chain_declarations(), std::back_inserter(operations));
         operations.push_back(excubitor::vault::secret_chain_declaration());
+        operations.push_back(excubitor::operations::peer_operation_declaration());
         chains = std::make_unique<excubitor::chain::ServiceChains>(std::move(chain_deps), std::move(operations));
         chains->start();
         http_chains.use(*chains);
@@ -862,7 +865,15 @@ int main(int argc, char** argv) {
     ops::Permits permits;
     ops::Approvals approvals;
     ops::SiteTokens site_tokens;
-    const ops::ReauthorizeDeps reauthorize{&excubitor::env::process_reader(), &mesh_node->peers(), &mesh_node->client(), &mesh.auth(), epoch_ms};
+    const auto is_link_key_of = [&service_node](const std::string& service, const std::string& key) { return service_node.is_key_of(service, key); };
+    const ops::ReauthorizeDeps reauthorize{&excubitor::env::process_reader(), &mesh_node->peers(), &mesh_node->client(), &mesh.auth(), epoch_ms,
+                                           [&service_node, &mesh, is_link_key_of](const fed::PeerLink& peer, const ops::ApprovedScope& approved) {
+                                               const auto call = [&](const portus::Json& params, std::chrono::milliseconds wait) {
+                                                   return service_node.call({.service = peer.service, .url = peer.url, .local = false}, excubitor::chain::kSiteGrantRenew,
+                                                                            excubitor::chain::kOwnContractVersion, params, wait);
+                                               };
+                                               return ops::renew_over_link(peer, approved, mesh.auth(), is_link_key_of, call, epoch_ms);
+                                           }};
     ops::ExecuteDeps execute_deps;
     execute_deps.catalog = [&catalog_state] { return catalog_state.get(); };
     execute_deps.database = operations_db.get();
@@ -957,6 +968,19 @@ int main(int argc, char** argv) {
                               &approvals, epoch_ms, [&node](const std::string& revisor, const std::string& exchange, const std::string& directory) {
                                   return excubitor::revisor_build::ingest_with_revisor(node, revisor, exchange, directory);
                               }};
+    ops::PeerOperationsDeps peer_operation_deps;
+    peer_operation_deps.chains = chains.get();
+    peer_operation_deps.env = &excubitor::env::process_reader();
+    peer_operation_deps.client = &mesh_node->client();
+    peer_operation_deps.approvals = &approvals;
+    peer_operation_deps.peer = [&service_node](const fed::PeerLink& link) {
+        return service_node.is_open() ? std::optional(service_node.peer({.service = link.service, .url = link.url, .local = false})) : std::nullopt;
+    };
+    peer_operation_deps.credential = [&service_node](const std::string& service) { return service_node.credential(service); };
+    peer_operation_deps.now_ms = epoch_ms;
+    ops::PeerOperations peer_operations(std::move(peer_operation_deps));
+    operation_deps->peer_operations = &peer_operations;
+    ops::SiteOperations site_operations({chains.get(), &node_chains, &*operation_chains, operation_deps->accept, execute_deps.catalog, reauthorize, &approvals, is_link_key_of, epoch_ms});
     operation_deps->exec = run_command;
     operation_deps->now_ms = epoch_ms;
     operation_deps->is_mac = build_deps.is_mac;
@@ -1147,6 +1171,7 @@ int main(int argc, char** argv) {
     if (service_link.link) {
         auto operations = service_executions.operations();
         operations.push_back(secret_chains.operation(node_chains, [&service_node](const std::string& service, const std::string& scope) { return service_node.has_scope(service, scope); }));
+        std::ranges::move(site_operations.operations(), std::back_inserter(operations));
         try {
             service_node.open(std::move(operations));
         } catch (const std::exception& error) {
@@ -1244,7 +1269,9 @@ int main(int argc, char** argv) {
     (void)colab->stop(std::chrono::seconds(5));
     // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
     const bool operations_ended = operation_runner.stop(std::chrono::seconds(3));
+    peer_operations.stop();
     service_node.stop();
+    site_operations.stop();
     service_lifecycle.stop();
     secret_chains.stop();
     chains->stop();

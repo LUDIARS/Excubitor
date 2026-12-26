@@ -197,13 +197,13 @@ operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人が、自分の拠点の画面から、ほかの拠点へ操作を頼む |
-| 口 | `POST /api/v1/peers/:id/operations`。チェーン (未実装) |
+| 口 | `POST /api/v1/peers/:id/operations`。本文に `ctx` があればチェーン |
 | 版 | 1 |
 | 認証と認可 | 共通。相手には、本社の Cernere が出した、この操作だけの許可を付ける |
 | 副作用 | あり。相手の拠点の仕事と、頼んだことの記録 (後で相手が許可を取り直すため) |
 | 使う相手 | `browser`、`mcp` |
 | `waitMs` | 1000 |
-| `timeoutMs` | 相手の [操作ごとの値](#操作ごとの単位)に 60000 を足す。いちばん長くて 5460000 |
+| `timeoutMs` | 5460000。いちばん長い[操作](#操作ごとの単位)に 60000 を足した。相手には操作ごとの値で頼む |
 | `retainMs` / `durable` / `cancel` | 3600000 / `true` / `none` |
 | 同時に進める数 | 相手ごとに 4 |
 
@@ -220,12 +220,21 @@ peer-operation
 | `approve` | - | 必須 | なし (資格は返さない) | `authority-unavailable` (再試行可)、`refused` (再試行不可)。`none` | `cernere` | 上限 15 秒 |
 | `remote` | `approve` | 必須 | 相手の `data` | 相手のまま。`unreachable` (`unknown`)、`refused` (相手が受け付けない) | 相手の `excubitor` | 相手の `timeoutMs` に従う |
 
-深さは 5 まで (相手の木が 3)、単位は 18 まで。並列は無い。`unreachable` では出し直さず、`operation.peer.read` で確かめる。
+深さは 5 まで (相手の木が 3)、単位は 20 まで。並列は無い。`unreachable` では出し直さず、相手の画面か `operation.peer.read` で確かめる。
+`data` は [operation.request](#応答とエラー) と同じで、相手が受け付けなかったときは、相手の理由の語を `refusal` に足す。
+
+相手への道は二つある。
+
+| 道 | 使うとき | `remote` の下 |
+|---|---|---|
+| [`site.operation.request`](service-link.md#siteoperationrequest) | [拠点の設定](../feature/security-mesh-cr-auth.md#拠点どうしの接続)に `link` がある | 相手の木。相手が 30 秒受け付けなければ `unreachable` |
+| [`operation.remote.request`](#operationremoterequest) の HTTPS | `link` が無い | 3 秒ごとに読んだ相手の段。名前は段の `_` を `-` に替えたもの。20 分続けて読めなければ `unreachable` |
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
 | 404 | `peer_not_found` | 0 | 登録していない拠点 | 拠点を登録する |
 | 400 | `invalid_body` | 0 | 要求の誤り | 直す |
+| 409 | `operation_busy` | 1 | 同じ相手への依頼が 4 つ進んでいる | 終わりを待つ |
 
 | 入力・状況 | 期待結果 |
 |---|---|
@@ -271,7 +280,7 @@ peer-operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | ほかの拠点が、この拠点の操作を頼む |
-| 口 | `POST /api/v1/federation/operations` (17335 と 17332)。チェーン (未実装) |
+| 口 | `POST /api/v1/federation/operations` (17335 と 17332)。チェーンは [`site.operation.request`](service-link.md#siteoperationrequest) |
 | 認証と認可 | [他拠点向けの口](federation.md)。許可が、この `action` と対象に限って出ていること。受付と実行の直前の 2 回確かめる |
 | 使う相手 | `excubitor` (ほかの拠点) |
 | 同時に進める数 | [operation.request](#基本) と同じ枠 |
@@ -310,17 +319,16 @@ peer-operation
 | 項目 | 内容 |
 |---|---|
 | 目的 | 頼まれた拠点が、実行の直前に、頼んだ拠点から新しい許可をもらう |
-| 口 | `POST /api/v1/federation/operations/reauthorize` (17335)。チェーン (未実装) |
+| 口 | `POST /api/v1/federation/operations/reauthorize` (17335)。`link` のある拠点の間では [`site.grant.renew`](service-link.md#sitegrantrenew) |
 | 版 | 1 |
 | 認証と認可 | `cr-v1` だけ。監視の許可。頼んだ記録が残っていること |
 | 副作用 | あり。頼んだ記録を使う。Cernere が短い許可を出す |
 | 使う相手 | `excubitor` (ほかの拠点) |
-| `waitMs` / `timeoutMs` | 1000 / 15000。頼まれた側が待つ 15 秒と同じ |
-| `retainMs` / `durable` / `cancel` | 60000 / [`status-only`](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#呼ばれた側が再起動したとき) / `none`。資格は保存しない |
+| 時間 | 単発。Cernere に頼む 5 秒が上限で、頼まれた側は 15 秒待つ |
 | 同時に進める数 | 相手ごとに 4 |
 
-要求は `operation_id` (100 文字まで)、`action` (100 文字まで)、`resource` (400 文字まで)、`request_digest` (SHA-256)。全部必須。木は根 `reauthorize` の下に単位 `issue` が一つ (`cernere`、上限 13 秒、失敗は `authority-unavailable`、再試行可)。
-`data` は `headers` (この操作だけに使える資格)。`trace` には入れない。
+要求は `operation_id` (100 文字まで)、`action` (100 文字まで)、`resource` (400 文字まで)、`request_digest` (SHA-256)。全部必須。
+成功は `headers` (この操作だけに使える資格)。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
@@ -331,11 +339,10 @@ peer-operation
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| 頼んだ通りの操作 | 1 秒以内に `succeeded` |
-| Cernere が 3 秒かかる | 1 秒で `pending`、続きで `succeeded` |
-| Cernere が止まっている | `issue` が `failed`。操作は始まらない |
+| 頼んだ通りの操作 | 200 |
+| Cernere が止まっている | 503。操作は始まらない |
 
-切り替え: 今は終わりを待って 200 で返す。両方の拠点が新しくなるまで残す。
+切り替え: `link` のある拠点の間では使わない。全部の拠点に `link` が付くまで残す。
 
 ## service.update
 
