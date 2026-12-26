@@ -35,7 +35,8 @@ Excubitor 自身の死活、メモリと CPU、動作モード、接続先の一
 | `service` | 文字列 | `excubitor` |
 | `version` | 文字列 | 動いている版。分かるまでは `unknown` |
 | `pid`、`started_at` | 整数、ISO 8601 | この exe のもの |
-| `instance_token` | 文字列か null | 監督役だけが使う値。ほかの相手は読まない |
+| `instance_token` | 文字列か null | 監督役だけが使う値。ほかの相手は読まない。監督役が要約で照らせるときは null |
+| `instance_sha256` | 文字列。無いことがある | 監督役が、自分の起動した本体かを照らす要約 |
 | `safe_mode`、`log_safe_mode` | 真偽 | |
 | `node_pid`、`node_ready`、`node_checked_at` | 整数か null、真偽、ISO 8601 か null | 移行中の Node の子の状態。1 秒おきに確かめる |
 | `monitor_checked_at` | ISO 8601 か null | サービスの死活確認が最後に 1 周終わった時刻。監視が止まったことは、この古さで分かる |
@@ -256,11 +257,12 @@ Excubitor 自身の死活、メモリと CPU、動作モード、接続先の一
 
 要求: 無し。
 成功の `data`: `services` の配列。要素は `code`、`name`、`state` (無ければ `unknown`)、`port` (整数か null)。
-ここの `port` は前に観測した値で、`service.list.read` の `port` (catalog の宣言) とは違う。接続先には使わない。固有のエラーは無い。
+`port` は `service.list.read` の `port` と同じで、catalog に宣言があればその値、無ければ前に観測した値。固有のエラーは無い。
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| 一度も観測していない | `port` は null |
+| catalog に宣言が無く、一度も観測していない | `port` は null |
+| 宣言と違う番号を前に観測していた | 宣言の値 |
 
 ## hub.apps.read
 

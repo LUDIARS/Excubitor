@@ -3,6 +3,8 @@
 
 #include "process/service_version.hpp"
 
+#include <lapilli/crypto.hpp>
+
 namespace excubitor::backend {
 
 using lapilli::Json;
@@ -40,7 +42,9 @@ HealthAnswer HealthCache::answer() const {
     body["service"] = "excubitor";
     body["version"] = version_;
     body["pid"] = identity_.pid;
-    body["instance_token"] = identity_.instance_token ? Json(*identity_.instance_token) : Json(nullptr);
+    const bool digest = identity_.instance_token && identity_.instance_digest_only;
+    body["instance_token"] = identity_.instance_token && !digest ? Json(*identity_.instance_token) : Json(nullptr);
+    if (digest) body["instance_sha256"] = lapilli::crypto::sha256_hex(*identity_.instance_token);
     body["safe_mode"] = identity_.mode.safe;
     body["log_safe_mode"] = identity_.mode.log_safe;
     body["started_at"] = identity_.started_at;

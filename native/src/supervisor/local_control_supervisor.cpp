@@ -247,7 +247,7 @@ struct LocalControlSupervisor::Impl {
         lifecycle_deps.infisical = [this](const Json& service) { return infisical(service); };
         lifecycle_deps.info = [this](const std::string& message) { log(30, message); };
         lifecycle_deps.error = [this](const std::string& message) { log(50, message); };
-        deploy_notifier = std::make_unique<DeployNotifier>(db, env, options.fetch, [this](int level, const std::string& message, const Json& fields) {
+        deploy_notifier = std::make_unique<DeployNotifier>(*mesh_database, env, options.fetch, [this](int level, const std::string& message, const Json& fields) {
             log(level, message, fields);
         });
         lifecycle_deps.deployed = [this](const Json& service, const std::string& version, const process::SpawnedProcess& started) {
@@ -683,6 +683,7 @@ struct LocalControlSupervisor::Impl {
         catalog.reset();
         manager.reset();
         registry.reset();
+        deploy_notifier.reset();
         backend.reset();
         dispatcher.reset();
         daily_store.reset();

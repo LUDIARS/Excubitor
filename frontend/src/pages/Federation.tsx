@@ -215,7 +215,7 @@ function SelfNodePanel({ self }: { self: SelfNode | null }) {
   const [copied, setCopied] = useState(false);
 
   if (!self) return null;
-  const command = self.token_command ?? 'npm run agent-token -- mesh';
+  const command = self.token_command ?? 'ex-native agent-token mesh';
 
   const onCopy = async () => {
     try {

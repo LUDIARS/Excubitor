@@ -43,6 +43,7 @@ Json plan_of(const CatalogState& catalog, db::SharedDatabase& database, const sv
     database.with([&input](db::Database& db) {
         input.states = read_states(db);
         input.corpus_prefs = sv::read_corpus_prefs(db);
+        input.autostart_prefs = sv::read_autostart_prefs(db);
         return true;
     });
     return plan_projects(fields::list(*catalog.get(), "services"), input);

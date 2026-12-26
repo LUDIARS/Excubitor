@@ -247,7 +247,7 @@ LAPILLI_TEST("over Celeritas: a service with the right gets what is bound to its
     test::FakeAuthority authority(cernere, "cernere" + suffix, {{"excubitor", {.key = key_of(own), .may_call = {}, .scopes = {}}}, {"actio", {.key = key_of(actio), .may_call = {"excubitor"}, .scopes = {"secret:read"}}}});
     chain::ServiceLink link;
     link.private_key = own.private_key_pem;
-    link.authority_key = authority.key();
+    link.authority_keys = {authority.key()};
     link.client_id = authority.client_id("excubitor");
     link.client_secret = authority.client_secret("excubitor");
     chain::ServiceNode node(link, {"excubitor" + suffix, "cernere" + suffix}, [](const std::string&) {});

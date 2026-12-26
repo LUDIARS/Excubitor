@@ -38,7 +38,7 @@ status: draft
 | `projects` | `{project_code, services[]}` の配列 | catalog の順 |
 | `projects[].services[]` | object | `code`、`name`、`project_code`、`component`、`description`、`runtime`、`tier`、`disabled`、`monitor_only`、`startable`、`start_tier` (整数)、`state`、`selected`、`autostart`、`depends_on`、`uses_corpus`、`allow_hot_reload`、`start_script`、`has_vestigium`、`log_path`、`port`、`frontend_port`、`backend_port`、`ports`、`frontend_url`、`subdomain`、`domain` |
 
-`uses_corpus` は拠点の上書きを入れた値、`autostart` は **catalog の値のまま** で、拠点の上書きを入れない。
+`uses_corpus` と `autostart` は、拠点の上書きを入れた、実際に使う値。`autostart_pref` は `autostart` の上書きそのもので、無ければ null。Node 版の `autostart` は catalog の値のままで、`autostart_pref` は無い。
 固有のエラーは無い。読取だけで、状態は変わらない。
 
 | 入力・状況 | 期待結果 |
@@ -141,11 +141,11 @@ status: draft
 
 要求: `code` (path、必須)、`autostart` (必須、真偽か null)。null は catalog の値へ戻す。
 成功の `data`: `ok`、`code`、`autostart` (渡した値)。エラーは `service.corpus-pref.save` と同じ。同じ要求は何度送っても同じ結果になる。
-今の上書きを読む API は無い。`launch.plan.read` と `project.list.read` の `autostart` は catalog の値である。
+今の上書きは、`launch.plan.read` と `project.list.read` の `autostart_pref` で読む。
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| `{"autostart":true}` | 200。`launch.plan.read` の `autostart` は変わらない |
+| `{"autostart":true}` | 200。`launch.plan.read` の `autostart` と `autostart_pref` が `true` になる |
 
 ## service.catalog-info.save
 

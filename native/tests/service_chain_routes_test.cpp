@@ -4,7 +4,9 @@
 // Then several at once, tier by tier.
 #include "backend/chain_routes.hpp"
 #include "backend/control_routes.hpp"
+#include "backend/hub_routes.hpp"
 #include "backend/launch_routes.hpp"
+#include "backend/project_view.hpp"
 #include "chain/service_launch.hpp"
 #include "chain/service_lifecycle.hpp"
 #include "db/excubitor_schema.hpp"
@@ -411,4 +413,35 @@ LAPILLI_TEST("launch chain: with little room a service is one unit, and with non
     const auto refused = fixture.backend->call("POST", "/api/v1/launch/start", launch_body(R"(["app","web"])", "c-2", 6));
     LAPILLI_CHECK_EQ(std::to_string(refused.status) + " " + code_of(refused), std::string("400 too_many_services"));
     LAPILLI_CHECK_EQ(code_of(fixture.backend->call("POST", "/api/v1/launch/start", launch_body(R"("app")", "c-3"))), std::string("invalid_body"));
+}
+
+LAPILLI_TEST("what this site does with a service: its own word on autostart, and the port the catalog says") {
+    const Json services = Json::array({Json{{"code", "a"}, {"autostart", true}}, Json{{"code", "b"}, {"autostart", true}}, Json{{"code", "c"}}});
+    be::PlanInput input;
+    input.autostart_prefs = {{"b", false}, {"c", true}};
+    std::string seen;
+    for (const Json& project : be::plan_projects(services, input)) {
+        for (const Json& each : project["services"]) seen += each["code"].get<std::string>() + ":" + each["autostart"].dump() + ":" + each["autostart_pref"].dump() + " ";
+    }
+    LAPILLI_CHECK_EQ(seen, std::string("a:true:null b:false:false c:true:true "));
+
+    const test::TempDir dir;
+    {
+        db::Database created(dir.file("excubitor.sqlite"), true);
+        db::ensure_excubitor_schema(created);
+        created.exec("INSERT INTO hosts (id, hostname, name) VALUES ('h', 'pc', 'pc')");
+        created.exec(R"(INSERT INTO services (id, code, name, catalog_snapshot) VALUES ('1', 'moved', 'M', '{"port":17880}'), ('2', 'seen', 'S', '{}'), ('3', 'new', 'N', '{}'))");
+        created.exec("INSERT INTO service_instances (id, service_id, host_id, state, port) VALUES ('i', '1', 'h', 'running', 3000), ('j', '2', 'h', 'running', 3001)");
+    }
+    db::SharedDatabase database(dir.file("excubitor.sqlite"));
+    be::ApiRouter router(be::ApiRouterOptions{{}, {}, [](int, const std::string&, const Json&) {}, [] { return std::string("id"); }, [] { return 0LL; }});
+    be::add_hub_routes(router, database, [] { return std::string("1"); });
+    be::LocalRequest request;
+    request.method = "GET";
+    request.target = request.path = "/api/hub/services";
+    request.headers = {{"Host", "127.0.0.1:17332"}};
+    std::string ports;
+    const Json told = lapilli::json::parse(router.handle(request).value().body);
+    for (const Json& each : told["services"]) ports += each["code"].get<std::string>() + ":" + each["port"].dump() + " ";
+    LAPILLI_CHECK_EQ(ports, std::string("moved:17880 new:null seen:3001 "));
 }

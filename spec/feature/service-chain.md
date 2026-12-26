@@ -79,7 +79,7 @@
 | `serviceLink` の項目 | 必須 | 内容 |
 |---|---|---|
 | `privateKey` | 必須 | Excubitor の Ed25519 の秘密鍵 (PEM)。動かす PC で作り、ほかへ写さない |
-| `cernereKey` | 必須 | Cernere の公開鍵の指紋 (SHA-256 の小文字 hex)。Cernere の起動の記録に出る |
+| `cernereKey` | 必須 | Cernere の公開鍵の指紋 (SHA-256 の小文字 hex 64 桁)。Cernere の起動の記録に出る。1 つなら文字列、鍵を入れ替える間は `["…", "…"]` で 2 つまで |
 | `cernereUrl` | 別の PC に居るとき | `wss://…`。同じ PC に居れば使わない |
 | `clientId`、`clientSecret` | 必須 | Cernere の登録の資格 |
 | `service` | 拠点が 2 つ以上のとき | Cernere に登録した自分の名前。既定は `excubitor`。拠点ごとに別の名前と鍵にする |
@@ -87,6 +87,7 @@
 
 - Cernere の側には、Excubitor と Concordia の公開鍵、`concordia` から `excubitor` への組、`concordia` の `service_scopes` の
   `service:control` が要る。AWS、Colab、Revisor のビルドも頼ませるなら `compute:control` を足す。
+- Cernere の鍵を入れ替えるときは、先に新しい指紋を `cernereKey` に足して本体を起動し直し、Cernere を替えた後に古い指紋を外す。同じ時に替えなくてよい。
 - 止める順は、口、仕事、台帳。口を先に閉じるので、止まりかけの本体は新しい要求を受けない。
 
 ## Concordia からの実行

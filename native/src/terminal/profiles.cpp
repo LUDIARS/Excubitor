@@ -14,6 +14,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <future>
+#include <memory>
+#include <thread>
 
 namespace excubitor::terminal {
 namespace {
@@ -91,15 +94,27 @@ bool is_private_address(const std::string& address) {
     return std::any_of(std::begin(kPrivate), std::end(kPrivate), [&range](const char* network) { return netwatch::overlaps(*netwatch::parse_cidr(network), *range); });
 }
 
+std::vector<std::string> within(std::chrono::milliseconds limit, const Resolver& resolver, const std::string& host) {
+    // The system's own look-up cannot be stopped: its thread is left behind, with everything it needs.
+    auto look = std::make_shared<std::packaged_task<std::vector<std::string>()>>([resolver, host] { return resolver(host); });
+    auto found = look->get_future();
+    std::thread([look] { (*look)(); }).detach();
+    if (found.wait_for(limit) != std::future_status::ready) throw std::runtime_error("the name was not found in time");
+    return found.get();
+}
+
 std::vector<std::string> system_addresses(const std::string& host) {
-    boost::asio::io_context io;
-    boost::asio::ip::tcp::resolver resolver(io);
-    std::vector<std::string> out;
-    for (const auto& entry : resolver.resolve(host, "")) {
-        const std::string address = entry.endpoint().address().to_string();
-        if (std::find(out.begin(), out.end(), address) == out.end()) out.push_back(address);
-    }
-    return out;
+    const Resolver look = [](const std::string& name) {
+        boost::asio::io_context io;
+        boost::asio::ip::tcp::resolver resolver(io);
+        std::vector<std::string> out;
+        for (const auto& entry : resolver.resolve(name, "")) {
+            const std::string address = entry.endpoint().address().to_string();
+            if (std::find(out.begin(), out.end(), address) == out.end()) out.push_back(address);
+        }
+        return out;
+    };
+    return within(kLookUp, look, host);
 }
 
 std::string resolve_address(const Target& target, const Resolver& resolver) {

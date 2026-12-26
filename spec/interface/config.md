@@ -358,7 +358,7 @@ discord-test
 
 | 切り替え | 内容 |
 |---|---|
-| 今の口 | 送り終わるまで答えない。200 `{ok:true, message}`、無効なら 400 `{ok:false, message}`、失敗なら 502 `{ok:false, message}`。どれにも `error` は無い |
+| 今の口 | 送り終わるまで答えない。200 `{ok:true, message}`、無効なら 400 `notifications_disabled`、失敗なら 502 `webhook_test_failed`。失敗の答えには `ok:false` と `message` も付く。Node 版の失敗には `error` が無い |
 | 今の相手 | `browser` (設定画面) |
 | 変わること | 1 秒で必ず答える。失敗の種類が `error.kind` で分かる |
 | 並べて動かす間 | 設定画面を新しい形に替えるまで今の口を残し、替えたら消す |

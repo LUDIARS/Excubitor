@@ -11,6 +11,8 @@
 #include <lapilli/test/check.hpp>
 
 #include <functional>
+#include <future>
+#include <memory>
 
 using namespace excubitor;
 using namespace excubitor::terminal;
@@ -99,6 +101,20 @@ LAPILLI_TEST("a password only goes to the LAN or the VPN") {
     LAPILLI_CHECK_EQ(resolved({"8.8.8.8"}, "external", "key"), std::string("at 8.8.8.8"));
     LAPILLI_CHECK_EQ(resolved({"10.0.0.1"}, "external", "password"), std::string("external_requires_key"));
     LAPILLI_CHECK_EQ(resolved({}, "private", "key"), std::string("dns_failed"));
+}
+
+LAPILLI_TEST("a name that is not found in time is not waited for") {
+    const auto asked = std::make_shared<std::promise<void>>();
+    const auto may_answer = std::make_shared<std::promise<void>>();
+    const Resolver slow = [asked, wait = may_answer->get_future().share()](const std::string&) {
+        asked->set_value();
+        wait.wait();
+        return std::vector<std::string>{"10.0.0.1"};
+    };
+    LAPILLI_CHECK_EQ(code_of([&] { (void)resolve_address({"box", 22, "private", "key"}, [&](const std::string& host) { return within(std::chrono::milliseconds(20), slow, host); }); }), std::string("dns_failed"));
+    asked->get_future().wait();
+    may_answer->set_value();
+    LAPILLI_CHECK_EQ(within(std::chrono::seconds(60), [](const std::string& host) { return std::vector<std::string>{host}; }, "a").front(), std::string("a"));
 }
 
 LAPILLI_TEST("the credentials stay in a Vault of their own") {

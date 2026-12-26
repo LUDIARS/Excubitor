@@ -118,7 +118,7 @@ struct LinkedSite {
         site.reauthorize = [permissions](const ops::Record& operation) { return ops::reauthorize_queued(operation, permissions); };
         entrance = std::make_unique<ops::SiteOperations>(ops::SiteOperationsDeps{site.chains.get(), &site.carriage, site.operations.get(), site.accept, [this] { return site.catalog.get(); }, permissions, &approvals, is_key_of, now_ms});
 
-        chain::ServiceLink link{service, identity.private_key_pem, authority.key(), "", test::FakeAuthority::client_id(service), test::FakeAuthority::client_secret(service), celeritas::RemoteListener{.address = "127.0.0.1", .port = 0}};
+        chain::ServiceLink link{service, identity.private_key_pem, {authority.key()}, "", test::FakeAuthority::client_id(service), test::FakeAuthority::client_secret(service), celeritas::RemoteListener{.address = "127.0.0.1", .port = 0}};
         node = std::make_unique<chain::ServiceNode>(std::move(link), chain::ServiceNodeNames{service + "-" + lapilli::crypto::random_hex(4), authority_name}, [](const std::string&) {});
         client_there = std::make_unique<ops::SiteClient>(ops::SiteClientDeps{&site.env, &client, &files,
                                                                              [this](const fed::PeerLink& peer, std::uint16_t operation, const portus::Json& params, std::chrono::milliseconds wait) { return node->call(address(peer), operation, 1, params, wait); },

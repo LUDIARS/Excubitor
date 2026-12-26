@@ -93,7 +93,7 @@ LocalResponse self(const FederationRoutesDeps& deps) {
     Json out = Json::object();
     out["node"] = deps.node;
     // Loopback reaches other users of this machine too: the token itself is shown by this command only.
-    out["token_command"] = "npm run agent-token -- mesh";
+    out["token_command"] = "ex-native agent-token mesh";
     out["listener"] = listener.json();
     out["mesh_base_urls"] = std::move(urls);
     out["mesh_auth"] = federation::describe_mesh_auth(*deps.env);

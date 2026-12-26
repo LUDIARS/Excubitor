@@ -35,6 +35,23 @@ std::optional<celeritas::RemoteListener> listener_of(const std::string& text) {
     return celeritas::RemoteListener{.address = std::move(address), .port = port};
 }
 
+bool is_fingerprint(const lapilli::Json& value) {
+    constexpr std::size_t kHexDigits = 64;
+    if (!value.is_string()) return false;
+    const auto& text = value.get_ref<const std::string&>();
+    return text.size() == kHexDigits && text.find_first_not_of("0123456789abcdef") == std::string::npos;
+}
+
+/** "…" or ["…", "…"]; nullopt: neither. The same one twice is one, or ServiceTrust would take no register. */
+std::optional<std::vector<std::string>> fingerprints_of(const lapilli::Json& value) {
+    constexpr std::size_t kMost = 2;
+    const lapilli::Json list = value.is_array() ? value : lapilli::Json::array({value});
+    if (list.size() > kMost || !std::ranges::all_of(list, is_fingerprint)) return std::nullopt;
+    auto out = list.get<std::vector<std::string>>();
+    if (out.size() == kMost && out.front() == out.back()) out.pop_back();
+    return out;
+}
+
 } // namespace
 
 ServiceLink::Read read_service_link(const std::optional<lapilli::Json>& runtime_config) {
@@ -42,11 +59,16 @@ ServiceLink::Read read_service_link(const std::optional<lapilli::Json>& runtime_
     if (json == nullptr) return {std::nullopt, "serviceLink is not set"};
     ServiceLink out;
     const std::pair<const char*, std::string*> needed[] = {
-        {"privateKey", &out.private_key}, {"cernereKey", &out.authority_key}, {"clientId", &out.client_id}, {"clientSecret", &out.client_secret}};
+        {"privateKey", &out.private_key}, {"clientId", &out.client_id}, {"clientSecret", &out.client_secret}};
     for (const auto& [key, value] : needed) {
         *value = fields::text_or_empty(*json, key);
         if (value->empty()) return {std::nullopt, std::string("serviceLink.") + key + " is missing"};
     }
+    const auto* keys = fields::member(*json, "cernereKey");
+    if (keys == nullptr || keys->empty() || *keys == "") return {std::nullopt, "serviceLink.cernereKey is missing"};
+    auto fingerprints = fingerprints_of(*keys);
+    if (!fingerprints) return {std::nullopt, "serviceLink.cernereKey is not one or two SHA-256 in lower-case hex"};
+    out.authority_keys = std::move(*fingerprints);
     out.authority_url = fields::text_or_empty(*json, "cernereUrl");
     if (const auto service = fields::text(*json, "service")) out.service = *service;
     if (const auto listen = fields::text(*json, "listen")) {
@@ -57,7 +79,7 @@ ServiceLink::Read read_service_link(const std::optional<lapilli::Json>& runtime_
 }
 
 ServiceNode::ServiceNode(ServiceLink link, ServiceNodeNames names, std::function<void(const std::string&)> log)
-    : link_(std::move(link)), names_(std::move(names)), log_(std::move(log)), trust_(link_.service, {.service = kAuthority, .keys = {link_.authority_key}}) {}
+    : link_(std::move(link)), names_(std::move(names)), log_(std::move(log)), trust_(link_.service, {.service = kAuthority, .keys = link_.authority_keys}) {}
 
 portus::ServiceLinkAnswer ServiceNode::ask(portus::ServiceLinkOperation operation, const std::string& service_auth, const portus::Json& params, std::chrono::milliseconds wait) const {
     auto encoded = portus::cbor_encode(params);

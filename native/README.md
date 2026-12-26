@@ -111,6 +111,7 @@ npm run native:crypto-fixtures
 
 - 監督役の応答が JSON として壊れているとき・スキーマに合わないときのエラー文言 (Node は V8 / zod の文、C++ は自前の文)。
 - Windows のパイプ名を作るときのアカウント名の小文字化: Node は ICU、C++ は `LCMapStringEx(en-US)`。ASCII と一般的な文字は同じで、トルコ語の İ のような特殊な対応だけ違いうる。
+- POSIX では、起動するサービスとシェルのコマンドに、標準の 3 本のほかの fd を渡さない (`process/inherited_fds.hpp`)。待ち受けのソケットも exec で閉じるので、監督役が強制終了されても、動き続けるサービスが口を塞がない。
 - POSIX のソケットの置き場は末尾の `/` だけを整える (Node の `path.join` は `..` なども正規化する)。
 - `ex-native dump env` は取得元ピアのある Vault を読まない (Node 版はピアから取り、控えを書く)。
 - js-yaml の例外文と行・桁の表示は yaml-cpp のもの (壊れたファイルを issues に載せる点は同じ)。
@@ -125,7 +126,7 @@ npm run native:crypto-fixtures
 - `shell_run` は期限切れのとき、Windows では Job Object ごと止める (Node は `taskkill /T /F`)。POSIX では Node と同じく子に SIGTERM だけを送る。
 - taskkill / kill の出力 (kill-port・停止の失敗の文) は UTF-8 として読み、壊れたバイトは置き換える。Node も UTF-8 として読むので、日本語の Windows の taskkill の文はどちらでも化ける。
 - Windows で接続に失敗したときのエラー名は主な Win32 エラーだけを libuv と同じ名前にし、残りは `UNKNOWN`。
-- 監督役は再起動の上限に達するとエラータスクを書くだけで、Concordia へ頼むのは本体の見回り (段6c)。別のコミットで起動したときの Concordia への通知は段5c で移した (`supervisor/deploy_notice`) (再起動方針とエラータスクの記録は同じ)。
+- 監督役は再起動の上限に達するとエラータスクを書くだけで、Concordia へ頼むのは本体の見回り (段6c)。別のコミットで起動したときの Concordia への通知は段5c で移した (`supervisor/deploy_notice`。C++ 版は表 `deploy_notices` に書いてから、届くまで送り直す) (再起動方針とエラータスクの記録は同じ)。
 - 子へ渡す環境変数を重ねるとき、Windows では名前の大文字・小文字を区別しない (Node のオブジェクトは区別し、Windows の起動時に片方が残る)。
 - Cernere の起動資格情報の HTTP は差し込み (`LaunchCredentialOptions::fetch`)。`excubitor_native_process` は Lapilli::net (Boost) をリンクしない。差し込みが無いと、通信できないときと同じ文で起動を断る。
 - reaper は 1 回の見回りで対象ごとにスレッドを立てて並べて調べる (Node は Promise.all)。対象の列で明示の操作の後ろに並ぶ点、回数の数え方は同じ。

@@ -280,7 +280,7 @@ bind アドレスは拠点ごとに違うので git 共有の catalog / config �
    (`tailscale ip -4` など)。
 2. 新拠点の Ex の env に `EXCUBITOR_FEDERATION_LISTEN=<そのアドレス>` を置き、Ex を再起動する。
    Federation タブ「このノード」に拠点間リスナーの URL が出れば bind できている。
-3. 新拠点の端末で `npm run agent-token -- mesh` を実行して token を取り出し、「このノード」の URL と合わせて
+3. 新拠点の端末で `ex-native agent-token mesh` を実行して token を取り出し、「このノード」の URL と合わせて
    既存の各拠点でピア登録する。逆向きも同様に、既存の各拠点の token と URL を新拠点でピア登録する
    (メッシュなので全組み合わせ。片方だけでは疎通しない)。token は loopback の API では返さない。
 4. 各拠点の「疎通」で `接続` になることを確かめる。`相互登録待ち` は相手側がまだこちらを登録していない、

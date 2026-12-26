@@ -34,8 +34,8 @@ struct ServiceLink {
     std::string service = "excubitor";
     /** Ed25519, PEM. Secret. */
     std::string private_key;
-    /** The SHA-256 of Cernere's public key. */
-    std::string authority_key;
+    /** The SHA-256 of Cernere's public key; two while Cernere changes it. */
+    std::vector<std::string> authority_keys;
     /** wss://…; empty: Cernere is on this machine. */
     std::string authority_url;
     /** Of this service's registration at Cernere. */

@@ -50,7 +50,7 @@ config.enc と remote_peers の機密列 (相手拠点の token・CF Access secr
 
 | 用途 | token | 出所 |
 |---|---|---|
-| secret-agent | サービス token `exsa1.<code>.<mac>` (mac = HMAC(master 鍵由来の subkey, code)) | Ex が起動するサービスには env `EXCUBITOR_AGENT_TOKEN` で渡す (`process/inject.ts`)。bootstrap の setup / export / import スクリプトにも同じく渡す。Ex の外で起動するものは `npm run agent-token -- service <code>` |
+| secret-agent | サービス token `exsa1.<code>.<mac>` (mac = HMAC(master 鍵由来の subkey, code)) | Ex が起動するサービスには env `EXCUBITOR_AGENT_TOKEN` で渡す (`process/inject.ts`)。bootstrap の setup / export / import スクリプトにも同じく渡す。Ex の外で起動するものは `ex-native agent-token service <code>` |
 | 拠点間 (legacy-monitor) | mesh token | env `EXCUBITOR_MESH_TOKEN` → `mesh.token` (`EXCUBITOR_MESH_TOKEN_PATH`)。初回は旧 token の値で作る |
 | 旧共有 token | `secret-agent.token` | 移行期間の互換としてだけ secret-agent で受ける |
 
@@ -59,9 +59,9 @@ config.enc と remote_peers の機密列 (相手拠点の token・CF Access secr
   読むので、Ex 経由で起動し直せば改修なしでサービス token に移る。
 - Ex 自身 (`excubitor` / `excubitor-*` / project `Ex`) にはサービス token を渡さない。env の値がサービス token の形なら、
   Ex はそれを旧共有 token として扱わない。
-- `GET /api/v1/federation/self` は token を返さない。代わりに `token_command` (`npm run agent-token -- mesh`) を返す。
+- `GET /api/v1/federation/self` は token を返さない。代わりに `token_command` (`ex-native agent-token mesh`) を返す。
   管理画面はこのコマンドを表示する。token を取り出せるのは、ファイル ACL と KeyStore で守られた端末上の操作だけになる。
-- 管理者コマンド `npm run agent-token -- mesh | rotate-mesh | service <code>` (`src/secrets/agent-token-cli.ts`)。
+- 管理者コマンド `ex-native agent-token mesh | rotate-mesh | service <code>` (`src/secrets/agent-token-cli.ts`)。
 
 ### 移行手順 (既存拠点)
 
@@ -70,10 +70,10 @@ config.enc と remote_peers の機密列 (相手拠点の token・CF Access secr
    - 旧共有 token は secret-agent で引き続き受ける (起動ログに警告が出る)。
 2. Ex 経由でサービスを再起動し、各サービスがサービス token で resolve することを確かめる。
    旧共有 token で resolve したサービスは、サービスごとに 1 回 warn ログが出る (`secret-agent resolved with the legacy shared token`)。
-   Ex の外で起動するサービスには `npm run agent-token -- service <code>` の値を env `EXCUBITOR_AGENT_TOKEN` に設定する。
+   Ex の外で起動するサービスには `ex-native agent-token service <code>` の値を env `EXCUBITOR_AGENT_TOKEN` に設定する。
 3. warn が出なくなったら、その拠点の env に `EXCUBITOR_SECRET_AGENT_LEGACY_TOKEN=reject` を設定して Ex を再起動する。
    これで旧共有 token と mesh token (まだ旧 token と同じ値) は secret-agent で受けなくなる。
-4. 拠点間 token を旧 token の値から切り離す。`npm run agent-token -- rotate-mesh` で入れ替えて Ex を再起動し、
+4. 拠点間 token を旧 token の値から切り離す。`ex-native agent-token rotate-mesh` で入れ替えて Ex を再起動し、
    相手拠点のピア登録 (この拠点の token) を新しい値に更新する。両方そろうまで、その拠点への legacy-monitor 監視は止まる。
 5. cr-v1 へ移行した拠点は mesh token を使わない (下の残課題)。
 

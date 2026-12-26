@@ -84,7 +84,7 @@ status: draft
 | `passphrase` | 文字列 | 65536 文字以内。空文字で消す |
 
 省いた項目は、前の値を残す。成功の `data`: `ok` (`true`)。接続を確かめることはしない。
-接続先が名前のときは DNS を待つ。待ちの上限はコードに無い。
+接続先が名前のときは DNS を待つ。5 秒で諦め、`dns_failed` を返す (C++ 版)。
 
 | HTTP | `error` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|---|
@@ -147,7 +147,7 @@ status: draft
 | 副作用 | なし。資格情報を送らない |
 | 使う相手 | `browser` |
 | `waitMs` | 1000 |
-| `timeoutMs` | 20000。接続と鍵の交換の 15 秒 (コードの上限) に、名前解決の 5 秒を足した。名前解決の上限はコードに無く、5 秒は案 |
+| `timeoutMs` | 20000。接続と鍵の交換の 15 秒 (コードの上限) に、名前解決の 5 秒を足した |
 | `retainMs` | 3600000 |
 | `durable` | `false`。副作用が無いので、やり直せる |
 | `cancel` | `cooperative`。接続を閉じる |
@@ -163,7 +163,7 @@ terminal-inspect
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 (再試行) | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `resolve` | - | 必須 | `address:文字列` | `dns-failed` (可)、`not-lan-or-vpn` (不可)、`external-requires-key` (不可) | 自分 (OS の名前解決) | 上限 5 秒 (案) |
+| `resolve` | - | 必須 | `address:文字列` | `dns-failed` (可)、`not-lan-or-vpn` (不可)、`external-requires-key` (不可) | 自分 (OS の名前解決) | 上限 5 秒 |
 | `probe` | `resolve` | 必須 | `hostKey:文字列` | `host-key-probe-failed` (可) | 接続先 (SSH) | 上限 15 秒 |
 
 - 深さは 2、単位の数は 3。並列の兄弟は無い。残る副作用は `none`。
@@ -206,7 +206,7 @@ terminal-inspect
 | 副作用 | あり。接続先でコマンドが動く。何が変わるかはコマンドによる |
 | 使う相手 | `browser`、`mcp` (`excubitor_terminal_exec`) |
 | `waitMs` | 1000 |
-| `timeoutMs` | 125000。要求の `timeoutMs` の上限 120 秒 (接続とコマンドの合計) に、名前解決の 5 秒 (案) を足した |
+| `timeoutMs` | 125000。要求の `timeoutMs` の上限 120 秒 (接続とコマンドの合計) に、名前解決の 5 秒を足した |
 | `retainMs` | 3600000 |
 | `durable` | [`status-only`](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md#呼ばれた側が再起動したとき)。コマンド、出力、終了コードは保存しない。再起動したら、途中のものは `interrupted` で終え、終わったものは `CHAIN_GONE` を返す |
 | `cancel` | `cooperative`。接続を閉じる。接続先のコマンドが止まったことは確かめられない |
@@ -228,7 +228,7 @@ terminal-exec
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 (再試行) | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `resolve` | - | 必須 | `address:文字列` | `dns-failed` (可)、`not-lan-or-vpn`、`external-requires-key`、`username-missing`、`password-missing`、`private-key-missing` (どれも不可) | 自分 | 上限 5 秒 (案) |
+| `resolve` | - | 必須 | `address:文字列` | `dns-failed` (可)、`not-lan-or-vpn`、`external-requires-key`、`username-missing`、`password-missing`、`private-key-missing` (どれも不可) | 自分 | 上限 5 秒 |
 | `connect` | `resolve` | 必須 | なし。つながったことだけを示す | `ssh-connection-failed` (可)、`host-key-changed` (不可)、`command-timeout` (可。`timeoutMs` が接続の上限より短いとき) | 接続先 (SSH) | 上限 15 秒と `timeoutMs` の短い方 |
 | `command` | `connect` | 必須 | `stdout:文字列, stderr:文字列, exitCode:整数, signal:文字列` (どちらか一方は省く) | `command-timeout`、`output-limit`、`connection-closed`、`exit-status-missing`、`exec-failed` (どれも不可) | 接続先 (SSH) | `timeoutMs` の残り |
 
