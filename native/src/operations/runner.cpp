@@ -37,7 +37,7 @@ void OperationRunner::start(const std::optional<std::string>& boot_hash) {
     for (const auto& operation : deps_.store->with_status("running")) interrupted(operation.id, "実行中に Excubitor が止まった");
     // The chain it was asked with ended with the process, so no one waits for it any more.
     for (const auto& operation : deps_.store->with_status("queued")) {
-        if (fields::is_true(operation.meta, kChainMeta)) interrupted(operation.id, "始める前に Excubitor が止まった");
+        if (fields::member(operation.meta, kChainMeta) != nullptr) interrupted(operation.id, "始める前に Excubitor が止まった");
     }
     std::lock_guard lock(mutex_);
     busy_ = true;
@@ -228,18 +228,25 @@ Outcome OperationRunner::outcome_of(const Record& operation, Follower* follower)
 void OperationRunner::settle_restarts(const std::optional<std::string>& boot_hash) {
     for (auto& operation : deps_.store->with_status("restarting")) {
         const auto expected = fields::text(operation.meta, "expected_hash");
+        const auto follower = deps_.resumed(operation, stopping_);
+        update::Progress& progress = follower ? *follower : update::Progress::none();
         std::optional<std::string> error;
         if (!expected || expected->empty() || expected != boot_hash) {
             error = "再起動後の版 " + boot_hash.value_or("unknown") + " が期待した " + expected.value_or("unknown") + " と違う";
+            progress.step({"version", false, *error});
         } else {
             try {
-                deps_.recover_self(operation, *expected, stopping_);
+                deps_.recover_self(operation, *expected, stopping_, progress);
             } catch (const std::exception& failure) {
                 error = failure.what();
             }
         }
+        // This process ends in the middle, perhaps because of this very restart: the next one goes on from what was written down.
+        if (error && stopping_) return;
         deps_.store->append_step(operation.id, {"restart", !error, error ? *error : "Excubitor サービス本体を " + *expected + " で更新しました"});
-        deps_.store->finish(operation.id, error ? std::optional("restart: " + *error) : std::nullopt, deps_.now_ms());
+        const auto failed = error ? std::optional("restart: " + *error) : std::nullopt;
+        deps_.store->finish(operation.id, failed, deps_.now_ms());
+        if (follower) follower->end({false, failed});
     }
 }
 

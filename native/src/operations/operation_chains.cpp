@@ -4,10 +4,13 @@
 #include "common/json_fields.hpp"
 #include "daily/daily_store.hpp"
 
+#include <portus/chain_unit_id.hpp>
 #include <portus/json.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <string_view>
+#include <thread>
 #include <utility>
 
 namespace excubitor::operations {
@@ -75,7 +78,7 @@ bool controls(std::string_view unit) { return unit == "restart" || unit == "cont
 
 /** What a unit leaves when it ends well. */
 UnitEffect effect_of(std::string_view unit) {
-    static const std::vector<std::string_view> kChanging{"merge", "submodules", "install", "build", "stash", "clone", "setup", "transfer", "apply", "tests"};
+    static const std::vector<std::string_view> kChanging{"merge", "submodules", "install", "build", "stash", "clone", "setup", "transfer", "apply", "tests", "restart-backend", "restart-supervisor", "refresh-viewer"};
     return std::ranges::find(kChanging, unit) != kChanging.end() ? UnitEffect::committed : UnitEffect::none;
 }
 
@@ -100,6 +103,7 @@ Failure failure_of(std::string_view unit, std::string_view step) {
         {"mesh_verify", {{"bundle-refused", false, {}}, UnitEffect::none}},
         {"mesh_import", {{"bundle-refused", false, {}}, UnitEffect::none}},
         {"fetch", {{"fetch-failed", true, {}}, UnitEffect::none}},
+        {"restart_requested", {{"restart-refused", true, {}}, UnitEffect::none}},
         {"stash_verify", {{"left-over", false, {}}, UnitEffect::committed}},
     };
     static const Known kUnits[] = {
@@ -116,6 +120,9 @@ Failure failure_of(std::string_view unit, std::string_view step) {
         {"setup", {{"script-failed", false, {}}, UnitEffect::unknown}},
         {"transfer", {{"script-failed", false, {}}, UnitEffect::unknown}},
         {"apply", {{"not-applied", false, {}}, UnitEffect::unknown}},
+        {"restart-backend", {{"version-mismatch", false, {}}, UnitEffect::committed}},
+        {"restart-supervisor", {{"supervisor-not-ready", false, {}}, UnitEffect::unknown}},
+        {"refresh-viewer", {{"viewer-not-refreshed", false, {}}, UnitEffect::unknown}},
     };
     const auto by_step = std::ranges::find(kSteps, step, &Known::name);
     if (by_step != std::end(kSteps)) return by_step->failure;
@@ -125,10 +132,38 @@ Failure failure_of(std::string_view unit, std::string_view step) {
 
 portus::Json value_of(const Json& value) { return portus::Json::parse(lapilli::json::stringify(value)); }
 
+/** The chain an operation was asked with. */
+std::optional<portus::ChainKey> key_of(const Record& operation) {
+    const Json* key = fields::member(operation.meta, kChainMeta);
+    if (key == nullptr || !key->is_object()) return std::nullopt;
+    return portus::ChainKey{fields::text_or_empty(*key, "service"), fields::text_or_empty(*key, "chain"), fields::text_or_empty(*key, "call")};
+}
+
 /** One chain's units while its work is done elsewhere. Used by one thread at a time. */
 class ChainProgress final : public Follower {
 public:
     ChainProgress(const OperationChainsDeps& deps, portus::ChainKey key, Json data) : deps_(deps), key_(std::move(key)), data_(std::move(data)) {}
+
+    /** The chain as the last process left it: at the unit that runs. False: there is nothing to go on with. */
+    [[nodiscard]] bool resume() {
+        change([&](portus::ChainTree& tree, std::int64_t) {
+            if (tree.finished()) return;
+            const auto envelope = tree.envelope();
+            if (envelope.data) data_ = lapilli::json::parse(envelope.data->dump());
+            // Their names are in the order they were added.
+            std::vector<const portus::ChainUnit*> own;
+            for (const auto& unit : envelope.trace) {
+                if (unit.unit != key_.call && portus::chain_unit_parent(unit.unit) == key_.call) own.push_back(&unit);
+            }
+            std::ranges::sort(own, [](const portus::ChainUnit* a, const portus::ChainUnit* b) { return portus::chain_unit_before(a->unit, b->unit); });
+            for (const auto* unit : own) {
+                units_.push_back({unit->name, unit->unit});
+                if (unit->status != portus::UnitStatus::accepted) at_ = std::ssize(units_) - 1;
+                left_ = unit->status != portus::UnitStatus::running && left_;
+            }
+        });
+        return at_ >= 0;
+    }
 
     /** All units at once, so that one that failed leaves the later ones `skipped`. */
     void plan(const std::vector<const char*>& units) {
@@ -316,8 +351,9 @@ std::optional<Rejection> OperationChains::busy(const Prepared& prepared) const {
 }
 
 ServiceChains::Run OperationChains::run(Prepared prepared, Requester requester) {
-    prepared.operation.meta[kChainMeta] = true;
-    return [this, prepared = std::move(prepared), requester = std::move(requester)](const portus::ChainKey& key) {
+    return [this, asked = std::move(prepared), requester = std::move(requester)](const portus::ChainKey& key) {
+        Prepared prepared = asked;
+        prepared.operation.meta[kChainMeta] = Json{{"service", key.service}, {"chain", key.chain}, {"call", key.call}};
         const NewOperation& given = prepared.operation;
         const auto progress = std::make_shared<ChainProgress>(
             deps_, key, Json{{"id", given.id}, {"target", given.target.json()}, {"action", given.action}, {"source", given.source}, {"gitHash", nullptr}});
@@ -334,6 +370,24 @@ ServiceChains::Run OperationChains::run(Prepared prepared, Requester requester) 
             progress->end(Outcome::failed("unexpected"));
         }
     };
+}
+
+bool OperationChains::goes_on(const portus::ChainRecord& chain, OperationStore& store) {
+    const auto* id = chain.envelope.data ? chain.envelope.data->find("id") : nullptr;
+    if (id == nullptr || !id->is_string() || std::ranges::none_of(kinds(), [&](const Kind& kind) { return kind.number == chain.operation; })) return false;
+    const auto row = store.get(id->as_string());
+    return row && row->status == "restarting" && key_of(*row) == chain.key;
+}
+
+std::shared_ptr<Follower> OperationChains::resumed(const Record& operation, const std::atomic<bool>& stopping) const {
+    const auto key = key_of(operation);
+    if (!key) return nullptr;
+    // The ledger may still be the last process's for a moment.
+    constexpr std::chrono::seconds kPatience{30};
+    const auto until = std::chrono::steady_clock::now() + kPatience;
+    while (!deps_.chains->available() && !stopping && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    auto progress = std::make_shared<ChainProgress>(deps_, *key, Json::object());
+    return progress->resume() ? progress : nullptr;
 }
 
 std::shared_ptr<Follower> OperationChains::follower(const std::string& id) {

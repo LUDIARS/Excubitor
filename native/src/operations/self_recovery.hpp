@@ -7,6 +7,7 @@
 #include "local_control/service_adapter.hpp"
 #include "operations/store.hpp"
 #include "operations/supervisor_restart.hpp"
+#include "update/progress.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -32,6 +33,7 @@ struct RecoveryDeps {
 };
 
 /** recoverSelfService. Throws std::runtime_error with the reason it could not be finished. */
-void recover_self(Record& operation, const std::string& expected_hash, const std::atomic<bool>& stopping, const RecoveryDeps& deps);
+void recover_self(Record& operation, const std::string& expected_hash, const std::atomic<bool>& stopping, const RecoveryDeps& deps,
+                  update::Progress& progress = update::Progress::none());
 
 } // namespace excubitor::operations

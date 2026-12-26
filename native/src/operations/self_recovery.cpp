@@ -40,14 +40,18 @@ Progress progress_of(const Json& value) {
 
 class Recovery {
 public:
-    Recovery(Record& operation, const std::atomic<bool>& stopping, const RecoveryDeps& deps) : operation_(operation), stopping_(stopping), deps_(deps) {}
+    Recovery(Record& operation, const std::atomic<bool>& stopping, const RecoveryDeps& deps, update::Progress& units)
+        : operation_(operation), stopping_(stopping), deps_(deps), units_(units) {}
 
     void run(const std::string& expected) {
         const auto catalog = deps_.catalog();
         const Json* own = backend::find_service(*catalog, kSelfService);
         root_ = own == nullptr ? deps_.root : fields::text(*own, "cwd").value_or(deps_.root);
         const Json* before = fields::member(operation_.meta, "service_recovery");
-        const Progress progress = before == nullptr ? restart_supervisor() : progress_of(*before);
+        const auto known = before == nullptr ? std::nullopt : std::optional(progress_of(*before));
+        const bool at_viewer = known && known->phase.starts_with("viewer");
+        units_.enter(at_viewer ? "refresh-viewer" : "restart-supervisor");
+        const Progress progress = known ? *known : restart_supervisor();
         wait_for([&] {
             const auto version = deps_.version(root_);
             const auto current = deps_.generation(root_);
@@ -57,6 +61,7 @@ public:
         if (progress.phase == "viewer-verified") return;
         save({progress.old, "supervisor-verified"});
         step({"supervisor", true, "New supervisor process is ready at " + expected});
+        units_.enter("refresh-viewer");
         if (backend::find_service(*catalog, kViewer) != nullptr) refresh_viewer(progress.old);
         save({progress.old, "viewer-verified"});
     }
@@ -133,13 +138,15 @@ private:
     Record& operation_;
     const std::atomic<bool>& stopping_;
     const RecoveryDeps& deps_;
+    update::Progress& units_;
     std::string root_;
 };
 
 } // namespace
 
-void recover_self(Record& operation, const std::string& expected_hash, const std::atomic<bool>& stopping, const RecoveryDeps& deps) {
-    Recovery(operation, stopping, deps).run(expected_hash);
+void recover_self(Record& operation, const std::string& expected_hash, const std::atomic<bool>& stopping, const RecoveryDeps& deps,
+                  update::Progress& progress) {
+    Recovery(operation, stopping, deps, progress).run(expected_hash);
 }
 
 } // namespace excubitor::operations

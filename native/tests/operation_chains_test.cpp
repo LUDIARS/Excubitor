@@ -9,6 +9,7 @@ using test::parse;
 using test::result_of;
 using test::units;
 namespace lc = excubitor::local_control;
+namespace ops = excubitor::operations;
 using Site = test::OperationSite;
 
 LAPILLI_TEST("a deployment: each unit in turn, the supervisor's below the restart, and the row of the queue beside it") {
@@ -111,4 +112,64 @@ LAPILLI_TEST("what no chain is made of, and a token that is kept nowhere") {
         return all;
     });
     LAPILLI_CHECK(kept.find("hq.example") != std::string::npos && kept.find("secret-token") == std::string::npos);
+}
+
+LAPILLI_TEST("a restart of Excubitor itself: the next process goes on in the same chain, as often as it takes") {
+    Site site;
+    const char* restart = R"("target":{"kind":"excubitor"},"action":"restart")";
+    const Json taken = parse(R"({"ok":true,"payload":{"kind":"control-result","value":{"ok":true,"stdout":"","stderr":"","exit_code":0,"command":""}}})");
+    site.plain = [&](const lc::RequestInput&) { return taken; };
+    const auto until = [&site](const std::string& chain, const std::string& wanted) {
+        std::string seen;
+        for (int i = 0; i < 1000 && seen != wanted; ++i) {
+            seen = units(parse(site.call("GET", "/api/chains/" + chain + "/1", "", "afterSeq=0").body));
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        return seen;
+    };
+    const auto status = [&site](const std::string& id) { return site.store->get(id)->status; };
+    const std::string head = test::git(site.repos.other, {"rev-parse", "HEAD"}).substr(0, 12);
+    (void)site.ask("c-1", restart);
+    LAPILLI_CHECK_EQ(until("c-1", "operation-control:running restart-backend:running restart-supervisor:accepted refresh-viewer:accepted "),
+                     std::string("operation-control:running restart-backend:running restart-supervisor:accepted refresh-viewer:accepted "));
+    const std::string id = parse(site.call("GET", "/api/chains/c-1/1", "", "afterSeq=0").body)["data"]["id"];
+    for (int i = 0; i < 1000 && status(id) != "restarting"; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    const std::string expected = site.store->get(id)->meta["expected_hash"];
+    LAPILLI_CHECK(head.starts_with(expected) || expected.starts_with(head));
+
+    // The first process after it ends too, in the middle of the supervisor's part.
+    std::atomic<bool> reached = false;
+    site.recover_self = [&](ops::Record&, const std::string&, const std::atomic<bool>& stopping, update::Progress& progress) {
+        progress.enter("restart-supervisor");
+        reached = true;
+        while (!stopping) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        throw std::runtime_error("interrupted");
+    };
+    site.halt();
+    site.boot(expected);
+    for (int i = 0; i < 1000 && !reached; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    // The same request again only reads how far it is.
+    LAPILLI_CHECK_EQ(site.ask("c-1", restart), std::string("200 pending"));
+    LAPILLI_CHECK_EQ(units(parse(site.call("GET", "/api/chains/c-1/1", "", "afterSeq=0").body)), std::string("operation-control:running restart-backend restart-supervisor:running refresh-viewer:accepted "));
+    site.recover_self = [](ops::Record&, const std::string&, const std::atomic<bool>&, update::Progress& progress) {
+        progress.enter("restart-supervisor");
+        progress.enter("refresh-viewer");
+    };
+    site.halt();
+    LAPILLI_CHECK_EQ(status(id), std::string("restarting"));
+    site.boot(expected);
+    const Json done = site.ended("c-1");
+    LAPILLI_CHECK_EQ(units(done), std::string("operation-control restart-backend restart-supervisor refresh-viewer "));
+    LAPILLI_CHECK_EQ(done["data"]["id"], Json(id));
+    for (int i = 0; i < 1000 && status(id) != "succeeded"; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    LAPILLI_CHECK_EQ(status(id), std::string("succeeded"));
+
+    // Another version than the one that was expected.
+    (void)site.ask("c-2", restart);
+    (void)until("c-2", "operation-control:running restart-backend:running restart-supervisor:accepted refresh-viewer:accepted ");
+    const std::string second = parse(site.call("GET", "/api/chains/c-2/1", "", "afterSeq=0").body)["data"]["id"];
+    for (int i = 0; i < 1000 && status(second) != "restarting"; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    site.halt();
+    site.boot("another");
+    LAPILLI_CHECK_EQ(units(site.ended("c-2")), std::string("operation-control:failed:child-failed restart-backend:failed:version-mismatch restart-supervisor:skipped refresh-viewer:skipped "));
 }

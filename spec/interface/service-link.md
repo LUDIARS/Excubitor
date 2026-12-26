@@ -89,7 +89,7 @@ C++ 版だけにある。
 | 副作用 | あり。控えを使い切る |
 | 使う相手 | `excubitor` (ほかの拠点)。12 秒待つ |
 
-要求は `operation_id` (`chain:<chain>:<call>`)、`action`、`resource`、`request_digest`。全部必須。成功は `grant:文字列`。受け取った側は、受付のときと同じに確かめてから使う。
+要求は `operation_id` (`chain-` と、`<chain>:<call>` の SHA-256)、`action`、`resource`、`request_digest`。全部必須。成功は `grant:文字列`。受け取った側は、受付のときと同じに確かめてから使う。
 
 | 番号 | 理由 | `retryable` | 条件 |
 |---|---|---|---|

@@ -37,6 +37,8 @@ struct ServiceChainsDeps {
     std::function<void(const portus::ChainOutgoing&)> send;
     /** The request number is free again: everything for it was sent. */
     std::function<void(const portus::ChainDestination&)> release;
+    /** The work of this chain, which was under way when the process ended, is gone on with now: whoever does it tells change() as before. */
+    std::function<bool(const portus::ChainRecord&)> goes_on = [](const portus::ChainRecord&) { return false; };
     /** These units are to stop. The work then calls confirm_cancelled, or finish when it was done first. */
     std::function<void(const portus::ChainKey&, const std::vector<std::string>& units)> stop_units;
     /** Milliseconds since the UNIX epoch. */
@@ -61,9 +63,9 @@ public:
     ServiceChains(const ServiceChains&) = delete;
     ServiceChains& operator=(const ServiceChains&) = delete;
 
-    /** Once, before the first request: what was under way when the service stopped ends as `interrupted`. While another process owns the ledger every chain is refused as `unavailable`, and the thread goes on asking for the lock. Throws SqliteError. */
+    /** Once, before the first request: what was under way when the service stopped ends as `interrupted`, unless `goes_on`. While another process owns the ledger every chain is refused as `unavailable`, and the thread goes on asking for the lock. Throws SqliteError. */
     void start();
-    /** What is still to be saved and sent goes out once, then the lock is given back; a chain under way stays in the ledger and ends as `interrupted` after the next start. */
+    /** What is still to be saved and sent goes out once, then the lock is given back; a chain under way stays in the ledger until the next start. */
     void stop();
 
     /** The peer, its rights and `params` were checked. `run` is called for a new chain, once it is saved; never for one that ended before that. */

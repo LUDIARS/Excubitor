@@ -159,7 +159,9 @@ private:
         job_.progress->enter("restart-backend");
         const auto hash = head().hash;
         // Written first: the answer may already be this process's end.
-        deps_.store->mark_restarting(job_.operation.id, Json{{"expected_hash", fields::or_null(hash)}});
+        Json meta = job_.operation.meta;
+        meta["expected_hash"] = fields::or_null(hash);
+        deps_.store->mark_restarting(job_.operation.id, meta);
         const auto refused = request_self_restart(*deps_.control, job_.actor);
         const StepResult asked{"restart_requested", !refused,
                                refused ? *refused : "supervisor が再起動を受理 (期待する版 " + hash.value_or("unknown") + ")"};

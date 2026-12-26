@@ -82,7 +82,7 @@ struct Queue : test::MeshFixture {
             }
             return execute(job);
         };
-        deps.recover_self = [this](Record& operation, const std::string& hash, const std::atomic<bool>&) {
+        deps.recover_self = [this](Record& operation, const std::string& hash, const std::atomic<bool>&, update::Progress&) {
             recovered.push_back(operation.id + " " + hash);
             if (recovery_error) throw std::runtime_error(*recovery_error);
         };
@@ -250,7 +250,7 @@ LAPILLI_TEST("the queue: a place taken outside it is waited for, and what a chai
         LAPILLI_CHECK_EQ(queue.state("web-1"), std::string("succeeded"));
     }
     queue.add("asked");
-    queue.store.set_meta("asked", Json{{kChainMeta, true}});
+    queue.store.set_meta("asked", Json{{kChainMeta, Json{{"service", "browser"}, {"chain", "c"}, {"call", "1"}}}});
     queue.run_all();
     LAPILLI_CHECK(queue.state("asked").starts_with("failed: interrupted"));
 }

@@ -98,14 +98,16 @@ operation
 | `setup`、`transfer` | 必須 | `setup` はなし (サービスの出力は返さない)。`transfer` は `artifact, sha256` | `script-failed` (`unknown`。時間切れも同じ) | サービスのスクリプト | 900 秒 |
 | `stash` | 必須 | `commit:ハッシュか null` | `stash-unconfirmed` (`unknown`)、`left-over` (`committed`。退避の後も変更が残った) | `git` | 420 秒 |
 | `apply` | 必須 | なし | `not-applied` (`unknown`) | `concordia` の拠点の設定 | 15 秒 |
+| `restart-backend` | 必須 | なし | `restart-refused` (再試行可、`none`)、`version-mismatch` (`committed`。戻った本体の版が期待と違う) | 監督役 | 1200 秒 |
+| `restart-supervisor` | 必須 | なし | `supervisor-not-ready` (`unknown`) | OS のサービスの管理 | 120 秒 |
+| `refresh-viewer` | 必須 | なし | `viewer-not-refreshed` (`unknown`) | 監督役 | 120 秒 |
 | `restart`、`start`、`control` | 必須 | [根の data](service-control.md#応答とエラー) | [単位の表](service-control.md#単位) | 自分 | 操作に従う |
 
 - 深さは 3、単位は 17 まで。並列の兄弟は無い。失敗したら、後の単位は `skipped` になる。することが無かった単位は、何もせずに `succeeded` になる
   (止まっているサービスの `restart` など)。
 - Excubitor 自身の `deploy`、`reflect`、`restart` では、`restart` の代わりに `restart-backend`、`restart-supervisor`、`refresh-viewer` を順に付ける。
-  本体が途中で入れ替わるので、`restart-backend` の前に `pending` で答える。新しい本体が記録から木を続けるのは未実装で、今は、木が `interrupted` で終わる。
-  仕事は新しい本体が続け、`operation.read` で終わりまで読める。続けられるようになったら、新しい本体の版が期待と違うときは
-  `restart-backend` を `failed` (`version-mismatch`、`committed`) にする。一つの上限は 120 秒 (本体の起動は 1200 秒)。
+  本体が途中で入れ替わるので、`restart-backend` の前に `pending` で答える。新しい本体は、記録から同じ木を続ける。つなぎ直して同じ `chain` と `call` で読めば、
+  続きと終わりが読める。監督役の再起動で本体がもう一度入れ替わっても同じ。期限を過ぎて戻ったときだけ、木は `interrupted` で終わる。
 - 本体が別の理由で途中で止まったら、動いていた単位を `failed` (`interrupted`、`unknown`) で終える。続きは走らせない。
 - 途中の結果は表示にだけ使う。サービスの出力は `outputTail` だけに入り、`error` には入れない。
 
