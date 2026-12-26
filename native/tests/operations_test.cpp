@@ -60,7 +60,9 @@ struct Queue : test::MeshFixture {
     SiteTokens tokens;
     update::WorkSlots slots;
     Json catalog = catalog_json();
+    /** Read it only when the queue is idle or gone. */
     std::vector<std::string> done;
+    std::mutex doing;
     std::function<Outcome(const Job&)> execute = [](const Job&) { return Outcome{}; };
     Denial renewed = "requester_refused: HTTP 404";
     std::optional<std::string> recovery_error;
@@ -74,7 +76,10 @@ struct Queue : test::MeshFixture {
         deps.permits = &permits;
         deps.site_tokens = &tokens;
         deps.execute = [this](const Job& job) {
-            done.push_back(job.operation.id + " " + job.actor + " " + (job.requester ? job.requester->name : "nobody"));
+            {
+                std::lock_guard lock(doing);
+                done.push_back(job.operation.id + " " + job.actor + " " + (job.requester ? job.requester->name : "nobody"));
+            }
             return execute(job);
         };
         deps.recover_self = [this](Record& operation, const std::string& hash, const std::atomic<bool>&) {
