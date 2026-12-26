@@ -22,6 +22,8 @@ const check = process.argv.includes('--check');
 
 const CORE_PACKAGES = ['lp-ddb3a35b0099', 'lr-8ca65b83061d', 'excubitor-json-3-11-3'];
 const CORE_DEPENDENT_PACKAGES = [...CORE_PACKAGES, 'excubitor-openssl', 'excubitor-yaml-cpp-0-8-0'];
+// A unit outside excubitor_native_core that includes OpenSSL, itself or through Boost.Asio's TLS headers.
+const OPENSSL_PACKAGES = [...CORE_PACKAGES, 'excubitor-openssl'];
 const EX_NATIVE_PACKAGES = [...CORE_DEPENDENT_PACKAGES, 'excubitor-sqlite-3-47-2'];
 // Boost 1.87.0 headers (what Lapilli::net fetches, pinned by SHA-256) for the units that include
 // Boost directly (the stage-4 HTTP front). The host already carries this exact version under
@@ -55,8 +57,9 @@ const native = tracked.map((file) => {
   const source = readFileSync(join(ROOT, file), 'utf8');
   const sqlite = exNative || /#include\s*<sqlite3\.h>/.test(source);
   const boost = /#include\s*<boost\//.test(source);
-  const defines = core ? [...DEFINES, 'OPENSSL_SUPPRESS_DEPRECATED'] : DEFINES;
-  const packages = sqlite ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : CORE_PACKAGES;
+  const openssl = core || /#include\s*<(openssl|boost\/asio\/ssl)\b/.test(source);
+  const defines = openssl ? [...DEFINES, 'OPENSSL_SUPPRESS_DEPRECATED'] : DEFINES;
+  const packages = sqlite ? EX_NATIVE_PACKAGES : core ? CORE_DEPENDENT_PACKAGES : openssl ? OPENSSL_PACKAGES : CORE_PACKAGES;
   return {
     file,
     standard: 'c++23',
