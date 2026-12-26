@@ -516,6 +516,7 @@
         "_WIN32_WINNT=0x0A00",
         "UNICODE",
         "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED",
         "BOOST_ERROR_CODE_HEADER_ONLY",
         "BOOST_ASIO_NO_DEPRECATED"
       ],
@@ -523,6 +524,7 @@
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
+        "excubitor-openssl",
         "odeum-boost-1-87-0"
       ]
     },
@@ -1324,6 +1326,7 @@
         "_WIN32_WINNT=0x0A00",
         "UNICODE",
         "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED",
         "BOOST_ERROR_CODE_HEADER_ONLY",
         "BOOST_ASIO_NO_DEPRECATED"
       ],
@@ -1331,6 +1334,7 @@
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
+        "excubitor-openssl",
         "odeum-boost-1-87-0"
       ]
     },
@@ -1873,12 +1877,14 @@
         "WIN32_LEAN_AND_MEAN",
         "_WIN32_WINNT=0x0A00",
         "UNICODE",
-        "_UNICODE"
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "excubitor-openssl"
       ]
     },
     {
@@ -4404,12 +4410,14 @@
         "WIN32_LEAN_AND_MEAN",
         "_WIN32_WINNT=0x0A00",
         "UNICODE",
-        "_UNICODE"
+        "_UNICODE",
+        "OPENSSL_SUPPRESS_DEPRECATED"
       ],
       "packages": [
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "excubitor-openssl"
       ]
     },
     {
@@ -5099,7 +5107,8 @@
         "lp-ddb3a35b0099",
         "lr-8ca65b83061d",
         "excubitor-json-3-11-3",
-        "odeum-boost-1-87-0"
+        "odeum-boost-1-87-0",
+        "excubitor-libssh2-42e3e67ecf64"
       ]
     },
     {
