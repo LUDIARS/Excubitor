@@ -31,15 +31,16 @@ jobs:
           "Node on runner PATH before test isolation: $([bool](Get-Command node.exe -ErrorAction SilentlyContinue))"
       - name: Configure and build production binaries and separate checks
         run: |
-          $ssl='C:\Program Files\OpenSSL-Win64'
+          $ssl='C:\Program Files\OpenSSL'
           if (!(Test-Path "$ssl\include\openssl\ssl.h")) {
-            choco install openssl --no-progress -y
+            choco install openssl --version=4.1.1 --no-progress -y
             if ($LASTEXITCODE -ne 0) { throw 'OpenSSL developer files' }
           }
           $env:OPENSSL_ROOT_DIR=$ssl
           cmake -S native -B out -A x64 -DEXCUBITOR_NATIVE_TESTS=OFF "-DCMAKE_PROJECT_ExcubitorNative_INCLUDE=$pwd/native/ci129/targets.cmake"
           if ($LASTEXITCODE -ne 0) { throw 'Configure' }
-          cmake --build out --config Release --parallel 3 --target excubitor-supervisor excubitor-backend excubitorctl excubitor-hidden-launcher cc_launch_test hosted
+          $env:CL='/MP3'
+          cmake --build out --config Release --parallel 2 --target excubitor-supervisor excubitor-backend excubitorctl excubitor-hidden-launcher cc_launch_test hosted
           if ($LASTEXITCODE -ne 0) { throw 'Build' }
           Get-FileHash out\Release\*.exe | ForEach-Object { "$($_.Hash) $(Split-Path $_.Path -Leaf)" }
       - name: Run clean local IPC, adoption, replay, exit and orphan checks
@@ -50,7 +51,7 @@ jobs:
           New-Item -ItemType Directory -Path $root | Out-Null
           $bin=New-Item -ItemType Directory -Path "$root\bin"
           Copy-Item 'out\Release\*.exe' $bin.FullName
-          Copy-Item 'C:\Program Files\OpenSSL-Win64\bin\lib*.dll' $bin.FullName
+          Copy-Item 'C:\Program Files\OpenSSL\bin\lib*.dll' $bin.FullName
           function Invoke-Check([string]$image,[string]$argument) {
             $p=[Diagnostics.ProcessStartInfo]::new()
             $p.FileName=Join-Path $bin.FullName $image
