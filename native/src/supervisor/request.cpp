@@ -185,18 +185,33 @@ std::variant<Request, std::string> parse_request(const Json& value) {
     }
     if (auto id = check_string(member(value, "operation_id"), 1, 128, true, issues)) request.operation_id = *id;
     check_target(member(value, "target"), request, issues);
-    if (auto action = check_enum(member(value, "action"), kActions, issues)) request.action = *action;
+    // Keep the public CLI action set and its validation messages unchanged.
+    const bool daily=value.contains("action") && value.at("action")=="daily-save";
+    const bool logs=value.contains("action") && value.at("action")=="process-log-read";
+    if (logs) request.action="process-log-read";
+    else if (daily) request.action="daily-save";
+    else if (auto action = check_enum(member(value, "action"), kActions, issues)) request.action = *action;
     if (auto actor = check_string(member(value, "actor"), 1, 256, false, issues)) request.actor = *actor;
     if (const Json* dispatch = member(value, "dispatch")) {
         if (auto mode = check_enum(dispatch, kDispatchModes, issues)) request.dispatch = *mode;
     }
-    check_parameters(member(value, "parameters"), request, issues);
+    if (logs && (!request.is_service() || request.dispatch!="execute" ||
+                 request.actor!="local-admin-ui" || value.contains("parameters")))
+        return "invalid log request";
+    if (daily) {
+        const auto* p=member(value,"parameters");
+        if (request.target_kind!="excubitor" || request.dispatch!="execute" || request.actor!="local-admin-ui" ||
+            !p || !p->is_object() || p->size()!=3 || !p->contains("enabled") || !p->at("enabled").is_boolean() ||
+            !p->contains("time") || !p->at("time").is_string() || !p->contains("timezone") ||
+            !p->at("timezone").is_string() || p->dump().size()>1024) return "invalid daily settings request";
+        request.parameters=*p;
+    } else check_parameters(member(value, "parameters"), request, issues);
     unrecognized_keys(value, {"protocol_version", "operation_id", "target", "action", "actor", "dispatch", "parameters"},
                       issues);
     if (!issues.aborted()) {
         const bool emergency = is_emergency(request.action);
         if (request.target_kind == "excubitor" && emergency) issues.add("emergency actions require a service target");
-        if (!emergency && !request.parameters.is_null()) {
+        if (!daily && !emergency && !request.parameters.is_null()) {
             issues.add("parameters are supported only for emergency actions");
         }
     }

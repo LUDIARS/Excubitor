@@ -1,0 +1,81 @@
+name: Excubitor 129 Windows verification
+on:
+  push:
+    branches: [verify/windows-129-5008491]
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'LUDIARS/Excubitor'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Verify fixed product and hosted VM
+        env:
+          VERIFY_RUNNER: ${{ runner.environment }}
+        run: |
+          if ($env:VERIFY_RUNNER -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or
+              $env:ImageOS -ne 'win22' -or (Get-CimInstance Win32_OperatingSystem).ProductType -ne 3) { throw 'Hosted Server 2022 required' }
+          "candidate=500849142ad99b7745569da3fa0475223287a285 verification=$env:GITHUB_SHA"
+          if ((git rev-parse HEAD:native/src) -ne 'e9690dd6b87c8c6e5fbf4c3d7a9c57f5706e5b05' -or
+              (git rev-parse HEAD:native/cmake) -ne 'ab195d2aca270b347cd8a6b1fbc1ab34353b4701' -or
+              (git rev-parse HEAD:native/CMakeLists.txt) -ne 'a74f63b018e98696dff772ce988f0998a2c849a8' -or
+              (git -C lib/lapilli rev-parse HEAD) -ne 'f4aa7d5595478b1ff5208d9cd588f51432df95fb') { throw 'Source mismatch' }
+          "Node on runner PATH before test isolation: $([bool](Get-Command node.exe -ErrorAction SilentlyContinue))"
+      - name: Configure and build production binaries and separate checks
+        run: |
+          $ssl='C:\Program Files\OpenSSL-Win64'
+          if (!(Test-Path "$ssl\include\openssl\ssl.h")) {
+            choco install openssl --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw 'OpenSSL developer files' }
+          }
+          $env:OPENSSL_ROOT_DIR=$ssl
+          cmake -S native -B out -A x64 -DEXCUBITOR_NATIVE_TESTS=OFF "-DCMAKE_PROJECT_ExcubitorNative_INCLUDE=$pwd/native/ci129/targets.cmake"
+          if ($LASTEXITCODE -ne 0) { throw 'Configure' }
+          cmake --build out --config Release --parallel 3 --target excubitor-supervisor excubitor-backend excubitorctl excubitor-hidden-launcher cc_launch_test hosted
+          if ($LASTEXITCODE -ne 0) { throw 'Build' }
+          Get-FileHash out\Release\*.exe | ForEach-Object { "$($_.Hash) $(Split-Path $_.Path -Leaf)" }
+      - name: Run clean local IPC, adoption, replay, exit and orphan checks
+        env:
+          VERIFY_RUNNER: ${{ runner.environment }}
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $bin=New-Item -ItemType Directory -Path "$root\bin"
+          Copy-Item 'out\Release\*.exe' $bin.FullName
+          Copy-Item 'C:\Program Files\OpenSSL-Win64\bin\lib*.dll' $bin.FullName
+          function Invoke-Check([string]$image,[string]$argument) {
+            $p=[Diagnostics.ProcessStartInfo]::new()
+            $p.FileName=Join-Path $bin.FullName $image
+            $p.WorkingDirectory=$root
+            $p.UseShellExecute=$false
+            if ($argument) { $p.ArgumentList.Add($argument) }
+            $p.Environment.Clear()
+            $p.Environment['RUNNER_ENVIRONMENT']=$env:VERIFY_RUNNER
+            foreach ($key in 'SystemRoot','WINDIR','ComSpec','GITHUB_ACTIONS','GITHUB_REF','GITHUB_REPOSITORY') {
+              $p.Environment[$key]=[Environment]::GetEnvironmentVariable($key)
+            }
+            foreach ($key in 'TEMP','TMP','HOME','USERPROFILE','APPDATA','LOCALAPPDATA') { $p.Environment[$key]=$root }
+            $p.Environment['PATH']="$bin;$env:SystemRoot\System32;$env:SystemRoot\System32\Wbem"
+            $child=[Diagnostics.Process]::Start($p)
+            if (!$child.WaitForExit(180000)) { throw "Timeout $image" }
+            "$image exit=$($child.ExitCode)"
+            if ($child.ExitCode -ne 0) { throw "$image failed" }
+          }
+          try {
+            Invoke-Check 'cc_launch_test.exe' ''
+            Invoke-Check 'hosted.exe' '--windows-hosted'
+          } finally {
+            $left=@(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
+              $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$root\",[StringComparison]::OrdinalIgnoreCase)
+            })
+            "Trial processes remaining=$($left.Count)"
+            if ($left.Count -ne 0) { throw 'Residual process detected' }
+          }

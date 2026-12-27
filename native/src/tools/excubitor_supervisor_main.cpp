@@ -9,6 +9,10 @@
 // Ctrl+C / Ctrl+Break / console close (SIGINT / SIGTERM elsewhere) close the supervisor: the
 // accepted operations drain, the services and the Excubitor backend keep running.
 #include "common/env.hpp"
+#include "common/service_port.hpp"
+#ifdef EXCUBITOR_SUPERVISED_HANDOVER_TEST
+#include "supervisor/isolated_exit.hpp"
+#endif
 #include "process/breakaway.hpp"
 #include "supervisor/local_control_supervisor.hpp"
 #include "supervisor/service_runner_args.hpp"
@@ -81,9 +85,19 @@ std::string current_directory() {
 int run_supervisor(const std::vector<std::string>& args) {
     namespace sv = excubitor::supervisor;
     try {
-        for (const auto& [name, value] : sv::service_runner_environment(args, excubitor::env::get("EXCUBITOR_SERVICE_NAME"))) {
+        const auto vars=sv::service_runner_environment(args, excubitor::env::get("EXCUBITOR_SERVICE_NAME"));
+        auto configured=excubitor::env::get("EXCUBITOR_PORT");
+        for (const auto& [name,value] : vars) if (name=="EXCUBITOR_PORT") {
+            if (configured && excubitor::required_service_port(configured)!=excubitor::required_service_port(value))
+                throw std::invalid_argument("--port and EXCUBITOR_PORT disagree");
+            configured=value;
+        }
+        const auto expected=excubitor::required_service_port(configured);
+        for (const auto& [name, value] : vars) {
             set_environment(name, value);
         }
+        if (excubitor::required_service_port(excubitor::env::get("EXCUBITOR_PORT"))!=expected)
+            throw std::runtime_error("cannot set EXCUBITOR_PORT");
     } catch (const std::exception& error) {
         write_stderr(std::string("[service-runner] ") + error.what() + "\n");
         return 2;
@@ -136,6 +150,12 @@ int run_supervisor(const std::vector<std::string>& args) {
 }
 
 int run(const std::vector<std::string>& args) {
+#ifdef EXCUBITOR_SUPERVISED_HANDOVER_TEST
+    if (args.size()==2 && args[0]=="--isolated-supervised-handover") {
+        if (excubitor::env::get("EXCUBITOR_LIFECYCLE_OWNER") || excubitor::env::get("EXCUBITOR_SERVICE_MODE")) return 2;
+        try { return excubitor::handover_lab::run_lab(args[1]); } catch (...) { return 6; }
+    }
+#endif
 #ifdef _WIN32
     _setmode(_fileno(stdout), _O_BINARY);
     _setmode(_fileno(stderr), _O_BINARY);

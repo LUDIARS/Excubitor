@@ -1,4 +1,4 @@
-#include "backend/node_child.hpp"
+#include "backend/test_process.hpp"
 
 #include "common/env.hpp"
 
@@ -36,7 +36,7 @@ std::string last_error_text(const char* what) {
 
 } // namespace
 
-struct NodeChild::Impl {
+struct TestProcess::Impl {
     long long pid = 0;
 #ifdef _WIN32
     HANDLE process = nullptr;
@@ -56,16 +56,19 @@ struct NodeChild::Impl {
 #endif
 };
 
-NodeChild::NodeChild() : impl_(std::make_unique<Impl>()) {}
-NodeChild::~NodeChild() = default;
+TestProcess::TestProcess() : impl_(std::make_unique<Impl>()) {}
+TestProcess::~TestProcess() = default;
 
-long long NodeChild::pid() const noexcept { return impl_->pid; }
+long long TestProcess::pid() const noexcept { return impl_->pid; }
 
 #ifdef _WIN32
 
-long long NodeChild::start(const NodeChildSpec& spec) {
+long long TestProcess::start(const TestProcessSpec& spec) {
     // The child copies this process's environment, so the overrides are set here first.
-    for (const auto& [name, value] : spec.env) SetEnvironmentVariableW(env::widen(name).c_str(), env::widen(value).c_str());
+    for (const auto& [name, value] : spec.env) {
+        if (!SetEnvironmentVariableW(env::widen(name).c_str(), env::widen(value).c_str()))
+            throw std::runtime_error(last_error_text("SetEnvironmentVariableW"));
+    }
     std::vector<std::string> argv{spec.program};
     argv.insert(argv.end(), spec.args.begin(), spec.args.end());
     std::wstring command_line = env::widen(lapilli::process::windows_command_line(argv));
@@ -76,7 +79,8 @@ long long NodeChild::start(const NodeChildSpec& spec) {
     if (impl_->job == nullptr) throw std::runtime_error(last_error_text("CreateJobObjectW"));
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    SetInformationJobObject(impl_->job, JobObjectExtendedLimitInformation, &limits, sizeof limits);
+    if (!SetInformationJobObject(impl_->job, JobObjectExtendedLimitInformation, &limits, sizeof limits))
+        throw std::runtime_error(last_error_text("SetInformationJobObject"));
 
     STARTUPINFOW startup{};
     startup.cb = sizeof startup;
@@ -86,7 +90,7 @@ long long NodeChild::start(const NodeChildSpec& spec) {
     startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
     PROCESS_INFORMATION info{};
     if (!CreateProcessW(application.c_str(), command_line.data(), nullptr, nullptr, TRUE,
-                        CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT, nullptr, directory.empty() ? nullptr : directory.c_str(),
+                        CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | (spec.new_process_group ? CREATE_NEW_PROCESS_GROUP : 0), nullptr, directory.empty() ? nullptr : directory.c_str(),
                         &startup, &info)) {
         throw std::runtime_error(last_error_text("CreateProcessW") + ": " + spec.program);
     }
@@ -96,14 +100,20 @@ long long NodeChild::start(const NodeChildSpec& spec) {
         CloseHandle(info.hProcess);
         throw std::runtime_error(last_error_text("AssignProcessToJobObject"));
     }
-    ResumeThread(info.hThread);
+    if (ResumeThread(info.hThread) == static_cast<DWORD>(-1)) {
+        const auto reason = last_error_text("ResumeThread");
+        TerminateProcess(info.hProcess, 1);
+        CloseHandle(info.hThread);
+        CloseHandle(info.hProcess);
+        throw std::runtime_error(reason);
+    }
     CloseHandle(info.hThread);
     impl_->process = info.hProcess;
     impl_->pid = static_cast<long long>(info.dwProcessId);
     return impl_->pid;
 }
 
-int NodeChild::wait() {
+int TestProcess::wait() {
     if (impl_->process == nullptr) return -1;
     WaitForSingleObject(impl_->process, INFINITE);
     DWORD code = 1;
@@ -111,7 +121,7 @@ int NodeChild::wait() {
     return static_cast<int>(code);
 }
 
-void NodeChild::terminate() {
+void TestProcess::terminate() {
     if (impl_->job != nullptr) TerminateJobObject(impl_->job, 1);
     else if (impl_->process != nullptr) TerminateProcess(impl_->process, 1);
 }
@@ -135,7 +145,7 @@ std::uint16_t pick_free_loopback_port() {
 
 #else
 
-long long NodeChild::start(const NodeChildSpec& spec) {
+long long TestProcess::start(const TestProcessSpec& spec) {
     const pid_t parent = ::getpid();
     const pid_t child = ::fork();
     if (child < 0) throw std::runtime_error(last_error_text("fork"));
@@ -146,7 +156,9 @@ long long NodeChild::start(const NodeChildSpec& spec) {
 #else
         (void)parent;
 #endif
-        for (const auto& [name, value] : spec.env) ::setenv(name.c_str(), value.c_str(), 1);
+        for (const auto& [name, value] : spec.env) {
+            if (::setenv(name.c_str(), value.c_str(), 1) != 0) ::_exit(127);
+        }
         if (!spec.cwd.empty() && ::chdir(spec.cwd.c_str()) != 0) ::_exit(127);
         std::vector<char*> argv;
         argv.push_back(const_cast<char*>(spec.program.c_str()));
@@ -159,7 +171,7 @@ long long NodeChild::start(const NodeChildSpec& spec) {
     return child;
 }
 
-int NodeChild::wait() {
+int TestProcess::wait() {
     if (impl_->pid <= 0 || impl_->reaped) return -1;
     int status = 0;
     while (::waitpid(static_cast<pid_t>(impl_->pid), &status, 0) < 0) {
@@ -171,7 +183,7 @@ int NodeChild::wait() {
     return -1;
 }
 
-void NodeChild::terminate() {
+void TestProcess::terminate() {
     if (impl_->pid > 0 && !impl_->reaped) ::kill(static_cast<pid_t>(impl_->pid), SIGTERM);
 }
 

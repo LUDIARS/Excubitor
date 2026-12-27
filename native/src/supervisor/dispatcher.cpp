@@ -88,6 +88,8 @@ Dispatch Dispatcher::dispatch(const Request& request) {
         if (startup_error_) return {failed(request, "SUPERVISOR_START_FAILED", *startup_error_), {}};
         if (closing_) return {failed(request, "SUPERVISOR_CLOSING", "local-control supervisor is closing"), {}};
     }
+    if (request.action=="daily-save" && (!host_.owns_schedule || !host_.owns_schedule(request)))
+        return {failed(request,"OWNER_REQUIRED","supervised backend required"),{}};
     if (request.action != "status" && host_.daily_update_active()) {
         return {failed(request, "OPERATION_FAILED", "Daily repository update is active; retry after it finishes"), {}};
     }
@@ -218,11 +220,17 @@ Json Dispatcher::execute_recorded(const Request& request) {
     } catch (...) {
         host_.log_error("failed to persist completed local-control operation " + request.operation_id + ": " +
                         message_of(std::current_exception()));
+        if (request.action=="daily-save") return failed(request,"AUDIT_UNCERTAIN","reload before retry");
     }
     return response;
 }
 
 Json Dispatcher::execute(const Request& request) {
+    if (request.action=="daily-save") {
+        if (closing() || !host_.owns_schedule || !host_.owns_schedule(request) || !host_.save_schedule)
+            return failed(request,"OWNER_REQUIRED","supervised backend required");
+        return host_.save_schedule(request);
+    }
     if (request.is_service()) return host_.execute_service(request);
     if (request.action != "start" && request.action != "stop" && request.action != "restart" &&
         request.action != "status") {

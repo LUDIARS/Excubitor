@@ -33,6 +33,10 @@ struct PortListener {
 
 /** The OS's LISTEN rows (empty when the listing failed, as Node). */
 std::vector<RawListener> raw_listeners();
+#ifdef __linux__
+// Fail on collection errors, malformed output or a missing backend listener.
+std::optional<std::vector<RawListener>> checked_linux_listeners(int backend_port);
+#endif
 /** pid -> executable name ("node.exe"); nullopt when the listing failed. */
 std::optional<std::map<long long, std::string>> process_names();
 /** raw_listeners + process_names, grouped (listListeners). */

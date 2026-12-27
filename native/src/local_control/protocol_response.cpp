@@ -1,6 +1,7 @@
 // canonical_response(): LocalControlResponseSchema.parse() — validation of every field the
 // schema declares, strict objects, and the output rebuilt in schema key order with defaults.
 #include "local_control/protocol.hpp"
+#include "common/local_redis.hpp"
 
 #include "lapilli/js_math.hpp"
 #include "lapilli/text.hpp"
@@ -157,13 +158,16 @@ Json emergency_result(const Reader& in) {
 }
 
 Json service_status(const Reader& in) {
-    in.require_strict_object({"kind", "code", "runtime", "state", "running", "pid"});
+    if (in.string("code")==local_redis::code && in.string("runtime")=="native")
+        in.require_strict_object({"kind", "code", "runtime", "state", "running", "pid", "health"});
+    else in.require_strict_object({"kind", "code", "runtime", "state", "running", "pid"});
     Json out = Json::object();
     out["kind"] = "service-status";
     out["code"] = in.string("code");
     out["runtime"] = in.string("runtime");
     out["state"] = in.one_of("state", {"running", "stopped", "unknown"});
     out["running"] = in.nullable_boolean("running");
+    if (in.has("health")) out["health"]=in.one_of("health", {"ready","stopped","unavailable"});
     out["pid"] = in.nullable_integer("pid", 0, std::nullopt, true);
     return out;
 }

@@ -24,6 +24,7 @@ private:
 
 class Stream {
 public:
+    virtual long long peer_pid() const { return 0; }
     virtual ~Stream() = default;
     /** Received bytes; nullopt when the peer closed, the stream failed or the listener stopped. */
     virtual std::optional<std::string> read_some() = 0;

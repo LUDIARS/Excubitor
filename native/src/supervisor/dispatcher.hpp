@@ -35,6 +35,8 @@ struct Host {
     std::function<Json(const Request&)> execute_service;
     /** The Excubitor status payload after start / stop / restart / status. A throw becomes OPERATION_FAILED. */
     std::function<Json(const std::string& action)> excubitor;
+    std::function<bool(const Request&)> owns_schedule;
+    std::function<Json(const Request&)> save_schedule;
     /** activeDailyRun() !== null. */
     std::function<bool()> daily_update_active = [] { return false; };
     /** new Date().toISOString(). */

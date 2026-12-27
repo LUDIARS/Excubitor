@@ -23,6 +23,8 @@
 #include <optional>
 #include <string>
 
+namespace excubitor::memory { class SummaryCatalog; }
+
 namespace excubitor::supervisor {
 
 struct LocalControlSupervisorOptions {
@@ -56,6 +58,9 @@ public:
 
     /** Blocks until the catalog is initialised. Throws when the endpoint, the DB or the state file fail. */
     void start();
+    // Optional in-process reader. Bind before start; close permanently
+    // invalidates existing readers. No status protocol extension.
+    std::shared_ptr<const memory::SummaryCatalog> bind_summary_catalog();
     /** Throws when the accepted operations do not drain (the endpoint and the DB stay held). */
     void close();
 

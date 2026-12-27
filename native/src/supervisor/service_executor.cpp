@@ -1,3 +1,4 @@
+#include "common/local_redis.hpp"
 #include "supervisor/service_executor.hpp"
 
 #include "process/port_rules.hpp"
@@ -74,6 +75,10 @@ Json ServiceExecutor::execute(const Request& request) {
     const std::string runtime = string_field(service, "runtime");
 
     if (request.action == "status") return status(request, service);
+    if (code==local_redis::code &&
+        (request.actor.starts_with("cc:") ||
+         (request.action!="start" && request.action!="restart" && request.action!="stop")))
+        return failed_response(request.operation_id,"OPERATION_FAILED","local lifecycle only");
     if (is_disabled(service) && request.action != "stop") {
         return failed_response(request.operation_id, "SERVICE_DISABLED", "service " + code + " is disabled");
     }
@@ -141,6 +146,9 @@ Json ServiceExecutor::status(const Request& request, const Json& service) {
     payload["state"] = managed ? "running" : "stopped";
     payload["running"] = managed;
     payload["pid"] = pid ? Json(*pid) : Json(nullptr);
+    if (code==local_redis::code)
+        payload["health"]=!managed ? "stopped" :
+            (pid && local_redis::healthy(service,*pid) ? "ready" : "unavailable");
     return completed_response(request.operation_id, payload);
 }
 
@@ -213,6 +221,10 @@ ControlResult ServiceExecutor::stop(const std::string& code) {
 
 std::optional<ControlResult> ServiceExecutor::prepare_env(const Json& service, process::EnvList& env) {
     try {
+        if (string_field(service,"code")==local_redis::code) {
+            local_redis::check_start(service,false);
+            return std::nullopt;
+        }
         env = deps_.inject_env(service);
         const auto infisical = deps_.infisical ? deps_.infisical(service) : std::nullopt;
         process::assert_startup_env(service, infisical, [&env](const std::string& name) { return process::lookup_env(env, name); });

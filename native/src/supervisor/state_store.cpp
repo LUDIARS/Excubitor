@@ -12,7 +12,7 @@ namespace excubitor::supervisor {
 namespace {
 
 constexpr std::size_t kMaxStateBytes = 64u << 20;
-constexpr std::array<std::string_view, 6> kActions = {"start",  "stop",      "restart",
+constexpr std::array<std::string_view, 7> kActions = {"daily-save", "start",  "stop",      "restart",
                                                       "status", "kill-port", "claude-port-fix"};
 constexpr std::array<std::string_view, 3> kDispatchModes = {"execute", "prepare", "commit"};
 
@@ -141,6 +141,13 @@ Json parse_persisted_state(std::string_view text) {
 
 StateStore::StateStore(std::filesystem::path path, StateStoreOptions options)
     : path_(std::move(path)), options_(std::move(options)) {}
+
+bool StateStore::has_recorded_backend() const {
+    std::lock_guard lock(mutex_);
+    const auto previous=read_existing();
+    return previous && previous->contains("excubitor") && previous->at("excubitor").contains("pid") &&
+           !previous->at("excubitor").at("pid").is_null();
+}
 
 void StateStore::initialize(long long pid, const std::string& started_at) {
     std::lock_guard lock(mutex_);

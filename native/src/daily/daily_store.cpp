@@ -1,7 +1,9 @@
 #include "daily/daily_store.hpp"
 
 #include <cstdio>
+#include <lapilli/text.hpp>
 #include <stdexcept>
+#include <string_view>
 
 namespace excubitor::daily {
 namespace {
@@ -15,9 +17,46 @@ bool valid_time(const std::string& text) {
     return hour <= 23 && text[3] <= '5';
 }
 
-bool valid_timezone(const std::string& name) {
+// Intl offset identifiers are signed HH, HHMM or HH:MM. Keep the original
+// spelling in settings, including negative zero and U+2212.
+std::optional<std::chrono::minutes> fixed_offset(std::string_view text) {
+    constexpr std::string_view minus = "\xE2\x88\x92";
+    const bool negative = text.starts_with('-') || text.starts_with(minus);
+    if (!negative && !text.starts_with('+')) return std::nullopt;
+    text.remove_prefix(text.starts_with(minus) ? minus.size() : 1);
+    if (text.size() != 2 && text.size() != 4 && !(text.size() == 5 && text[2] == ':'))
+        return std::nullopt;
+    const auto pair = [](std::string_view digits) {
+        if (digits.find_first_not_of("0123456789") != std::string_view::npos) return -1;
+        return (digits[0] - '0') * 10 + digits[1] - '0';
+    };
+    const int hours = pair(text.substr(0, 2));
+    const int minutes = text.size() == 2 ? 0 : pair(text.substr(text.size() - 2));
+    if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return std::nullopt;
+    return std::chrono::minutes{(negative ? -1 : 1) * (hours * 60 + minutes)};
+}
+
+// Intl accepts case variants, but the setting must round-trip unchanged.
+// Resolve for calculation only. Factory is a tzdb placeholder, not an Intl zone.
+const std::chrono::time_zone* resolve_zone(const std::string& name) {
+    const auto key=lapilli::text::ascii_lower(name);
+    if (key=="factory" || key=="etc/unknown") throw std::invalid_argument("Invalid IANA timezone");
+    const auto& db=std::chrono::get_tzdb();
     try {
-        (void)std::chrono::locate_zone(name);
+        return db.locate_zone(name);
+    } catch (const std::runtime_error&) {
+        for (const auto& zone:db.zones)
+            if (lapilli::text::ascii_lower(zone.name())==key) return &zone;
+        for (const auto& link:db.links)
+            if (lapilli::text::ascii_lower(link.name())==key) return db.locate_zone(link.name());
+        throw;
+    }
+}
+
+bool valid_timezone(const std::string& name) {
+    if (fixed_offset(name)) return true;
+    try {
+        (void)resolve_zone(name);
         return true;
     } catch (const std::exception&) {
         return false;
@@ -64,8 +103,11 @@ std::string default_timezone() {
 
 std::optional<std::string> due_daily_date(const DailySettings& settings, std::chrono::system_clock::time_point now) {
     if (!settings.enabled) return std::nullopt;
-    const auto* zone = std::chrono::locate_zone(settings.timezone);
-    const auto local = zone->to_local(std::chrono::floor<std::chrono::minutes>(now));
+    const auto instant = std::chrono::floor<std::chrono::minutes>(now);
+    const auto offset = fixed_offset(settings.timezone);
+    const auto local = offset
+        ? std::chrono::local_time<std::chrono::minutes>{instant.time_since_epoch() + *offset}
+        : resolve_zone(settings.timezone)->to_local(instant);
     const auto day = std::chrono::floor<std::chrono::days>(local);
     const std::chrono::year_month_day ymd{day};
     const long long minute = std::chrono::duration_cast<std::chrono::minutes>(local - day).count();
@@ -143,6 +185,36 @@ std::optional<Json> DailyStore::begin_run(const std::string& day, const std::str
             database_.exec("ROLLBACK");
         } catch (...) {
         }
+        throw;
+    }
+}
+
+// src/update/daily/store.ts retryDailyRecovery. The scheduler is the only
+// executor. Preserve the original journal and do not create a new run.
+bool DailyStore::retry_recovery(const std::string& id) {
+    database_.exec("BEGIN IMMEDIATE");
+    try {
+        const bool busy=
+            !database_.all("SELECT 1 FROM daily_update_runs WHERE status='running' LIMIT 1").empty() ||
+            !database_.all("SELECT 1 FROM daily_manual_updates LIMIT 1").empty() ||
+            !database_.all("SELECT 1 FROM federation_operations WHERE status IN ('running','restarting','queued') LIMIT 1").empty();
+        bool accepted=false;
+        if (!busy) {
+            const auto rows=database_.all("SELECT payload FROM daily_update_runs WHERE id=? AND status='failed'",{id});
+            if (!rows.empty()) {
+                auto run=lapilli::json::parse(std::get<std::string>(rows.front().front()));
+                if (run.at("id")==id && run.at("status")=="failed" && run.at("checkpoint").is_object()) {
+                    run["status"]="running";
+                    run["finishedAt"]=nullptr;
+                    accepted=database_.run("UPDATE daily_update_runs SET status='running',payload=? "
+                                           "WHERE id=? AND status='failed'",{lapilli::json::stringify(run),id})==1;
+                }
+            }
+        }
+        database_.exec("COMMIT");
+        return accepted;
+    } catch (...) {
+        try { database_.exec("ROLLBACK"); } catch (...) {}
         throw;
     }
 }

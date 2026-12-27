@@ -1,3 +1,4 @@
+#include <lapilli/url.hpp>
 #include "supervisor/loopback_http.hpp"
 
 #include <cctype>
@@ -276,7 +277,9 @@ std::optional<LoopbackResponse> loopback_request(int port, const std::string& me
         if (connect_error(socket.get())) return failed("connect ECONNREFUSED 127.0.0.1:" + std::to_string(port));
     }
 
-    std::string request = method + " " + path + " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+    const auto digits=std::to_string(port);
+    const auto suffix=digits==lapilli::url::default_port("http:")?std::string{}:":"+digits;
+    std::string request = method + " " + path + " HTTP/1.1\r\nHost: 127.0.0.1" + suffix +
                           "\r\nAccept: application/json\r\nConnection: close\r\nUser-Agent: excubitor-supervisor\r\n";
     for (const auto& [name, value] : headers) request += name + ": " + value + "\r\n";
     if (method != "GET" && method != "HEAD") request += "Content-Length: 0\r\n";

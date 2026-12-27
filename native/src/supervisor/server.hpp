@@ -29,7 +29,7 @@ struct ServerOptions {
 };
 
 /** processLine: the dispatch for one received line (never throws). */
-Dispatch handle_line(const std::string& line, const ServerOptions& options);
+Dispatch handle_line(const std::string& line, const ServerOptions& options, long long peer_pid=0);
 
 class Server {
 public:

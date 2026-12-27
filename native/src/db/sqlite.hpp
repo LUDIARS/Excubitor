@@ -31,6 +31,8 @@ class Database {
 public:
     /** Opens (and creates when allowed) the file. Throws SqliteError. */
     explicit Database(const std::string& path, bool create = false);
+    enum class Mode { read_only, existing, create };
+    Database(const std::string& path, Mode mode);
     ~Database();
     Database(const Database&) = delete;
     Database& operator=(const Database&) = delete;

@@ -1,4 +1,6 @@
+#include "common/local_redis.hpp"
 #include "catalog/loader.hpp"
+#include "common/service_port.hpp"
 
 #include "catalog/catalog_schema.hpp"
 #include "catalog/roots.hpp"
@@ -54,7 +56,16 @@ LoadedCatalog load_catalog(const FragmentContext& context, const std::string& ru
         loaded.warnings.push_back("catalog fragment load issue: " + issue.kind + " " + issue.source + ": " + issue.message +
                                   (issue.retained ? " (last good kept)" : ""));
     }
+    const auto configured=context.env->get("EXCUBITOR_PORT");
+    bool owner_seen=false;
     for (const FragmentEntry& fragment : aggregate.entries) {
+        if (configured && fragment.trusted && code_of(fragment.service)=="excubitor") {
+            const auto declared=fragment.service.find("port");
+            if (owner_seen || declared==fragment.service.end() || !declared->is_number() ||
+                declared->get<double>()!=required_service_port(configured))
+                throw CatalogError("excubitor catalog port missing, duplicate or inconsistent with EXCUBITOR_PORT");
+            owner_seen=true;
+        }
         zod::Context issues;
         std::optional<Json> service = zod::safe_parse(service_schema(), fragment.service, issues);
         if (!service) {
@@ -65,6 +76,14 @@ LoadedCatalog load_catalog(const FragmentContext& context, const std::string& ru
         const std::string code = (*service)["code"].get<std::string>();
         if (!fragment.trusted) {
             loaded.warnings.push_back("untrusted catalog fragment service ignored: " + fragment.source + " " + code);
+            continue;
+        }
+        if (code==local_redis::code && (!local_redis::declaration(fragment.service) ||
+            service->at("cwd")!=node_path::join(node_path::dirname(fragment.source),"state") ||
+            service->at("exec")!=node_path::join(node_path::dirname(fragment.source),"bin/redis-server"))) {
+            loaded.warnings.push_back("invalid local Redis declaration ignored");
+            by_code.erase(code);
+            conflicted.insert(code);
             continue;
         }
         if (const auto previous = by_code.find(code); previous != by_code.end()) {

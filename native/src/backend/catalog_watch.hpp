@@ -18,6 +18,9 @@
 
 namespace excubitor::backend {
 
+// A verified child is not currently available. Keep the debounce pending.
+struct CatalogDeferred {};
+
 struct CatalogWatchDeps {
     /** The files to watch (the runtime config and the discovered fragments). Throws on failure. */
     std::function<std::vector<std::string>()> discover;

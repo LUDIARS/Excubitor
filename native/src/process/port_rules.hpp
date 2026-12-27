@@ -12,6 +12,7 @@
 
 #include <lapilli/json.hpp>
 
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -43,5 +44,31 @@ std::vector<ManagedPort> managed_ports_for_service(const Json& service);
 
 /** isLocalProcessRuntime: node, python, dev-process-md, app. */
 bool is_local_process_runtime(std::string_view runtime);
+
+// Only the owner of an observation may supply this. Missing/failed collection
+// is nullopt, never an empty set of listeners. No OS enumeration here.
+struct ListenerSample {
+    std::vector<RawListener> rows;
+    std::map<long long, std::string> names;
+};
+
+class PortSnapshot {
+public:
+    // Takes normalized catalog entries and the active stateByCode at capture.
+    static std::optional<PortSnapshot> build(const Json& services,
+        const std::map<std::string, std::string>& states, const std::optional<ListenerSample>& sample);
+    const std::optional<Json>& service_list() const { return service_list_; }
+    const Json& report() const { return report_; }
+
+    // The caller supplies an authorized joined row. Returns only the port and
+    // ownership fields of serviceRowView, never the raw catalog or health detail.
+    Json service_fields(const Json& row, const std::string& local_hostname) const;
+private:
+    friend class PortReportCache;
+    std::optional<Json> service_list_;
+    PortSnapshot() = default;
+    std::map<int, PortListener> by_port_;
+    Json report_;
+};
 
 } // namespace excubitor::process

@@ -28,6 +28,7 @@ struct Request {
     std::string dispatch = "execute";
     /** parameters as received (kill-port / claude-port-fix only), or null. */
     Json parameters;
+    long long peer_pid = 0; // Transport metadata only. Never parsed from the wire.
 
     [[nodiscard]] bool is_service() const { return target_kind == "service"; }
     /** targetKey(): "service:<code>" or "excubitor". */

@@ -1,14 +1,4 @@
-// Stage 4a: the HTTP/1.1 front of excubitor-backend.exe on 17332. A request the C++ side answers
-// itself (`local`) is answered here; every other request goes unchanged to the Node backend on its
-// internal loopback port, and the answer comes back as it arrives (SSE and long downloads stream,
-// nothing is buffered whole). Request headers keep Host / Origin / Cookie etc. as they came, so the
-// Node guards see the browser's request; hop-by-hop headers are dropped on both legs.
-//
-// One thread per client connection (the backend has few clients: the WebUI, MCP, the CLIs), each
-// request on its own upstream connection. Limits: request head `header_bytes` (431), request body
-// `body_bytes` (413), `max_connections` (more are closed unread), the request read `read_timeout`
-// (idle keep-alive included). The upstream answer has no deadline: Node keeps its own timeouts and
-// SSE streams stay open.
+// Local HTTP server. No forwarding destination.
 #pragma once
 
 #include <chrono>
@@ -18,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -27,6 +18,16 @@ struct LocalRequest {
     std::string method;
     std::string target;
     std::string path;
+    // Only browser boundary metadata. Never copy bearer tokens or cookies here.
+    std::optional<std::string> host{}, origin{}, fetch_site{};
+    bool ambiguous = false;
+    bool has_body = false, json_media = false;
+    bool proxied = false;
+    std::string_view daily_body{}; // Borrowed only during synchronous local PUT handling.
+    bool verified_loopback = false;
+    std::string_view compute_body{}; // Borrowed for synchronous target PUT or job POST only.
+    std::uint16_t listener_port{}; // From the socket, never a client header.
+    std::string_view restore_body{}; // Borrowed only during a local restore step.
 };
 
 struct LocalResponse {
@@ -35,17 +36,29 @@ struct LocalResponse {
     std::string body;
 };
 
+// A borrowed assertion is valid only during this call. No approval here may
+// replace the upstream application's own authentication and authorization.
+using AccessGuard = std::function<std::optional<LocalResponse>(const LocalRequest&, std::string_view)>;
+
 struct RelayOptions {
     std::string host = "127.0.0.1";
     std::uint16_t port = 0;
-    /** The Node backend's port (read per request: 0 = not running yet, the answer is 502). */
-    std::function<std::uint16_t()> upstream_port;
-    /** Requests answered by C++ (nullopt = relay). */
+
+    /** Requests answered by C++ (nullopt = unhandled). */
     std::function<std::optional<LocalResponse>(const LocalRequest&)> local;
+    AccessGuard access_guard{};
+    // Optional local reads, evaluated only after the normal browser and Access checks.
+    std::function<std::optional<LocalResponse>(const LocalRequest&)> monitor_read{};
+    // Only a loopback listener with no upstream or public policy can dispatch.
+    // Body and attribution are borrowed for one synchronous call.
+    std::function<LocalResponse(const LocalRequest&,std::string_view,std::optional<std::string>)> isolated_control{};
     std::size_t max_connections = 256;
     std::size_t header_bytes = 64 * 1024;
     std::size_t body_bytes = 64 * 1024 * 1024;
     std::chrono::milliseconds read_timeout{65000};
+    // Dedicated loopback only, after browser and Access checks. Borrow the
+    // body only during dispatch. Never forward an isolated MCP request.
+    std::function<LocalResponse(const LocalRequest&,std::string_view,bool)> isolated_mcp{};
 };
 
 class RelayServer {

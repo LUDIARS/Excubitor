@@ -20,14 +20,15 @@ std::string message_of(std::exception_ptr error) {
 
 } // namespace
 
-Dispatch handle_line(const std::string& line, const ServerOptions& options) {
+Dispatch handle_line(const std::string& line, const ServerOptions& options, long long peer_pid) {
     const std::optional<Json> value = lapilli::json::try_parse(line);
     if (!value) return {failed_response("invalid", "INVALID_JSON", "request is not valid JSON"), {}};
     auto parsed = parse_request(*value);
     if (auto* message = std::get_if<std::string>(&parsed)) {
         return {failed_response(read_operation_id(*value), "INVALID_REQUEST", *message), {}};
     }
-    const Request& request = std::get<Request>(parsed);
+    auto& request = std::get<Request>(parsed);
+    request.peer_pid=peer_pid;
     try {
         return options.handler(request);
     } catch (...) {
@@ -109,7 +110,7 @@ void Server::serve(Stream& stream) {
             write(stream, {failed_response("invalid", "FRAME_TOO_LARGE", error.what()), {}});
             return;
         }
-        for (const std::string& line : lines) write(stream, handle_line(line, options_));
+        for (const std::string& line : lines) write(stream, handle_line(line, options_,stream.peer_pid()));
     }
 }
 

@@ -11,7 +11,6 @@ SchemaPtr str() { return string(); }
 SchemaPtr opt(SchemaPtr inner) { return optional(std::move(inner)); }
 SchemaPtr def(SchemaPtr inner, Json value) { return with_default(std::move(inner), std::move(value)); }
 SchemaPtr num() { return number(); }
-SchemaPtr integer() { return number({.integer = true}); }
 SchemaPtr positive() { return number({.positive = true}); }
 SchemaPtr positive_int() { return number({.integer = true, .positive = true}); }
 SchemaPtr int_min(double min) { return number({.integer = true, .min = min}); }
@@ -87,7 +86,7 @@ SchemaPtr memory_monitor_service() {
 }
 
 SchemaPtr managed_port() {
-    return object({{"role", def(str(), "service")}, {"port", integer()}, {"env", opt(str())}});
+    return object({{"role", def(str(), "service")}, {"port", int_range(1, 65535)}, {"env", opt(str())}});
 }
 
 SchemaPtr project_version() {
@@ -126,9 +125,9 @@ SchemaPtr build_service() {
         {"develop_derived", def(boolean(), false)},
         {"develop_from", opt(str())},
         {"component", opt(str())},
-        {"port", opt(integer())},
-        {"frontend_port", opt(integer())},
-        {"backend_port", opt(integer())},
+        {"port", opt(int_range(1, 65535))},
+        {"frontend_port", opt(int_range(1, 65535))},
+        {"backend_port", opt(int_range(1, 65535))},
         {"ports", opt(array(managed_port()))},
         {"tailscale_serve", opt(boolean())},
         {"frontend_url", opt(str())},
@@ -255,7 +254,7 @@ SchemaPtr netwatch() {
     });
     SchemaPtr detect = object({
         {"owner_poll_sec", def(int_range(0, 60), 2)},
-        {"allowed_ports", def(array(int_range(1, 65535)), Json::array({53, 80, 443, 853}))},
+        {"allowed_ports", def(array(int_range(1, 65535)), Json::array())},
         {"trusted_domains", def(array(string({.min = 1})), Json::array())},
     });
     SchemaPtr block = object({

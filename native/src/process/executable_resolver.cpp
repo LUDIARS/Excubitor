@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <map>
+#include <filesystem>
 
 namespace excubitor::process {
 namespace {
@@ -49,6 +50,36 @@ std::string ext_name(const std::string& path) {
     return base.substr(dot);
 }
 
+// This resolver is entered only with windows=true, including injected PATH tests on POSIX.
+#ifdef _WIN32
+bool win_absolute(const std::string& path) { return node_path::is_absolute(path); }
+std::string win_join(const std::string& root, const std::string& item) { return node_path::join(root, item); }
+#else
+bool win_absolute(const std::string& path) {
+    const auto sep = [](char c) { return c == '/' || c == '\\'; };
+    return (!path.empty() && sep(path.front())) ||
+           (path.size() >= 3 && std::isalpha(static_cast<unsigned char>(path[0])) && path[1] == ':' && sep(path[2]));
+}
+
+std::string win_join(const std::string& root, const std::string& item) {
+    std::string path = win_absolute(item) ? item : root + "\\" + item;
+    std::replace(path.begin(), path.end(), '\\', '/');
+    const bool unc = path.starts_with("//");
+    path = std::filesystem::path(path).lexically_normal().generic_string();
+    if (unc) path.insert(0, "/");
+    std::replace(path.begin(), path.end(), '/', '\\');
+    return path;
+}
+#endif
+
+std::string win_resolve(const std::string& root, const std::string& item) {
+#ifdef _WIN32
+    return node_path::resolve(root, item);
+#else
+    return win_join(root, item);
+#endif
+}
+
 /** npm / npx batch shims that can be replaced by node.exe + the bundled CLI script. */
 const std::map<std::string, std::string>& node_cli_shims() {
     static const std::map<std::string, std::string> shims{
@@ -61,14 +92,14 @@ const std::map<std::string, std::string>& node_cli_shims() {
 std::optional<ResolvedCommand> resolve_node_cli_shim(const std::string& candidate, const ResolveOptions& options) {
     const auto found = node_cli_shims().find(lower(base_name(candidate)));
     if (found == node_cli_shims().end()) return std::nullopt;
-    const std::string shim_dir = node_path::dirname(candidate);
-    const std::string node_exe = node_path::join(shim_dir, "node.exe");
+    const std::string shim_dir = node_path::win32_dirname(candidate);
+    const std::string node_exe = win_join(shim_dir, "node.exe");
     if (!options.is_file(node_exe)) return std::nullopt;
     std::vector<std::string> cli_candidates;
     if (const auto app_data = options.env("APPDATA"); app_data && !app_data->empty()) {
-        cli_candidates.push_back(node_path::join(node_path::join(*app_data, "npm"), found->second));
+        cli_candidates.push_back(win_join(win_join(*app_data, "npm"), found->second));
     }
-    cli_candidates.push_back(node_path::join(shim_dir, found->second));
+    cli_candidates.push_back(win_join(shim_dir, found->second));
     for (const std::string& cli : cli_candidates) {
         if (options.is_file(cli)) return ResolvedCommand{node_exe, false, {cli}};
     }
@@ -79,17 +110,17 @@ std::vector<std::string> candidate_paths(const std::string& command, const Resol
                                          const std::vector<std::string>& extensions) {
     std::vector<std::string> bases;
     if (command.find('/') != std::string::npos || command.find('\\') != std::string::npos ||
-        node_path::is_absolute(command)) {
-        bases.push_back(node_path::is_absolute(command) ? command : node_path::resolve(options.cwd, command));
+        win_absolute(command)) {
+        bases.push_back(win_absolute(command) ? command : win_resolve(options.cwd, command));
     } else {
         std::vector<std::string> roots{options.cwd};
         for (std::string entry : split(options.env("PATH").value_or(""), ';')) {
             entry = trim(entry);
             if (!entry.empty() && entry.front() == '"') entry.erase(0, 1);
             if (!entry.empty() && entry.back() == '"') entry.pop_back();
-            if (!entry.empty()) roots.push_back(node_path::resolve(options.cwd, entry));
+            if (!entry.empty()) roots.push_back(win_resolve(options.cwd, entry));
         }
-        for (const std::string& root : roots) bases.push_back(node_path::join(root, command));
+        for (const std::string& root : roots) bases.push_back(win_join(root, command));
     }
     std::vector<std::string> out;
     const bool explicit_extension = !ext_name(command).empty();

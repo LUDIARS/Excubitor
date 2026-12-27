@@ -1,3 +1,4 @@
+#include "common/local_redis.hpp"
 #include "process/lifecycle.hpp"
 
 #include "db/sqlite.hpp"
@@ -40,12 +41,14 @@ constexpr EpochMs kBreakawayStartToleranceMs = 30000;
 constexpr std::chrono::milliseconds kBreakawayIdentityWait{10000};
 constexpr std::chrono::milliseconds kBreakawayIdentityRetry{100};
 
+#ifdef _WIN32
 std::string upper_ascii(std::string text) {
     for (char& c : text) {
         if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
     }
     return text;
 }
+#endif
 
 bool same_name(const std::string& a, const std::string& b) {
 #ifdef _WIN32
@@ -332,14 +335,23 @@ SpawnedProcess ProcessManager::Shared::spawn_reserved(const Json& service, const
 
     // A lost earlier instance holding the declared port would make the new one die with
     // EADDRINUSE while the old code keeps serving (port_guard.hpp).
-    deps.clear_port(service, registry.managed_pid(code));
+    const bool redis=code==local_redis::code;
+    // Never kill, clear or adopt another Redis instance on a conflicting port.
+    if (redis) local_redis::check_start(service,true);
+    else deps.clear_port(service, registry.managed_pid(code));
 
-    const LaunchPlan plan = plan_launch(service);
+    LaunchPlan plan = plan_launch(service);
+    if (redis) {
+        plan.args={"--bind","127.0.0.1","--port",std::to_string(service.at("port").get<int>()),
+                   "--protected-mode","yes","--daemonize","no","--save","","--appendonly","no",
+                   "--unixsocket","redis.sock","--unixsocketperm","700"};
+    }
     assert_hot_reload_allowed(service, plan.hot_reload, options.allow_hot_reload);
 
     // The launch credential is issued after the build, right before the spawn; the issuer
     // secret is removed from the child's environment by prepare_env.
-    EnvList env = deps.prepare_env(service, merge_env(inheritable_supervisor_env(deps.supervisor_env()), options.env));
+    EnvList env = redis ? EnvList{} :
+        deps.prepare_env(service, merge_env(inheritable_supervisor_env(deps.supervisor_env()), options.env));
     const std::string version = deps.version(service);
     set_env(env, "EXCUBITOR_SERVICE_VERSION", version);
     set_env(env, "VITE_EXCUBITOR_SERVICE_VERSION", version);

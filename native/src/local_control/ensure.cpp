@@ -31,7 +31,7 @@ bool can_reach_supervisor() {
 
 std::string recovery_guidance() {
     return "Install the durable service with scripts/install-service.ps1 (Windows) or scripts/install-service.sh "
-           "(macOS/Linux), or run \"npm run service\" in a dedicated foreground terminal.";
+           "(macOS/Linux), or run \"excubitor-supervisor\" in a dedicated foreground terminal.";
 }
 
 } // namespace

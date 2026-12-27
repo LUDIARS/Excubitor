@@ -170,6 +170,15 @@ public:
     SocketStream(int fd, int stop) : fd_(fd), stop_(stop) {}
     ~SocketStream() override { ::close(fd_); }
 
+#ifdef __linux__
+    long long peer_pid() const override {
+        ucred peer{};
+        socklen_t length=sizeof(peer);
+        if (getsockopt(fd_,SOL_SOCKET,SO_PEERCRED,&peer,&length)!=0 ||
+            length!=sizeof(peer) || peer.uid!=geteuid()) return 0;
+        return peer.pid;
+    }
+#endif
     std::optional<std::string> read_some() override {
         if (!wait(POLLIN)) return std::nullopt;
         char buffer[16384];

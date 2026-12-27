@@ -198,6 +198,33 @@ std::map<long long, std::string> parse_ps_pid_comm(std::string_view text) {
     return names;
 }
 
+#ifdef __linux__
+std::optional<std::vector<RawListener>> checked_linux_listeners(int backend_port) {
+    lapilli::process::Spec spec;
+    spec.argv = {"/usr/bin/ss", "-ltnH"};
+    spec.timeout = std::chrono::seconds(2);
+    const auto result = lapilli::process::run(spec);
+    if (result.spawn_error || result.timed_out || result.cancelled || result.output_overflow ||
+        result.exit_code != 0 || !result.err.empty()) return std::nullopt;
+    auto rows = parse_ss(result.out);
+    size_t count = 0;
+    for (const auto line : lines_of(result.out)) {
+        const auto fields = columns(trim(line));
+        if (fields.empty()) continue;
+        if (fields.size() < 5 || fields.front() != "LISTEN") return std::nullopt;
+        ++count;
+    }
+    if (count != rows.size()) return std::nullopt;
+    bool self = false;
+    for (const auto& row : rows) {
+        if (row.address.empty() || row.port <= 0 || row.port > 65535) return std::nullopt;
+        if (row.address == "127.0.0.1" && row.port == backend_port) self = true;
+    }
+    if (!self) return std::nullopt;
+    return rows;
+}
+#endif
+
 std::vector<RawListener> raw_listeners() {
 #ifdef _WIN32
     return windows_listeners();
