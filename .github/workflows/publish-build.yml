@@ -1,0 +1,263 @@
+name: Publish Build
+on:
+  push:
+    branches: [publish/71343cfa]
+permissions:
+  contents: read
+jobs:
+  linux:
+    if: github.repository == 'LUDIARS/Excubitor'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      SOURCE_SHA: 71343cfa77aa2f576f8fc95adf11cf954d40e177
+      CC: gcc-14
+      CXX: g++-14
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          submodules: true
+          persist-credentials: false
+      - name: Verify Linux and pinned inputs
+        run: |
+          test "${{ runner.environment }}" = github-hosted
+          test "$(uname -m)" = x86_64
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD:native/src)" = d9829601e3d77cfc4d8c5b76eaf23f1ac5f90767
+          test "$(git -C lib/lapilli rev-parse HEAD)" = f4aa7d5595478b1ff5208d9cd588f51432df95fb
+          if ! command -v ninja || ! command -v "$CXX" || ! test -f /usr/include/openssl/ssl.h; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y ninja-build g++-14 libssl-dev
+          fi
+          "$CXX" --version
+      - name: Build the three products and independent checks
+        run: |
+          cat > "$RUNNER_TEMP/checks.cmake" <<'CMAKE'
+          function(publish_checks)
+            foreach(check IN ITEMS vault_peer cc_launch)
+              add_executable(${check}_check tests/${check}_test.cpp)
+              target_include_directories(${check}_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+              target_link_libraries(${check}_check PRIVATE Lapilli::test_main excubitor_native_backend excubitor_native_supervisor)
+              target_compile_features(${check}_check PRIVATE cxx_std_23)
+              excubitor_configure_target(${check}_check)
+            endforeach()
+          endfunction()
+          cmake_language(DEFER CALL publish_checks)
+          CMAKE
+          cmake -S native -B out -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS_RELEASE="-O0 -DNDEBUG" -DEXCUBITOR_NATIVE_TESTS=OFF \
+            "-DCMAKE_PROJECT_ExcubitorNative_INCLUDE=$RUNNER_TEMP/checks.cmake"
+          cmake --build out --parallel 3 --target excubitor-supervisor excubitor-backend excubitorctl vault_peer_check cc_launch_check
+          out/vault_peer_check
+          out/cc_launch_check
+          mkdir -p "stage/$SOURCE_SHA/bin" publish
+          for product in excubitor-supervisor excubitor-backend excubitorctl; do
+            strip -o "stage/$SOURCE_SHA/bin/$product" "out/$product"
+          done
+          (cd "stage/$SOURCE_SHA/bin" && sha256sum excubitor* > SHA256SUMS)
+      - name: Check native readiness, CLI, service and shutdown
+        run: |
+          set -eu
+          bin="$PWD/stage/$SOURCE_SHA/bin"
+          lab=$(mktemp -d)
+          cd "$lab"
+          mkdir -p data home vault ars/demo
+          echo '{}' > excubitor.config.yaml
+          cat > ars/demo/excubitor.catalog.yaml <<YAML
+          services:
+            - code: demo
+              name: Demo
+              runtime: native
+              cwd: $lab/ars/demo
+              exec: /usr/bin/sleep
+              exec_args: ["120"]
+              autostart: false
+              restart_policy: "no"
+          YAML
+          port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+          local_env=(env -i "PATH=$bin" "HOME=$lab/home" "EXCUBITOR_PORT=$port"
+            "EXCUBITOR_ARS_ROOT=$lab/ars" "EXCUBITOR_TRUSTED_FRAGMENT_REPOS=$lab/ars/demo"
+            "EXCUBITOR_CONTROL_ENDPOINT=$lab/ctl.sock" "EXCUBITOR_VAULT_DIR=$lab/vault")
+          ctl() { "${local_env[@]}" "$bin/excubitorctl" "$@" --json; }
+          "${local_env[@]}" "$bin/excubitor-supervisor" --service-name=ExPublish > supervisor.log 2>&1 &
+          supervisor=$!
+          cleanup() {
+            if test -S ctl.sock; then
+              ctl service demo stop >/dev/null || true
+              ctl excubitor stop >/dev/null || true
+            fi
+            kill -TERM "$supervisor" 2>/dev/null || true
+            wait "$supervisor" || true
+          }
+          trap cleanup EXIT
+          base="http://127.0.0.1:$port"
+          for attempt in {1..100}; do
+            kill -0 "$supervisor"
+            if curl -fs --max-time 2 "$base/health" | jq -e '.native_ready==true' >/dev/null; then break; fi
+            sleep .2
+          done
+          curl -fsS "$base/health" | jq -e '.native_ready==true'
+          curl -fsS "$base/api/v1/services" | jq -e 'any(.. | objects; .code?=="demo")'
+          ctl service demo start | jq -e '.ok'
+          ctl service demo status | jq -e '.payload.state=="running"'
+          ctl service demo stop | jq -e '.ok'
+          ctl excubitor stop | jq -e '.ok'
+          kill -TERM "$supervisor"
+          wait "$supervisor"
+          trap - EXIT
+          test ! -e ctl.sock
+          if curl -fs --max-time 2 "$base/health" >/dev/null; then exit 1; fi
+      - name: Record ABI and verify the packaged binaries
+        run: |
+          file="Excubitor-linux-amd64-$SOURCE_SHA.tar.gz"
+          {
+            echo "source=$SOURCE_SHA workflow=$GITHUB_SHA run=$GITHUB_RUN_ID"
+            echo "native=$(git rev-parse HEAD:native/src) lapilli=$(git -C lib/lapilli rev-parse HEAD)"
+            echo "Ubuntu 24.04 x86_64 Release -O0 -DNDEBUG"
+            "$CXX" -dumpfullversion
+            openssl version
+            getconf GNU_LIBC_VERSION
+            for binary in stage/"$SOURCE_SHA"/bin/excubitor*; do
+              echo "$binary"
+              ldd "$binary" | sed -E 's/ \(0x[[:xdigit:]]+\)//g'
+              readelf -V "$binary" | grep -Eo '(GLIBC|GLIBCXX|CXXABI|OPENSSL)_[0-9.]+' | sort -Vu
+            done
+          } | tee publish/manifest.txt
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C stage -czf "publish/$file" "$SOURCE_SHA"
+          mkdir unpacked
+          tar -C unpacked -xzf "publish/$file"
+          (cd "unpacked/$SOURCE_SHA/bin" && sha256sum -c SHA256SUMS)
+          (cd publish && sha256sum "$file" manifest.txt | tee SHA256SUMS)
+      - name: Publish Linux archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Excubitor-linux-amd64-71343cfa
+          path: publish/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+  windows:
+    if: github.repository == 'LUDIARS/Excubitor'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      SOURCE_SHA: 71343cfa77aa2f576f8fc95adf11cf954d40e177
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          submodules: true
+          persist-credentials: false
+      - name: Verify fixed product and hosted VM
+        env:
+          VERIFY_RUNNER: ${{ runner.environment }}
+        run: |
+          if ($env:VERIFY_RUNNER -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or
+              $env:ImageOS -ne 'win22' -or (Get-CimInstance Win32_OperatingSystem).ProductType -ne 3) { throw 'Hosted Server 2022 required' }
+          if ($env:GITHUB_REF -ne 'refs/heads/publish/71343cfa') { throw 'Unexpected ref' }
+          git diff --exit-code $env:SOURCE_SHA HEAD -- native/src native/tests native/cmake native/CMakeLists.txt lib/lapilli
+          if ($LASTEXITCODE -ne 0) { throw 'Product source mismatch' }
+          if ((git rev-parse HEAD:native/src) -ne 'd9829601e3d77cfc4d8c5b76eaf23f1ac5f90767' -or
+              (git rev-parse HEAD:native/cmake) -ne 'ab195d2aca270b347cd8a6b1fbc1ab34353b4701' -or
+              (git rev-parse HEAD:native/CMakeLists.txt) -ne '84ef8d46538ba844f1b211432c4bf26875d8ea8e' -or
+              (git -C lib/lapilli rev-parse HEAD) -ne 'f4aa7d5595478b1ff5208d9cd588f51432df95fb') { throw 'Source mismatch' }
+          "Node on runner PATH before test isolation: $([bool](Get-Command node.exe -ErrorAction SilentlyContinue))"
+      - name: Configure and build production binaries and separate checks
+        run: |
+          $ssl='C:\Program Files\OpenSSL'
+          if (!(Test-Path "$ssl\include\openssl\ssl.h")) {
+            choco install openssl --version=4.1.1 --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw 'OpenSSL developer files' }
+          }
+          $env:OPENSSL_ROOT_DIR=$ssl
+          cmake -S native -B out -A x64 -DEXCUBITOR_NATIVE_TESTS=OFF "-DCMAKE_PROJECT_ExcubitorNative_INCLUDE=$pwd/native/ci129/targets.cmake"
+          if ($LASTEXITCODE -ne 0) { throw 'Configure' }
+          $env:CL='/MP3'
+          cmake --build out --config Release --parallel 2 --target excubitor-supervisor excubitor-backend excubitorctl excubitor-hidden-launcher cc_launch_test hosted
+          if ($LASTEXITCODE -ne 0) { throw 'Build' }
+          Get-FileHash out\Release\*.exe | ForEach-Object { "$($_.Hash) $(Split-Path $_.Path -Leaf)" }
+      - name: Run clean local IPC, adoption, replay, exit and orphan checks
+        env:
+          VERIFY_RUNNER: ${{ runner.environment }}
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $bin=New-Item -ItemType Directory -Path "$root\bin"
+          Copy-Item 'out\Release\*.exe' $bin.FullName
+          Copy-Item 'C:\Program Files\OpenSSL\bin\lib*.dll' $bin.FullName
+          function Invoke-Check([string]$image,[string]$argument) {
+            $p=[Diagnostics.ProcessStartInfo]::new()
+            $p.FileName=Join-Path $bin.FullName $image
+            $p.WorkingDirectory=$root
+            $p.UseShellExecute=$false
+            if ($argument) { $p.ArgumentList.Add($argument) }
+            $p.Environment.Clear()
+            $p.Environment['RUNNER_ENVIRONMENT']=$env:VERIFY_RUNNER
+            foreach ($key in 'SystemRoot','WINDIR','ComSpec','GITHUB_ACTIONS','GITHUB_REF','GITHUB_REPOSITORY') {
+              $p.Environment[$key]=[Environment]::GetEnvironmentVariable($key)
+            }
+            foreach ($key in 'TEMP','TMP','HOME','USERPROFILE','APPDATA','LOCALAPPDATA') { $p.Environment[$key]=$root }
+            $p.Environment['PATH']="$bin;$env:SystemRoot\System32;$env:SystemRoot\System32\Wbem"
+            $child=[Diagnostics.Process]::Start($p)
+            if (!$child.WaitForExit(180000)) { throw "Timeout $image" }
+            "$image exit=$($child.ExitCode)"
+            if ($child.ExitCode -ne 0) { throw "$image failed" }
+          }
+          try {
+            Invoke-Check 'cc_launch_test.exe' ''
+            Invoke-Check 'hosted.exe' '--windows-hosted'
+          } finally {
+            $left=@(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
+              $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$root\",[StringComparison]::OrdinalIgnoreCase)
+            })
+            "Trial processes remaining=$($left.Count)"
+            if ($left.Count -ne 0) { throw 'Residual process detected' }
+          }
+      - name: Verify dependencies and package the tested executables
+        run: |
+          $dir = New-Item -ItemType Directory -Path 'stage/bin' -Force
+          New-Item -ItemType Directory -Path publish | Out-Null
+          foreach ($app in 'excubitor-supervisor','excubitor-backend','excubitorctl','excubitor-hidden-launcher') {
+            Copy-Item "out/Release/$app.exe" $dir.FullName
+          }
+          $ssl = 'C:\Program Files\OpenSSL\bin'
+          Copy-Item "$ssl\libcrypto-*-x64.dll","$ssl\libssl-*-x64.dll" $dir.FullName
+          $version = (& "$ssl\openssl.exe" version).Split(' ')[1]
+          if ($version -notmatch '^[34]\.\d+\.\d+$') { throw 'OpenSSL version' }
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/openssl/openssl/openssl-$version/LICENSE.txt" -OutFile stage/OpenSSL-LICENSE.txt
+          if (!(Select-String -Path stage/OpenSSL-LICENSE.txt -Pattern 'Apache License' -Quiet)) { throw 'OpenSSL license' }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dump = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          "source=$env:SOURCE_SHA workflow=$env:GITHUB_SHA run=$env:GITHUB_RUN_ID","Windows Server 2022 x64 Release","OpenSSL $version","VC++ Redistributable x64" | Set-Content publish/manifest.txt
+          foreach ($file in Get-ChildItem $dir.FullName -File) {
+            & $dump.FullName /dependents $file.FullName | Select-String -Pattern '\.dll\s*$|Dump of file' | ForEach-Object { $_.Line.Trim() } | Add-Content publish/manifest.txt
+            if ($LASTEXITCODE -ne 0) { throw 'Dependency scan' }
+            "$((Get-FileHash $file.FullName).Hash.ToLower())  bin/$($file.Name)" | Add-Content stage/SHA256SUMS
+          }
+          Get-Content publish/manifest.txt
+          $name = "Excubitor-windows-x64-$env:SOURCE_SHA.zip"
+          Compress-Archive -Path stage/* -DestinationPath "publish/$name"
+          Expand-Archive -Path "publish/$name" -DestinationPath unpacked
+          foreach ($line in Get-Content stage/SHA256SUMS) {
+            $hash,$file = $line -split '  '
+            if ((Get-FileHash "unpacked/$file").Hash -ne $hash) { throw 'Archive mismatch' }
+          }
+          foreach ($file in $name,'manifest.txt') {
+            "$((Get-FileHash "publish/$file").Hash.ToLower())  $file" | Add-Content publish/SHA256SUMS
+          }
+          Get-Content publish/SHA256SUMS
+      - name: Publish Windows archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Excubitor-windows-x64-71343cfa
+          path: publish/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

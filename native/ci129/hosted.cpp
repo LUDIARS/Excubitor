@@ -276,7 +276,7 @@ int main(int argc,char** argv) {
               excubitor::env::get("GITHUB_ACTIONS")=="true" &&
               excubitor::env::get("RUNNER_ENVIRONMENT")=="github-hosted" &&
               excubitor::env::get("GITHUB_REPOSITORY")=="LUDIARS/Excubitor" &&
-              excubitor::env::get("GITHUB_REF")=="refs/heads/verify/windows-129-5008491","hosted CI only");
+              excubitor::env::get("GITHUB_REF")=="refs/heads/publish/71343cfa","hosted CI only");
         DWORD console{};
         if (!GetConsoleProcessList(&console,1)) check(AllocConsole()!=FALSE,"console unavailable");
         check(!SearchPathW(nullptr,L"node.exe",nullptr,0,nullptr,nullptr),"Node on application path");
