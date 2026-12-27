@@ -23,8 +23,8 @@ jobs:
         run: |
           if ($env:VERIFY_RUNNER -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or
               $env:ImageOS -ne 'win22' -or (Get-CimInstance Win32_OperatingSystem).ProductType -ne 3) { throw 'Hosted Server 2022 required' }
-          "candidate=500849142ad99b7745569da3fa0475223287a285 verification=$env:GITHUB_SHA"
-          if ((git rev-parse HEAD:native/src) -ne 'e9690dd6b87c8c6e5fbf4c3d7a9c57f5706e5b05' -or
+          "base=500849142ad99b7745569da3fa0475223287a285 src=8448c5ec05db8b3158a75e22242efe4c0c2a8366 verification=$env:GITHUB_SHA"
+          if ((git rev-parse HEAD:native/src) -ne '8448c5ec05db8b3158a75e22242efe4c0c2a8366' -or
               (git rev-parse HEAD:native/cmake) -ne 'ab195d2aca270b347cd8a6b1fbc1ab34353b4701' -or
               (git rev-parse HEAD:native/CMakeLists.txt) -ne 'a74f63b018e98696dff772ce988f0998a2c849a8' -or
               (git -C lib/lapilli rev-parse HEAD) -ne 'f4aa7d5595478b1ff5208d9cd588f51432df95fb') { throw 'Source mismatch' }

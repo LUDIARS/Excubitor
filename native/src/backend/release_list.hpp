@@ -68,7 +68,7 @@ inline Json read(const std::string& root) {
 // Plan order matches release/plan.ts. Never inspect component paths or run Git.
 inline Json layout(const Json& snapshot,std::string_view name) {
     for (const auto& row:snapshot.at("releases")) {
-        if (row.at("name")!=name) continue;
+        if (row.at("name")!=Json(std::string(name))) continue;
         Json components=Json::array(),order=Json::array();
         for (const auto& item:row.at("components")) {
             auto code=item.at("code").get<std::string>();
