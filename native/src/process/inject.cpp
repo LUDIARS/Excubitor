@@ -104,7 +104,8 @@ Json resolve_inject_env(const Json& service, const InjectContext& context) {
     const auto static_env = service.find("env");
     const Json runtime_config = runtime_config_env(service, context);
 
-    Json vault_env = vault::resolve_vault_env(code, *context.vault);
+    Json vault_env = vault::resolve_vault_env(code, *context.vault, context.peer_source,
+                                                 service.value("vault_cache_fallback", true));
     if (legacy_inject_configured(service, context) && vault_env.empty()) {
         throw std::runtime_error("service " + code + " requires Vault bindings before legacy inject can be retired");
     }

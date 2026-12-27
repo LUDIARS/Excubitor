@@ -176,7 +176,8 @@ excubitor_configure_target(excubitor_native_supervisor)
 
 # Stage 3d-2b: the supervisor put together (Lapilli::net for Cernere's launch credential over HTTPS)
 # and its executable, which is also the job-breakaway launcher (`excubitor-supervisor breakaway-launch`).
-add_library(excubitor_native_supervisor_main STATIC src/supervisor/local_control_supervisor.cpp)
+add_library(excubitor_native_supervisor_main STATIC src/supervisor/local_control_supervisor.cpp
+  src/supervisor/vault_peer.cpp)
 target_link_libraries(excubitor_native_supervisor_main PUBLIC excubitor_native_supervisor Lapilli::net lapilli_boost)
 excubitor_configure_target(excubitor_native_supervisor_main)
 
@@ -265,6 +266,9 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(common)
   excubitor_add_core_test(secrets)
   excubitor_add_core_test(vault)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    excubitor_add_core_test(vault_peer)
+  endif()
   excubitor_add_test(mesh_coverage excubitor_native_core)
   target_link_libraries(excubitor_native_test_mesh_coverage PRIVATE excubitor_native_backend excubitor_native_supervisor)
   target_compile_definitions(excubitor_native_test_mesh_coverage PRIVATE EXCUBITOR_NATIVE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")

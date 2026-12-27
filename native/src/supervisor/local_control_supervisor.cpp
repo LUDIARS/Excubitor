@@ -1,4 +1,5 @@
 #include "common/local_redis.hpp"
+#include "supervisor/vault_peer.hpp"
 #include <atomic>
 #include "supervisor/local_control_supervisor.hpp"
 #include "common/service_port.hpp"
@@ -174,6 +175,14 @@ struct LocalControlSupervisor::Impl {
         context.master_keys = &keys;
         context.vault = &shared;
         context.warnings = &warnings;
+        vault::PeerSource source;
+        source.fetch = [&](const auto& id, const auto& code) {
+            return fetch_peer_env(*database, env, keys, id, code);
+        };
+        source.notice = [this](const char* event, const std::string& code, std::int64_t fetched) {
+            log(40, event, Json{{"code",code},{"fetched_at",fetched}});
+        };
+        context.peer_source = &source;
         const Json resolved = process::resolve_inject_env(service, context);
         for (const auto& warning : warnings) log(40, warning);
         return env_list_of(resolved);

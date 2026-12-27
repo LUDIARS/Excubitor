@@ -38,6 +38,7 @@ private:
 };
 
 class Vault {
+    friend class PeerCache;
 public:
     /** The shared Vault in `dir`. */
     explicit Vault(std::string dir);

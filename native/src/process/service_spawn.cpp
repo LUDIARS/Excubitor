@@ -5,6 +5,12 @@
 #include <lapilli/text.hpp>
 
 #include <algorithm>
+#ifdef __linux__
+#include <lapilli/fs.hpp>
+#include <lapilli/json.hpp>
+#include <mutex>
+#include <set>
+#endif
 
 #ifdef _WIN32
 #include <windows.h>
@@ -112,6 +118,25 @@ EnvList current_environment() {
         if (equals == std::string::npos || equals == 0) continue;
         env.emplace_back(text.substr(0, equals), text.substr(equals + 1));
     }
+#endif
+#ifdef __linux__
+    // The supervisor alone authenticates to Cr. Never pass its locally
+    // configured client credentials through the default process environment.
+    static std::mutex lock;
+    static std::set<std::string> reserved{"EXCUBITOR_MESH_SECURITY_FILE"};
+    std::lock_guard guard(lock);
+    for (const auto& [name,path]:env) {
+        if (name!="EXCUBITOR_MESH_SECURITY_FILE" || path.empty()) continue;
+        try {
+            const auto doc=lapilli::Json::parse(lapilli::fs::read_file_or_throw(path,1048576));
+            const auto& local=doc.at("local");
+            for (auto field:{"clientIdEnv","clientSecretEnv","privateKeyEnv"}) {
+                if (local.contains(field)) reserved.insert(local.at(field).get<std::string>());
+                else if (std::string_view(field)!="privateKeyEnv") throw std::runtime_error("missing");
+            }
+        } catch (...) { throw std::runtime_error("mesh_environment_not_configured"); }
+    }
+    std::erase_if(env,[](const auto& pair){return reserved.contains(pair.first);});
 #endif
     return env;
 }
