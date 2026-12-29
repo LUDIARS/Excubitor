@@ -1,0 +1,93 @@
+# セッションの実行のランナー {#SPEC-EX-SESSION-RUNNER}
+
+Concordia の[1 回だけ動かす台帳](https://github.com/LUDIARS/Concordia/blob/main/spec/feature/session-runs.md)から許しをもらい、
+この PC の製品を 1 つ動かし、片付けて、結果を返す実行ファイル。C++ 版 (`native/`) だけにある。
+1 件の試行で 1 プロセス。常駐も、控えも、自動の再起動も持たない。
+
+台帳の約束 (許しは 1 回、実行権は 1 つ、見えなくなったら `unknown`) は台帳の側が守る。ここが守るのは次のこと。
+
+| ID | 守ること |
+|---|---|
+| EX-SR-01 | 許しが返るまで、製品を始めない。返らなければ何もせずに終わる |
+| EX-SR-02 | 動かしてよい物は、この PC の設定 (`runner.json`) に書いた物だけ。渡された注文からは、実行ファイルも引数の形も足せない |
+| EX-SR-03 | 名乗る SHA-256 は、その場で測った値。設定には書けない。許しの後に実行ファイルが変わっていれば始めない |
+| EX-SR-04 | 入力の値は、決めた場所に 1 つの文字列として入れる。シェルを通さない。引数の頭に来る値は `-` で始められない |
+| EX-SR-05 | 製品の環境変数は、動くのに要る決まった名前と、設定に書いた物だけ。ランナーの環境は渡さない |
+| EX-SR-06 | 終わったら、製品が残した子孫まで止め、数えて返す。数えられなければ「残り 0」と言わない |
+| EX-SR-07 | ランナーが落ちたら、製品も終わる |
+| EX-SR-08 | 鍵・入力の値・本文を、ログにも標準出力にも書かない |
+
+## 使い方
+
+```
+excubitor-session-runner --config <runner.json>      # 注文は標準入力の 1 行
+```
+
+```json
+{ "schemaVersion": 1, "attemptId": "e1-….…", "ledgerEpoch": "e1-…", "service": "ergo-studio", "operation": "capture", "profile": "cpu", "target": "head-office" }
+```
+
+標準出力に 1 行だけ返す。
+
+| 行 | 意味 |
+|---|---|
+| `{"state":"accepted"}` | 注文を引き受けた。この後で台帳に許しを求める。呼んだ側は待たなくてよい |
+| `{"state":"refused","reason":"…"}` | 何もしていない。終了コード 3。`config_unusable`・`order_unusable`・`product_not_listed`・`product_unreadable`・`system_unsupported` |
+
+終了コード: 0 結果が台帳に入った / 1 人が見る / 2 使い方が違う / 3 引き受けなかった / 4 許しが出なかった。
+
+## 設定 (`runner.json`)
+
+```json
+{ "ccUrl": "http://127.0.0.1:11111",
+  "logDir": "C:/ProgramData/LUDIARS/session-runs",
+  "products": [ { "service": "ergo-studio", "operation": "capture", "profile": "cpu",
+                  "executable": "C:/Tools/ergo-studio/ergo-studio.exe", "args": ["--capture", "--date", "{input.date}"],
+                  "cwd": "C:/Tools/ergo-studio", "env": {}, "passEnv": [], "describe": { "vulkan": "cpu" } } ] }
+```
+
+| 欄 | 決まり |
+|---|---|
+| `ccUrl` | 同じ PC の Cc (`http://`) か、`https://`。道は書かない |
+| `executable`・`cwd` | 絶対パス。`.cmd` と `.bat` は断る |
+| `args` | `{input.名前}` を入力の値に替える。来た入力は全部使い、書いた名前は全部来ていなければ始めない |
+| `env`・`passEnv` | 足す値と、ランナーの環境から渡す名前 |
+| `describe` | この場所にできること。登録の `requires` と一字一句同じでなければ、台帳が許しを出さない |
+| `health` | `service` の仕事だけ。`{"url": "http://127.0.0.1:…", "everySec": 15}` |
+| `logDir` | 製品の出力の置き場所。無ければ捨てる |
+
+知らない欄は断る。秘密は書かない。交換用の資格は、同じ PC のワーカー用 Cc か、クラウドの通信の出口が付ける。
+
+## 動き
+
+1. `claim`。返事を失えば同じ乱数で聞き直す (15 分まで)。制限時間は、最初に届いたかもしれない `claim` から数える
+2. 許しの中身が注文と同じか、実行ファイルが変わっていないかを確かめ、製品を始める
+3. 15 秒ごとに報告する。答えが無くても仕事は続ける
+4. 次のどれかで終わる
+
+| 終わり方 | 結果 |
+|---|---|
+| `one-shot` が終了コード 0 で終わった | `succeeded` |
+| `one-shot` がほかのコード、または信号で終わった | `failed` (`exit_code`・`killed_by_signal`) |
+| `one-shot` が制限時間を過ぎた | `failed` (`time_limit`) |
+| `service` が制限時間まで動いた | `succeeded`。合否は台帳が最後の health で決める |
+| `service` が先に終わった | `failed` (`service_exited`) |
+| 取消が来た | `cancelled` |
+| 報告を断られた | `failed` (`report_refused`) |
+| PC がランナーを止めようとしている | `failed` (`runner_stopped`) |
+
+5. 終わるように頼み、片付けの時間の半分まで待ち、残りは強制して止め、数える
+6. `finish`。受け取られるまで同じ中身で送り直す (6 時間まで。PC が止めようとしているときは 60 秒まで)
+
+## 子孫の数え方
+
+| OS | やり方 | 分からないこと |
+|---|---|---|
+| Linux | 孤児の親をランナーにして、`/proc` をたどる。別のセッションに移った物も見つかる | ランナーが強制して落とされたとき、製品は止まるが、その子は残ることがある。台帳では `unknown` になる |
+| Windows | 全部を 1 つの Job に入れる。ランナーが落ちても全部止まる。窓の無い製品には「終わって」と頼めないので、すぐ強制する | Job の外で作らせたプロセス (WMI など) |
+| ほか | 数えられないので引き受けない (`system_unsupported`) | |
+
+## 確かめた範囲
+
+`native/tests/session_run_test.cpp`: 台帳・時計・製品が偽物の筋書きと、本物のプロセス (終了コード、強制の停止、Linux では残された子孫)。
+まだ確かめていない: 本物の製品、本社PC、クラウドの中。

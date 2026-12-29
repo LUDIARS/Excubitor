@@ -1,0 +1,79 @@
+// Domain: session-run
+// What one attempt may run (spec/feature/session-runner.md): the order handed over on stdin, this PC's own list of products
+// (runner.json), and the argument list made of both. Nothing here starts or asks anything.
+// The order names a product; it never brings a command, a path or an argument of its own.
+#pragma once
+
+#include <lapilli/json.hpp>
+#include <lapilli/process.hpp>
+
+#include <chrono>
+#include <map>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace excubitor::session_run {
+
+/** The message names the field, never its value. */
+class PlanError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+struct Order {
+    std::string attempt_id;
+    std::string ledger_epoch;
+    std::string service;
+    std::string operation;
+    std::string profile;
+    std::string target;
+};
+
+struct HealthCheck {
+    /** http://127.0.0.1:<port>/... only. */
+    std::string url;
+    std::chrono::seconds every{15};
+};
+
+struct ProductEntry {
+    std::string service;
+    std::string operation;
+    std::string profile;
+    /** Absolute; not a script that a shell would have to read. */
+    std::string executable;
+    /** `{input.<name>}` is replaced by the value of that name. */
+    std::vector<std::string> args;
+    std::string cwd;
+    /** Added to the few names every product gets (product_env). */
+    lapilli::process::EnvList env;
+    /** Names taken over from the runner's own environment. */
+    std::vector<std::string> pass_env;
+    /** What this place claims to be able to do; the executable's hash is added by the runner itself. */
+    std::map<std::string, std::string> describe;
+    std::optional<HealthCheck> health;
+};
+
+struct Config {
+    /** http:// on this PC (the worker Cc), or https://. */
+    std::string cc_url;
+    std::vector<ProductEntry> products;
+    /** The products' own output goes here, one file for each attempt. Empty: it is thrown away. */
+    std::string log_dir;
+};
+
+Config parse_config(std::string_view text);
+Order parse_order(std::string_view text);
+
+/** Null when this PC has no such product. */
+const ProductEntry* find_product(const Config& config, const Order& order);
+
+/** The arguments with the input in place. Every given input must be used, and every named one given. */
+std::vector<std::string> make_arguments(const ProductEntry& product, const lapilli::Json& input);
+
+/** All of the product's environment: what the system needs, what the entry names, and nothing else of the runner's. */
+lapilli::process::EnvList product_env(const ProductEntry& product, const lapilli::process::EnvList& own);
+
+} // namespace excubitor::session_run

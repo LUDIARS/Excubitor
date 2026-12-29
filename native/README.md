@@ -14,6 +14,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 | `excubitor_native_mesh` | 段5g | 他拠点とのつながり (`federation/`): ピアの保存、Cernere の workload の確認、署名と証明、署名付きの要求。拠点が本社から Vault の値を受け取る `vault/vault_source` (監督役と本体の両方が使う)。受け口・巡回・通知・リスナーは `excubitor_native_backend` |
 | `excubitor_native_defense` | 段5h | この PC の守り: 通信監視と遮断 (`netwatch/`)、DNS フィルタ (`dnsfilter/`)、公開の入口 (`intrusion/`: 検知・切り離し・記録・中継)、毎日の防御の見張り (`security_defense/`)、安全の報告 (`security_reports/`)、Cloudflare の仲介 (`cf_tunnel/`)。組み上げとルートは `backend/guards` |
 | `excubitor-viewer`・`excubitor_native_viewer` | 段5i | 統合ビューのワーカー (`dist/viewer/worker.js` の代わり)。`viewer/`: 見せるサービスの選び方、一覧の読み書き、ページ・スタイル・モジュールの書き換え、ヘッダーと cookie、中継。中継の土台は `excubitor_native_proxy` (`common/reverse_proxy`、公開の入口と共用) |
+| `excubitor-session-runner`・`excubitor_native_session_run` | (C++ 版だけ) | Concordia の台帳の試行を 1 件だけ動かす。許しをもらい、この PC の設定にある製品を始め、報告し、子孫まで止めて数え、結果を返す (`session_run/`、[仕様](../spec/feature/session-runner.md)) |
 | `excubitor_native_clusters` | 段6f | この PC の DB と KVS と控え: 起動ラッパー (`secret_launcher/`)、`local_postgres/`・`garnet/`・`test_clusters/`・`pg_backup/`、そのコマンド (`cli/cluster_commands`)。`ex-native` と本体が使う |
 | `excubitor_native_watch` | 段6g | 定時の仕事: Ergo の更新の知らせ (`update/ergo_watch/`)、パッケージの点検 (`update/package_audit/`)、Discord の文の分け方 (`notify/`)、そのコマンド (`cli/watch_commands`)。config.enc に書く設定 (`secrets/settings`) もここ。`ex-native` と本体が使う |
 | `excubitor_native_admin` | 段6g | 配布物の組み立て (`release/`) と管理者のコマンド (`cli/admin_commands`)。`ex-native` と本体が使う |

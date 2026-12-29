@@ -1,0 +1,21 @@
+{
+  "name": "session-run",
+  "description": "One attempt of Concordia's session-run ledger on this PC: the claim, one product of this PC's own list, its reports, the clean-up of everything it started and the result. The permission itself, the registration and the launch belong to Concordia and Nexus.",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    {
+      "pathPattern": "^native/src/session_run/"
+    },
+    {
+      "pathPattern": "^native/src/tools/excubitor_session_runner_main\\.cpp$"
+    },
+    {
+      "pathPattern": "^native/tests/session_run_test\\.cpp$"
+    }
+  ],
+  "specRefs": [
+    "spec/feature/session-runner.md"
+  ],
+  "cardTemplate": "Summarise the session-run domain: what this PC may run, how the permission is taken, how leftovers are counted, and what a person has to look at."
+}
