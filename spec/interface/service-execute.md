@@ -22,7 +22,7 @@ C++ 版だけにある。確かめた版: 枝 `native/b3-service-execute`。
 | 項目 | 内容 |
 |---|---|
 | 相手 | `concordia` だけ。ほかのサービスには `FORBIDDEN`。`browser` と `browser-guest` を名乗る相手は接続させない |
-| 運び方 | Celeritas。同じ PC では共有メモリで、port は使わない。名前は `excubitor`。別の PC からの待受はまだ開かない |
+| 運び方 | Celeritas (wire v4、`ludiars-service/4`)。同じ PC では名前付きパイプか AF_UNIX で、port は使わない。名前は `excubitor`。別の PC からの待受はまだ開かない |
 | 認証 | Cernere の[サービス間の接続](https://github.com/LUDIARS/Cernere/blob/main/spec/interface/service-link.md)のとおり。接続は、登録した公開鍵の指紋で相手を決める。`serviceAuth` は Cernere が出した `excubitor` 宛ての資格で、要求ごとに確かめる |
 | 認可 | 相手が `concordia` であること。`Execute` には、さらに Cernere の登録の `service_scopes` に `service:control` が要る。どちらかを欠けば `FORBIDDEN` |
 | 開く条件 | 設定に [`serviceLink`](../feature/service-chain.md#サービスへの口) があるときだけ。無ければ、ほかの口の動きは何も変わらない |

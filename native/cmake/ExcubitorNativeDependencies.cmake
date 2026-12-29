@@ -81,16 +81,16 @@ set(PORTUS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(PORTUS_BUILD_WEB OFF CACHE BOOL "" FORCE)
 set(PORTUS_WITH_POSTGRES OFF CACHE STRING "" FORCE)
 FetchContent_Declare(excubitor_portus
-  URL https://github.com/LUDIARS/Portus/archive/d92a3c3467f4f57aa41d2ba07fbbf77d4f0293e1.tar.gz
-  URL_HASH SHA256=f2d313fcdf92993e158921556f7ab7ec499cd07aaf4b21b2f55dddc5ad9e28ce
+  URL https://github.com/LUDIARS/Portus/archive/32659970a4f9f148aab6de10033bbf2ea40adcc7.tar.gz
+  URL_HASH SHA256=1f1da8b572902769c76121af69cb065ed867c962409e25a2397e048b55f38479
   SOURCE_SUBDIR cpp)
 FetchContent_MakeAvailable(excubitor_portus)
 
 # --- Celeritas ---------------------------------------------------------------------------------
 # It takes the Portus and the Lorica above.
 FetchContent_Declare(excubitor_celeritas
-  URL https://github.com/LUDIARS/Celeritas/archive/e8af1982a062bc1b41d443e94394db87e0f5804e.tar.gz
-  URL_HASH SHA256=60dbfe1441484469206b2a954db9df8e53bed3dfeb1c5b157f62c00f10fbe563)
+  URL https://github.com/LUDIARS/Celeritas/archive/5d125355e3b22c751a99a2fb29b551ed59417d58.tar.gz
+  URL_HASH SHA256=25334a32f62b5f980518e25b66a52c1a27cbf669674dc7b7d09711b810c0065e)
 FetchContent_MakeAvailable(excubitor_celeritas)
 if(WIN32)
   # Whatever links Celeritas needs this library beside it, or it ends before main().

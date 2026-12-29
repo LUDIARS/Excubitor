@@ -33,9 +33,9 @@ struct ServiceChainsDeps {
     ChainLedger* ledger = nullptr;
     /** Taken before the ledger is read back, given back by stop(). */
     LedgerLock* lock = nullptr;
-    /** One answer, push or refusal for a connection. */
+    /** One answer, push or refusal for a connection. With `end_stream` nothing more comes for its request. */
     std::function<void(const portus::ChainOutgoing&)> send;
-    /** The request number is free again: everything for it was sent. */
+    /** The pushes go to a later request, which is answered after this call: nothing of this one may be started any more. */
     std::function<void(const portus::ChainDestination&)> release;
     /** The work of this chain, which was under way when the process ended, is gone on with now: whoever does it tells change() as before. */
     std::function<bool(const portus::ChainRecord&)> goes_on = [](const portus::ChainRecord&) { return false; };

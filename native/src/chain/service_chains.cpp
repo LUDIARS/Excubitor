@@ -188,8 +188,13 @@ void ServiceChains::take(portus::ChainHostOutput&& out) {
         auto units = tree ? tree->take_stops() : std::vector<std::string>{};
         if (!units.empty()) outbox_.push_back([this, key, units = std::move(units)] { deps_.stop_units(key, units); });
     }
+    for (const auto& to : out.released) {
+        const auto last = std::ranges::find(out.frames.rbegin(), out.frames.rend(), to, &portus::ChainOutgoing::to);
+        // Its pushes go to another request from now on, and that one is answered only after this one was let go.
+        if (last == out.frames.rend()) outbox_.push_back([this, to] { deps_.release(to); });
+        else last->end_stream = true;
+    }
     for (auto& frame : out.frames) outbox_.push_back([this, frame = std::move(frame)] { deps_.send(frame); });
-    for (const auto& to : out.released) outbox_.push_back([this, to] { deps_.release(to); });
     for (const auto& key : out.save) unsaved_.insert(key);
     for (const auto& key : out.forget) {
         outbox_.push_back([this, key] { deps_.ledger->forget(key); });

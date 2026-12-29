@@ -72,6 +72,10 @@ public:
         frames_.pop_front();
         return out;
     }
+    [[nodiscard]] bool quiet() {
+        std::lock_guard lock(mutex_);
+        return frames_.empty();
+    }
     /** The envelope that ends the chain. */
     Json last() {
         while (true) {
@@ -80,6 +84,9 @@ public:
             if (!frame.note.empty() || frame.body.at("chainState").as_string() != "pending") return frame.body;
         }
     }
+
+    /** The request, for `replaces`. */
+    celeritas::Peer::Ticket ticket = 0;
 
 private:
     std::mutex mutex_;
@@ -99,7 +106,8 @@ struct Caller {
         peer.emplace(node->peer({.service = "excubitor", .local_name = name}));
     }
 
-    std::shared_ptr<Heard> send(std::uint16_t operation, const Json& params, const std::string& credential = "", const std::string& subject = "") const {
+    std::shared_ptr<Heard> send(std::uint16_t operation, const Json& params, const std::string& credential = "", const std::string& subject = "",
+                                const std::vector<celeritas::Peer::Ticket>& replaces = {}) const {
         const auto heard = std::make_shared<Heard>();
         const auto envelope = [heard](const Json& body) {
             const bool pending = body.at("chainState").as_string() == "pending";
@@ -112,11 +120,12 @@ struct Caller {
         request.service_auth = credential.empty() ? cernere_.credential(name_, "excubitor") : credential;
         request.subject_auth = subject;
         request.params = portus::cbor_encode(params).bytes.value();
-        peer->send(std::move(request), kLong,
+        heard->ticket = peer->send(std::move(request), kLong,
                    {.response = envelope,
                     .error = [heard](const celeritas::Refused& refused) { heard->add({Json(), "error " + refused.message + (refused.retryable ? " again" : "")}); },
                     .push = envelope,
-                    .lost = [heard](celeritas::Lost lost, const std::string&) { heard->add({Json(), std::string(celeritas::to_string(lost))}); }});
+                    .lost = [heard](celeritas::Lost lost, const std::string&) { heard->add({Json(), std::string(celeritas::to_string(lost))}); }},
+                   replaces);
         return heard;
     }
     /** The refusal, or the whole body. */
@@ -374,6 +383,30 @@ LAPILLI_TEST("Concordia: after a cut the rest is read on a new connection, and n
     LAPILLI_CHECK_EQ(status_of(joined->next().body), std::string("running"));
     fixture.supervisor.tell(kRestarted);
     LAPILLI_CHECK_EQ(status_of(joined->last()), std::string("succeeded"));
+    LAPILLI_CHECK_EQ(fixture.supervisor.requests(1).size(), std::size_t(1));
+}
+
+LAPILLI_TEST("Concordia: the rest moves to a later request on the same connection, over and over, while it is being pushed") {
+    Fixture fixture;
+    const Caller concordia = fixture.caller("concordia");
+    Asked asked;
+    auto heard = concordia.send(chain::kExecute, asked.execute());
+    LAPILLI_CHECK_EQ(heard->next().note, std::string());
+    (void)fixture.supervisor.requests(1);
+    const std::vector<const char*> steps{R"([{"name":"check","status":"running"}])", R"([{"name":"check","status":"succeeded","effect":"none"}])",
+                                         R"([{"name":"stop-process","status":"running"}])", R"([{"name":"stop-process","status":"succeeded","effect":"committed"}])"};
+    for (std::size_t turn = 0; turn < 40; ++turn) {
+        if (turn % 10 == 0) fixture.supervisor.tell(steps.at(turn / 10));
+        const auto before = heard;
+        heard = concordia.send(portus::kReadChainOperation, Json::object({{"chain", "c-1"}, {"call", "1.1"}, {"afterSeq", 0}}), "", "", {before->ticket});
+        const auto answer = heard->next();
+        LAPILLI_CHECK_EQ(answer.note, std::string());
+        if (!answer.note.empty()) return;
+        // The one before hears nothing after the answer; a connection that ended would tell it.
+        while (!before->quiet()) LAPILLI_CHECK_EQ(before->next().note, std::string());
+    }
+    fixture.supervisor.tell(kRestarted);
+    LAPILLI_CHECK_EQ(status_of(heard->last()), std::string("succeeded"));
     LAPILLI_CHECK_EQ(fixture.supervisor.requests(1).size(), std::size_t(1));
 }
 

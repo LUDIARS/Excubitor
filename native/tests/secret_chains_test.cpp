@@ -277,6 +277,15 @@ LAPILLI_TEST("over Celeritas: a service with the right gets what is bound to its
     const auto given = ask("c-1", portus::Json::object({{"keys", portus::Json::array({"DB_PASSWORD"})}}));
     LAPILLI_CHECK(given.body.has_value());
     if (given.body) LAPILLI_CHECK_EQ(given.body->at("data").at("secrets").dump(), std::string(R"({"DB_PASSWORD":"hidden-value"})"));
+    // Larger than one frame: it comes in parts and is whole again here.
+    const std::string bundle(60'000, 'b');
+    site.vault.with([&](vault::Vault& own_vault) {
+        own_vault.set_entry("BUNDLE", bundle, "secret", 1);
+        own_vault.set_bindings("actio", {"DB_PASSWORD", "REGION", "BUNDLE"});
+    });
+    const auto large = ask("c-large", portus::Json::object({{"keys", portus::Json::array({"BUNDLE"})}}));
+    LAPILLI_CHECK(large.body.has_value());
+    if (large.body) LAPILLI_CHECK(large.body->at("data").at("secrets").at("BUNDLE").as_string() == bundle);
     // Another service's name is nothing it can say.
     const auto other = ask("c-2", portus::Json::object({{"service", "broken"}}));
     LAPILLI_CHECK(other.refused && other.refused->code == static_cast<std::uint16_t>(chain::OwnError::invalid_argument));

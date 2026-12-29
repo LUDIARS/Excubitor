@@ -78,6 +78,7 @@ public:
         deps.send = [this](const portus::ChainOutgoing& frame) {
             note([&] {
                 sent.push_back(frame);
+                released_when_sent.push_back(released);
                 if (frame.kind != portus::ServiceFrameKind::error) saved_when_sent.push_back(saved_seq());
             });
         };
@@ -127,6 +128,8 @@ public:
     std::vector<portus::ChainOutgoing> sent;
     std::vector<std::uint64_t> saved_when_sent;
     std::vector<std::uint32_t> released;
+    /** What was let go before each frame. */
+    std::vector<std::vector<std::uint32_t>> released_when_sent;
     std::vector<std::string> started;
     std::vector<std::string> stopped;
     std::vector<std::string> logged;
@@ -184,7 +187,8 @@ LAPILLI_TEST("chain: saved before it starts and before every answer; the same re
     LAPILLI_CHECK(service.until([&] { return service.started.size() == 1; }));
     LAPILLI_CHECK(service.begin());
     LAPILLI_CHECK(service.finish());
-    LAPILLI_CHECK(service.until([&] { return service.sent.size() == 1 && service.released.size() == 1; }));
+    LAPILLI_CHECK(service.until([&] { return service.sent.size() == 1; }));
+    LAPILLI_CHECK(service.sent.at(0).end_stream && service.released.empty());
     const auto answer = service.envelope(0);
     LAPILLI_CHECK(answer.state == ChainState::succeeded);
     LAPILLI_CHECK(service.saved_when_sent.at(0) >= answer.seq);
@@ -215,6 +219,28 @@ LAPILLI_TEST("chain: pending after the wait, then a push with a saved number") {
     LAPILLI_CHECK(service.sent.at(1).kind == portus::ServiceFrameKind::push);
     LAPILLI_CHECK(service.envelope(1).state == ChainState::succeeded);
     LAPILLI_CHECK(service.saved_when_sent.at(1) >= service.envelope(1).seq);
+}
+
+LAPILLI_TEST("chain: a later request takes the pushes over, and is answered after the one before was let go") {
+    db::SharedDatabase database(":memory:", true);
+    Service service(database);
+    service.chains->start();
+    (void)service.ask(7);
+    LAPILLI_CHECK(service.until([&] { return service.started.size() == 1; }));
+    LAPILLI_CHECK(service.begin());
+    service.now += 1'000;
+    service.chains->set_writable(1, true);
+    LAPILLI_CHECK(service.until([&] { return service.sent.size() == 1; }));
+    LAPILLI_CHECK(!service.sent.at(0).end_stream && service.released.empty());
+
+    LAPILLI_CHECK(!service.chains->read(kPeer, {"c-1", "1", 0}, to(8)));
+    LAPILLI_CHECK(service.until([&] { return service.sent.size() == 2; }));
+    LAPILLI_CHECK(service.sent.at(1).to == to(8) && !service.sent.at(1).end_stream);
+    LAPILLI_CHECK(service.released_when_sent.at(1) == std::vector<std::uint32_t>{7});
+    LAPILLI_CHECK(service.finish());
+    LAPILLI_CHECK(service.until([&] { return service.sent.size() == 3; }));
+    LAPILLI_CHECK(service.sent.at(2).to == to(8) && service.sent.at(2).end_stream);
+    LAPILLI_CHECK_EQ(service.released.size(), std::size_t{1});
 }
 
 LAPILLI_TEST("chain: a restart keeps what ended, ends what was under way, and never goes back in number") {

@@ -52,12 +52,11 @@ struct NodeChains::State : std::enable_shared_from_this<NodeChains::State> {
     }
 
     /** The body as the caller's contract has it. Remembers the root's row. Throws what `dress` throws. */
-    std::string dressed(const std::string& body, const portus::ChainKey& key, std::optional<portus::ChainUnit>& root, bool& ended) const {
+    std::string dressed(const std::string& body, const portus::ChainKey& key, std::optional<portus::ChainUnit>& root) const {
         const auto json = portus::cbor_decode(body);
         auto envelope = json.value ? portus::parse_chain_envelope(*json.value).value : std::nullopt;
         if (!envelope) throw std::runtime_error("an envelope of ours cannot be read");
         if (const auto* row = root_of(*envelope)) root = *row;
-        ended = envelope->state != portus::ChainState::pending;
         dress(key, *envelope, root ? &*root : nullptr);
         return portus::encode_chain_envelope(*envelope, portus::ChainEncoding::cbor);
     }
@@ -130,9 +129,8 @@ struct NodeChains::State : std::enable_shared_from_this<NodeChains::State> {
             return;
         }
         std::string body;
-        bool ended = false;
         try {
-            body = dressed(frame.body, key, root, ended);
+            body = dressed(frame.body, key, root);
         } catch (const std::exception& error) {
             log(40, "chain: an answer to a service could not be made; it can be read again", {{"chain", key.chain}, {"call", key.call}, {"reason", error.what()}});
             const auto slot = close(number);
@@ -145,21 +143,12 @@ struct NodeChains::State : std::enable_shared_from_this<NodeChains::State> {
             std::lock_guard lock(mutex);
             if (const auto found = slots.find(number); found != slots.end()) found->second.root = std::move(root);
         }
-        if (frame.kind == portus::ServiceFrameKind::push) push(number, std::move(body), ended);
-        else answer(number, std::move(body), ended);
+        if (frame.kind == portus::ServiceFrameKind::push) push(number, std::move(body), frame.end_stream);
+        else answer(number, std::move(body), frame.end_stream);
     }
 
-    /** The host sends nothing more here: the chain ended, or its pushes go to a later request. */
+    /** The pushes go to a later request. What was not started here is in the answer to that one. */
     void release(std::uint64_t number) {
-        {
-            std::lock_guard lock(mutex);
-            const auto found = slots.find(number);
-            if (found == slots.end()) return;
-            if (!found->second.queue.empty()) {
-                found->second.queue.back().last = true;
-                return;
-            }
-        }
         if (const auto slot = close(number)) slot->reply.release();
     }
 
