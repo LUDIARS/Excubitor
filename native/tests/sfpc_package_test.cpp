@@ -28,6 +28,7 @@ void setup_vault() {
     namespace crypto=lapilli::crypto;
     const auto key=crypto::random_bytes(32);
     lapilli::fs::write_file("vault/vault.key",crypto::base64_encode(key),true);
+    std::filesystem::permissions("vault/vault.key",std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
     lapilli::Json doc={{"version",1},{"bindings",{
         {"injected",{"DB_URL","CERT_DATA","RELAY_TOKEN"}},
         {"cernere",{"CERNERE_PASETO_SECRET_KEY","CERNERE_SECRET_KEY","DATABASE_URL","WEBAUTHN_RP_ID","WEBAUTHN_ORIGINS","LISTEN_PORT"}}}}};

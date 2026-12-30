@@ -51,6 +51,8 @@ public:
     /** overrideEnvFor(code). */
     std::optional<ServiceVaultEnv> override_env_for(const std::string& code, const std::set<std::string>& skip = {});
     std::optional<std::string> source_peer_id();
+    /** Authenticate the stored entries and peer caches without returning values. */
+    void verify_encryption() const;
 
 private:
     Vault(std::string dir, std::shared_ptr<DataKey> key, std::string project_id);

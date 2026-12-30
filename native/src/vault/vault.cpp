@@ -110,6 +110,19 @@ Vault Vault::project(const std::string& id) const {
     return Vault(directory, key_, id);
 }
 
+void Vault::verify_encryption() const {
+    const auto doc=read();
+    auto verify=[&](const std::string& context,const Json& sealed) {
+        auto value=open_value(key_->get(),context,sealed);
+        lapilli::crypto::cleanse(value);
+    };
+    for (const auto& [name,entry]:doc.entries.items()) verify(aad(name),entry.at("sealed"));
+    for (const auto& [code,record]:doc.cache.items())
+        for (const auto& [name,sealed]:record.at("env").items())
+            verify("cache:"+code+":"+name,sealed);
+    for (const auto& id:project_ids()) project(id).verify_encryption();
+}
+
 ServiceVaultEnv Vault::open(const VaultDoc& doc, const Json& names, const std::set<std::string>& skip) {
     ServiceVaultEnv out;
     for (const Json& item : names) {

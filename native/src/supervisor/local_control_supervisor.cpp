@@ -1,4 +1,5 @@
 #include "supervisor/settings.hpp"
+#include "supervisor/local_keys.hpp"
 #include "common/json_fields.hpp"
 #include "process/port_rules.hpp"
 #include "process/service_version.hpp"
@@ -803,6 +804,9 @@ struct LocalControlSupervisor::Impl {
         std::filesystem::create_directories(lapilli::fs::from_utf8(path).parent_path(), ec);
         database = std::make_unique<db::Database>(path, true);
         db::ensure_excubitor_schema(*database);
+#ifdef __linux__
+        if (!options.backend && !safe_mode()) local_keys::prepare(env,*database);
+#endif
         daily_store = std::make_unique<daily::DailyStore>(*database);
         daily_store->clear_manual_updates();
     }
