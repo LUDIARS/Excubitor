@@ -13,6 +13,8 @@ on:
 
 jobs:
   windows:
+    # Not on the session runner's branch (K.M., 12/30 11:45): Windows is checked by the review on the head-office PC.
+    if: ${{ github.ref != 'refs/heads/native/session-runner' }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
