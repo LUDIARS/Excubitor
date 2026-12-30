@@ -21,6 +21,18 @@ endif()
 
 option(EXCUBITOR_NATIVE_TESTS "Build the Excubitor native tests" ON)
 
+# The current x64 Chocolatey developer package installs to OpenSSL.
+# Only replace a stale legacy CI hint, never an explicit CMake override.
+if(WIN32 AND NOT DEFINED OPENSSL_ROOT_DIR)
+  file(TO_CMAKE_PATH "$ENV{ProgramFiles}" program_files)
+  file(TO_CMAKE_PATH "$ENV{OPENSSL_ROOT_DIR}" ssl_hint)
+  if(ssl_hint STREQUAL "${program_files}/OpenSSL-Win64" AND
+      NOT EXISTS "${ssl_hint}/include/openssl/ssl.h" AND
+      EXISTS "${program_files}/OpenSSL/include/openssl/ssl.h")
+    set(OPENSSL_ROOT_DIR "${program_files}/OpenSSL")
+  endif()
+endif()
+
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExcubitorNativeDependencies.cmake")
 
 function(excubitor_configure_target target)
@@ -309,6 +321,17 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
 endif()
 
 if(EXCUBITOR_NATIVE_TESTS)
+  if(WIN32)
+    # The fixture starts children with an empty PATH. Place the matching
+    # developer package runtimes in the shared test executable directory.
+    file(GLOB ssl_test_dlls "${OPENSSL_INCLUDE_DIR}/../bin/libcrypto-*.dll"
+                           "${OPENSSL_INCLUDE_DIR}/../bin/libssl-*.dll")
+    if(ssl_test_dlls)
+      add_custom_command(TARGET excubitor-backend POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${ssl_test_dlls}
+                "$<TARGET_FILE_DIR:excubitor-backend>" VERBATIM)
+    endif()
+  endif()
   excubitor_add_test(log_observation excubitor_native_observation)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(excubitor_native_test_log_observation PRIVATE excubitor_native_backend Lapilli::net)
