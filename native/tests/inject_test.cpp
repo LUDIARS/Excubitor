@@ -185,3 +185,18 @@ LAPILLI_TEST("Cc values replace only required keys, blanks fall back, static and
         LAPILLI_CHECK_EQ(std::string(e.what()),std::string("service demo missing required env: GLOBAL, RELAY_TOKEN"));
     }
 }
+
+LAPILLI_TEST("runtimeEnv cannot change owner, access, route or display policy even for declared names") {
+    Fixture f;
+    for (auto name:{"CONCORDIA_OWNER_DISCORD_IDS","CONCORDIA_ACCESS_ROLE","PUBLIC_URL","DISPLAY_LABEL"}) {
+        Json service={{"code","demo"},{"required_env",Json::array({name})}};
+        Json runtime={{name,"synthetic"}};
+        f.context.runtime_env=&runtime;
+        try {
+            process::resolve_inject_env(service,f.context);
+            LAPILLI_CHECK(false);
+        } catch (const std::runtime_error& error) {
+            LAPILLI_CHECK_EQ(std::string(error.what()),std::string("runtime injection denied"));
+        }
+    }
+}

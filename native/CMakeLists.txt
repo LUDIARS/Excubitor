@@ -314,7 +314,11 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
         "${CMAKE_CURRENT_BINARY_DIR}/settings-evidence")
       add_test(NAME excubitor.native.restricted_mcp COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/restricted_mcp.py" "$<TARGET_FILE_DIR:excubitor-backend>")
-      set_tests_properties(excubitor.native.settings_package excubitor.native.restricted_mcp PROPERTIES TIMEOUT 180)
+      add_test(NAME excubitor.native.settings_scope COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_scope.py" "$<TARGET_FILE_DIR:excubitor-backend>"
+        "${CMAKE_CURRENT_BINARY_DIR}/settings-evidence")
+      set_tests_properties(excubitor.native.settings_package excubitor.native.restricted_mcp
+        excubitor.native.settings_scope PROPERTIES TIMEOUT 180)
     endif()
   endif()
   if(EXCUBITOR_SFPC_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")

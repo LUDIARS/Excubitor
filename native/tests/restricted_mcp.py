@@ -114,7 +114,7 @@ def run(f):
     assert f.request("",{"action":"start"},"/health")[0]==403
     assert f.ctl("status")["payload"]["state"]=="stopped"
     valid=call(read,service="demo")
-    for grant in ["",token(exp=iso(-5)),token(jti="revoked"),token(service="other"),token(service="*"),
+    for grant in ["",token(exp=iso(-5)),token(jti="revoked"),token(site="other"),token(action="mcp-write"),token(service="other"),token(service="*"),
                   token(aud="other"),token(kind="execution"),f.token("concordia","service:control"),
                   f.token("dots","*"),f.token(),token()+"bad"]:
         assert_denied(grant,valid)
@@ -132,15 +132,18 @@ def run(f):
         print("PASS TLS MCP initialize, list, status, missing names, restricted routes and denials",flush=True)
         exercise(f,None)
         once=f.token("dots","settings:write")
-        values=dict(service="demo",name="APP_ENV",value="staging")
+        values=dict(service="demo",name="DISPLAY_LABEL",value="demo label")
         assert check(once,write,**values)=={"saved":True}
         assert_denied(once,call(write,**values))
+        for denied_key in ("APP_ENV","PUBLIC_URL","CONCORDIA_OWNER_DISCORD_IDS","CONCORDIA_ACCESS_ROLE","DATABASE_URL"):
+            assert_denied(f.token("dots","settings:write",name=denied_key,value="test"),
+                          call(write,service="demo",name=denied_key,value="test"))
         assert_denied(f.token("dots","settings:write",name="WEBAUTHN_RP_ID",value="test"),
                       call(write,service="demo",name="WEBAUTHN_RP_ID",value="test"))
         assert f.ctl("start")["ok"]
         assert check(token(),read,service="demo")==dict(service="demo",state="running",missing=[],runtimeRequired=[])
         pid=f.ctl("status")["payload"]["pid"]
-        assert b"APP_ENV=staging" in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+        assert b"DISPLAY_LABEL=demo label" in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
         grant=token(jti="withdraw")
         assert f.request(grant,valid,"/mcp")[0]==200
         f.config["serviceRuntimeConfigs"]["excubitor"]["runtimeIssuer"]["revoked"].append("withdraw")

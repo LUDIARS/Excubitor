@@ -132,6 +132,9 @@ struct LocalControlSupervisor::Impl {
 
     std::unique_ptr<db::Database> database;
     std::unique_ptr<process::ProcessRegistry> registry;
+#ifdef __linux__
+    settings::Delivery delivered;
+#endif
     process::LifecycleDeps lifecycle_deps;
     std::unique_ptr<process::ProcessManager> manager;
     std::unique_ptr<StateStore> state;
@@ -310,6 +313,20 @@ struct LocalControlSupervisor::Impl {
         log_config.cwd = options.root_dir;
         log_config.warn = [this](const std::string& message) { log(40, message); };
         lifecycle_deps = process::default_lifecycle_deps(db, log_config);
+#ifdef __linux__
+        if (env.get("EXCUBITOR_SETTINGS")=="1") {
+            lifecycle_deps.spawn_child=[this,spawn=lifecycle_deps.spawn_child](const process::SpawnRequest& request){
+                const auto pid=spawn(request);
+                delivered.launched(pid,request.env);
+                return pid;
+            };
+            lifecycle_deps.wait_child=[this,wait=lifecycle_deps.wait_child](long long pid){
+                const auto result=wait(pid);
+                delivered.exited(pid);
+                return result;
+            };
+        }
+#endif
         auto fetch = options.fetch;
         lifecycle_deps.prepare_env = [fetch](const Json& service, const process::EnvList& base) {
             process::LaunchCredentialOptions credential;
@@ -479,8 +496,9 @@ struct LocalControlSupervisor::Impl {
                 vault::Vault shared(secrets::vault_dir(env));
                 auto reply=settings::handle(request,config,shared,*database,
                     [this](const std::string& code){return catalog->service(code);},owner,
-                    [this](const std::string& code){return registry->validate(code);},
-                    env.get("EXCUBITOR_RESTRICTED")=="1");
+                    [this](const std::string& code)->std::optional<long long>{
+                        return registry->validate(code) ? registry->managed_pid(code) : std::nullopt;
+                    },env.get("EXCUBITOR_RESTRICTED")=="1",delivered);
                 return {completed_response(request.operation_id,reply),{}};
             }
         } catch (...) {}

@@ -28,7 +28,7 @@ inline LocalResponse settings_page() {
 <label>表示<select id="mode"><option value="all">すべての項目</option><option value="missing">必須の不足のみ</option></select></label>
 <button id="close" class="stop">閉じる</button></div>
 <div id="groups"></div></section></article>
-<small>公開設定は許可された AI が変更できます。外部公開の設定は変わりません。秘密値は再表示されません。</small>
+<small>AI が変更できるのは許可された表示ラベルだけです。権限・経路は本人限定です。秘密値は再表示されません。</small>
 <script src="/ui/vault.js"></script>)HTML");
     return out;
 }
@@ -38,10 +38,13 @@ inline LocalResponse settings_script() {
 const el=id=>document.getElementById(id);
 let token='',service='',rows=[],expiry,epoch=0;
 const types={
- environment:['公開設定','環境名 ・ 許可された環境のみ'],
- port:['公開設定','ポート番号 ・ catalog で予約済みの番号'],
- loopback:['公開設定','ホスト ・ ループバック限定'],
- https:['公開設定','公開 URL ・ 許可された HTTPS オリジン'],
+ label:['表示設定','表示ラベル ・ 許可された候補のみ'],
+ authority:['権限設定','本人限定 ・ 操作権限を変更する項目'],
+ routing:['経路・環境','本人限定 ・ 信頼するプロキシ'],
+ environment:['経路・環境','本人限定 ・ 環境名'],
+ port:['経路・環境','ポート番号 ・ catalog で予約済みの番号'],
+ loopback:['経路・環境','ホスト ・ ループバック限定'],
+ https:['経路・環境','公開 URL ・ 許可された HTTPS オリジン'],
  ephemeral:['実行ごとの資格','Cc から起動時に受領 ・ 保存不可'],
  secret:['秘密設定','文字列 ・ 本人のみ登録可能']};
 function label(field){
@@ -68,7 +71,8 @@ async function send(body){
  const json=await res.json();if(generation!==epoch)throw Error();return json.result;
 }
 function node(parent,tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
-const missing=f=>f.required&&(!f.registered||f.decryptable===false)&&f.type!=='ephemeral';
+const missing=f=>f.required&&f.effective===false;
+const sources={local:'ローカル',project:'プロジェクト',peer:'本社ピア（未照会）','local-override':'ローカル上書き',runtime:'実行時',settings:'サービス設定',catalog:'catalog'};
 function render(){
  const target=el('groups');target.replaceChildren();const groups=new Map();
  for(const f of rows){
@@ -78,10 +82,14 @@ function render(){
   if(!groups.has(group)){const section=node(target,'section','');node(section,'h2',group);groups.set(group,section)}
   const row=node(groups.get(group),'form','','kv');const info=node(row,'div','');node(info,'strong',f.name);
   node(info,'small',hint);
-  const state=f.type==='ephemeral'?'起動時に確認':!f.registered?'未設定':f.decryptable===false?'復号不可':f.decryptable?'登録済み・復号可能':f.source==='catalog'?'catalog 既定':'登録済み';
-  node(info,'span',(f.required?'必須':'任意')+'　'+state,missing(f)?'missing':'ok');
+  const state=f.registered===null?'登録未確認':f.registered?'保存済み':f.source==='catalog'&&f.effective?'既定値':'未保存';
+  const binding=f.effective===null?'起動時に確認':f.effective?'実効 binding あり':f.bound?'紐付け済み・値不足':'紐付けなし';
+  const applied=f.applied===true?'適用済み':f.applied===false?'未適用':'適用未確認';
+  node(info,'span',(f.required?'必須':'任意')+'　'+sources[f.source]+' ・ '+state,missing(f)?'missing':'ok');
+  const decrypt=f.decryptable===true?' ・ 復号可能':f.registered&&f.bound&&f.decryptable===false?' ・ 復号不可':'';
+  node(info,'small',binding+decrypt+' ・ '+applied);
   if(!f.editable){node(row,'small','変更対象外');continue}
-  const secret=f.type==='secret';
+  const secret=f.type==='secret'||f.type==='authority';
   const input=node(node(row,'label',secret?'新しい秘密値':'新しい公開値'),'input','');
   input.type=secret?'password':f.type==='https'?'url':'text';input.required=true;input.autocomplete='off';
   input.maxLength=secret?16384:256;input.spellcheck=false;
@@ -99,8 +107,8 @@ function render(){
  if(!groups.size)node(target,'p','該当する項目はありません。');
 }
 async function refresh(prefix=''){
- rows=(await send({op:'describe'})).fields;el('workspace').hidden=false;
- message(prefix+service+'　必須の不足 '+rows.filter(missing).length+' 件　／　全 '+rows.length+' 項目');
+ const result=await send({op:'describe'});rows=result.fields;el('workspace').hidden=false;
+ message(prefix+service+'　必須の不足 '+rows.filter(missing).length+' 件　／　全 '+rows.length+' 項目'+(result.missing.length?'　不足名：'+result.missing.join('、'):''));
  render();
 }
 el('filter').oninput=render;el('mode').onchange=render;

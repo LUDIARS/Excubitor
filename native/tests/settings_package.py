@@ -51,14 +51,17 @@ class Fixture:
     exec: /usr/bin/sleep
     exec_args: ["120"]
     required_env: [DATABASE_URL, APP_ENV, PUBLIC_URL, WEBAUTHN_RP_ID]
-    env: {{APP_ENV: production, PUBLIC_URL: 'https://demo.example.invalid'}}
+    env: {{DISPLAY_LABEL: default, APP_ENV: production, PUBLIC_URL: 'https://demo.example.invalid'}}
     autostart: false
     restart_policy: "no"
 """)
         self.authority=Ed25519PrivateKey.generate()
-        self.config={"settingsPolicy":{"demo":{
+        self.config={"settingsSite":"lab","settingsPolicy":{"demo":{
             "subjects":{"owner":["vault:manage"],"concordia":["settings:write"],"dots":["settings:read","settings:write"]},
-            "public":{"APP_ENV":["production","staging","test","invalid"],"PUBLIC_URL":["https://demo.example.invalid"],
+            "allow":{"owner":{"describe":True,"set-secret":["DATABASE_URL","WEBAUTHN_RP_ID"],"set-public":["APP_ENV"]},
+                     "concordia":{"set-public":["DISPLAY_LABEL"]},
+                     "dots":{"mcp-status":True,"mcp-write":["DISPLAY_LABEL"]}},
+            "public":{"DISPLAY_LABEL":["demo label","second"],"APP_ENV":["production","staging","test","invalid"],"PUBLIC_URL":["https://demo.example.invalid"],
                       "WEBAUTHN_RP_ID":["test"],"RELAY_TOKEN":["test"],"DATABASE_URL":["test"]},
             "secrets":["DATABASE_URL","WEBAUTHN_RP_ID","RELAY_TOKEN"]}},
             "serviceRuntimeConfigs":{"excubitor":{"runtimeIssuer":{
@@ -67,7 +70,7 @@ class Fixture:
         self.save_config()
         (root/"vault/vault.key").write_text(b64(os.urandom(32)))
         (root/"vault/vault.key").chmod(0o600)
-        (root/"vault/vault.json").write_text('{"version":1,"entries":{},"bindings":{}}')
+        (root/"vault/vault.json").write_text('{"version":1,"entries":{},"bindings":{"demo":["DATABASE_URL","WEBAUTHN_RP_ID"]}}')
         self.db=root/"data/excubitor.sqlite"
         self.secret="VAULT-CANARY-"+secrets.token_hex(9)
 
@@ -77,10 +80,12 @@ class Fixture:
         ct=AESGCM(key).encrypt(iv,json.dumps(self.config).encode(),None)
         (self.root/"config.enc").write_text(json.dumps(dict(v=1,salt=b64(salt),iv=b64(iv),data=b64(ct[:-16]),tag=b64(ct[-16:]))))
 
-    def token(self,sub="owner",scope="vault:manage",name="APP_ENV",value="staging",**kw):
+    def token(self,sub="owner",scope="vault:manage",name="DISPLAY_LABEL",value="demo label",**kw):
         claims=dict(iss="cernere",aud="excubitor",sub=sub,kind="settings",service="demo",scope=[scope],
                     iat=iso(-1),exp=iso(230),jti=secrets.token_hex(16),run="test",step="set",
                     key=name,valueSha256=hashlib.sha256(value.encode()).hexdigest())
+        claims["site"]="lab"
+        claims["action"]=("mcp-status" if scope=="settings:read" else "mcp-write") if sub=="dots" else "set-public"
         claims.update(kw)
         msg=json.dumps(claims,separators=(",",":")).encode()
         parts=[b"v4.public.",msg,b"",b""]
@@ -189,7 +194,7 @@ def exercise(f,folder):
     describe=dict(op="describe",service="demo")
     status,out=f.request(owner,describe)
     assert status==200,(status,list(out))
-    assert len(out["result"]["fields"])==4
+    assert len(out["result"]["fields"])==5
     assert f.ctl("start")["startup_stage"]=="env-missing"
     if folder:
         browser(f,folder)
@@ -201,9 +206,9 @@ def exercise(f,folder):
     cc=lambda **kw:f.token("concordia","settings:write",**kw)
     assert f.request(cc(),stale)[0]==403
     assert f.request(cc(),describe)[0]==403
-    public=dict(op="set-public",service="demo",name="APP_ENV",value="staging")
+    public=dict(op="set-public",service="demo",name="DISPLAY_LABEL",value="demo label")
     for grant in ["",cc(jti="revoked"),cc(service="other"),cc(exp=iso(-10)),cc(exp=iso(900)),
-                  cc(aud="other"),cc(value="test"),f.token("concordia","service:control"),cc(step="")]:
+                  cc(site="other"),cc(site="*"),cc(action="restart"),cc(aud="other"),cc(value="test"),f.token("concordia","service:control"),cc(step="")]:
         assert f.request(grant,public)[0]==403
     for key,value in [("WEBAUTHN_RP_ID","test"),("DATABASE_URL","test"),("RELAY_TOKEN","test"),
                       ("APP_ENV","invalid"),("PUBLIC_URL","https://user:password@example.invalid")]:
@@ -213,16 +218,25 @@ def exercise(f,folder):
     once=cc()
     assert f.request(once,public)[0]==200
     assert f.request(once,public)[0]==403
+    def label():
+        fields=f.request(owner,describe)[1]["result"]["fields"]
+        return next(x for x in fields if x["name"]=="DISPLAY_LABEL")
+    saved=label()
+    assert saved["registered"] and saved["effective"] and saved["bound"] and not saved["applied"]
     assert f.ctl("start")["ok"]
+    assert label()["applied"] is True
     pid=f.ctl("status")["payload"]["pid"]
     child=Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
-    assert b"APP_ENV=staging" in child and b"DATABASE_URL="+f.secret.encode() in child
+    assert b"DISPLAY_LABEL=demo label" in child and b"APP_ENV=production" in child and b"DATABASE_URL="+f.secret.encode() in child
     assert b"PUBLIC_URL=https://demo.example.invalid" in child
-    assert f.ctl("stop")["ok"]
     p=subprocess.run([f.bins/"excubitorctl","settings","set-public","--stdin"],env=f.env,cwd=f.root,
-                     input=json.dumps(dict(service="demo",name="APP_ENV",value="test",token=cc(value="test"))).encode(),
+                     input=json.dumps(dict(service="demo",name="DISPLAY_LABEL",value="second",token=cc(value="second"))).encode(),
                      capture_output=True,timeout=10)
     assert p.returncode==0 and b"v4.public." not in p.stdout+p.stderr
+    assert label()["applied"] is False
+    assert f.ctl("status")["payload"]["pid"]==pid
+    assert f.ctl("stop")["ok"]
+    print("PASS site/service/action, label saved, bound, applied, update pending with PID unchanged")
     print("PASS typed settings, owner-only Vault, Cc, authorization, replay, CLI, child environment")
 
 

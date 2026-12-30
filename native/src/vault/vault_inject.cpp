@@ -112,7 +112,7 @@ public:
         require(dir.fd>=0 && !fstat(dir.fd,&st) && st.st_uid==geteuid() && !(st.st_mode&0022));
         require(!flock(dir.fd,LOCK_EX));
         original=snapshot(dir.fd);
-        require(parse_vault(original).source_peer_id==id);
+        if (id) require(parse_vault(original).source_peer_id==id);
         doc=Json::parse(original);
     }
     Json resolve(const PeerSource& source,const std::string& id,bool fallback,
@@ -206,9 +206,21 @@ public:
     }
     Json settings(const std::function<Json(SettingsView&)>& fn) {
         const auto parsed=parse_vault(original);
-        require(!parsed.source_peer_id && parsed.overrides.empty());
-        for (const auto& project:vault.project_ids())
-            require(!vault.project(project).read().bindings.contains(code));
+        std::optional<VaultDoc> project;
+        std::string project_id;
+        auto bound_to=[&](const Json& bindings){return bindings.contains(code) && !bindings.at(code).empty();};
+        for (const auto& id:vault.project_ids()) {
+            auto candidate=vault.project(id).read();
+            if (!bound_to(candidate.bindings)) continue;
+            require(!project);
+            project=std::move(candidate);
+            project_id=id;
+        }
+        const bool peer=!bound_to(parsed.bindings) && !project && code!="cernere" && parsed.source_peer_id.has_value();
+        const bool local_writer=!parsed.source_peer_id && !project && !bound_to(parsed.overrides);
+        auto binds=[&](const Json& bindings,const std::string& name){
+            return bound_to(bindings) && std::find(bindings.at(code).begin(),bindings.at(code).end(),Json(name))!=bindings.at(code).end();
+        };
         const auto all=doc.value("public_settings",Json::object());
         auto saved=all.value(code,Json::object());
         bool changed=false;
@@ -218,37 +230,48 @@ public:
                 if (std::find(names.begin(),names.end(),Json(name))==names.end()) continue;
                 if (target==code) bound=true; else other=true;
             }
-            bool stored=parsed.entries.contains(name);
+            const bool from_project=project && binds(project->bindings,name);
+            const bool override=peer && binds(parsed.overrides,name);
+            if (peer && !override) {
+                // No network lookup or cache disclosure in the metadata path.
+                return Json{{"source","peer"},{"registered",nullptr},{"bound",nullptr},{"decryptable",nullptr},
+                            {"effective",nullptr},{"editable",false},{"revision",0}};
+            }
+            bound=bound || from_project || override;
+            const auto& entries=from_project ? project->entries : parsed.entries;
+            const bool stored=entries.contains(name);
             bool available=false;
             long long revision=0;
             if (stored && bound) {
-                const auto& entry=parsed.entries.at(name);
+                const auto& entry=entries.at(name);
                 revision=entry.at("updated_at").get<long long>();
                 if (entry.at("visibility")!="secret") other=true;
                 try {
-                    auto plain=open_value(vault.key_->get(),name,entry.at("sealed"));
+                    const auto aad=from_project ? vault.project(project_id).aad(name) : name;
+                    auto plain=open_value(vault.key_->get(),aad,entry.at("sealed"));
                     available=plain.find_first_not_of(" \t\r\n")!=plain.npos && plain.find('\0')==plain.npos;
                     lapilli::crypto::cleanse(plain);
                 } catch (...) {}
             }
-            return Json{{"registered",stored && bound},{"decryptable",available},{"revision",revision},
-                        {"editable",!other && (!stored || (bound && available))}};
+            return Json{{"source",from_project?"project":override?"local-override":"local"},
+                        {"bound",bound},{"registered",stored && (bound || !other)},{"decryptable",available},
+                        {"effective",bound && available},{"revision",revision},
+                        {"editable",local_writer && bound && !other && (!stored || available)}};
         };
-        SettingsView view{saved,metadata,[&](const std::string& name,const std::string& value,long long expected) {
+        SettingsView view{saved,local_writer,metadata,[&](const std::string& name,const std::string& value,long long expected) {
             const auto state=metadata(name);
             require(!changed && state.at("editable")==true && state.at("revision")==expected &&
                     (state.at("registered")==false || expected>0));
             const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count();
             require(now>expected);
-            auto& names=doc["bindings"][code];
-            if (names.is_null()) names=Json::array();
-            if (std::find(names.begin(),names.end(),Json(name))==names.end()) names.push_back(name);
+            require(binds(parsed.bindings,name));
             doc["entries"][name]={{"sealed",seal(vault.key_->get(),name,value)},{"visibility","secret"},{"updated_at",now}};
             changed=true;
         }};
         auto reply=fn(view);
         if (view.public_values!=saved) {
+            require(local_writer);
             doc["public_settings"][code]=view.public_values;
             changed=true;
         }

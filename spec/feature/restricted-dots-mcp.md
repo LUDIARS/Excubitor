@@ -34,6 +34,9 @@ settingsPolicy[対象コード].subjects.dots は許可する権限の配列。�
 | settings:read | excubitor_startup_status(service) | 実行状態、必須設定の不足名、実行時注入が必要な名前 |
 | settings:write | excubitor_set_public(service, name, value) | 保存結果のみ |
 
+settingsSite と署名済み site を一致させる。読み取りには action=mcp-status と
+allow.dots の mcp-status=true、書き込みには action=mcp-write と mcp-write=["DISPLAY_LABEL"] が必要。
+従来の shared 区分、公開 ID、環境、アクセス権、ルーティング、Vault の機密項目を自律更新の根拠にしない。
 読み取りは Vault と catalog 上の準備状況を示す。次の実行で Cc が提供する値は予測しない。
 書き込みには run、step、key、valueSha256 の一致と未使用の jti が必要。
 入力可能な公開値は [サービス設定](service-settings.md) に従う。
@@ -59,4 +62,4 @@ TLS 終端と Cr 署名は使い捨て試験用。運用の AWS / dots 接続を
 
 設定ファイルの雛形は native/config/management.env.example。Linux の監督サービスの EnvironmentFile として
 読み込む。既定値はいずれも 0。試験は EXCUBITOR_SFPC_TESTS と EXCUBITOR_SETTINGS_TESTS をともに ON で構成し、
-CTest の excubitor.native.settings_package と excubitor.native.restricted_mcp を実行する。
+CTest の excubitor.native.settings_package、excubitor.native.settings_scope と excubitor.native.restricted_mcp を実行する。
