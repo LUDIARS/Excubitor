@@ -103,6 +103,36 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 - 結果は枝に置けたら、1 分まで答えを待って終わる。置けない間は、上と同じに送り直す
 - `filesDir` の中身は `…-files` に置く。100 件・50 MB まで。リンクや変わった名前があれば 1 つも送らず、理由だけを結果に添える
 
+## セッションの Claude に仕事をさせる製品 (`excubitor-session-task`)
+
+登録したプログラムではなく、クラウドのセッションの Claude 自身に考えさせる時の製品。ランナーから見ればほかの製品と同じで、契約は変わらない。モデルは呼ばず、何も起動しない。フォルダを介して渡すだけ。
+
+```json
+{ "service": "claude-cloud", "operation": "answer", "profile": "cpu", "executable": "/opt/cc-run/excubitor-session-task",
+  "args": ["--dir", "/tmp/cc-task", "--out", "{filesDir}", "--task", "{input.task}"], "cwd": "/tmp", "filesDir": "/tmp/cc-files", "describe": { "claude": "session" } }
+```
+
+| 順番 | する人 | すること |
+|---|---|---|
+| 1 | 製品 | `--dir` を新しく作り、頼みを `task.md` に置く |
+| 2 | セッションの Claude | `task.md` を待って読み、仕事をして、答えを `answer/answer.md` に書く。ほかのファイルも `answer/` に置ける |
+| 3 | セッションの Claude | 最後に `done` を作る。中身は、できたら `ok`、できなければ `failed` |
+| 4 | 製品 | `answer/` の中身を `{filesDir}` へ写して終わる。後はランナーが枝 `…-files` に置く |
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 答えがある |
+| 1 | フォルダが使用中か、読み書きできない |
+| 2 | 使い方が違う |
+| 3 | `ok` なのに、渡せる `answer.md` が無い (空、リンク、変わった名前、100 件・50 MB を超えた) |
+| 4 | Claude が `failed` と言った。書いた物は渡す |
+
+- **許しが出るまで、頼みは `task.md` に出ない。** 許しが出なければランナーが終わるので、セッションはそれを見て終わる。
+- **1 つのセッションは 1 件だけ。** フォルダに何かあれば始めない。前の仕事の答えを、次の仕事の答えにしない。
+- 制限時間はランナーが見る。時間が来た時に書きかけの答えは渡さない。
+- 答えの正しさは見ない。頼みと答えは枝に残るので、非公開のリポジトリだけで使う。
+- 頼みは 1 行 (入力の値は、改行などの制御文字を断る)。
+
 ## 子孫の数え方
 
 | OS | やり方 | 分からないこと |
@@ -114,4 +144,5 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 ## 確かめた範囲
 
 `native/tests/session_run_test.cpp`: 台帳・時計・製品が偽物の筋書きと、本物のプロセス (終了コード、強制の停止、Linux では残された子孫)、ワーカーの口への本物の接続。
+`native/tests/session_task_test.cpp`: Claude のふりをする試験が、フォルダに答えを置く。本物の Claude では確かめていない。
 まだ確かめていない: 本物の製品、本社PC、クラウドの中。
