@@ -133,7 +133,8 @@ inline Json applied(const Json& service,secrets::ConfigStore& config,vault::Vaul
 
 inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Vault& shared,db::Database& db,
                    const std::function<std::optional<Json>(const std::string&)>& lookup,bool backend,
-                   const std::function<std::optional<long long>(const std::string&)>& current,bool restricted,Delivery& delivery) {
+                   const std::function<std::optional<long long>(const std::string&)>& current,bool restricted,Delivery& delivery,
+                   const std::function<void()>& check_stopped) {
     static std::mutex mutex;
     const std::lock_guard lock(mutex);
     std::string actor="unknown",target="unknown",operation="denied",key,site;
@@ -168,7 +169,9 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
         target=code;
         const auto& actions=policy.at("allow").at(sub);
         const std::string action=discover?(read?"mcp-status":"mcp-write"):op;
-        require(action=="describe" || action=="mcp-status" || action=="set-secret" ||
+        const bool initial=action=="bind-concordia-mode";
+        require(initial==(claims.value("action","")=="bind-concordia-mode"));
+        require(initial || action=="describe" || action=="mcp-status" || action=="set-secret" ||
                 action=="set-public" || action=="mcp-write");
         operation=action;
         if (!owner) require(claims.at("action")==action);
@@ -194,10 +197,27 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
         const auto names=process::required_env_keys(service,infisical);
         const auto ephemeral=service.value("ephemeral_env",Json::object());
         const auto defaults=service.value("env",Json::object());
+        if (initial) {
+            key="CONCORDIA_MODE";
+            require(owner && code=="concordia" && input.size()==2 && claims.at("key")==key &&
+                    claims.at("valueSha256")==lapilli::crypto::sha256_hex("org") &&
+                    has(actions.at(action),key) && !ephemeral.contains(key) &&
+                    defaults.value("CONCORDIA_MODE","org")=="org" && defaults.value("CONCORDIA_GEN5_MODE","org")=="org");
+            const auto marker=lapilli::crypto::sha256_hex(claims.at("jti").get<std::string>());
+            require(db.all("SELECT 1 FROM audit_log WHERE action='settings.access' AND instr(payload,?1)>0 LIMIT 1",{marker}).empty());
+            check_stopped();
+            audit("requested",marker);
+            vault::bind_concordia_mode(shared,[&] {
+                check_stopped();
+                require(lookup(code)==service && now()<date(claims,"exp"));
+            });
+            audit("ok");
+            return {{"status",200},{"result",{{"saved",true},{"bound",true}}}};
+        }
         auto required=[&](const std::string& name){return std::find(names.begin(),names.end(),name)!=names.end();};
         auto temporary=[&](const std::string& name){return ephemeral.contains(name) || runtime_env::reserved(name) ||
             runtime_env::upper(name).ends_with("_TOKEN");};
-        auto writable=[&](const std::string& name){return required(name) && runtime_env::injectable(name) &&
+        auto writable=[&](const std::string& name){return !(code=="concordia" && name=="CONCORDIA_MODE") && required(name) && runtime_env::injectable(name) &&
             !temporary(name) && type(name).empty() && has(policy.at("secrets"),name) && name!="CERNERE_TRUSTED_PROXIES";};
         auto declared=[&](const std::string& name){return required(name) || defaults.contains(name);};
         auto result=vault::with_settings(shared,code,[&](vault::SettingsView& view)->Json {
@@ -228,6 +248,8 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
                 Json fields=Json::array(), missing=Json::array();
                 const auto pid=current(code);
                 std::set<std::string> keys(names.begin(),names.end());
+                if (code=="concordia" && has(actions.value("bind-concordia-mode",Json::array()),"CONCORDIA_MODE"))
+                    keys.insert("CONCORDIA_MODE");
                 for (const auto& item:policy.at("public").items()) if (!type(item.key()).empty() && declared(item.key())) keys.insert(item.key());
                 for (const auto& name:keys) {
                     if (!runtime_env::injectable(name) && name!="NODE_ENV") continue;
@@ -256,7 +278,7 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
                             !type(name).empty() && has(actions.value("set-public",Json::array()),name);
                     } else {
                         field.update(view.metadata(name));
-                        if (runtime_env::authority(name)) field["type"]="authority";
+                        if (runtime_env::authority(name) || (code=="concordia" && name=="CONCORDIA_MODE")) field["type"]="authority";
                         field["editable"]=field.at("editable")==true && writable(name) &&
                             has(actions.value("set-secret",Json::array()),name);
                     }

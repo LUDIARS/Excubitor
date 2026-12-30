@@ -78,7 +78,7 @@ class PeerCache {
     bool armed=false;
 
     void unchanged() const { require(snapshot(dir.fd)==original); }
-    void commit() {
+    void commit(const std::function<void()>& revalidate = {}) {
         const auto data=doc.dump();
         require(data.size()<=limit);
         const auto tmp=".cache-"+lapilli::crypto::random_hex(16);
@@ -90,7 +90,8 @@ class PeerCache {
                 require(count>0);
                 pos+=static_cast<size_t>(count);
             }
-            require(!fsync(out.fd));
+            require(!fchmod(out.fd,0600) && !fsync(out.fd));
+            if (revalidate) revalidate();
             unchanged();
             require(!renameat(dir.fd,tmp.c_str(),dir.fd,"vault.json"));
             require(!fsync(dir.fd));
@@ -105,12 +106,12 @@ class PeerCache {
         finish();
     }
 public:
-    PeerCache(Vault& v,const std::string& service,const std::optional<std::string>& id)
+    PeerCache(Vault& v,const std::string& service,const std::optional<std::string>& id,bool no_wait=false)
       : vault(v),dir{::open(v.dir_.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)},
         code(service),marker(".vault-pending-"+lapilli::crypto::sha256_hex(code)) {
         struct stat st{};
         require(dir.fd>=0 && !fstat(dir.fd,&st) && st.st_uid==geteuid() && !(st.st_mode&0022));
-        require(!flock(dir.fd,LOCK_EX));
+        require(!flock(dir.fd,no_wait ? LOCK_EX|LOCK_NB : LOCK_EX));
         original=snapshot(dir.fd);
         if (id) require(parse_vault(original).source_peer_id==id);
         doc=Json::parse(original);
@@ -204,6 +205,43 @@ public:
         }
         return result;
     }
+    void bind_mode(const std::function<void()>& revalidate) {
+        const std::string name="CONCORDIA_MODE";
+        require(code=="concordia" && revalidate);
+        auto unused=[&](const VaultDoc& existing) {
+            require(!existing.entries.contains(name));
+            for (const auto* lists:{&existing.bindings,&existing.overrides}) {
+                require(!lists->contains(code));
+                for (const auto& names:*lists)
+                    require(std::find(names.begin(),names.end(),Json(name))==names.end());
+            }
+        };
+        unused(parse_vault(original));
+        const auto projects=vault.project_ids();
+        auto check_sources=[&] {
+            struct stat st{},locked{},live{};
+            require(!fstat(dir.fd,&locked) && !lstat(vault.dir_.c_str(),&live) &&
+                    live.st_dev==locked.st_dev && live.st_ino==locked.st_ino);
+            require(!fstatat(dir.fd,"vault.key",&st,AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) &&
+                    st.st_nlink==1 && st.st_uid==geteuid() && !(st.st_mode&0077));
+            require(vault.project_ids()==projects);
+            for (const auto& id:projects) unused(vault.project(id).read());
+            revalidate();
+        };
+        check_sources();
+        const auto& key=vault.key_->get();
+        const auto stamp=std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        doc["entries"][name]={{"sealed",seal(key,name,"org")},{"visibility","secret"},{"updated_at",stamp}};
+        doc["bindings"][code]=Json::array({name});
+        const auto checked=parse_vault(doc.dump());
+        require(open_value(key,name,checked.entries.at(name).at("sealed"))=="org");
+        commit([&] {
+            check_sources();
+            require(DataKey(vault.dir_).get()==key);
+        });
+    }
+
     Json settings(const std::function<Json(SettingsView&)>& fn) {
         const auto parsed=parse_vault(original);
         std::optional<VaultDoc> project;
@@ -282,6 +320,10 @@ public:
         return reply;
     }
 };
+
+void bind_concordia_mode(Vault& shared,const std::function<void()>& revalidate) {
+    PeerCache(shared,"concordia",std::nullopt,true).bind_mode(revalidate);
+}
 
 Json with_settings(Vault& shared,const std::string& code,const std::function<Json(SettingsView&)>& fn) {
     return PeerCache(shared,code,std::nullopt).settings(fn);

@@ -10,5 +10,7 @@ struct SettingsView {
     std::function<Json(const std::string&)> metadata;
     std::function<void(const std::string&,const std::string&,long long)> save_secret;
 };
+// No arbitrary key, value, target or general writer capability.
+void bind_concordia_mode(Vault&,const std::function<void()>& revalidate);
 Json with_settings(Vault&,const std::string&,const std::function<Json(SettingsView&)>&);
 }

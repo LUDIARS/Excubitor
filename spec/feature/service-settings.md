@@ -78,3 +78,37 @@ applied は表示ラベルを渡した管理下プロセスの PID と起動時�
 保存後に差があれば false、監督プロセス再起動後や秘密値の反映を判断できない場合は null。
 これは起動環境への引渡しを示す。アプリ内での再読込を保証しない。
 監査の trace で要求と結果を照合する。入力値や認可本文は含めない。
+
+## 停止中の親 Concordia の初回モード登録
+
+Linux のローカル管理画面と同じ `POST /api/v1/settings` を使う。サーバーが受け付ける本文は次の2項目だけ。
+
+```json
+{"service":"concordia","op":"bind-concordia-mode"}
+```
+
+- `EXCUBITOR_SETTINGS=1`、起動済みの監督下の backend、停止中の native `concordia` が必要。
+  起動中、起動予約、起動希望、同じサービスの処理中は拒否する。起動失敗後も起動希望が残る場合は
+  正規の停止操作で解消してから行う。旧 writer は併用しない。
+- 暗号化設定の既存 `settingsPolicy.concordia` に `subjects.owner` の `vault:manage` と
+  `allow.owner["bind-concordia-mode"]` の `["CONCORDIA_MODE"]` が必要。
+  `public` は対象なしなら空オブジェクト、`secrets` は対象なしなら空配列を指定する。
+  確認用の `describe` には別の本人用認可と `allow.owner.describe=true` が必要。
+- 現在の Cr の署名・有効期限・失効検査を通る本人の短命 Bearer を Authorization ヘッダーで渡す。
+  `sub=owner`、`scope=["vault:manage"]`、`service=concordia`、`site=settingsSite と同じ拠点`、
+  `action=bind-concordia-mode`、`key=CONCORDIA_MODE`、`valueSha256` は改行なし UTF-8 の
+  `org` の SHA-256 小文字 hex。監査に要求を残した jti の再使用を拒否する。
+  専用認可を通常の管理操作に流用できない。dots、Cc、CLI からの初回書き込みは許可しない。
+- 固定値 `org` は非機密だが運用上は本人限定。表示区分は authority、保存形式は旧共有 API からの
+  変更を避けるため visibility=secret の既存暗号化形式とする。汎用保存や runtimeEnv で上書きできない。
+  catalog でのモードの競合や同名の短命資格指定は拒否する。
+- 既存の親 binding・override（空配列を含む）、project の紐付け、同名 entry、他サービスの同名参照を
+  拒否する。Vault の既存鍵は本人所有の 0600 ファイルを使う。排他中に対象・認可・鍵・文書を再照合し、
+  0600 一時ファイルの fsync、同じディレクトリ内の原子置換、ディレクトリの fsync を行う。
+  HQ の取得元、キャッシュ、Cr と他サービスの登録は保持する。
+- 成功応答は `{"status":200,"result":{"saved":true,"bound":true}}`。失敗や通信途絶時は再送せず、
+  監査の trace と本人の describe の source、bound、effective を照合する。自動起動は行わない。
+
+ローカル binding ができると既存の解決規則により **親サービス全体がローカル優先になり、HQ の値と合成されない**。
+他に必要な HQ 項目がある場合は事前に確認し、未解決のまま起動しない。
+Cc の管理資格・保存鍵・実行用秘密をこの操作で発行、登録、転送しない。

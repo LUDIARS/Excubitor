@@ -1,5 +1,6 @@
 #include "support/test_support.hpp"
 #include "vault/vault_inject.hpp"
+#include "vault/settings.hpp"
 #include "secrets/cipher.hpp"
 
 #include <lapilli/crypto.hpp>
@@ -76,4 +77,22 @@ LAPILLI_TEST("authorized peer, local override, restart, revocation and crash fen
     doc["overrides"]["demo"]={"UNSET"};
     dir.write("vault.json",doc.dump());
     LAPILLI_CHECK(refused());
+}
+
+LAPILLI_TEST("initial parent binding rejects a stale Vault and preserves the concurrent change") {
+    test::TempDir dir;
+    dir.write("vault.key",crypto::base64_encode(crypto::random_bytes(32)));
+    std::filesystem::permissions(dir.file("vault.key"),std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+    dir.write("vault.json",R"({"version":1,"source_peer_id":"fixture"})");
+    Vault vault(dir.str());
+    int checked=0;
+    bool denied=false;
+    try {
+        bind_concordia_mode(vault,[&] {
+            if (++checked==2) dir.write("vault.json",R"({"version":1,"source_peer_id":"changed"})");
+        });
+    } catch (const std::runtime_error&) { denied=true; }
+    LAPILLI_CHECK(checked==2 && denied);
+    const auto after=Json::parse(std::ifstream(dir.file("vault.json")));
+    LAPILLI_CHECK(after.at("source_peer_id")=="changed" && !after.contains("bindings") && !after.contains("entries"));
 }

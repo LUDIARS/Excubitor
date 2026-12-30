@@ -150,6 +150,7 @@ Json resolve_inject_env(const Json& service, const InjectContext& context) {
         const std::set<std::string> allowed(keys.begin(),keys.end());
         for (const auto& [name,value]:context.runtime_env->items()) {
             if (!allowed.contains(name) || fixed_web_key(name) || runtime_env::authority(name) ||
+                (code=="concordia" && name=="CONCORDIA_MODE") ||
                 !runtime_env::injectable(name) || !value.is_string() ||
                 (ephemeral.contains(name) && !policies.contains(name)) ||
                 (bootstrap && !policies.contains(name))) throw std::runtime_error("runtime injection denied");

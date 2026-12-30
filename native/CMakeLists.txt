@@ -317,7 +317,9 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
       add_test(NAME excubitor.native.settings_scope COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_scope.py" "$<TARGET_FILE_DIR:excubitor-backend>"
         "${CMAKE_CURRENT_BINARY_DIR}/settings-evidence")
-      set_tests_properties(excubitor.native.settings_package excubitor.native.restricted_mcp
+      add_test(NAME excubitor.native.concordia_mode COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/concordia_mode.py" "$<TARGET_FILE_DIR:excubitor-backend>")
+      set_tests_properties(excubitor.native.concordia_mode excubitor.native.settings_package excubitor.native.restricted_mcp
         excubitor.native.settings_scope PROPERTIES TIMEOUT 180)
     endif()
   endif()
