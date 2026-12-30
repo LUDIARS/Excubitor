@@ -77,6 +77,11 @@ def run(root, binaries, client):
             supervisor = subprocess.Popen([binaries / "excubitor-supervisor", "--service-name=ExSfpcTest"],
                                           env=env, cwd=root)
             try:
+                if stage == "restarted":
+                    # The explicit stop in the previous round is persisted by
+                    # the supervisor. Use the normal CLI to resume the backend.
+                    wait_for((root / "ctl.sock").is_socket, supervisor)
+                    ctl("excubitor", "start")
                 wait_for(ready, supervisor)
                 (root / stage).touch()
                 if stage == "up":
