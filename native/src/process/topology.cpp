@@ -1,6 +1,8 @@
+#include "common/health_port.hpp"
 #include "process/topology.hpp"
 
 #include <lapilli/text.hpp>
+#include <cmath>
 
 #include <regex>
 #include <stdexcept>
@@ -14,6 +16,8 @@ constexpr const char* kDefaultHost = "localhost";
 std::string port_string(const Json& service) {
     const auto port = service.find("port");
     if (port == service.end() || port->is_null()) return "";
+    if (!port->is_number() || std::trunc(port->get<double>())!=port->get<double>() ||
+        port->get<double>()<1 || port->get<double>()>65535) throw std::invalid_argument("invalid catalog port");
     return lapilli::json::number_to_js_string(lapilli::json::js_number_value(*port));
 }
 
@@ -67,9 +71,19 @@ Json build_topology_env(const Json& catalog, const std::map<std::string, std::st
         return found == hosts.end() ? std::string(kDefaultHost) : found->second;
     };
     for (const Json& service : catalog["services"]) {
+        if (auto h=service.find("health");h!=service.end() && h->is_object()) {
+            if (h->value("type","")=="tcp" && !has_port(service) &&
+                !service.contains("frontend_port") && !service.contains("backend_port") &&
+                (!service.contains("ports") || service.at("ports").empty()))
+                throw std::invalid_argument("TCP health requires a catalog port");
+            if (h->value("type","")=="http")
+                (void)explicit_health_port(h->value("url",""));
+        }
         if (!has_port(service)) continue;
         const std::string key = env_key(service["code"].get<std::string>());
         const std::string port = port_string(service);
+        if (env.contains(key+"_PORT") && env.at(key+"_PORT")!=port)
+            throw std::invalid_argument("conflicting catalog port keys");
         env[key + "_PORT"] = port;
         env[key + "_URL"] = "http://" + host_of(service) + ":" + port;
     }
@@ -79,7 +93,13 @@ Json build_topology_env(const Json& catalog, const std::map<std::string, std::st
         const std::string port = port_string(service);
         const std::string host = host_of(service);
         for (const auto& [name, templ] : provides->items()) {
-            env[name] = replace_all(replace_all(templ.get<std::string>(), "${port}", port), "${host}", host);
+            const auto pattern=templ.get<std::string>();
+            if (port.empty() && pattern.find("${port}")!=std::string::npos)
+                throw std::invalid_argument("missing catalog port in provides");
+            const auto value=replace_all(replace_all(pattern, "${port}", port), "${host}", host);
+            if (name.ends_with("_PORT") && env.contains(name) && env.at(name)!=value)
+                throw std::invalid_argument("conflicting provided port");
+            env[name]=value;
         }
     }
     return env;

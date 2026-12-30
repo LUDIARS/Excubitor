@@ -1,3 +1,4 @@
+#include "common/health_port.hpp"
 #include "daily/daily_runtime.hpp"
 
 #include "process/listeners.hpp"
@@ -54,6 +55,7 @@ bool probe_service_health(const Json& service, const HealthProbeDeps& deps, std:
         const auto url = text_of(health, "url");
         if (!url || url->empty() || !deps.fetch) return false;
         try {
+            (void)explicit_health_port(*url);
             lapilli::http::ClientRequest request;
             request.url = *url;
             request.timeout = timeout;

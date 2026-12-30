@@ -1,3 +1,4 @@
+#include <lapilli/url.hpp>
 #include "daily/daily_scheduler.hpp"
 
 #include "daily/daily_repositories.hpp"
@@ -61,7 +62,7 @@ std::string normalize_discord_webhook_url(const std::string& input) {
     if (const auto colon = authority.find(':'); colon != std::string::npos) {
         host = authority.substr(0, colon);
         port = authority.substr(colon);
-        if (port == ":443") port.clear();  // the URL serializer drops the default port
+        if (port == ":"+lapilli::url::default_port("https:")) port.clear();  // the URL serializer drops the default port
     }
     host = lower(host);
     static const char* const kHosts[] = {"discord.com", "canary.discord.com", "ptb.discord.com", "discordapp.com"};

@@ -1,4 +1,14 @@
+#include "common/runtime_env.hpp"
 #include "vault/vault_inject.hpp"
+#include "secrets/cipher.hpp"
+#include <lapilli/crypto.hpp>
+#include <chrono>
+#ifdef __linux__
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include <stdexcept>
 
@@ -17,15 +27,206 @@ std::string joined(const std::vector<std::string>& names) {
 
 } // namespace
 
-Json resolve_vault_env(const std::string& code, Vault& vault) {
-    if (auto local = vault.env_for(code)) {
-        if (!local->missing.empty()) {
-            throw std::runtime_error("service " + code + " uses Vault values that are not set: " + joined(local->missing));
-        }
-        return local->env;
+#ifdef __linux__
+namespace {
+bool env_name(const std::string& name) {
+    return !name.empty() && name.size()<=128 && !(name[0]>='0' && name[0]<='9') &&
+        name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")==name.npos;
+}
+void require(bool ok) {
+    if (!ok) throw std::runtime_error("vault_authorization_unavailable");
+}
+struct Handle {
+    int fd;
+    ~Handle() { if (fd>=0) ::close(fd); }
+};
+constexpr size_t limit=64u<<20;
+std::string snapshot(int dir) {
+    Handle file{openat(dir,"vault.json",O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK)};
+    struct stat st{};
+    require(file.fd>=0 && !fstat(file.fd,&st) && S_ISREG(st.st_mode) && st.st_nlink==1 &&
+            st.st_uid==geteuid() && !(st.st_mode&0022) && st.st_size>0 && st.st_size<=static_cast<off_t>(limit));
+    std::string out;
+    char block[8192];
+    while (auto n=::read(file.fd,block,sizeof(block))) {
+        require(n>0 && out.size()+n<=limit);
+        out.append(block,static_cast<size_t>(n));
     }
-    if (!vault.source_peer_id()) return Json::object();
-    throw std::runtime_error("vault_source_peer_not_supported_by_native");
+    return out;
+}
+Json seal(const std::string& key,const std::string& aad,const std::string& value) {
+    using namespace lapilli::crypto;
+    auto iv=random_bytes(12);
+    std::string tag;
+    auto ct=secrets::aes_256_gcm_seal(key,iv,aad,value,tag);
+    return {{"iv",base64_encode(iv)},{"ct",base64_encode(ct)},{"tag",base64_encode(tag)}};
+}
 }
 
+// Only the supervisor may write. Serialize across cooperating processes and
+// reject stale snapshots. A concurrent legacy writer must be stopped first.
+class PeerCache {
+    Vault& vault;
+    Handle dir;
+    std::string original;
+    Json doc;
+    const std::string code;
+    const std::string marker;
+    bool eligible=false;
+    bool armed=false;
+
+    void unchanged() const { require(snapshot(dir.fd)==original); }
+    void commit() {
+        const auto data=doc.dump();
+        require(data.size()<=limit);
+        const auto tmp=".cache-"+lapilli::crypto::random_hex(16);
+        Handle out{openat(dir.fd,tmp.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600)};
+        require(out.fd>=0);
+        try {
+            for (size_t pos=0;pos<data.size();) {
+                const auto count=::write(out.fd,data.data()+pos,data.size()-pos);
+                require(count>0);
+                pos+=static_cast<size_t>(count);
+            }
+            require(!fsync(out.fd));
+            unchanged();
+            require(!renameat(dir.fd,tmp.c_str(),dir.fd,"vault.json"));
+            require(!fsync(dir.fd));
+        } catch (...) { unlinkat(dir.fd,tmp.c_str(),0); throw; }
+    }
+    void finish() {
+        if (armed) require(!unlinkat(dir.fd,marker.c_str(),0) && !fsync(dir.fd));
+        armed=false;
+    }
+    void discard() {
+        if (doc.contains("cache") && doc.at("cache").erase(code)) commit();
+        finish();
+    }
+public:
+    PeerCache(Vault& v,const std::string& service,const std::string& id)
+      : vault(v),dir{::open(v.dir_.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)},
+        code(service),marker(".vault-pending-"+lapilli::crypto::sha256_hex(code)) {
+        struct stat st{};
+        require(dir.fd>=0 && !fstat(dir.fd,&st) && st.st_uid==geteuid() && !(st.st_mode&0022));
+        require(!flock(dir.fd,LOCK_EX));
+        original=snapshot(dir.fd);
+        require(parse_vault(original).source_peer_id==id);
+        doc=Json::parse(original);
+    }
+    Json resolve(const PeerSource& source,const std::string& id,bool fallback,
+                 const std::set<std::string>& skip,const std::set<std::string>& ephemeral) {
+        const auto site=vault.override_env_for(code,skip);
+        if (site) require(site->missing.empty());
+        auto overlay=[&](Json base) {
+            if (site) for (const auto& [name,value]:site->env.items()) {
+                require(env_name(name) && value.get_ref<const std::string&>().find('\0')==std::string::npos);
+                base[name]=value;
+            }
+            return base;
+        };
+        unchanged();
+        // A crash or a failed revocation write leaves a durable fence. Never
+        // consume the old record again until fresh approval or deletion.
+        if (doc.contains("cache") && doc.at("cache").contains(code)) {
+            Handle flag{openat(dir.fd,marker.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600)};
+            eligible=flag.fd>=0;
+            require((eligible || errno==EEXIST) && !fsync(dir.fd));
+            armed=true;
+        }
+        auto reply=source.fetch(id,code);
+        unchanged();
+        if (reply.verdict==Verdict::revoked) {
+            discard();
+            source.notice("cache-discarded",code,0);
+            throw std::runtime_error("vault_authorization_revoked");
+        }
+        if (reply.verdict==Verdict::unbound) {
+            discard();
+            return overlay(Json::object());
+        }
+        if (reply.verdict==Verdict::outage) {
+            if (!fallback) {
+                discard();
+                source.notice("fallback-disabled",code,0);
+                throw std::runtime_error("vault_cache_fallback_disabled");
+            }
+            require(eligible);
+            const auto& cache=doc.at("cache").at(code);
+            Json env=Json::object();
+            for (const auto& [name,value]:cache.at("env").items()) {
+                require(env_name(name) && !ephemeral.contains(name) && !runtime_env::reserved(name));
+                if (skip.contains(name)) continue;
+                auto plain=open_value(vault.key_->get(),"cache:"+code+":"+name,value);
+                require(plain.find('\0')==std::string::npos);
+                env[name]=std::move(plain);
+            }
+            const auto fetched=cache.at("fetched_at").get<std::int64_t>();
+            auto result=overlay(std::move(env));
+            unchanged();
+            finish();
+            source.notice("cache-used",code,fetched);
+            return result;
+        }
+        if (reply.verdict!=Verdict::approved) {
+            if (eligible) finish();
+            throw std::runtime_error("vault_authorization_unavailable");
+        }
+        // An authenticated positive response is not a revocation. If it is
+        // incomplete, reject this launch and preserve a previously valid record.
+        if (eligible && fallback) finish();
+        const auto& body=reply.body;
+        require(body.is_object() && body.contains("env") && body.at("env").is_object());
+        const auto missing=body.value("missing",Json::array());
+        const auto visibility=body.value("visibility",Json::object());
+        require(missing.is_array() && visibility.is_object());
+        for (const auto& v:visibility) require(v=="secret" || v=="shared");
+        for (const auto& name:missing)
+            require(name.is_string() && (skip.contains(name.get<std::string>()) || (site && site->env.contains(name.get<std::string>()))));
+        Json sealed=Json::object(),labels=Json::object();
+        for (const auto& [name,value]:body.at("env").items()) {
+            require(env_name(name) && value.is_string() && value.get_ref<const std::string&>().find('\0')==std::string::npos);
+            require(!ephemeral.contains(name) && !runtime_env::reserved(name));
+            if (fallback) {
+                sealed[name]=seal(vault.key_->get(),"cache:"+code+":"+name,value.get_ref<const std::string&>());
+                labels[name]=visibility.value(name,"secret");
+            }
+        }
+        auto result=overlay(body.at("env"));
+        if (!fallback) discard();
+        else {
+            using namespace std::chrono;
+            doc["cache"][code]={{"env",sealed},{"visibility",labels},
+                {"fetched_at",duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count()}};
+            commit();
+            finish();
+        }
+        return result;
+    }
+};
+#endif
+
+Json resolve_vault_env(const std::string& code, Vault& vault,const PeerSource* source,bool fallback,
+                       const std::set<std::string>& skip, const std::set<std::string>& ephemeral) {
+    if (auto local = vault.env_for(code,skip)) {
+        if (!local->missing.empty())
+            throw MissingValuesError("service " + code + " uses Vault values that are not set: " + joined(local->missing));
+        return local->env;
+    }
+    if (code=="cernere") return Json::object(); // Never depend on a peer for Cr bootstrap keys.
+    const auto id=vault.source_peer_id();
+    if (!id) return Json::object();
+#ifdef __linux__
+    if (source && source->fetch && source->notice && !id->empty()) {
+        try { return PeerCache(vault,code,*id).resolve(*source,*id,fallback,skip,ephemeral); }
+        catch (const std::exception& ex) {
+            const std::string_view msg=ex.what();
+            if (msg=="vault_authorization_revoked" || msg=="vault_cache_fallback_disabled") throw;
+        } catch (...) {}
+        throw std::runtime_error("vault_authorization_unavailable");
+    }
+#else
+    (void)source; (void)fallback; (void)ephemeral;
+#endif
+    throw std::runtime_error("vault_source_not_authorized");
+}
 } // namespace excubitor::vault

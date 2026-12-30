@@ -12,6 +12,10 @@
 #include <io.h>
 #endif
 
+#ifdef EXCUBITOR_PARENT_UPDATE
+namespace excubitor::update { int parent_update(const std::string&); }
+#endif
+
 namespace {
 
 void write_all(std::FILE* stream, const std::string& text) {
@@ -21,6 +25,9 @@ void write_all(std::FILE* stream, const std::string& text) {
 }
 
 int run(const std::vector<std::string>& args) {
+#ifdef EXCUBITOR_PARENT_UPDATE
+    if (args.size()==2 && args[0]=="parent-update") return excubitor::update::parent_update(args[1]);
+#endif
 #ifdef _WIN32
     // Node writes "\n" and UTF-8 bytes as they are: no CRLF translation.
     _setmode(_fileno(stdout), _O_BINARY);

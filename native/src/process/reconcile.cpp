@@ -1,3 +1,4 @@
+#include "common/local_redis.hpp"
 #include "process/reconcile.hpp"
 
 #include "process/instances.hpp"
@@ -47,7 +48,7 @@ std::vector<Candidate> port_adoption_candidates(const lapilli::Json& catalog, co
     std::vector<Candidate> out;
     for (const lapilli::Json& service : services_of(catalog)) {
         const std::string code = code_of(service);
-        if (!process_codes.count(code) || managed(code)) continue;
+        if (!process_codes.count(code) || managed(code) || code==local_redis::code) continue;
         for (const ManagedPort& declaration : managed_ports_for_service(service)) {
             if (declarations[declaration.port].size() == 1) out.push_back({code, declaration.port, &service});
         }

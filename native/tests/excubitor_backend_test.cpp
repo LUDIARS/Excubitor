@@ -147,6 +147,9 @@ Json health(long long pid, const std::string& token) {
     Json out = Json::object();
     out["pid"] = pid;
     out["instance_token"] = token;
+    out["ok"] = true;
+    out["service"] = "excubitor";
+    out["native_ready"] = true;
     return out;
 }
 
@@ -370,11 +373,12 @@ LAPILLI_TEST("backend: consecutive health identity failures terminate the owned 
     auto fake = std::make_shared<FakeBackend>();
     fake->pids = {3001, 3002};
     std::atomic<bool> healthy{true};
+    std::atomic<int> checks{0};
     auto deps = deps_for(fake);
-    deps.probe_health = [fake, &healthy] {
+    deps.probe_health = [fake, &healthy, &checks] {
         sv::HealthProbe probe;
         std::lock_guard lock(fake->mutex);
-        if (healthy && !fake->tokens.empty()) {
+        if (!fake->tokens.empty() && ++checks != 1 && healthy) {
             probe.body = health(fake->pids.at(fake->tokens.size() - 1), fake->tokens.back());
         } else {
             probe.error = "fetch failed";
@@ -387,10 +391,9 @@ LAPILLI_TEST("backend: consecutive health identity failures terminate the owned 
     sv::ExcubitorBackendController controller(deps);
     controller.start();
 
-    healthy = false;
-    std::this_thread::sleep_for(25ms); // one failure
-    healthy = true;
-    std::this_thread::sleep_for(60ms);
+    // The first probe fails, then two succeed. Do not depend on scheduling
+    // exactly one probe in a 25 ms wall-clock interval.
+    LAPILLI_CHECK(eventually([&] { return checks.load() >= 3; }));
     LAPILLI_CHECK_EQ(fake->spawns.load(), 1);
     LAPILLI_CHECK(fake->errors.empty());
 
@@ -564,7 +567,7 @@ LAPILLI_TEST("loopback HTTP: a real GET over the loopback, answered in pieces") 
     LAPILLI_CHECK_EQ(error->body, std::string("boom"));
 }
 
-LAPILLI_TEST("backend runtime: native when excubitor-backend sits next to the supervisor, node on request") {
+LAPILLI_TEST("backend runtime: requires native backend next to the supervisor") {
 #ifdef _WIN32
     const std::string self = "C:/ex/data/native-supervisor/excubitor-supervisor.exe";
     const std::string exe = "C:/ex/data/native-supervisor/excubitor-backend.exe";
@@ -574,23 +577,14 @@ LAPILLI_TEST("backend runtime: native when excubitor-backend sits next to the su
 #endif
     const auto there = [&exe](const std::string& path) { return path == exe; };
     const auto absent = [](const std::string&) { return false; };
-    LAPILLI_CHECK_EQ(sv::select_native_backend(std::nullopt, self, there), exe);
-    LAPILLI_CHECK_EQ(sv::select_native_backend(std::string(" "), self, there), exe);
-    LAPILLI_CHECK_EQ(sv::select_native_backend(std::nullopt, self, absent), std::string());
-    LAPILLI_CHECK_EQ(sv::select_native_backend(std::string("node"), self, there), std::string());
-    LAPILLI_CHECK_EQ(sv::select_native_backend(std::string("native"), self, there), exe);
-    std::string why;
-    try {
-        sv::select_native_backend(std::string("native"), self, absent);
-    } catch (const std::invalid_argument& error) {
-        why = error.what();
+    LAPILLI_CHECK_EQ(sv::select_native_backend(self, there), exe);
+    for (const auto& path : {self, std::string("excubitor-supervisor")}) {
+        std::string why;
+        try {
+            sv::select_native_backend(path, absent);
+        } catch (const std::invalid_argument& error) {
+            why = error.what();
+        }
+        LAPILLI_CHECK_EQ(why, std::string("native backend executable missing"));
     }
-    LAPILLI_CHECK_EQ(why, "EXCUBITOR_BACKEND_RUNTIME=native but " + exe + " does not exist");
-    why.clear();
-    try {
-        sv::select_native_backend(std::string("deno"), self, there);
-    } catch (const std::invalid_argument& error) {
-        why = error.what();
-    }
-    LAPILLI_CHECK_EQ(why, std::string("EXCUBITOR_BACKEND_RUNTIME must be node or native (got 'deno')"));
 }

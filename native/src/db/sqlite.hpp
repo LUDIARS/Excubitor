@@ -31,6 +31,8 @@ class Database {
 public:
     /** Opens (and creates when allowed) the file. Throws SqliteError. */
     explicit Database(const std::string& path, bool create = false);
+    enum class Mode { read_only, existing, create };
+    Database(const std::string& path, Mode mode);
     ~Database();
     Database(const Database&) = delete;
     Database& operator=(const Database&) = delete;
@@ -41,6 +43,9 @@ public:
     int run(const std::string& sql, const std::vector<Value>& params = {});
     /** Runs one statement and returns every row. */
     std::vector<Row> all(const std::string& sql, const std::vector<Value>& params = {});
+
+    /** The file was renamed, replaced or deleted since it was opened. Always false where an open file cannot be (Windows). */
+    [[nodiscard]] bool moved() const;
 
 private:
     sqlite3* handle_ = nullptr;

@@ -72,11 +72,14 @@ LAPILLI_TEST("env_key and EXCUBITOR_TOPOLOGY_HOSTS") {
 LAPILLI_TEST("topology: derived URL / PORT, provides on top, host override") {
     const Json catalog = lapilli::json::parse(
         R"({"services":[{"code":"cernere","port":3000,"provides":{"CERNERE_URL":"http://${host}:${port}/api","CERNERE_WS":"ws://${host}:${port}"}},)"
-        R"({"code":"no-port","provides":{"P":"x${port}y"}},{"code":"web-app","port":5173}]})");
+        R"({"code":"no-port","provides":{"P":"xy"}},{"code":"web-app","port":5173}]})");
     const Json env = process::build_topology_env(catalog, {{"cernere", "10.0.0.5"}});
     LAPILLI_CHECK_EQ(lapilli::json::stringify(env),
                      std::string(R"({"CERNERE_PORT":"3000","CERNERE_URL":"http://10.0.0.5:3000/api","WEB_APP_PORT":"5173",)"
                                  R"("WEB_APP_URL":"http://localhost:5173","CERNERE_WS":"ws://10.0.0.5:3000","P":"xy"})"));
+    auto invalid = catalog;
+    invalid["services"][1]["provides"]["P"] = "x${port}y";
+    LAPILLI_CHECK_THROWS_AS(process::build_topology_env(invalid, {}), std::invalid_argument);
     FakeEnv bad({{"EXCUBITOR_TOPOLOGY_HOSTS", "broken"}});
     std::vector<std::string> warnings;
     const Json fallback = process::topology_from_catalog(catalog, bad, warnings);
@@ -160,4 +163,25 @@ LAPILLI_TEST("service version falls back to the git hash") {
                      std::string("0.0.0+abcdefabcdef"));
     LAPILLI_CHECK(!process::normalized_version_component(Json("1.0\n2")).has_value());
     LAPILLI_CHECK(!process::normalized_version_component(Json(3)).has_value());
+}
+
+LAPILLI_TEST("Cc values replace only required keys, blanks fall back, static and reserved values never qualify") {
+    Fixture f;
+    Json service={{"code","demo"},{"required_env",{"API_TOKEN","UNICODE_VALUE"}},
+                  {"env",{{"RELAY_TOKEN","ignored"}}}};
+    Json runtime={{"API_TOKEN","one-shot"},{"UNICODE_VALUE"," "}};
+    f.context.runtime_env=&runtime;
+    auto env=process::resolve_inject_env(service,f.context);
+    LAPILLI_CHECK(env.at("API_TOKEN")=="one-shot" && !env.contains("RELAY_TOKEN"));
+    LAPILLI_CHECK(env.at("UNICODE_VALUE")==expected()["vault_values"]["UNICODE_VALUE"]);
+    runtime["UNKNOWN"]="private";
+    LAPILLI_CHECK_THROWS_AS(process::resolve_inject_env(service,f.context),std::runtime_error);
+    f.context.runtime_env=nullptr;
+    service["required_env"]={"GLOBAL","RELAY_TOKEN"};
+    try {
+        process::resolve_inject_env(service,f.context);
+        LAPILLI_CHECK(false);
+    } catch (const std::runtime_error& e) {
+        LAPILLI_CHECK_EQ(std::string(e.what()),std::string("service demo missing required env: GLOBAL, RELAY_TOKEN"));
+    }
 }

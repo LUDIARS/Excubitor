@@ -1,40 +1,57 @@
-// Stage 4a: /health of excubitor-backend.exe. Answered from memory only (SPEC-EX-HEALTH-CACHE-ONLY):
-// a background poll of the Node child's /health fills the cache, and the request path only reads it.
-// The answer is the Node body with this process's pid and instance token, so the supervisor's
-// identity check (pid + token) names the exe it started; `node_pid` tells the child apart.
-// Until the child has answered once, and after `failure_limit` failed polls in a row, the answer is
-// 503 so the supervisor waits for readiness or counts a failed health check.
+// Native liveness is independent of the child. Only the background poll changes readiness.
 #pragma once
 
+#include "backend/http_relay.hpp"
+#include "common/env.hpp"
+#include <atomic>
 #include <lapilli/json.hpp>
-
 #include <mutex>
 #include <optional>
 #include <string>
 
+namespace excubitor::process { class PortReportCache; }
+
 namespace excubitor::backend {
 
-struct HealthAnswer {
-    int status = 503;
-    std::string body;
+struct BootInfo {
+    bool service = false;
+    bool safe = false;
+    bool log_safe = false;
+    std::string version;
+    std::string node;
 };
+
+BootInfo boot_info(const env::Reader& env, bool service, bool safe, bool no_logs, const std::string& hostname);
 
 class HealthCache {
 public:
-    HealthCache(long long self_pid, std::optional<std::string> instance_token, int failure_limit = 3);
-
-    /** One poll's outcome: the child's /health JSON body, or nullopt when it did not answer 2xx JSON. */
-    void record(const std::optional<lapilli::Json>& node_body, long long node_pid);
-    [[nodiscard]] HealthAnswer answer() const;
+    HealthCache(long long self_pid, std::optional<std::string> instance_token, const BootInfo& boot,
+                const std::string& started_at);
+    [[nodiscard]] const std::string& manifest() const { return manifest_; }
+    [[nodiscard]] std::string answer() const;
 
 private:
-    long long self_pid_;
-    std::optional<std::string> token_;
-    int failure_limit_;
     mutable std::mutex mutex_;
-    std::optional<lapilli::Json> body_;
-    long long node_pid_ = 0;
+
+    const std::string manifest_;
+    lapilli::Json body_;
     int failures_ = 0;
+    std::chrono::steady_clock::time_point last_success_{};
 };
+
+// Only call after the appropriate local or verified admin boundary.
+LocalResponse observed_list(const process::PortReportCache& ports, std::string_view target);
+struct MonitorReads;
+class RecentLogs;
+class MemorySummary;
+class OverviewCache;
+RelayOptions backend_routes(const HealthCache& health,
+                            bool site_policy = false, std::string series_db = {}, bool read_only = false,
+                            std::shared_ptr<MemorySummary> summary = {},
+                            std::shared_ptr<OverviewCache> overview = {},
+                            std::shared_ptr<const process::PortReportCache> ports = {},
+                            std::shared_ptr<const MonitorReads> monitors = {},
+                            std::string status_endpoint = {},
+                            std::shared_ptr<const RecentLogs> logs = {}, bool error_tasks = false);
 
 } // namespace excubitor::backend

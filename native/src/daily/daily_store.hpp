@@ -1,5 +1,5 @@
 // The daily update's settings and runs (src/update/daily/types.ts, schedule.ts, store.ts).
-//   - settings: {"enabled", "time" (HH:MM), "timezone" (IANA)} in daily_update_state, per site;
+//   - settings: {"enabled", "time" (HH:MM), "timezone" (IANA name or Intl fixed offset)} in daily_update_state, per site;
 //     the default is disabled at 06:00 in this machine's zone.
 //   - dueDailyDate: the local date (YYYY-MM-DD in the settings' zone) while the local time is in
 //     the hour after the configured time; a date key, not 24 elapsed hours, so neither DST nor a
@@ -49,6 +49,7 @@ public:
     void save_settings(const DailySettings& settings);
     std::optional<Json> active_run();
     void save_run(const Json& run);
+    bool retry_recovery(const std::string& id);
     /** beginDailyRun; nullopt when another update holds the slot or the day already ran. */
     std::optional<Json> begin_run(const std::string& day, const std::string& id, const std::string& started_at);
     /** clearInterruptedManualUpdates (supervisor boot only). */

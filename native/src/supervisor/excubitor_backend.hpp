@@ -1,5 +1,5 @@
 // ExcubitorBackendController (local-control/excubitor-backend.ts): the supervisor's ownership of
-// the Excubitor backend (`node dist/server.js --service`).
+// the Excubitor backend.
 //   - start: a fresh instance token is persisted before the spawn, the pid right after it, then
 //     /health must answer with that pid and token (the readiness timeout, extended once while the
 //     process lives); restarts back off 1 s .. 30 s.
@@ -67,6 +67,8 @@ struct HealthProbe {
     std::string error;
 };
 
+enum class BackendProfile { standard, isolated_collection };
+
 struct BackendDeps {
     /** Spawns the backend with EXCUBITOR_INSTANCE_TOKEN; returns its pid. Throws when it cannot start. */
     std::function<long long(const std::string& instance_token)> spawn;
@@ -99,39 +101,29 @@ struct BackendDeps {
     int adopted_identity_failure_threshold = 3;
     std::chrono::milliseconds health_monitor_interval{5000};
     int health_failure_threshold = 3;
+    BackendProfile profile = BackendProfile::standard;
 };
 
 struct BackendLaunchConfig {
-    /** The Excubitor checkout (cwd, and dist/server.js under it). */
+    /** The Excubitor checkout. */
     std::string root_dir;
-    /** process.execPath: the Node that runs the backend. */
-    std::string node_path;
     /** data/process-logs/excubitor-backend.{out,err}.log. */
     std::string stdout_path;
     std::string stderr_path;
-    /** EXCUBITOR_PORT (17332 by default). */
-    int port = 17332;
-    /**
-     * Stage 4b: excubitor-backend.exe, started as `<exe> --service --node=<node_path>` in place of
-     * `node dist/server.js --service` (empty = the Node backend directly).
-     */
+    /** Required EXCUBITOR_PORT. Zero is invalid. */
+    int port = 0;
     std::string native_backend_path;
 };
 
-/**
- * The backend the supervisor starts. EXCUBITOR_BACKEND_RUNTIME: `node` = dist/server.js directly,
- * `native` = excubitor-backend(.exe) next to the supervisor executable (it must exist), unset or
- * blank = native when that file exists, else node. Returns the exe path, or "" for node. Throws
- * std::invalid_argument for another value, or for `native` without the file.
- */
-std::string select_native_backend(const std::optional<std::string>& runtime, const std::string& supervisor_executable,
+std::string select_native_backend(const std::string& supervisor_executable,
                                   const std::function<bool(const std::string&)>& is_file);
 
 /**
  * The real effects: the backend spawned outside the supervisor's job (Windows) / in its own
  * session (POSIX) with the logs appended, /health over loopback, taskkill / SIGTERM.
  */
-BackendDeps default_backend_deps(const BackendLaunchConfig& config);
+BackendDeps default_backend_deps(const BackendLaunchConfig& config,
+                                 BackendProfile profile = BackendProfile::standard);
 
 class ExcubitorBackendController {
 public:

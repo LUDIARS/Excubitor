@@ -3,6 +3,7 @@
 // vault.key(.dpapi); a project document authenticates its values with
 // AAD = JSON.stringify(["project", <id>, <name>]).
 #pragma once
+#include <set>
 
 #include "vault/vault_doc.hpp"
 
@@ -38,6 +39,7 @@ private:
 };
 
 class Vault {
+    friend class PeerCache;
 public:
     /** The shared Vault in `dir`. */
     explicit Vault(std::string dir);
@@ -45,16 +47,16 @@ public:
     Vault(std::string dir, std::shared_ptr<DataKey> key);
 
     /** envFor(code): shared bindings merged with the single project Vault bound to the code. */
-    std::optional<ServiceVaultEnv> env_for(const std::string& code);
+    std::optional<ServiceVaultEnv> env_for(const std::string& code, const std::set<std::string>& skip = {});
     /** overrideEnvFor(code). */
-    std::optional<ServiceVaultEnv> override_env_for(const std::string& code);
+    std::optional<ServiceVaultEnv> override_env_for(const std::string& code, const std::set<std::string>& skip = {});
     std::optional<std::string> source_peer_id();
 
 private:
     Vault(std::string dir, std::shared_ptr<DataKey> key, std::string project_id);
 
-    std::optional<ServiceVaultEnv> own_env_for(const std::string& code);
-    ServiceVaultEnv open(const VaultDoc& doc, const Json& names);
+    std::optional<ServiceVaultEnv> own_env_for(const std::string& code, const std::set<std::string>& skip = {});
+    ServiceVaultEnv open(const VaultDoc& doc, const Json& names, const std::set<std::string>& skip);
     std::string aad(const std::string& name) const;
     VaultDoc read() const;
     Vault project(const std::string& id) const;

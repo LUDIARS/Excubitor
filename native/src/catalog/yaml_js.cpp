@@ -173,8 +173,10 @@ Json convert_map(const YAML::Node& node) {
     Json out = Json::object();
     std::set<std::string> overridable;
     for (auto it = node.begin(); it != node.end(); ++it) {
-        const YAML::Node& key_node = it->first;
-        const YAML::Node& value_node = it->second;
+        // yaml-cpp's arrow proxy expires at the semicolon. Keep the pair alive.
+        const auto entry = *it;
+        const YAML::Node& key_node = entry.first;
+        const YAML::Node& value_node = entry.second;
         if (key_node.IsScalar() && key_node.Tag() == "?" && key_node.Scalar() == "<<") {
             const Json source = convert(value_node);
             if (source.is_array()) {

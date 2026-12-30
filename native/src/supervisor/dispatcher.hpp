@@ -1,3 +1,5 @@
+// Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 // LocalControlSupervisor.dispatch (src/local-control/supervisor.ts) for threads: readiness and
 // closing gates, the daily-update exclusion, operation_id replay from the state file, one
 // in-flight execution per operation_id, per-target serialisation, and the prepare/commit split
@@ -10,6 +12,7 @@
 #include "supervisor/request.hpp"
 #include "supervisor/state_store.hpp"
 #include "supervisor/target_queue.hpp"
+#include "supervisor/unit_operations.hpp"
 
 #include <chrono>
 #include <condition_variable>
@@ -35,6 +38,10 @@ struct Host {
     std::function<Json(const Request&)> execute_service;
     /** The Excubitor status payload after start / stop / restart / status. A throw becomes OPERATION_FAILED. */
     std::function<Json(const std::string& action)> excubitor;
+    std::function<bool(const Request&)> owns_schedule;
+    std::function<Json(const Request&)> save_schedule;
+    /** A version 2 request, once it passed the gates every request passes. Empty: this supervisor has no units to tell. */
+    std::function<Json(const Request&, TargetQueue&, const TellUnits&)> operate;
     /** activeDailyRun() !== null. */
     std::function<bool()> daily_update_active = [] { return false; };
     /** new Date().toISOString(). */
@@ -42,6 +49,7 @@ struct Host {
     std::function<void(const std::string&)> log_error = [](const std::string&) {};
 };
 
+/** Thread-safety: thread-safe. Reentrancy: Host runs without the lock held but, status of Excubitor aside, inside its target's turn: it must not dispatch() to that target. */
 class Dispatcher {
 public:
     Dispatcher(StateStore& state, Host host);
@@ -53,7 +61,7 @@ public:
     void mark_catalog_ready();
 
     /** server.ts handler. May throw (a failed acceptance write); the server answers INTERNAL_ERROR. */
-    Dispatch dispatch(const Request& request);
+    Dispatch dispatch(const Request& request, const TellUnits& tell = {});
 
     /** close() begins: new requests get SUPERVISOR_CLOSING, deferred commits are dropped. */
     void begin_close();

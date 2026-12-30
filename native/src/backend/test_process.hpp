@@ -1,8 +1,4 @@
-// Stage 4a: the Node backend (dist/server.js) as a child of excubitor-backend.exe, until every route
-// has moved to C++ (stage 7 removes it). The child inherits this process's stdout / stderr (the
-// supervisor points them at data/process-logs/excubitor.{out,err}.log) and dies with this process:
-// on Windows it runs in a Job Object that kills it when the last handle closes, on Linux it gets
-// SIGKILL when the parent dies.
+// Native subprocess helper for isolated C++ tests.
 #pragma once
 
 #include <cstdint>
@@ -13,23 +9,24 @@
 
 namespace excubitor::backend {
 
-struct NodeChildSpec {
+struct TestProcessSpec {
     std::string program;
     std::vector<std::string> args;
     std::string cwd;
     /** Set in the child's environment on top of this process's own. */
     std::vector<std::pair<std::string, std::string>> env;
+    bool new_process_group=false;
 };
 
-class NodeChild {
+class TestProcess {
 public:
-    NodeChild();
-    ~NodeChild();
-    NodeChild(const NodeChild&) = delete;
-    NodeChild& operator=(const NodeChild&) = delete;
+    TestProcess();
+    ~TestProcess();
+    TestProcess(const TestProcess&) = delete;
+    TestProcess& operator=(const TestProcess&) = delete;
 
     /** Starts the child; returns its pid. Throws std::runtime_error when it cannot start. */
-    long long start(const NodeChildSpec& spec);
+    long long start(const TestProcessSpec& spec);
     /** Blocks until the child exits; its exit code (128 + signal on POSIX). */
     int wait();
     /** Ends the child (and, on Windows, everything it started inside the job). */

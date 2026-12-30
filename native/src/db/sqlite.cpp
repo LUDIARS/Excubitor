@@ -71,8 +71,12 @@ std::optional<std::string> as_text(const Value& value) {
     return std::nullopt;
 }
 
-Database::Database(const std::string& path, bool create) {
-    const int flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX | (create ? SQLITE_OPEN_CREATE : 0);
+Database::Database(const std::string& path, bool create)
+    : Database(path, create ? Mode::create : Mode::existing) {}
+
+Database::Database(const std::string& path, Mode mode) {
+    const int flags = SQLITE_OPEN_FULLMUTEX | (mode == Mode::read_only ? SQLITE_OPEN_READONLY :
+        SQLITE_OPEN_READWRITE | (mode == Mode::create ? SQLITE_OPEN_CREATE : 0));
     if (sqlite3_open_v2(path.c_str(), &handle_, flags, nullptr) != SQLITE_OK) {
         const std::string message = handle_ ? sqlite3_errmsg(handle_) : "out of memory";
         sqlite3_close(handle_);
@@ -91,6 +95,11 @@ void Database::exec(const std::string& sql) {
         sqlite3_free(error);
         throw SqliteError("exec: " + message);
     }
+}
+
+bool Database::moved() const {
+    int moved = 0;
+    return sqlite3_file_control(handle_, "main", SQLITE_FCNTL_HAS_MOVED, &moved) == SQLITE_OK && moved != 0;
 }
 
 int Database::run(const std::string& sql, const std::vector<Value>& params) {

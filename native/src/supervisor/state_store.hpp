@@ -48,6 +48,7 @@ public:
      * Reads the existing file (StateFileError when it is invalid), turns operations still
      * "accepted" into INTERRUPTED failures, keeps the last max_operations and writes it back.
      */
+    [[nodiscard]] bool has_recorded_backend() const;
     void initialize(long long pid, const std::string& started_at);
 
     [[nodiscard]] std::optional<OperationRecord> get_operation(const std::string& operation_id) const;

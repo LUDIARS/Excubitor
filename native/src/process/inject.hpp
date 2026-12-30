@@ -9,7 +9,7 @@
 #include "common/env.hpp"
 #include "secrets/config_store.hpp"
 #include "secrets/master_key.hpp"
-#include "vault/vault.hpp"
+#include "vault/vault_inject.hpp"
 
 #include <lapilli/json.hpp>
 
@@ -33,6 +33,9 @@ struct InjectContext {
     vault::Vault* vault = nullptr;
     /** Non-fatal problems (an unavailable secret-agent token). */
     std::vector<std::string>* warnings = nullptr;
+    const vault::PeerSource* peer_source = nullptr;
+    // Only from the supervised, authenticated Concordia path. Never part of a catalog.
+    const Json* runtime_env = nullptr;
 };
 
 /** Throws std::runtime_error (or a subclass) with the Node message when the service must not start. */

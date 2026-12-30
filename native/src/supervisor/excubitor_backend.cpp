@@ -162,6 +162,7 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
     std::uint64_t adopted_monitor = 0;
     int owned_health_failures = 0;
     int adopted_identity_failures = 0;
+    std::optional<Clock::time_point> adopted_unready_since;
     bool preserving = false;
     bool closed = false;
     /** Timer and monitor threads still running (the destructor waits for them). */
@@ -219,10 +220,21 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
         return health.body && health.body->is_object() ? health.body : std::nullopt;
     }
 
+    bool service_ready(const Json& health) const {
+        const auto field=deps.profile==BackendProfile::isolated_collection ? "collection_ready" : "native_ready";
+        return health.is_object() && health.contains("ok") && health.at("ok")==true &&
+               health.contains("service") && health.at("service")=="excubitor" &&
+               health.contains(field) && health.at(field)==true;
+    }
+
+    std::optional<Json> matching_health(long long pid, const std::string& token) const {
+        auto health = read_health_identity();
+        if (!health || int_field(*health, "pid") != pid || text_field(*health, "instance_token") != token) return std::nullopt;
+        return health;
+    }
+
     bool matches_health_identity(long long pid, const std::string& token) const {
-        const auto health = read_health_identity();
-        if (!health) return false;
-        return int_field(*health, "pid") == std::optional<long long>(pid) && text_field(*health, "instance_token") == token;
+        return matching_health(pid, token).has_value();
     }
 
     long long readiness_timeout_ms() const {
@@ -338,13 +350,15 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
             std::lock_guard lock(m);
             cancel_adopted_monitor_locked();
             adopted_identity_failures = 0;
+            adopted_unready_since.reset();
             generation = ++monitor_generation;
             adopted_monitor = generation;
         }
-        spawn_worker([generation](Shared& self) {
+        const auto grace = milliseconds(readiness_timeout_ms());
+        spawn_worker([generation, grace](Shared& self) {
             while (self.sleep_while(self.deps.adopted_monitor_interval, [&] { return self.adopted_monitor == generation; })) {
                 try {
-                    self.check_adopted_identity(generation);
+                    self.check_adopted_identity(generation, grace);
                 } catch (const std::exception& error) {
                     self.report(message_of(error));
                 }
@@ -381,7 +395,8 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
             std::lock_guard lock(m);
             if (!owned_still(child_id, token, generation)) return;
         }
-        const bool matches = matches_health_identity(pid, token);
+        const auto health = matching_health(pid, token);
+        const bool matches = health && service_ready(*health);
         int failures = 0;
         {
             std::lock_guard lock(m);
@@ -398,7 +413,7 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
         }
         run_lifecycle([&] {
             std::optional<Child> target;
-            const std::string message = "Excubitor backend health identity failed " + std::to_string(failures) + " consecutive checks";
+            const std::string message = std::string(health ? "Excubitor relay not ready " : "Excubitor backend health identity failed ") + std::to_string(failures) + " consecutive checks";
             {
                 std::lock_guard lock(m);
                 if (preserving || generation != monitor_generation) return;
@@ -424,7 +439,7 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
         });
     }
 
-    void check_adopted_identity(std::uint64_t generation) {
+    void check_adopted_identity(std::uint64_t generation, milliseconds grace) {
         long long pid = 0;
         std::string token;
         {
@@ -435,7 +450,9 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
             token = *instance_token;
         }
         const bool alive = pid_alive(pid);
-        const bool matches = alive && matches_health_identity(pid, token);
+        const auto health = alive ? matching_health(pid, token) : std::nullopt;
+        const bool matches = health.has_value();
+        const bool unready = matches && !service_ready(*health);
         bool stop_now = false;
         {
             std::lock_guard lock(m);
@@ -444,6 +461,9 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
             if (matches) {
                 adopted_identity_failures = 0;
                 stop_now = desired_state == "stopped";
+                if (!unready) adopted_unready_since.reset();
+            } else {
+                adopted_unready_since.reset();
             }
         }
         if (matches) {
@@ -473,6 +493,31 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
                         }
                         emit_status();
                     }
+                });
+                return;
+            }
+            if (unready) {
+                bool expired = false;
+                bool notify = false;
+                {
+                    std::lock_guard lock(m);
+                    if (preserving || generation != monitor_generation || desired_state != "running") return;
+                    if (!adopted_unready_since) adopted_unready_since = Clock::now();
+                    notify = state != "starting";
+                    state = "starting";
+                    expired = Clock::now() - *adopted_unready_since >= grace;
+                }
+                if (notify) emit_status();
+                if (expired) run_lifecycle([&] {
+                    // Recheck identity and readiness after waiting for the lifecycle lock.
+                    const auto latest = matching_health(pid, token);
+                    if (!latest || service_ready(*latest)) return;
+                    {
+                        std::lock_guard lock(m);
+                        if (preserving || generation != monitor_generation || desired_state != "running") return;
+                    }
+                    deps.terminate_adopted(pid);
+                    // Keep tracking the pid. The dead-process path schedules a single restart.
                 });
                 return;
             }
@@ -627,8 +672,9 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
             if (health.body) {
                 const bool same = health.body->is_object() && int_field(*health.body, "pid") == std::optional<long long>(pid) &&
                                   text_field(*health.body, "instance_token") == token;
-                if (same) return;
-                last = "health identity did not match the spawned backend";
+                if (same && service_ready(*health.body)) return;
+                last = !same ? "health identity did not match the spawned backend" :
+                       deps.profile==BackendProfile::isolated_collection ? "isolated collection not ready" : "native service listing not ready";
             } else {
                 last = health.error;
             }
@@ -636,13 +682,14 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
         }
     }
 
-    std::optional<long long> wait_for_persisted_identity(std::optional<long long> expected_pid, const std::string& token) {
+    std::optional<long long> wait_for_persisted_identity(std::optional<long long> expected_pid, const std::string& token, bool* ready = nullptr) {
         const auto deadline = Clock::now() + milliseconds(readiness_timeout_ms());
         while (true) {
             const auto health = read_health_identity();
             const auto health_pid = positive_integer(health, "pid");
             if (health_pid && text_field(*health, "instance_token") == token && (!expected_pid || *health_pid == *expected_pid) &&
                 pid_alive(*health_pid)) {
+                if (ready) *ready = service_ready(*health);
                 return health_pid;
             }
             if (expected_pid && !pid_alive(*expected_pid)) return std::nullopt;
@@ -655,14 +702,14 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
 
     // ----- lifecycle operations (under `lifecycle`) --------------------------------------------
 
-    void accept_adopted_identity(long long pid, const std::string& token, const Json& previous) {
+    void accept_adopted_identity(long long pid, const std::string& token, const Json& previous, bool ready) {
         {
             std::lock_guard lock(m);
             child.reset();
             adopted_pid = pid;
             instance_token = token;
             desired_state = "running";
-            state = "running";
+            state = ready ? "running" : "starting";
             restart_count = int_field(previous, "restart_count").value_or(0);
             // The persisted startup time describes this pid only if it had already become ready.
             last_startup_ms = text_field(previous, "state") == std::optional<std::string>("running")
@@ -679,8 +726,9 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
         const auto pid = int_field(*previous, "pid");
         const auto token = text_field(*previous, "instance_token");
         if (!pid || *pid == 0 || !token || token->empty() || !pid_alive(*pid)) return false;
-        if (!matches_health_identity(*pid, *token)) return false;
-        accept_adopted_identity(*pid, *token, *previous);
+        const auto health = matching_health(*pid, *token);
+        if (!health) return false;
+        accept_adopted_identity(*pid, *token, *previous, service_ready(*health));
         return true;
     }
 
@@ -694,9 +742,10 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
 
         // The launch reservation (token) is persisted before the spawn and the pid right after it:
         // wait for that token at /health instead of racing a second backend into the same port.
-        const auto recovered = wait_for_persisted_identity(expected, *token);
+        bool ready = false;
+        const auto recovered = wait_for_persisted_identity(expected, *token, &ready);
         if (recovered) {
-            accept_adopted_identity(*recovered, *token, previous);
+            accept_adopted_identity(*recovered, *token, previous, ready);
             return true;
         }
         if (expected && pid_alive(*expected)) {
@@ -805,10 +854,10 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
                     std::lock_guard lock(m);
                     token = instance_token;
                 }
-                if (token && matches_health_identity(*adopted, *token)) {
+                if (auto health = token ? matching_health(*adopted, *token) : std::nullopt) {
                     {
                         std::lock_guard lock(m);
-                        state = "running";
+                        state = service_ready(*health) ? "running" : "starting";
                         last_error.reset();
                     }
                     emit_status();
@@ -1070,11 +1119,8 @@ void terminate_pid(long long pid) {
 
 } // namespace
 
-std::string select_native_backend(const std::optional<std::string>& runtime, const std::string& supervisor_executable,
+std::string select_native_backend(const std::string& supervisor_executable,
                                   const std::function<bool(const std::string&)>& is_file) {
-    std::string mode = runtime.value_or("");
-    mode.erase(0, mode.find_first_not_of(" 	"));
-    mode.erase(mode.find_last_not_of(" 	") + 1);
 #ifdef _WIN32
     const char* name = "excubitor-backend.exe";
     const auto slash = supervisor_executable.find_last_of("/\\");
@@ -1085,32 +1131,44 @@ std::string select_native_backend(const std::optional<std::string>& runtime, con
     // The same directory, written with the separator the supervisor's own path uses.
     const std::string candidate = slash == std::string::npos ? std::string() : supervisor_executable.substr(0, slash + 1) + name;
     const bool present = !candidate.empty() && is_file(candidate);
-    if (mode == "node") return "";
-    if (mode == "native") {
-        if (!present) throw std::invalid_argument("EXCUBITOR_BACKEND_RUNTIME=native but " + (candidate.empty() ? std::string(name) : candidate) + " does not exist");
-        return candidate;
-    }
-    if (!mode.empty()) throw std::invalid_argument("EXCUBITOR_BACKEND_RUNTIME must be node or native (got '" + mode + "')");
-    return present ? candidate : "";
+    if (!present) throw std::invalid_argument("native backend executable missing");
+    return candidate;
 }
 
-BackendDeps default_backend_deps(const BackendLaunchConfig& config) {
+BackendDeps default_backend_deps(const BackendLaunchConfig& config, BackendProfile profile) {
+    const bool isolated = profile == BackendProfile::isolated_collection;
+    if (config.port<1 || config.port>65535) throw std::invalid_argument("invalid backend port");
+    if (isolated && (config.native_backend_path.empty() ||
+#ifdef EXCUBITOR_OWNER_DENY_PORT
+                     config.port==EXCUBITOR_OWNER_DENY_PORT
+#else
+                     true
+#endif
+                     )) throw std::invalid_argument("isolated collection requires a separate test port");
     BackendDeps deps;
     deps.spawn_checks_occupant = true;
-    deps.spawn = [config](const std::string& token) {
+    deps.profile = profile;
+    deps.spawn = [config,isolated](const std::string& token) {
         process::SpawnRequest request;
-        if (config.native_backend_path.empty()) {
-            request.command = config.node_path;
-            request.args = {config.root_dir + "/dist/server.js", "--service"};
-        } else {
+        if (isolated) {
             request.command = config.native_backend_path;
-            request.args = {"--service", "--node=" + config.node_path};
+            request.args = {"--fixture-supervised"};
+            request.env = {{"PATH",""},{"EXCUBITOR_PORT",std::to_string(config.port)},
+                           {"EXCUBITOR_LIFECYCLE_OWNER","fixture-supervisor"},
+                           {"EXCUBITOR_SERVICE_MODE","0"}};
+        } else {
+            if (config.native_backend_path.empty()) throw std::invalid_argument("native backend executable missing");
+            request.command = config.native_backend_path;
+            request.args = {"--service"};
         }
         request.cwd = config.root_dir;
-        request.env = process::current_environment();
-        process::set_env(request.env, "EXCUBITOR_SERVICE_MODE", "1");
-        process::set_env(request.env, "EXCUBITOR_SAFE_MODE", "0");
-        process::set_env(request.env, "EXCUBITOR_LIFECYCLE_OWNER", "supervisor");
+        if (!isolated) {
+            request.env = process::current_environment();
+            process::set_env(request.env,"EXCUBITOR_PORT",std::to_string(config.port));
+            process::set_env(request.env, "EXCUBITOR_SERVICE_MODE", "1");
+            process::set_env(request.env, "EXCUBITOR_SAFE_MODE", "0");
+            process::set_env(request.env, "EXCUBITOR_LIFECYCLE_OWNER", "supervisor");
+        }
         process::set_env(request.env, "EXCUBITOR_INSTANCE_TOKEN", token);
         request.stdout_path = config.stdout_path;
         request.stderr_path = config.stderr_path;

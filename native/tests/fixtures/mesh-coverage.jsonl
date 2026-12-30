@@ -1,0 +1,1 @@
+{"code":"demo","name":"Demo","project_code":"ex","repository":null,"nodes":[{"node":"b","kind":"managed","covered":true,"source":"catalog","health":"down","checked_at":1,"stale":true}],"managed_by":["b"],"issues":["down"],"server_install_candidate":null}

@@ -1,6 +1,17 @@
+#include "common/json_fields.hpp"
+#include "process/port_rules.hpp"
+#include "process/service_version.hpp"
+#include "supervisor/unit_operations.hpp"
+#include "supervisor/unit_store.hpp"
+#include "common/local_redis.hpp"
+#include "supervisor/vault_peer.hpp"
+#include <atomic>
 #include "supervisor/local_control_supervisor.hpp"
+#include "common/service_port.hpp"
+#include <boost/asio/ip/tcp.hpp>
 
 #include "catalog/loader.hpp"
+#include "memory/summary_catalog.hpp"
 #include "catalog/root_catalog.hpp"
 #include "catalog/roots.hpp"
 #include "common/node_path.hpp"
@@ -11,6 +22,10 @@
 #include "db/excubitor_schema.hpp"
 #include "local_control/client.hpp"
 #include "local_control/endpoint.hpp"
+#include "local_control/daily.hpp"
+#include "supervisor/log_view.hpp"
+#include "supervisor/response.hpp"
+#include "backend/daily_save.hpp"
 #include "process/executable_resolver.hpp"
 #include "process/git_head.hpp"
 #include "process/identity.hpp"
@@ -28,6 +43,7 @@
 #include "secrets/master_key.hpp"
 #include "supervisor/adopted_reaper.hpp"
 #include "supervisor/catalog_runtime.hpp"
+#include "supervisor/runtime_env.hpp"
 #include "supervisor/dispatcher.hpp"
 #include "supervisor/launch.hpp"
 #include "supervisor/server.hpp"
@@ -53,6 +69,10 @@
 
 namespace excubitor::supervisor {
 namespace {
+
+long long epoch_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
 
 /** os.hostname(). */
 std::string host_name() {
@@ -100,23 +120,6 @@ bool file_exists(const std::string& path) {
     return std::filesystem::exists(lapilli::fs::from_utf8(path), ec);
 }
 
-/** Number(process.env.EXCUBITOR_PORT ?? 17332) as an integer port, or nullopt. */
-std::optional<int> backend_port(const env::Reader& env) {
-    const auto raw = env.get("EXCUBITOR_PORT");
-    if (!raw) return 17332;
-    std::string text = *raw;
-    const auto begin = text.find_first_not_of(" \t\r\n");
-    if (begin == std::string::npos) return std::nullopt;
-    text = text.substr(begin, text.find_last_not_of(" \t\r\n") - begin + 1);
-    for (const char c : text) {
-        if (c < '0' || c > '9') return std::nullopt;
-    }
-    if (text.size() > 5) return std::nullopt;
-    const int port = std::stoi(text);
-    if (port < 1 || port > 65535) return std::nullopt;
-    return port;
-}
-
 } // namespace
 
 struct LocalControlSupervisor::Impl {
@@ -132,13 +135,17 @@ struct LocalControlSupervisor::Impl {
     std::unique_ptr<process::ProcessManager> manager;
     std::unique_ptr<StateStore> state;
     std::unique_ptr<CatalogRuntime> catalog;
+    std::shared_ptr<memory::SummaryCatalog> summary_catalog;
     std::unique_ptr<ExcubitorBackendController> backend;
     std::unique_ptr<ServiceExecutor> executor;
+    std::unique_ptr<UnitStore> unit_store;
+    std::unique_ptr<UnitOperations> unit_operations;
     std::unique_ptr<Dispatcher> dispatcher;
     std::unique_ptr<Server> server;
     std::unique_ptr<AdoptedProcessReaper> reaper;
     std::unique_ptr<daily::DailyStore> daily_store;
     std::unique_ptr<daily::DailyScheduler> scheduler;
+    std::atomic<bool> schedule_ready{false};
 
     // What the last catalog refresh published (setGlobalEnv / setTopologyFromCatalog).
     std::mutex published_mutex;
@@ -160,8 +167,31 @@ struct LocalControlSupervisor::Impl {
 
     // ----- the services' environment -------------------------------------------------------------
 
+    bool owns_runtime(const Request& request) {
+#ifdef __linux__
+        if (!backend || request.peer_pid<=0 || !request.operation_id.starts_with("chain-") ||
+            request.operation_id.size()!=70 || !request.actor.starts_with("concordia:")) return false;
+        const auto status=backend->status();
+        return status.at("state")=="running" && status.at("desired_state")=="running" &&
+               status.at("pid")==request.peer_pid;
+#else
+        (void)request;
+        return false;
+#endif
+    }
+
+    void check_runtime(const Json& service,const Request& request,bool consume) {
+        if (!owns_runtime(request) || service.contains("cernere_launch_credentials"))
+            throw std::runtime_error("runtime injection denied");
+        if (!service.contains("ephemeral_env")) return;
+        secrets::MasterKeys keys(env);
+        secrets::ConfigStore config(env,keys);
+        verify_runtime(service,request,config,consume);
+    }
+
     /** resolveInjectEnv, with config.enc and the Vault read afresh. */
-    process::EnvList inject_env(const Json& service) {
+    process::EnvList inject_env(const Json& service, const Json* runtime=nullptr) {
+        if (service.value("code","")==local_redis::code) return {};
         secrets::MasterKeys keys(env);
         secrets::ConfigStore config(env, keys);
         vault::Vault shared(secrets::vault_dir(env));
@@ -179,6 +209,15 @@ struct LocalControlSupervisor::Impl {
         context.master_keys = &keys;
         context.vault = &shared;
         context.warnings = &warnings;
+        vault::PeerSource source;
+        source.fetch = [&](const auto& id, const auto& code) {
+            return fetch_peer_env(*database, env, keys, id, code);
+        };
+        source.notice = [this](const char* event, const std::string& code, std::int64_t fetched) {
+            log(40, event, Json{{"code",code},{"fetched_at",fetched}});
+        };
+        context.peer_source = &source;
+        context.runtime_env = runtime;
         const Json resolved = process::resolve_inject_env(service, context);
         for (const auto& warning : warnings) log(40, warning);
         return env_list_of(resolved);
@@ -248,6 +287,7 @@ struct LocalControlSupervisor::Impl {
         std::lock_guard lock(published_mutex);
         topology = std::move(next_topology);
         global_env = std::move(next_global);
+        if (summary_catalog) summary_catalog->publish(value);
     }
 
     // ----- assembly ------------------------------------------------------------------------------
@@ -268,7 +308,11 @@ struct LocalControlSupervisor::Impl {
         lifecycle_deps.prepare_env = [fetch](const Json& service, const process::EnvList& base) {
             process::LaunchCredentialOptions credential;
             credential.fetch = fetch;
-            return process::prepare_spawn_env(service, base, credential);
+            try {
+                return process::prepare_spawn_env(service, base, credential);
+            } catch (const std::exception& error) {
+                throw process::LaunchCredentialError(error.what());
+            }
         };
         lifecycle_deps.infisical = [this](const Json& service) { return infisical(service); };
         lifecycle_deps.info = [this](const std::string& message) { log(30, message); };
@@ -282,6 +326,13 @@ struct LocalControlSupervisor::Impl {
         catalog = std::make_unique<CatalogRuntime>(catalog_deps);
 
         ServiceExecutorDeps deps;
+        deps.runtime_env = [this](const Json& service,const Request& request) {
+            check_runtime(service,request,false);
+            return inject_env(service,&request.runtime.at("env"));
+        };
+        deps.revalidate = [this](const Json& service,const Request& request,bool consume) {
+            check_runtime(service,request,consume);
+        };
         deps.catalog = [this] { return catalog->refresh(); };
         deps.registry = registry.get();
         deps.database = &db;
@@ -292,8 +343,37 @@ struct LocalControlSupervisor::Impl {
         deps.infisical = [this](const Json& service) { return infisical(service); };
         deps.build = lifecycle_deps.build;
         deps.claude = default_claude_cli_deps();
+        deps.probe = [ask = daily::default_health_probe_deps(options.fetch)](const Json& service) -> std::optional<HealthAnswer> {
+            const Json* health = fields::member(service, "health");
+            const bool configured = health != nullptr && !fields::text_or_empty(*health, "type").empty();
+            if (!configured && process::managed_ports_for_service(service).empty()) return std::nullopt;
+            return HealthAnswer{daily::probe_service_health(service, ask, std::chrono::milliseconds(2000)), {}};
+        };
+        deps.wait = [this](std::chrono::milliseconds time) {
+            const auto until = std::chrono::steady_clock::now() + time;
+            while (!dispatcher->closing()) {
+                const auto left = until - std::chrono::steady_clock::now();
+                if (left <= std::chrono::steady_clock::duration::zero()) return true;
+                std::this_thread::sleep_for((std::min<std::chrono::steady_clock::duration>)(left, std::chrono::milliseconds(100)));
+            }
+            return false;
+        };
+        deps.now_ms = epoch_ms;
         deps.log_error = [this](const std::string& message) { log(50, message); };
         executor = std::make_unique<ServiceExecutor>(deps);
+
+        UnitOperationsDeps units;
+        units.store = unit_store.get();
+        units.execute = [this](const Request& request, UnitLog& told) { return executor->operate(request, told); };
+        units.checkout = [this](const std::string& code) -> std::optional<std::string> {
+            const auto service = catalog->service(code);
+            const auto directory = service ? process::version_directory(*service) : std::nullopt;
+            const auto checkout = directory ? process::locate_git_checkout(*directory) : std::nullopt;
+            return checkout ? std::optional(checkout->worktree_root) : std::nullopt;
+        };
+        units.now_ms = epoch_ms;
+        units.log_error = [this](const std::string& message) { log(50, message); };
+        unit_operations = std::make_unique<UnitOperations>(units);
     }
 
     void build_backend() {
@@ -314,25 +394,20 @@ struct LocalControlSupervisor::Impl {
                 std::error_code ec;
                 return std::filesystem::is_regular_file(lapilli::fs::from_utf8(path), ec);
             };
-            launch.node_path = process::resolve_executable("node", resolve).command;
             launch.stdout_path = process::process_log_file(log_config, "excubitor-backend", "stdout");
             launch.stderr_path = process::process_log_file(log_config, "excubitor-backend", "stderr");
-            const auto port = backend_port(env);
-            launch.port = port.value_or(17332);
+            launch.port = required_service_port(env.get("EXCUBITOR_PORT"));
             std::string runtime_error;
             try {
-                launch.native_backend_path = select_native_backend(env.get("EXCUBITOR_BACKEND_RUNTIME"), process::current_executable_path(),
+                launch.native_backend_path = select_native_backend(process::current_executable_path(),
                                                                    resolve.is_file);
             } catch (const std::invalid_argument& error) {
                 runtime_error = error.what();
             }
             log(30, "Excubitor backend runtime",
-                Json{{"backend", launch.native_backend_path.empty() ? "node" : launch.native_backend_path}});
+                Json{{"backend", launch.native_backend_path}});
             deps = default_backend_deps(launch);
-            if (!port) {
-                const std::string raw = env.get("EXCUBITOR_PORT").value_or("");
-                deps.spawn = [raw](const std::string&) -> long long { throw std::runtime_error("invalid EXCUBITOR_PORT: " + raw); };
-            } else if (!runtime_error.empty()) {
+            if (!runtime_error.empty()) {
                 deps.spawn = [runtime_error](const std::string&) -> long long { throw std::runtime_error(runtime_error); };
             }
         }
@@ -356,8 +431,42 @@ struct LocalControlSupervisor::Impl {
         backend = std::make_unique<ExcubitorBackendController>(deps);
     }
 
+    Dispatch read_labels(const Request& request) {
+        const auto unavailable=[&] {
+            return Dispatch{failed_response(request.operation_id,"LOGS_UNAVAILABLE","logs unavailable"),{}};
+        };
+#ifdef __linux__
+        try {
+            const auto& code=request.code;
+            if (!schedule_ready.load() || dispatcher->closing() || request.peer_pid<=0 ||
+                !local_control::log_code(code) || request.operation_id.size()!=101 ||
+                env.get("EXCUBITOR_LOG_SAFE_MODE")=="1" ||
+                !env.get("EXCUBITOR_PROCESS_LOG_DIR").value_or("").empty()) return unavailable();
+            const auto owner=[&] {
+                const auto status=backend->status();
+                return status.at("state")=="running" && status.at("desired_state")=="running" &&
+                    status.at("pid")==request.peer_pid && status.at("instance_token").is_string() &&
+                    request.operation_id==local_control::log_request_id(request.operation_id.substr(0,36),
+                        status.at("instance_token").get<std::string>(),code);
+            };
+            if (!owner()) return unavailable();
+            const auto service=catalog->service(code);
+            if (!service || !local_control::visible_process(*service,code)) return unavailable();
+            const auto data=log_view::snapshot(options.root_dir,code);
+            if (data && schedule_ready.load() && !dispatcher->closing() && owner() && catalog->service(code)==service)
+                return {completed_response(request.operation_id,*data),{}};
+        } catch (...) {}
+#endif
+        return unavailable();
+    }
+
     void build_dispatcher() {
         Host host;
+        host.operate = [this](const Request& request, TargetQueue& queue, const TellUnits& tell) {
+            if (!request.runtime.is_null() && !owns_runtime(request))
+                return failed_response(request.operation_id,"OPERATION_FAILED","runtime injection denied");
+            return unit_operations->run(request, queue, tell);
+        };
         host.execute_service = [this](const Request& request) { return executor->execute(request); };
         host.excubitor = [this](const std::string& action) -> Json {
             if (action == "start") return backend->start();
@@ -366,6 +475,26 @@ struct LocalControlSupervisor::Impl {
             if (action == "status") return backend->status();
             throw std::runtime_error("action " + action + " is invalid for Excubitor");
         };
+        host.owns_schedule = [this](const Request& request) {
+            if (request.peer_pid<=0 || !backend || !daily_store || !schedule_ready.load() || request.operation_id.size()!=101)
+                return false;
+            const auto status=backend->status();
+            if (status.at("state")!="running" || status.at("desired_state")!="running" ||
+                status.at("pid")!=request.peer_pid || !status.at("instance_token").is_string()) return false;
+            const auto generation=status.at("instance_token").get<std::string>();
+            return !generation.empty() && request.operation_id==local_control::schedule_id(
+                request.operation_id.substr(0,36),generation,request.parameters);
+        };
+        host.save_schedule = [this](const Request& request) {
+            const auto path=node_path::join(node_path::join(options.root_dir,"data"),"excubitor.sqlite");
+            const auto result=excubitor::backend::supervised_daily_save(path,lapilli::json::stringify(request.parameters));
+            if (result.status==400) return failed_response(request.operation_id,"INVALID_SETTINGS","invalid schedule");
+            if (result.status==409) return failed_response(request.operation_id,"RECOVERY_PENDING","recovery pending");
+            if (result.status!=200) return failed_response(request.operation_id,"SAVE_UNAVAILABLE","schedule unavailable");
+            auto response=completed_response(request.operation_id,nullptr);
+            response.erase("payload");
+            return response;
+        };
         host.daily_update_active = [this] { return daily_active(); };
         host.now = options.now;
         host.log_error = [this](const std::string& message) { log(50, message); };
@@ -373,7 +502,9 @@ struct LocalControlSupervisor::Impl {
 
         ServerOptions server_options;
         server_options.endpoint = options.endpoint;
-        server_options.handler = [this](const Request& request) { return dispatcher->dispatch(request); };
+        server_options.handler = [this](const Request& request) { if (request.action=="process-log-read") return read_labels(request);
+            return dispatcher->dispatch(request); };
+        server_options.unit_handler = [this](const Request& request, const TellUnits& tell) { return dispatcher->dispatch(request, tell); };
         server_options.on_error = [this](const std::string& message) { log(50, "local-control IPC error", err_field(message)); };
         server = std::make_unique<Server>(server_options);
     }
@@ -540,17 +671,40 @@ struct LocalControlSupervisor::Impl {
         // State and the DB come first so the dispatcher, the server and the backend have them;
         // nothing is written before the endpoint (the single-writer lock) is held.
         state = std::make_unique<StateStore>(node_path::join(node_path::join(options.root_dir, "data"), "local-control-state.json"));
+        unit_store = std::make_unique<UnitStore>(node_path::join(node_path::join(options.root_dir, "data"), "local-control-units.json"));
         // The dispatcher, the server and the backend need only the state file.
         build_backend();
         build_dispatcher();
         server->listen();
         started = true;
         try {
+            if (!options.backend) {
+                // Never contact an unrelated occupant. A previously recorded child
+                // must instead pass the existing recovery identity checks.
+                if (!state->has_recorded_backend()) {
+                    boost::asio::io_context ctx;
+                    boost::asio::ip::tcp::acceptor check(ctx);
+                    check.open(boost::asio::ip::tcp::v4());
+#ifndef _WIN32
+                    check.set_option(boost::asio::socket_base::reuse_address(true));
+#endif
+                    check.bind({boost::asio::ip::address_v4::loopback(),
+                                static_cast<unsigned short>(required_service_port(env.get("EXCUBITOR_PORT")))});
+                    check.listen();
+                }
+            }
+            if (!options.backend) {
+                // Reject invalid external port references before SQLite or an autostart.
+                const auto startup=load_catalog();
+                (void)process::build_topology_env(startup,{});
+            }
             open_database();
             build_process_side();
             build_reaper();
             const std::string started_at = options.now();
             state->initialize(options.pid, started_at);
+            const auto problem = unit_store->initialize(epoch_ms(), interrupted_response);
+            if (problem) log(40, "the record of the last service operations is not whole", err_field(*problem));
             publish_supervisor_version(options.root_dir, options.pid, started_at, process::read_head_hash(options.root_dir));
         } catch (...) {
             const auto error = std::current_exception();
@@ -559,6 +713,14 @@ struct LocalControlSupervisor::Impl {
             started = false;
             reset_owned();
             std::rethrow_exception(error);
+        }
+        // The first HTTP observation reads services from SQLite. Seed it under
+        // the existing writer lock before starting the backend. Re-read after
+        // recovery: the catalog can change while waiting for readiness.
+        try {
+            catalog->refresh();
+        } catch (const std::exception&) {
+            log(50, "initial catalog sync failed before backend recovery");
         }
         recover_backend();
         try {
@@ -571,6 +733,7 @@ struct LocalControlSupervisor::Impl {
         reaper->start();
         build_scheduler();
         scheduler->start();
+        schedule_ready.store(true);
     }
 
     void open_database() {
@@ -612,6 +775,8 @@ struct LocalControlSupervisor::Impl {
     void close() {
         std::lock_guard guard(lifecycle);
         if (!started) return;
+        if (summary_catalog) summary_catalog->expire();
+        schedule_ready.store(false);
         dispatcher->begin_close();
         if (registry) registry->suspend_restarts();
         std::vector<std::string> errors;
@@ -652,9 +817,13 @@ struct LocalControlSupervisor::Impl {
 
     /** Releases everything in the reverse order of its construction (the DB last). */
     void reset_owned() {
+        if (summary_catalog) summary_catalog->expire();
+        summary_catalog.reset();
         scheduler.reset();
         reaper.reset();
         server.reset();
+        unit_operations.reset();
+        unit_store.reset();
         executor.reset();
         catalog.reset();
         manager.reset();
@@ -675,6 +844,14 @@ LocalControlSupervisor::~LocalControlSupervisor() {
     } catch (...) {
         // The destructor must not throw; close() reported the failure when it was called.
     }
+}
+
+std::shared_ptr<const memory::SummaryCatalog> LocalControlSupervisor::bind_summary_catalog() {
+    std::lock_guard guard(impl_->lifecycle);
+    if (impl_->started || impl_->summary_catalog) throw std::logic_error("summary already bound or started");
+    const auto path = node_path::join(node_path::join(impl_->options.root_dir,"data"),"excubitor.sqlite");
+    impl_->summary_catalog = std::make_shared<memory::SummaryCatalog>(path);
+    return impl_->summary_catalog;
 }
 
 void LocalControlSupervisor::start() { impl_->start(); }

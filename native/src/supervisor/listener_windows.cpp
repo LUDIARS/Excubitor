@@ -64,6 +64,10 @@ class PipeStream final : public Stream {
 public:
     PipeStream(Handle pipe, HANDLE stop) : pipe_(std::move(pipe)), stop_(stop), event_(manual_event()) {}
 
+    long long peer_pid() const override {
+        ULONG pid=0;
+        return GetNamedPipeClientProcessId(pipe_.get(),&pid) ? pid : 0;
+    }
     std::optional<std::string> read_some() override {
         char buffer[16384];
         DWORD read = 0;

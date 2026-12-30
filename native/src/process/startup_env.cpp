@@ -26,6 +26,8 @@ void add_strings(std::vector<std::string>& out, const lapilli::Json& object, con
 std::vector<std::string> required_env_keys(const lapilli::Json& service, const std::optional<lapilli::Json>& infisical) {
     std::vector<std::string> raw;
     add_strings(raw, service, "required_env");
+    if (const auto tokens = service.find("ephemeral_env"); tokens != service.end())
+        for (const auto& [name, policy] : tokens->items()) raw.push_back(name);
     if (infisical) add_strings(raw, *infisical, "required_env");
     const auto secrets = service.find("requires_secret");
     if (secrets != service.end() && secrets->is_array()) {

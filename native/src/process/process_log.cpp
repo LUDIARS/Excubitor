@@ -175,7 +175,7 @@ std::string iso_now() {
 #else
     gmtime_r(&seconds, &utc);
 #endif
-    char buffer[32];
+    char buffer[96];
     std::snprintf(buffer, sizeof buffer, "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ", utc.tm_year + 1900, utc.tm_mon + 1,
                   utc.tm_mday, utc.tm_hour, utc.tm_min, utc.tm_sec, static_cast<int>(ms % 1000));
     return buffer;

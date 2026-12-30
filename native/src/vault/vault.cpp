@@ -1,3 +1,4 @@
+#include "common/runtime_env.hpp"
 #include "vault/vault.hpp"
 
 #include "common/js_object.hpp"
@@ -109,10 +110,11 @@ Vault Vault::project(const std::string& id) const {
     return Vault(directory, key_, id);
 }
 
-ServiceVaultEnv Vault::open(const VaultDoc& doc, const Json& names) {
+ServiceVaultEnv Vault::open(const VaultDoc& doc, const Json& names, const std::set<std::string>& skip) {
     ServiceVaultEnv out;
     for (const Json& item : names) {
         const std::string& name = item.get_ref<const std::string&>();
+        if (skip.contains(name) || runtime_env::reserved(name)) continue;
         const auto entry = doc.entries.find(name);
         if (entry == doc.entries.end()) {
             out.missing.push_back(name);
@@ -123,24 +125,24 @@ ServiceVaultEnv Vault::open(const VaultDoc& doc, const Json& names) {
     return out;
 }
 
-std::optional<ServiceVaultEnv> Vault::own_env_for(const std::string& code) {
+std::optional<ServiceVaultEnv> Vault::own_env_for(const std::string& code, const std::set<std::string>& skip) {
     const VaultDoc doc = read();
     const auto names = doc.bindings.find(code);
     if (names == doc.bindings.end() || names->empty()) return std::nullopt;
-    return open(doc, *names);
+    return open(doc, *names, skip);
 }
 
-std::optional<ServiceVaultEnv> Vault::override_env_for(const std::string& code) {
+std::optional<ServiceVaultEnv> Vault::override_env_for(const std::string& code, const std::set<std::string>& skip) {
     const VaultDoc doc = read();
     const auto names = doc.overrides.find(code);
     if (names == doc.overrides.end() || names->empty()) return std::nullopt;
-    return open(doc, *names);
+    return open(doc, *names, skip);
 }
 
 std::optional<std::string> Vault::source_peer_id() { return read().source_peer_id; }
 
-std::optional<ServiceVaultEnv> Vault::env_for(const std::string& code) {
-    std::optional<ServiceVaultEnv> shared = own_env_for(code);
+std::optional<ServiceVaultEnv> Vault::env_for(const std::string& code, const std::set<std::string>& skip) {
+    std::optional<ServiceVaultEnv> shared = own_env_for(code, skip);
     std::vector<std::string> bound;
     for (const std::string& id : project_ids()) {
         const VaultDoc doc = project(id).read();
@@ -149,7 +151,7 @@ std::optional<ServiceVaultEnv> Vault::env_for(const std::string& code) {
     }
     if (bound.size() > 1) throw std::runtime_error("service " + code + " is bound to multiple project Vaults");
     std::optional<ServiceVaultEnv> own_project;
-    if (!bound.empty()) own_project = project(bound.front()).own_env_for(code);
+    if (!bound.empty()) own_project = project(bound.front()).own_env_for(code, skip);
     if (!own_project) return shared;
 
     // A missing project value must not silently fall back to a shared credential.

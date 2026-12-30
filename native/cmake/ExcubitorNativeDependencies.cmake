@@ -1,10 +1,13 @@
 # Dependencies of Excubitor native. Every download is pinned by commit or by SHA-256.
 #   - Lapilli native: the lib/lapilli submodule (the same commit the Node side pins), crypto on,
 #     net on since stage 3d-2b (the supervisor's HTTPS to Cernere; it fetches the pinned Boost 1.87 headers), one_shot off. It brings Lorica, nlohmann_json and OpenSSL.
+#   - Lorica bf6e494: newer than the commit Lapilli pins, because Celeritas needs it. The first declaration of a name wins.
 #   - OpenSSL 3 or later (DEV-DT-123 has 4.1.1). OPENSSL_SUPPRESS_DEPRECATED keeps OpenSSL 4's
 #     deprecation warnings out of /W4 builds.
 #   - SQLite amalgamation 3.47.2 (stage 2: the excubitor.sqlite tables).
 #   - yaml-cpp 0.8.0 (stage 2: excubitor.catalog.yaml and excubitor.config.yaml).
+#   - Portus: the ledger and the messages of a chain (AIFormat protocol/stateful-process-chain.md), shared by the C++ services.
+#   - Celeritas: the connection between services on it (AIFormat protocol/service-transport.md).
 # FETCHCONTENT_SOURCE_DIR_<NAME> points a declaration at a local copy, as FetchContent allows.
 include_guard(GLOBAL)
 include(FetchContent)
@@ -18,6 +21,9 @@ endif()
 find_package(Threads REQUIRED)
 find_package(OpenSSL 3 REQUIRED)
 set_property(TARGET OpenSSL::Crypto APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS OPENSSL_SUPPRESS_DEPRECATED)
+FetchContent_Declare(lorica
+  GIT_REPOSITORY https://github.com/LUDIARS/Lorica.git
+  GIT_TAG bf6e494bb709b9c567e1f73c40968e35553dffe1)
 set(LAPILLI_NATIVE_CRYPTO ON CACHE BOOL "" FORCE)
 set(LAPILLI_NATIVE_ONE_SHOT OFF CACHE BOOL "" FORCE)
 set(LAPILLI_NATIVE_NET ON CACHE BOOL "" FORCE)
@@ -49,3 +55,29 @@ FetchContent_Declare(yaml_cpp
   URL_HASH SHA256=fbe74bbdcee21d656715688706da3c8becfd946d92cd44705cc6098bb23b3a16)
 FetchContent_MakeAvailable(yaml_cpp)
 unset(CMAKE_POLICY_VERSION_MINIMUM)
+
+
+# --- Portus ------------------------------------------------------------------------------------
+# Portus asks for an installed Lorica package; Lapilli already brought the targets, so that find_package() finds this empty one.
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/lorica-config.cmake" "")
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/lorica-config-version.cmake" "set(PACKAGE_VERSION_COMPATIBLE TRUE)\n")
+set(PORTUS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(PORTUS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(PORTUS_BUILD_WEB OFF CACHE BOOL "" FORCE)
+set(PORTUS_WITH_POSTGRES OFF CACHE STRING "" FORCE)
+FetchContent_Declare(excubitor_portus
+  URL https://github.com/LUDIARS/Portus/archive/32659970a4f9f148aab6de10033bbf2ea40adcc7.tar.gz
+  URL_HASH SHA256=1f1da8b572902769c76121af69cb065ed867c962409e25a2397e048b55f38479
+  SOURCE_SUBDIR cpp)
+FetchContent_MakeAvailable(excubitor_portus)
+
+# --- Celeritas ---------------------------------------------------------------------------------
+# It takes the Portus and the Lorica above.
+FetchContent_Declare(excubitor_celeritas
+  URL https://github.com/LUDIARS/Celeritas/archive/551d539022b5783d11239744d60579f4b523e96d.tar.gz
+  URL_HASH SHA256=c3872f6869fd03493879a9a30449b8be7de57071be7440fed912ef4dd79e99bb)
+FetchContent_MakeAvailable(excubitor_celeritas)
+if(WIN32)
+  # Whatever links Celeritas needs this library beside it, or it ends before main().
+  set_target_properties(lorica_contracts PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+endif()

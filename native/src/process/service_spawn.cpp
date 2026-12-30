@@ -1,12 +1,18 @@
+// Domain: service-startup
 #include "process/service_spawn.hpp"
 
 #include "common/node_path.hpp"
+#include "process/inherited_fds.hpp"
 
 #include <lapilli/text.hpp>
 
 #include <algorithm>
-#include <cstddef>
-#include <numeric>
+#ifdef __linux__
+#include <lapilli/fs.hpp>
+#include <lapilli/json.hpp>
+#include <mutex>
+#include <set>
+#endif
 
 #ifdef _WIN32
 #include <windows.h>
@@ -87,19 +93,9 @@ CreateProcessCommand build_create_process_command(const SpawnRequest& request) {
 }
 
 EnvList sorted_environment(EnvList env) {
-    // Sort positions by the upper-cased name (equal names keep their order), then move each entry
-    // once into its place. The names are upper-cased once, not on every comparison.
-    std::vector<std::string> keys;
-    keys.reserve(env.size());
-    for (const auto& entry : env) keys.push_back(upper_ascii(entry.first));
-    std::vector<std::size_t> order(env.size());
-    std::iota(order.begin(), order.end(), std::size_t{0});
-    std::stable_sort(order.begin(), order.end(),
-                     [&keys](std::size_t a, std::size_t b) { return keys[a] < keys[b]; });
-    EnvList sorted;
-    sorted.reserve(env.size());
-    for (const std::size_t position : order) sorted.push_back(std::move(env[position]));
-    return sorted;
+    std::stable_sort(env.begin(), env.end(),
+                     [](const auto& a, const auto& b) { return upper_ascii(a.first) < upper_ascii(b.first); });
+    return env;
 }
 
 EnvList current_environment() {
@@ -125,6 +121,25 @@ EnvList current_environment() {
         env.emplace_back(text.substr(0, equals), text.substr(equals + 1));
     }
 #endif
+#ifdef __linux__
+    // The supervisor alone authenticates to Cr. Never pass its locally
+    // configured client credentials through the default process environment.
+    static std::mutex lock;
+    static std::set<std::string> reserved{"EXCUBITOR_MESH_SECURITY_FILE"};
+    std::lock_guard guard(lock);
+    for (const auto& [name,path]:env) {
+        if (name!="EXCUBITOR_MESH_SECURITY_FILE" || path.empty()) continue;
+        try {
+            const auto doc=lapilli::Json::parse(lapilli::fs::read_file_or_throw(path,1048576));
+            const auto& local=doc.at("local");
+            for (auto field:{"clientIdEnv","clientSecretEnv","privateKeyEnv"}) {
+                if (local.contains(field)) reserved.insert(local.at(field).get<std::string>());
+                else if (std::string_view(field)!="privateKeyEnv") throw std::runtime_error("missing");
+            }
+        } catch (...) { throw std::runtime_error("mesh_environment_not_configured"); }
+    }
+    std::erase_if(env,[](const auto& pair){return reserved.contains(pair.first);});
+#endif
     return env;
 }
 
@@ -142,6 +157,7 @@ std::string system_message(DWORD code) {
     wchar_t* buffer = nullptr;
     const DWORD length = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
                                             FORMAT_MESSAGE_IGNORE_INSERTS,
+                                        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): FormatMessageW takes the address of the pointer as LPWSTR (§C2.5)
                                         nullptr, code, 0, reinterpret_cast<LPWSTR>(&buffer), 0, nullptr);
     std::string message;
     if (length > 0 && buffer != nullptr) {
@@ -191,6 +207,7 @@ long long spawn_service_process(const SpawnRequest& request) {
     SIZE_T size = 0;
     InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
     std::vector<unsigned char> storage(size);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Windows takes a raw buffer as the attribute list (§C2.5)
     auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
     if (!InitializeProcThreadAttributeList(attributes, 1, 0, &size)) throw fail("InitializeProcThreadAttributeList");
     struct AttributeGuard {
@@ -279,6 +296,7 @@ long long spawn_service_process(const SpawnRequest& request) {
         if (null_in >= 0) dup2(null_in, 0);
         dup2(out, 1);
         dup2(err, 2);
+        leave_only_standard_streams();
         int error = 0;
         if (request.cwd && !request.cwd->empty() && chdir(request.cwd->c_str()) != 0) {
             error = errno;
@@ -306,6 +324,9 @@ long long spawn_service_process(const SpawnRequest& request) {
     close(report[0]);
     if (got == static_cast<ssize_t>(sizeof child_errno)) {
         waitpid(pid, nullptr, 0);
+        if (child_errno==ENOENT && !request.shell && request.command.starts_with("/") &&
+            access(request.command.c_str(), X_OK)==0 && (!request.cwd || access(request.cwd->c_str(), X_OK)==0))
+            throw SpawnError("executable loader unavailable");
         throw SpawnError("spawn " + request.command + ": " + std::strerror(child_errno));
     }
     return static_cast<long long>(pid);

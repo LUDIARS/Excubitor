@@ -60,6 +60,9 @@ bool CatalogWatch::step(Clock::time_point now) {
     changed_at_.reset();
     try {
         deps_.on_change();
+    } catch (const CatalogDeferred&) {
+        changed_at_ = now;
+        return false;
     } catch (const std::exception& error) {
         deps_.log(40, "catalog change handler failed", error.what());
     }

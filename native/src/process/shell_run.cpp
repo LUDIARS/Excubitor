@@ -1,4 +1,7 @@
+// Domain: service-startup
 #include "process/shell_run.hpp"
+
+#include "process/inherited_fds.hpp"
 
 #include <lapilli/text.hpp>
 
@@ -119,6 +122,7 @@ ShellResult run_shell(const std::string& command, const std::string& cwd, std::c
     SIZE_T attribute_size = 0;
     InitializeProcThreadAttributeList(nullptr, 1, 0, &attribute_size);
     std::vector<unsigned char> attribute_buffer(attribute_size);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Windows takes a raw buffer as the attribute list (§C2.5)
     auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attribute_buffer.data());
     if (!InitializeProcThreadAttributeList(attributes, 1, 0, &attribute_size) ||
         !UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited, sizeof inherited, nullptr,
@@ -175,6 +179,7 @@ ShellResult run_shell(const std::string& command, const std::string& cwd, std::c
         err_reader.stop();
         result.stdout_text = out_reader.text();
         result.stderr_text = err_reader.text() + "\n[timeout]";
+        result.timed_out = true;
         return result;
     }
     out_reader.stop();
@@ -206,12 +211,15 @@ ShellResult run_shell(const std::string& command, const std::string& cwd, std::c
     }
     const pid_t pid = fork();
     if (pid == 0) {
+#ifdef __linux__
+        // A failed build must not leave its pipeline writing into the next run.
+        if (setpgid(0, 0) != 0) _exit(127);
+#endif
         const int null_in = open("/dev/null", O_RDONLY);
         if (null_in >= 0) dup2(null_in, 0);
         dup2(out_pipe[1], 1);
         dup2(err_pipe[1], 2);
-        close(out_pipe[0]);
-        close(err_pipe[0]);
+        leave_only_standard_streams();
         if (!cwd.empty() && chdir(cwd.c_str()) != 0) _exit(127);
         execl("/bin/sh", "sh", "-c", command.c_str(), static_cast<char*>(nullptr));
         _exit(127);
@@ -259,10 +267,17 @@ ShellResult run_shell(const std::string& command, const std::string& cwd, std::c
     result.stdout_text = lapilli::text::sanitize_utf8(out_bytes);
     result.stderr_text = lapilli::text::sanitize_utf8(err_bytes);
     if (timed_out) {
+#ifdef __linux__
+        // The unreaped child owns this group. A zero timeout may win the
+        // race with setpgid, before there can be any descendants.
+        if (kill(-pid, SIGTERM) < 0 && errno == ESRCH) kill(pid, SIGTERM);
+#else
         kill(pid, SIGTERM);
+#endif
         // Reap it in the background, as Node lets the child go.
         std::thread([pid] { waitpid(pid, nullptr, 0); }).detach();
         result.stderr_text += "\n[timeout]";
+        result.timed_out = true;
         return result;
     }
     int status = 0;

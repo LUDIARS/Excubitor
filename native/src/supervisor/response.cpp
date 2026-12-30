@@ -1,3 +1,5 @@
+// Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 #include "supervisor/response.hpp"
 
 #include "lapilli/text.hpp"
@@ -78,6 +80,10 @@ Json completed_response(const std::string& operation_id, const Json& payload) {
     response["state"] = "completed";
     response["payload"] = payload;
     return response;
+}
+
+Json units_line(const std::string& operation_id, const Json& units) {
+    return Json{{"protocol_version", 2}, {"operation_id", operation_id}, {"state", "running"}, {"units", units}};
 }
 
 Json accepted_response(const std::string& operation_id, const std::string& target_key) {
