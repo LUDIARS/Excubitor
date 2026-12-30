@@ -499,3 +499,32 @@ if(WIN32)
   excubitor_configure_target(excubitor-hidden-launcher)
   install(TARGETS excubitor-hidden-launcher RUNTIME DESTINATION bin)
 endif()
+
+# Keep the checkout updater separate from signed parent artifacts.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET excubitor_sfpc_checks)
+  add_library(excubitor_checkout_update STATIC
+    src/update/apply.cpp src/update/checkout.cpp src/update/steps.cpp src/update/work_slots.cpp
+    src/monitor/periodic.cpp src/process/exec_capture.cpp src/process/git_lock_recovery.cpp
+    src/local_control/service_adapter.cpp)
+  excubitor_configure_target(excubitor_checkout_update)
+  target_link_libraries(excubitor_checkout_update PUBLIC excubitor_native_process excubitor_native_core)
+  excubitor_add_test(update excubitor_checkout_update)
+  target_include_directories(excubitor_native_test_update PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  target_link_libraries(excubitor_native_test_update PRIVATE "$<LINK_GROUP:RESCAN,excubitor_native_backend,excubitor_native_supervisor,excubitor_native_process,excubitor_native_core>")
+  add_dependencies(excubitor_sfpc_checks excubitor_native_test_update)
+endif()
+
+option(EXCUBITOR_PARENT_UPDATE "Opt in to local receipt of signed Concordia parent packages" OFF)
+if(EXCUBITOR_PARENT_UPDATE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  find_package(LibArchive REQUIRED)
+  target_compile_definitions(excubitorctl PRIVATE EXCUBITOR_PARENT_UPDATE)
+  target_sources(excubitorctl PRIVATE src/update/parent.cpp)
+  target_link_libraries(excubitorctl PRIVATE LibArchive::LibArchive Lapilli::net OpenSSL::Crypto)
+endif()
+if(EXCUBITOR_PARENT_UPDATE AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET excubitor_sfpc_checks)
+  add_executable(excubitor_parent_probe tests/parent_probe.cpp)
+  add_dependencies(excubitor_sfpc_checks excubitor_parent_probe)
+  add_test(NAME excubitor.native.parent_update COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/parent_update.py" "$<TARGET_FILE_DIR:excubitorctl>" "$<TARGET_FILE:excubitor_parent_probe>")
+  set_tests_properties(excubitor.native.parent_update PROPERTIES TIMEOUT 180)
+endif()
