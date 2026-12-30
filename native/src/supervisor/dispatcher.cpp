@@ -1,3 +1,5 @@
+// Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 #include "supervisor/dispatcher.hpp"
 
 #include "supervisor/response.hpp"
@@ -81,7 +83,7 @@ Json Dispatcher::failed(const Request& request, const std::string& code, const s
     return failed_response(request.operation_id, code, message);
 }
 
-Dispatch Dispatcher::dispatch(const Request& request) {
+Dispatch Dispatcher::dispatch(const Request& request, const TellUnits& tell) {
     wait_ready();
     {
         std::lock_guard lock(mutex_);
@@ -91,11 +93,16 @@ Dispatch Dispatcher::dispatch(const Request& request) {
     if (request.action=="daily-save" && (!host_.owns_schedule || !host_.owns_schedule(request)))
         return {failed(request,"OWNER_REQUIRED","supervised backend required"),{}};
     if (request.action != "status" && host_.daily_update_active()) {
-        return {failed(request, "OPERATION_FAILED", "Daily repository update is active; retry after it finishes"), {}};
+        const char* code = request.version == kUnitProtocolVersion ? "DAILY_UPDATE_ACTIVE" : "OPERATION_FAILED";
+        return {failed(request, code, "Daily repository update is active; retry after it finishes"), {}};
     }
     if (request.is_service()) {
         wait_catalog_ready();
         if (closing()) return {failed(request, "SUPERVISOR_CLOSING", "local-control supervisor is closing"), {}};
+    }
+    if (request.version == kUnitProtocolVersion) {
+        if (!host_.operate) return {failed(request, "INVALID_REQUEST", "protocol version 2 is not served here"), {}};
+        return {host_.operate(request, operations_, tell), {}};
     }
     const std::string key = request.target_key();
     if (request.dispatch == "commit") return commit_deferred(request, key);
@@ -163,7 +170,9 @@ Dispatch Dispatcher::begin_dispatch(const Request& request, const std::string& k
     state_.record_accepted(request.operation_id, key, request.action, host_.now(), accepted, request.actor,
                            request.dispatch);
     if (is_deferred_excubitor(request) && request.dispatch == "prepare") return {accepted, {}};
-    return {operations_.run(key, [&] { return execute_recorded(request); }), {}};
+    // An emergency is for a service that is stuck: it does not wait behind that service's build. Its own come one by one.
+    const std::string lane = request.is_emergency() ? key + ":emergency" : key;
+    return {operations_.run(lane, [&] { return execute_recorded(request); }), {}};
 }
 
 Dispatch Dispatcher::commit_deferred(const Request& request, const std::string& key) {

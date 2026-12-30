@@ -1,3 +1,4 @@
+// Domain: service-startup
 // execCapture(command, [], cwd, timeout, shell = true) (shared/exec.ts): one command line run
 // through the shell, stdout and stderr collected (decoded as UTF-8, broken bytes replaced).
 //   Windows: `<ComSpec> /d /s /c "<command>"`, as Node's spawn({ shell: true }) builds it.
@@ -19,6 +20,7 @@ struct ShellResult {
     std::optional<long long> code;
     std::string stdout_text;
     std::string stderr_text;
+    bool timed_out = false;
 };
 
 ShellResult run_shell(const std::string& command, const std::string& cwd, std::chrono::milliseconds timeout);

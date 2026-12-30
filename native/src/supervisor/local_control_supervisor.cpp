@@ -1,3 +1,8 @@
+#include "common/json_fields.hpp"
+#include "process/port_rules.hpp"
+#include "process/service_version.hpp"
+#include "supervisor/unit_operations.hpp"
+#include "supervisor/unit_store.hpp"
 #include "common/local_redis.hpp"
 #include "supervisor/vault_peer.hpp"
 #include <atomic>
@@ -64,6 +69,10 @@
 namespace excubitor::supervisor {
 namespace {
 
+long long epoch_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
 /** os.hostname(). */
 std::string host_name() {
 #ifdef _WIN32
@@ -128,6 +137,8 @@ struct LocalControlSupervisor::Impl {
     std::shared_ptr<memory::SummaryCatalog> summary_catalog;
     std::unique_ptr<ExcubitorBackendController> backend;
     std::unique_ptr<ServiceExecutor> executor;
+    std::unique_ptr<UnitStore> unit_store;
+    std::unique_ptr<UnitOperations> unit_operations;
     std::unique_ptr<Dispatcher> dispatcher;
     std::unique_ptr<Server> server;
     std::unique_ptr<AdoptedProcessReaper> reaper;
@@ -273,7 +284,11 @@ struct LocalControlSupervisor::Impl {
         lifecycle_deps.prepare_env = [fetch](const Json& service, const process::EnvList& base) {
             process::LaunchCredentialOptions credential;
             credential.fetch = fetch;
-            return process::prepare_spawn_env(service, base, credential);
+            try {
+                return process::prepare_spawn_env(service, base, credential);
+            } catch (const std::exception& error) {
+                throw process::LaunchCredentialError(error.what());
+            }
         };
         lifecycle_deps.infisical = [this](const Json& service) { return infisical(service); };
         lifecycle_deps.info = [this](const std::string& message) { log(30, message); };
@@ -297,8 +312,37 @@ struct LocalControlSupervisor::Impl {
         deps.infisical = [this](const Json& service) { return infisical(service); };
         deps.build = lifecycle_deps.build;
         deps.claude = default_claude_cli_deps();
+        deps.probe = [ask = daily::default_health_probe_deps(options.fetch)](const Json& service) -> std::optional<HealthAnswer> {
+            const Json* health = fields::member(service, "health");
+            const bool configured = health != nullptr && !fields::text_or_empty(*health, "type").empty();
+            if (!configured && process::managed_ports_for_service(service).empty()) return std::nullopt;
+            return HealthAnswer{daily::probe_service_health(service, ask, std::chrono::milliseconds(2000)), {}};
+        };
+        deps.wait = [this](std::chrono::milliseconds time) {
+            const auto until = std::chrono::steady_clock::now() + time;
+            while (!dispatcher->closing()) {
+                const auto left = until - std::chrono::steady_clock::now();
+                if (left <= std::chrono::steady_clock::duration::zero()) return true;
+                std::this_thread::sleep_for((std::min<std::chrono::steady_clock::duration>)(left, std::chrono::milliseconds(100)));
+            }
+            return false;
+        };
+        deps.now_ms = epoch_ms;
         deps.log_error = [this](const std::string& message) { log(50, message); };
         executor = std::make_unique<ServiceExecutor>(deps);
+
+        UnitOperationsDeps units;
+        units.store = unit_store.get();
+        units.execute = [this](const Request& request, UnitLog& told) { return executor->operate(request, told); };
+        units.checkout = [this](const std::string& code) -> std::optional<std::string> {
+            const auto service = catalog->service(code);
+            const auto directory = service ? process::version_directory(*service) : std::nullopt;
+            const auto checkout = directory ? process::locate_git_checkout(*directory) : std::nullopt;
+            return checkout ? std::optional(checkout->worktree_root) : std::nullopt;
+        };
+        units.now_ms = epoch_ms;
+        units.log_error = [this](const std::string& message) { log(50, message); };
+        unit_operations = std::make_unique<UnitOperations>(units);
     }
 
     void build_backend() {
@@ -387,6 +431,7 @@ struct LocalControlSupervisor::Impl {
 
     void build_dispatcher() {
         Host host;
+        host.operate = [this](const Request& request, TargetQueue& queue, const TellUnits& tell) { return unit_operations->run(request, queue, tell); };
         host.execute_service = [this](const Request& request) { return executor->execute(request); };
         host.excubitor = [this](const std::string& action) -> Json {
             if (action == "start") return backend->start();
@@ -424,6 +469,7 @@ struct LocalControlSupervisor::Impl {
         server_options.endpoint = options.endpoint;
         server_options.handler = [this](const Request& request) { if (request.action=="process-log-read") return read_labels(request);
             return dispatcher->dispatch(request); };
+        server_options.unit_handler = [this](const Request& request, const TellUnits& tell) { return dispatcher->dispatch(request, tell); };
         server_options.on_error = [this](const std::string& message) { log(50, "local-control IPC error", err_field(message)); };
         server = std::make_unique<Server>(server_options);
     }
@@ -590,6 +636,7 @@ struct LocalControlSupervisor::Impl {
         // State and the DB come first so the dispatcher, the server and the backend have them;
         // nothing is written before the endpoint (the single-writer lock) is held.
         state = std::make_unique<StateStore>(node_path::join(node_path::join(options.root_dir, "data"), "local-control-state.json"));
+        unit_store = std::make_unique<UnitStore>(node_path::join(node_path::join(options.root_dir, "data"), "local-control-units.json"));
         // The dispatcher, the server and the backend need only the state file.
         build_backend();
         build_dispatcher();
@@ -621,6 +668,8 @@ struct LocalControlSupervisor::Impl {
             build_reaper();
             const std::string started_at = options.now();
             state->initialize(options.pid, started_at);
+            const auto problem = unit_store->initialize(epoch_ms(), interrupted_response);
+            if (problem) log(40, "the record of the last service operations is not whole", err_field(*problem));
             publish_supervisor_version(options.root_dir, options.pid, started_at, process::read_head_hash(options.root_dir));
         } catch (...) {
             const auto error = std::current_exception();
@@ -738,6 +787,8 @@ struct LocalControlSupervisor::Impl {
         scheduler.reset();
         reaper.reset();
         server.reset();
+        unit_operations.reset();
+        unit_store.reset();
         executor.reset();
         catalog.reset();
         manager.reset();

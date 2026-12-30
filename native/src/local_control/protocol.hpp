@@ -18,6 +18,7 @@ namespace excubitor::local_control {
 using lapilli::Json;
 
 inline constexpr int kProtocolVersion = 1;
+inline constexpr int kUnitProtocolVersion = 2;
 inline constexpr std::size_t kOutputJsonBytes = 24 * 1024;
 inline constexpr std::size_t kCommandJsonBytes = 4 * 1024;
 inline constexpr std::size_t kErrorJsonBytes = 4 * 1024;

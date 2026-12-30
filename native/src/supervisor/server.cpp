@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "supervisor/server.hpp"
 
 #include "local_control/framer.hpp"
@@ -20,7 +21,7 @@ std::string message_of(std::exception_ptr error) {
 
 } // namespace
 
-Dispatch handle_line(const std::string& line, const ServerOptions& options, long long peer_pid) {
+Dispatch handle_line(const std::string& line, const ServerOptions& options, long long peer_pid, const std::function<bool(const Json&)>& write_line) {
     const std::optional<Json> value = lapilli::json::try_parse(line);
     if (!value) return {failed_response("invalid", "INVALID_JSON", "request is not valid JSON"), {}};
     auto parsed = parse_request(*value);
@@ -29,13 +30,22 @@ Dispatch handle_line(const std::string& line, const ServerOptions& options, long
     }
     auto& request = std::get<Request>(parsed);
     request.peer_pid=peer_pid;
+    Dispatch answer;
     try {
-        return options.handler(request);
+        if (request.version != kUnitProtocolVersion || !options.unit_handler) {
+            answer = options.handler(request);
+        } else {
+            answer = options.unit_handler(request, [&](const Json& units) {
+                return !write_line || write_line(units_line(request.operation_id, units));
+            });
+        }
     } catch (...) {
         const std::string message = message_of(std::current_exception());
         options.on_error(message);
-        return {failed_response(request.operation_id, "INTERNAL_ERROR", message), {}};
+        answer = {failed_response(request.operation_id, "INTERNAL_ERROR", message), {}};
     }
+    answer.response["protocol_version"] = request.version;
+    return answer;
 }
 
 Server::Server(ServerOptions options) : options_(std::move(options)) {}
@@ -110,12 +120,16 @@ void Server::serve(Stream& stream) {
             write(stream, {failed_response("invalid", "FRAME_TOO_LARGE", error.what()), {}});
             return;
         }
-        for (const std::string& line : lines) write(stream, handle_line(line, options_,stream.peer_pid()));
+        for (const std::string& line : lines) {
+            write(stream, handle_line(line, options_, stream.peer_pid(), [&](const Json& told) { return write_line(stream, told); }));
+        }
     }
 }
 
+bool Server::write_line(Stream& stream, const Json& line) { return stream.write_all(lapilli::json::stringify(line) + '\n'); }
+
 void Server::write(Stream& stream, const Dispatch& dispatch) {
-    if (!stream.write_all(lapilli::json::stringify(dispatch.response) + '\n')) {
+    if (!write_line(stream, dispatch.response)) {
         options_.on_error("local-control response could not be written");
     }
     // Node runs afterReply from the write callback, which is called on failure too.

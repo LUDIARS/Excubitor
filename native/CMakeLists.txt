@@ -9,10 +9,10 @@
 #   ex-native                 `version`, `dump catalog`, `dump env`, `debug yaml`
 #   excubitor-supervisor      the local-control supervisor, also `breakaway-launch`
 #   excubitor_native_test_*   unit tests (ctest)
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.25)
 project(ExcubitorNative VERSION 0.1.0 LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -24,7 +24,7 @@ option(EXCUBITOR_NATIVE_TESTS "Build the Excubitor native tests" ON)
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExcubitorNativeDependencies.cmake")
 
 function(excubitor_configure_target target)
-  target_compile_features(${target} PUBLIC cxx_std_20)
+  target_compile_features(${target} PUBLIC cxx_std_23)
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
   if(MSVC)
     target_compile_options(${target} PRIVATE /utf-8 /W4 /permissive- /bigobj)
@@ -145,6 +145,9 @@ excubitor_configure_target(excubitor_native_process)
 # Stage 3: the supervisor. 3a = IPC server, request validation, operation dispatch, state file;
 # 3c-1 = service status, stop and kill-port (service_executor, emergency).
 add_library(excubitor_native_supervisor STATIC
+  src/supervisor/unit_log.cpp
+  src/supervisor/unit_store.cpp
+  src/supervisor/unit_operations.cpp
   src/supervisor/request.cpp
   src/supervisor/response.cpp
   src/supervisor/target_queue.cpp
@@ -181,6 +184,23 @@ add_library(excubitor_native_supervisor_main STATIC src/supervisor/local_control
 target_link_libraries(excubitor_native_supervisor_main PUBLIC excubitor_native_supervisor Lapilli::net lapilli_boost)
 excubitor_configure_target(excubitor_native_supervisor_main)
 
+# Concordia service operations (AIFormat protocol/stateful-process-chain.md).
+add_library(excubitor_native_chain STATIC
+  src/chain/capabilities.cpp
+  src/common/iso_datetime.cpp
+  src/chain/execution_store.cpp
+  src/chain/ledger.cpp
+  src/chain/ledger_lock.cpp
+  src/chain/node_chains.cpp
+  src/chain/service_chains.cpp
+  src/chain/service_contract.cpp
+  src/chain/service_executions.cpp
+  src/chain/service_lifecycle.cpp
+  src/chain/service_node.cpp)
+target_include_directories(excubitor_native_chain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_chain PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process portus::portus Celeritas::celeritas)
+excubitor_configure_target(excubitor_native_chain)
+
 add_executable(excubitor-supervisor src/tools/excubitor_supervisor_main.cpp)
 target_link_libraries(excubitor-supervisor PRIVATE excubitor_native_supervisor_main)
 excubitor_configure_target(excubitor-supervisor)
@@ -215,7 +235,7 @@ excubitor_configure_target(excubitor_native_backend)
 target_compile_features(excubitor_native_backend PUBLIC cxx_std_23)
 
 add_executable(excubitor-backend src/tools/excubitor_backend_main.cpp)
-target_link_libraries(excubitor-backend PRIVATE excubitor_native_backend excubitor_native_supervisor)
+target_link_libraries(excubitor-backend PRIVATE excubitor_native_backend excubitor_native_supervisor excubitor_native_chain)
 excubitor_configure_target(excubitor-backend)
 
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
@@ -232,7 +252,8 @@ target_link_libraries(excubitor_native_mcp PUBLIC excubitor_native_supervisor)
 excubitor_configure_target(excubitor_native_mcp)
 target_link_libraries(excubitor-backend PRIVATE excubitor_native_mcp)
 
-if(EXCUBITOR_NATIVE_TESTS)
+option(EXCUBITOR_SFPC_TESTS "Build Linux service-chain and native package regressions independently" OFF)
+if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
   enable_testing()
   function(excubitor_add_test name)
     add_executable(excubitor_native_test_${name} tests/${name}_test.cpp)
@@ -248,6 +269,37 @@ if(EXCUBITOR_NATIVE_TESTS)
     target_compile_definitions(excubitor_native_test_${name} PRIVATE
       EXCUBITOR_NATIVE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   endfunction()
+  foreach(test IN ITEMS chain service_node)
+    excubitor_add_core_test(${test})
+    target_link_libraries(excubitor_native_test_${test} PRIVATE excubitor_native_chain OpenSSL::Crypto)
+  endforeach()
+  excubitor_add_core_test(service_units)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(excubitor_native_test_service_units PRIVATE "$<LINK_GROUP:RESCAN,excubitor_native_supervisor,excubitor_native_process,excubitor_native_core>")
+  endif()
+  if(EXCUBITOR_SFPC_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(excubitor_sfpc_caller tests/sfpc_package_test.cpp)
+    target_link_libraries(excubitor_sfpc_caller PRIVATE Lapilli::test_main excubitor_native_chain OpenSSL::Crypto)
+    target_include_directories(excubitor_sfpc_caller PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    excubitor_configure_target(excubitor_sfpc_caller)
+    add_test(NAME excubitor.native.sfpc_package COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/sfpc_package.py" "$<TARGET_FILE_DIR:excubitor-backend>" "$<TARGET_FILE:excubitor_sfpc_caller>")
+    set_tests_properties(excubitor.native.sfpc_package PROPERTIES TIMEOUT 180)
+  endif()
+  if(EXCUBITOR_SFPC_TESTS AND NOT EXCUBITOR_NATIVE_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_custom_target(excubitor_sfpc_checks DEPENDS excubitor-supervisor excubitor-backend excubitorctl
+      excubitor_sfpc_caller excubitor_native_test_chain excubitor_native_test_service_node excubitor_native_test_service_units)
+    foreach(test IN ITEMS vault_peer cc_launch native_runtime service_control service_start supervisor_ipc)
+
+      excubitor_add_core_test(${test})
+      add_dependencies(excubitor_sfpc_checks excubitor_native_test_${test})
+      target_link_libraries(excubitor_native_test_${test} PRIVATE "$<LINK_GROUP:RESCAN,excubitor_native_backend,excubitor_native_supervisor,excubitor_native_process,excubitor_native_core>")
+    endforeach()
+  endif()
+endif()
+
+if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_test(log_observation excubitor_native_observation)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(excubitor_native_test_log_observation PRIVATE excubitor_native_backend Lapilli::net)
@@ -429,7 +481,11 @@ if(EXCUBITOR_NATIVE_TESTS)
 endif()
 
 
-install(TARGETS excubitor-supervisor excubitor-backend excubitorctl RUNTIME DESTINATION bin)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set_target_properties(excubitor-backend PROPERTIES INSTALL_RPATH "$ORIGIN")
+  install(TARGETS lorica_contracts LIBRARY DESTINATION bin COMPONENT excubitor NAMELINK_SKIP)
+endif()
+install(TARGETS excubitor-supervisor excubitor-backend excubitorctl RUNTIME DESTINATION bin COMPONENT excubitor)
 if(EXCUBITOR_NATIVE_TESTS)
   add_executable(excubitor-guest-check EXCLUDE_FROM_ALL tests/guest_smoke.cpp)
   target_link_libraries(excubitor-guest-check PRIVATE excubitor_native_backend excubitor_native_supervisor)

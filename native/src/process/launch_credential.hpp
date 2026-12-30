@@ -1,3 +1,4 @@
+// Domain: secrets
 // prepareSpawnEnv (process/cernere-launch-credential.ts): a service with
 // cernere_launch_credentials gets a credential issued by Cernere for this one start. Excubitor
 // holds the issuer's client id / secret; Cernere's /api/auth/project-launch-credential creates the
@@ -14,9 +15,16 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 namespace excubitor::process {
+
+/** No credential could be had for a start. The supervisor wraps what prepare_spawn_env() throws in it. */
+class LaunchCredentialError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 /** isTailscaleAddress: an IPv4 address in 100.64.0.0/10. */
 bool is_tailscale_ipv4(const std::string& hostname);

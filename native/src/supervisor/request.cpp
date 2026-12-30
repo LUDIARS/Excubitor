@@ -1,3 +1,5 @@
+// Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 #include "supervisor/request.hpp"
 
 #include "lapilli/text.hpp"
@@ -13,6 +15,7 @@ namespace {
 constexpr std::array<std::string_view, 6> kActions = {"start",  "stop",      "restart",
                                                       "status", "kill-port", "claude-port-fix"};
 constexpr std::array<std::string_view, 3> kDispatchModes = {"execute", "prepare", "commit"};
+constexpr std::array<std::string_view, 2> kBuildModes = {"auto", "never"};
 
 /** zod's getParsedType names for JSON values. */
 std::string parsed_type(const Json& value) {
@@ -164,13 +167,17 @@ void check_parameters(const Json* value, Request& request, Issues& issues) {
     }
     if (const Json* port = member(*value, "port")) check_port(*port, issues);
     if (const Json* prompt = member(*value, "prompt")) check_string(prompt, 0, 4096, false, issues);
-    unrecognized_keys(*value, {"port", "prompt"}, issues);
+    if (const Json* build = member(*value, "build")) (void)check_enum(build, kBuildModes, issues);
+    unrecognized_keys(*value, {"port", "prompt", "build"}, issues);
     request.parameters = *value;
 }
 
-bool is_emergency(const std::string& action) { return action == "kill-port" || action == "claude-port-fix"; }
-
 } // namespace
+
+bool Request::built() const {
+    const Json* build = parameters.is_object() ? member(parameters, "build") : nullptr;
+    return build != nullptr && *build == "never";
+}
 
 std::string Request::target_key() const { return is_service() ? "service:" + code : "excubitor"; }
 
@@ -179,9 +186,11 @@ std::variant<Request, std::string> parse_request(const Json& value) {
     Request request;
     Issues issues;
     const Json* version = member(value, "protocol_version");
-    if (version == nullptr || !version->is_number() || version->get<double>() != kProtocolVersion) {
+    if (version == nullptr || !version->is_number() || (version->get<double>() != kProtocolVersion && version->get<double>() != kUnitProtocolVersion)) {
         issues.add("Invalid literal value, expected 1");
         issues.abort();
+    } else {
+        request.version = version->get<double>() == kUnitProtocolVersion ? kUnitProtocolVersion : kProtocolVersion;
     }
     if (auto id = check_string(member(value, "operation_id"), 1, 128, true, issues)) request.operation_id = *id;
     check_target(member(value, "target"), request, issues);
@@ -209,10 +218,18 @@ std::variant<Request, std::string> parse_request(const Json& value) {
     unrecognized_keys(value, {"protocol_version", "operation_id", "target", "action", "actor", "dispatch", "parameters"},
                       issues);
     if (!issues.aborted()) {
-        const bool emergency = is_emergency(request.action);
+        const bool emergency = request.is_emergency();
+        const bool lifecycle = request.action == "start" || request.action == "stop" || request.action == "restart";
+        if (request.version == kUnitProtocolVersion && !(request.is_service() && lifecycle && request.dispatch == "execute")) {
+            issues.add("protocol version 2 is for a service's start, stop and restart");
+        }
         if (request.target_kind == "excubitor" && emergency) issues.add("emergency actions require a service target");
-        if (!daily && !emergency && !request.parameters.is_null()) {
+        const auto has = [&request](const char* key) { return !request.parameters.is_null() && request.parameters.contains(key); };
+        if (!daily && !emergency && !request.parameters.is_null() && (has("port") || has("prompt") || !has("build"))) {
             issues.add("parameters are supported only for emergency actions");
+        }
+        if (has("build") && !(request.version == kUnitProtocolVersion && request.is_service() && (request.action == "start" || request.action == "restart"))) {
+            issues.add("build is supported only for service start and restart");
         }
     }
     if (issues.any()) return issues.first();

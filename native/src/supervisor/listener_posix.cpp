@@ -1,3 +1,5 @@
+// Domain: local-control
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 // Unix-socket listener, following server.ts: a mkdir startup lock (owner pid + token; a dead
 // owner's or a 30 s old ownerless lock is moved aside and removed) serialises stale-socket
 // probing, unlink and bind; an existing socket that still accepts connections (or does not
@@ -65,14 +67,21 @@ sockaddr_un address_of(const std::string& endpoint) {
     return address;
 }
 
+/** A service started here would keep the endpoint alive after this process is gone, and the next supervisor would find it taken. */
+int kept_here(int fd) {
+    if (fd >= 0) fcntl(fd, F_SETFD, FD_CLOEXEC);
+    return fd;
+}
+
 bool pid_is_alive(long long pid) { return kill(static_cast<pid_t>(pid), 0) == 0 || errno == EPERM; }
 
 /** True when something accepts connections on the socket (or does not answer within 250 ms). */
 bool endpoint_accepts(const std::string& endpoint) {
-    const int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    const int fd = kept_here(socket(AF_UNIX, SOCK_STREAM, 0));
     if (fd < 0) fail("socket", errno, endpoint);
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
     const sockaddr_un address = address_of(endpoint);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
     int result = connect(fd, reinterpret_cast<const sockaddr*>(&address), sizeof address);
     bool active = true;
     if (result != 0) {
@@ -221,6 +230,7 @@ class SocketListener final : public Listener {
 public:
     explicit SocketListener(const std::string& endpoint) : endpoint_(endpoint) {
         if (pipe(stop_pipe_) != 0) fail("pipe", errno, endpoint);
+        for (const int end : stop_pipe_) kept_here(end);
         try {
             bind_endpoint();
         } catch (...) {
@@ -246,9 +256,10 @@ public:
             }
             if (unlink(endpoint_.c_str()) != 0 && errno != ENOENT) fail("unlink", errno, endpoint_);
         }
-        fd_ = socket(AF_UNIX, SOCK_STREAM, 0);
+        fd_ = kept_here(socket(AF_UNIX, SOCK_STREAM, 0));
         if (fd_ < 0) fail("socket", errno, endpoint_);
         const sockaddr_un address = address_of(endpoint_);
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
         if (bind(fd_, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0) fail("listen", errno, endpoint_);
         owns_ = true;
         if (::listen(fd_, 511) != 0) fail("listen", errno, endpoint_);
@@ -268,7 +279,7 @@ public:
                 fail("poll", errno, endpoint_);
             }
             if (fds[1].revents != 0) return nullptr;
-            const int client = ::accept(fd_, nullptr, nullptr);
+            const int client = kept_here(::accept(fd_, nullptr, nullptr));
             if (client < 0) {
                 if (errno == EINTR || errno == EAGAIN || errno == ECONNABORTED) continue;
                 fail("accept", errno, endpoint_);

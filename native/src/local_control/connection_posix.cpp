@@ -1,3 +1,5 @@
+// Domain: local-control
+// @spec Local control operations and test plan
 // Unix-domain socket client; poll() carries the idle timeout. SIGPIPE is never raised
 // (MSG_NOSIGNAL on Linux, SO_NOSIGPIPE on macOS).
 #ifndef _WIN32
@@ -91,6 +93,7 @@ std::unique_ptr<Connection> connect_endpoint(const std::string& endpoint, std::o
     const int on = 1;
     setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
 #endif
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
     if (connect(fd, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0) {
         const int error = errno;
         close(fd);

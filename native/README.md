@@ -1,5 +1,7 @@
 # Excubitor native (C++)
 
+Linux の Node 不要版の構成、SFPC v4 の設定、ビルド、試験は [Linux 版のサービス操作](../spec/feature/service-chain.md) を参照。以下は段階移行時の資料。
+
 Excubitor の中核を C++ へ移すためのツリー。計画は [`spec/plan/native-migration.md`](../spec/plan/native-migration.md)。
 Node 版は段6まで残し、各段は Node 版との突き合わせで「同じ答え」を確かめてから使う。
 
@@ -14,7 +16,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 
 ## 依存
 
-- C++23、CMake 3.24 以上 (MELPOT PC は 4.4)、VS2022 BuildTools または GCC / Clang
+- C++23、CMake 3.25 以上 (MELPOT PC は 4.4)、VS2022 BuildTools または GCC / Clang
 - OpenSSL 3 以上の開発版 (DEV-DT-123 は ShiningLight の 4.1.1。4 の非推奨警告は `OPENSSL_SUPPRESS_DEPRECATED` で抑える)
 - Lapilli native: `lib/lapilli` サブモジュール (Node 側と同じ固定先) を `add_subdirectory` する。Lorica・nlohmann_json はそこから取得
 - SQLite 3.47.2 (amalgamation)・yaml-cpp 0.8.0: FetchContent で SHA-256 固定

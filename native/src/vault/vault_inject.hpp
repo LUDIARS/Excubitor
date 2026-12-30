@@ -1,8 +1,14 @@
 #pragma once
 #include "vault/vault.hpp"
 #include <functional>
+#include <stdexcept>
 
 namespace excubitor::vault {
+
+class MissingValuesError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 enum class Verdict { approved, unbound, outage, revoked, invalid };
 struct PeerReply {

@@ -12,6 +12,9 @@
 #ifdef EXCUBITOR_COLLECTION_FIXTURE
 #include "collection_fixture.hpp"
 #endif
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+#include "chain/service_entrance.hpp"
+#endif
 #include "backend/access_http.hpp"
 #include "secrets/config_store.hpp"
 #include "backend/health_cache.hpp"
@@ -657,6 +660,39 @@ int main(int argc, char** argv) {
     if (standalone) {
         relay.start();
         retention.start();
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+        // No service control on read-only or safe boots. An absent or rejected link
+        // must leave the existing local management interface usable.
+        std::unique_ptr<excubitor::db::SharedDatabase> chain_db;
+        std::unique_ptr<excubitor::chain::ServiceEntrance> entrance;
+        if (!args.safe && lease && identity && !identity->empty()) {
+            try {
+                const auto& env = excubitor::env::process_reader();
+                excubitor::secrets::MasterKeys keys(env);
+                excubitor::secrets::ConfigStore config(env, keys);
+                auto link = excubitor::chain::read_service_link(config.service_runtime_config("excubitor"));
+                if (link.link) {
+                    excubitor::chain::EntranceOptions entry;
+                    entry.link = std::move(*link.link);
+                    entry.lock_path = lapilli::fs::to_utf8(data_dir / "chains.lock");
+                    entry.catalog = [&inventory]() -> std::shared_ptr<const Json> {
+                        const auto current = inventory.load();
+                        if (!current || g_stopping) return std::make_shared<const Json>(Json::object());
+                        return {current, &current->catalog};
+                    };
+                    entry.log = log_line;
+                    entry.request = excubitor::local_control::request_service_units;
+                    chain_db = std::make_unique<excubitor::db::SharedDatabase>(db_path);
+                    entrance = std::make_unique<excubitor::chain::ServiceEntrance>(*chain_db, std::move(entry));
+                    log_line(30, "service-link local IPC started");
+                } else {
+                    log_line(30, "service-link disabled", Json{{"reason", link.reason}});
+                }
+            } catch (const std::exception&) {
+                log_line(50, "service-link initialization failed");
+            }
+        }
+#endif
         log_line(30,"local HTTP started; unmigrated routes unavailable");
         auto next_catalog = ticks() + 1000;
         auto next_summary = ticks();
@@ -729,6 +765,9 @@ int main(int argc, char** argv) {
             }, 300);
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+        entrance.reset();
+#endif
         retention.stop();
         relay.stop();
         return 0;
