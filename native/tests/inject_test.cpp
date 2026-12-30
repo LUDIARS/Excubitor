@@ -164,3 +164,24 @@ LAPILLI_TEST("service version falls back to the git hash") {
     LAPILLI_CHECK(!process::normalized_version_component(Json("1.0\n2")).has_value());
     LAPILLI_CHECK(!process::normalized_version_component(Json(3)).has_value());
 }
+
+LAPILLI_TEST("Cc values replace only required keys, blanks fall back, static and reserved values never qualify") {
+    Fixture f;
+    Json service={{"code","demo"},{"required_env",{"API_TOKEN","UNICODE_VALUE"}},
+                  {"env",{{"RELAY_TOKEN","ignored"}}}};
+    Json runtime={{"API_TOKEN","one-shot"},{"UNICODE_VALUE"," "}};
+    f.context.runtime_env=&runtime;
+    auto env=process::resolve_inject_env(service,f.context);
+    LAPILLI_CHECK(env.at("API_TOKEN")=="one-shot" && !env.contains("RELAY_TOKEN"));
+    LAPILLI_CHECK(env.at("UNICODE_VALUE")==expected()["vault_values"]["UNICODE_VALUE"]);
+    runtime["UNKNOWN"]="private";
+    LAPILLI_CHECK_THROWS_AS(process::resolve_inject_env(service,f.context),std::runtime_error);
+    f.context.runtime_env=nullptr;
+    service["required_env"]={"GLOBAL","RELAY_TOKEN"};
+    try {
+        process::resolve_inject_env(service,f.context);
+        LAPILLI_CHECK(false);
+    } catch (const std::runtime_error& e) {
+        LAPILLI_CHECK_EQ(std::string(e.what()),std::string("service demo missing required env: GLOBAL, RELAY_TOKEN"));
+    }
+}

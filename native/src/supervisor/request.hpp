@@ -33,6 +33,7 @@ struct Request {
     std::string dispatch = "execute";
     /** parameters as received (port and prompt: kill-port / claude-port-fix; build: a service's start / restart), or null. */
     Json parameters;
+    Json runtime = nullptr; // Transient. Never include in UnitRecord or diagnostics.
     long long peer_pid = 0; // Transport metadata only. Never parsed from the wire.
 
     /** parameters.build is "never": the caller has just built this checkout. */

@@ -107,6 +107,12 @@ public:
         }
         changed_.notify_all();
     }
+    std::string signing_public_key() const {
+        std::string raw(32, '\0');
+        std::size_t size = raw.size();
+        (void)EVP_PKEY_get_raw_public_key(signer_.get(), reinterpret_cast<unsigned char*>(raw.data()), &size);
+        return portus::base64_encode(raw);
+    }
     /** The credential `from` shows to `to`. `change`: makes it another one before it is signed. */
     [[nodiscard]] std::string credential(const std::string& from, const std::string& to, const std::function<void(portus::Json& claims)>& change = {}) const {
         const std::lock_guard lock(mutex_);

@@ -60,6 +60,8 @@ struct ServiceExecutorDeps {
     AndroidDeps android;
     ClaudeCliDeps claude;
     // Only operate() uses these.
+    std::function<process::EnvList(const Json&,const Request&)> runtime_env;
+    std::function<void(const Json&,const Request&,bool)> revalidate;
     /** Asks the service once; nullopt when its catalog entry has nothing to ask. */
     std::function<std::optional<HealthAnswer>(const Json& service)> probe;
     /** Sleeps; false when the supervisor is closing. */
@@ -87,16 +89,16 @@ public:
 private:
     Json status(const Request& request, const Json& service);
     // `units` is null when no one follows the operation.
-    ControlResult run_action(const Json& service, const std::string& action, bool built, UnitLog* units);
-    ControlResult control_process(const Json& service, const std::string& action, bool built, UnitLog* units);
+    ControlResult run_action(const Json& service, const std::string& action, bool built, UnitLog* units, const Request* grant = nullptr);
+    ControlResult control_process(const Json& service, const std::string& action, bool built, UnitLog* units, const Request* grant = nullptr);
     ControlResult control_compose(const Json& service, const std::string& action, UnitLog* units);
-    ControlResult start(const Json& service, bool built, UnitLog* units);
-    ControlResult restart(const Json& service, bool built, UnitLog* units);
+    ControlResult start(const Json& service, bool built, UnitLog* units, const Request* grant = nullptr);
+    ControlResult restart(const Json& service, bool built, UnitLog* units, const Request* grant = nullptr);
     ControlResult stop(const std::string& code, UnitLog* units);
     /** The environment and its check; an error result when the service must not start. */
-    std::optional<ControlResult> prepare_env(const Json& service, process::EnvList& env, UnitLog* units);
+    std::optional<ControlResult> prepare_env(const Json& service, process::EnvList& env, UnitLog* units, const Request* grant = nullptr);
     process::ServiceBuildResult build(const Json& service, const std::string& reason, bool built, UnitLog* units);
-    ControlResult spawn(const Json& service, const process::EnvList& env, std::uint64_t generation, const std::string& said, const std::string& command, UnitLog* units);
+    ControlResult spawn(const Json& service, const process::EnvList& env, std::uint64_t generation, const std::string& said, const std::string& command, UnitLog* units, const Request* grant = nullptr);
     /** Whether it runs, as far as this supervisor can tell; nullopt: it cannot. */
     [[nodiscard]] std::optional<bool> is_running(const Json& service) const;
     /** The health-check unit. The conclusion: ok, alive or failed. */

@@ -1,3 +1,4 @@
+#include "common/runtime_env.hpp"
 #include "vault/vault_inject.hpp"
 #include "secrets/cipher.hpp"
 #include <lapilli/crypto.hpp>
@@ -112,8 +113,9 @@ public:
         require(parse_vault(original).source_peer_id==id);
         doc=Json::parse(original);
     }
-    Json resolve(const PeerSource& source,const std::string& id,bool fallback) {
-        const auto site=vault.override_env_for(code);
+    Json resolve(const PeerSource& source,const std::string& id,bool fallback,
+                 const std::set<std::string>& skip,const std::set<std::string>& ephemeral) {
+        const auto site=vault.override_env_for(code,skip);
         if (site) require(site->missing.empty());
         auto overlay=[&](Json base) {
             if (site) for (const auto& [name,value]:site->env.items()) {
@@ -152,7 +154,8 @@ public:
             const auto& cache=doc.at("cache").at(code);
             Json env=Json::object();
             for (const auto& [name,value]:cache.at("env").items()) {
-                require(env_name(name));
+                require(env_name(name) && !ephemeral.contains(name) && !runtime_env::reserved(name));
+                if (skip.contains(name)) continue;
                 auto plain=open_value(vault.key_->get(),"cache:"+code+":"+name,value);
                 require(plain.find('\0')==std::string::npos);
                 env[name]=std::move(plain);
@@ -178,10 +181,11 @@ public:
         require(missing.is_array() && visibility.is_object());
         for (const auto& v:visibility) require(v=="secret" || v=="shared");
         for (const auto& name:missing)
-            require(name.is_string() && site && site->env.contains(name.get<std::string>()));
+            require(name.is_string() && (skip.contains(name.get<std::string>()) || (site && site->env.contains(name.get<std::string>()))));
         Json sealed=Json::object(),labels=Json::object();
         for (const auto& [name,value]:body.at("env").items()) {
             require(env_name(name) && value.is_string() && value.get_ref<const std::string&>().find('\0')==std::string::npos);
+            require(!ephemeral.contains(name) && !runtime_env::reserved(name));
             if (fallback) {
                 sealed[name]=seal(vault.key_->get(),"cache:"+code+":"+name,value.get_ref<const std::string&>());
                 labels[name]=visibility.value(name,"secret");
@@ -201,17 +205,19 @@ public:
 };
 #endif
 
-Json resolve_vault_env(const std::string& code, Vault& vault,const PeerSource* source,bool fallback) {
-    if (auto local = vault.env_for(code)) {
+Json resolve_vault_env(const std::string& code, Vault& vault,const PeerSource* source,bool fallback,
+                       const std::set<std::string>& skip, const std::set<std::string>& ephemeral) {
+    if (auto local = vault.env_for(code,skip)) {
         if (!local->missing.empty())
             throw MissingValuesError("service " + code + " uses Vault values that are not set: " + joined(local->missing));
         return local->env;
     }
+    if (code=="cernere") return Json::object(); // Never depend on a peer for Cr bootstrap keys.
     const auto id=vault.source_peer_id();
     if (!id) return Json::object();
 #ifdef __linux__
     if (source && source->fetch && source->notice && !id->empty()) {
-        try { return PeerCache(vault,code,*id).resolve(*source,*id,fallback); }
+        try { return PeerCache(vault,code,*id).resolve(*source,*id,fallback,skip,ephemeral); }
         catch (const std::exception& ex) {
             const std::string_view msg=ex.what();
             if (msg=="vault_authorization_revoked" || msg=="vault_cache_fallback_disabled") throw;
@@ -219,7 +225,7 @@ Json resolve_vault_env(const std::string& code, Vault& vault,const PeerSource* s
         throw std::runtime_error("vault_authorization_unavailable");
     }
 #else
-    (void)source; (void)fallback;
+    (void)source; (void)fallback; (void)ephemeral;
 #endif
     throw std::runtime_error("vault_source_not_authorized");
 }

@@ -73,6 +73,9 @@ void fail_open_unit(UnitLog& units) {
 }
 
 UnitFailure env_failure(const std::exception& error) {
+    const std::string_view reason=error.what();
+    if (reason=="runtime injection denied" || reason=="runtime credential denied")
+        return {"runtime-denied",false,"none"};
     const bool missing = dynamic_cast<const vault::MissingValuesError*>(&error) != nullptr || dynamic_cast<const process::StartupEnvError*>(&error) != nullptr;
     return {missing ? "env-missing" : "vault-unavailable", !missing, "none"};
 }
@@ -213,9 +216,9 @@ ControlResult ServiceExecutor::control(const Json& service, const std::string& a
     return result;
 }
 
-ControlResult ServiceExecutor::run_action(const Json& service, const std::string& action, bool built, UnitLog* units) {
+ControlResult ServiceExecutor::run_action(const Json& service, const std::string& action, bool built, UnitLog* units, const Request* grant) {
     const std::string runtime = string_field(service, "runtime");
-    if (process::is_local_process_runtime(runtime)) return control_process(service, action, built, units);
+    if (process::is_local_process_runtime(runtime)) return control_process(service, action, built, units, grant);
     if (runtime == "docker-compose") return control_compose(service, action, units);
     if (runtime == "android") {
         return in_one_unit(action, units, [&] { return control_android(service, action, deps_.android); });
@@ -226,7 +229,7 @@ ControlResult ServiceExecutor::run_action(const Json& service, const std::string
     return in_one_unit(action, units, [&] { return result; });
 }
 
-ControlResult ServiceExecutor::control_process(const Json& service, const std::string& action, bool built, UnitLog* units) {
+ControlResult ServiceExecutor::control_process(const Json& service, const std::string& action, bool built, UnitLog* units, const Request* grant) {
     const std::string code = string_field(service, "code");
     if (action == "stop") return stop(code, units);
     if (deps_.manager == nullptr || !deps_.inject_env || !deps_.build) {
@@ -235,7 +238,7 @@ ControlResult ServiceExecutor::control_process(const Json& service, const std::s
         result.command = action == "start" ? "spawn " + code : "restart " + code;
         return result;
     }
-    return action == "start" ? start(service, built, units) : restart(service, built, units);
+    return action == "start" ? start(service, built, units, grant) : restart(service, built, units, grant);
 }
 
 ControlResult ServiceExecutor::control_compose(const Json& service, const std::string& action, UnitLog* units) {
@@ -281,14 +284,14 @@ ControlResult ServiceExecutor::stop(const std::string& code, UnitLog* units) {
     return result;
 }
 
-std::optional<ControlResult> ServiceExecutor::prepare_env(const Json& service, process::EnvList& env, UnitLog* units) {
+std::optional<ControlResult> ServiceExecutor::prepare_env(const Json& service, process::EnvList& env, UnitLog* units, const Request* grant) {
     started(units, "prepare-env");
     try {
         if (string_field(service,"code")==local_redis::code) {
             local_redis::check_start(service,false);
             return std::nullopt;
         }
-        env = deps_.inject_env(service);
+        env = grant ? deps_.runtime_env(service,*grant) : deps_.inject_env(service);
         const auto infisical = deps_.infisical ? deps_.infisical(service) : std::nullopt;
         process::assert_startup_env(service, infisical, [&env](const std::string& name) { return process::lookup_env(env, name); });
         succeeded(units, "prepare-env", Json{{"env", env.size()}});
@@ -351,11 +354,12 @@ process::ServiceBuildResult ServiceExecutor::build(const Json& service, const st
     return out;
 }
 
-ControlResult ServiceExecutor::spawn(const Json& service, const process::EnvList& env, std::uint64_t generation, const std::string& said, const std::string& command, UnitLog* units) {
+ControlResult ServiceExecutor::spawn(const Json& service, const process::EnvList& env, std::uint64_t generation, const std::string& said, const std::string& command, UnitLog* units, const Request* grant) {
     const std::string code = string_field(service, "code");
     started(units, "spawn");
     process::SpawnOptions options;
     options.env = env;
+    if (grant) options.revalidate = [this,&service,grant] { deps_.revalidate(service,*grant,true); };
     options.expected_generation = generation;
     try {
         const process::SpawnedProcess spawned = deps_.manager->spawn_service(service, options);
@@ -368,7 +372,7 @@ ControlResult ServiceExecutor::spawn(const Json& service, const process::EnvList
     }
 }
 
-ControlResult ServiceExecutor::start(const Json& service, bool built, UnitLog* units) {
+ControlResult ServiceExecutor::start(const Json& service, bool built, UnitLog* units, const Request* grant) {
     const std::string code = string_field(service, "code");
     const std::string command = "spawn " + string_field(service, "runtime") + ":" + code;
     process::ProcessRegistry& registry = *deps_.registry;
@@ -376,7 +380,7 @@ ControlResult ServiceExecutor::start(const Json& service, bool built, UnitLog* u
     if (registry.validate(code)) return {true, "already running", "", 0, "(noop)"};
     const std::uint64_t generation = registry.set_desired(code, process::ProcessRegistry::DesiredState::running);
     process::EnvList env;
-    if (auto failure = prepare_env(service, env, units)) {
+    if (auto failure = prepare_env(service, env, units, grant)) {
         registry.mark_stopped(code);
         return *failure;
     }
@@ -385,12 +389,12 @@ ControlResult ServiceExecutor::start(const Json& service, bool built, UnitLog* u
         registry.mark_stopped(code);
         return build_failure(made);
     }
-    ControlResult result = spawn(service, env, generation, std::string(made.skipped ? "" : "build ok\n") + "spawned pid=", command, units);
+    ControlResult result = spawn(service, env, generation, std::string(made.skipped ? "" : "build ok\n") + "spawned pid=", command, units, grant);
     if (!result.ok && result.stderr_text.empty()) result.stderr_text = "start failed";
     return result;
 }
 
-ControlResult ServiceExecutor::restart(const Json& service, bool built, UnitLog* units) {
+ControlResult ServiceExecutor::restart(const Json& service, bool built, UnitLog* units, const Request* grant) {
     const std::string code = string_field(service, "code");
     const std::string command = "restart " + code;
     process::ProcessRegistry& registry = *deps_.registry;
@@ -398,11 +402,12 @@ ControlResult ServiceExecutor::restart(const Json& service, bool built, UnitLog*
     registry.cancel_restart(code);
     registry.wait_for_pending_spawn(code);
     process::EnvList env;
-    if (auto failure = prepare_env(service, env, units)) return *failure;
+    if (auto failure = prepare_env(service, env, units, grant)) return *failure;
     const process::ServiceBuildResult made = build(service, "manual-restart", built, units);
     if (!made.result.ok) return build_failure(made);
     const ControlResult overtaken{false, "", "service " + code + " was stopped by an emergency action during the restart", -1, command};
     if (emergencies(code) != emergencies_before) return overtaken;
+    if (grant) deps_.revalidate(service,*grant,false);
     started(units, "stop-process");
     if (registry.validate(code)) {
         try {
@@ -421,7 +426,7 @@ ControlResult ServiceExecutor::restart(const Json& service, bool built, UnitLog*
         registry.mark_stopped(code);
         return overtaken;
     }
-    ControlResult result = spawn(service, env, generation, std::string(made.skipped ? "" : "build ok\n") + "restarted pid=", command, units);
+    ControlResult result = spawn(service, env, generation, std::string(made.skipped ? "" : "build ok\n") + "restarted pid=", command, units, grant);
     if (!result.ok && result.stderr_text.empty()) result.stderr_text = "restart failed";
     return result;
 }
@@ -492,8 +497,18 @@ Json ServiceExecutor::operate(const Request& request, UnitLog& units) {
     }
     const Json& service = *found;
     const bool local = process::is_local_process_runtime(string_field(service, "runtime"));
+    if (!request.runtime.is_null() && (string_field(service,"runtime")!="native" || !deps_.runtime_env || !deps_.revalidate)) {
+        units.fail("check", {"runtime-denied", false, "none"});
+        return answer("OPERATION_FAILED","runtime injection denied");
+    }
     if (local) deps_.registry->wait_for_pending_spawn(request.code);
     const auto running = is_running(service);
+    if (!request.runtime.is_null() && request.action=="start" && running==true) {
+        // Only a replay can report a previous success. Never claim a new grant
+        // reached an existing process.
+        units.fail("check", {"runtime-denied", false, "none"});
+        return answer("OPERATION_FAILED","runtime injection denied");
+    }
     const auto directory = process::version_directory(service);
     const auto hash = directory ? process::read_head_hash(*directory) : std::nullopt;
     const bool noop = stopping ? running == false : request.action == "start" && running == true;
@@ -521,7 +536,7 @@ Json ServiceExecutor::operate(const Request& request, UnitLog& units) {
     }
     if (!noop) {
         try {
-            result = run_action(service, request.action, !will_build, &units);
+            result = run_action(service, request.action, !will_build, &units, request.runtime.is_null() ? nullptr : &request);
         } catch (const std::exception& error) {
             result = {false, "", error.what(), -1, request.action + " " + request.code};
         }

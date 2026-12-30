@@ -229,7 +229,7 @@ portus::ChainParsed<DescribeRequest> parse_describe(const Json& params) {
 
 portus::ChainParsed<ExecuteRequest> parse_execute(const Json& params) {
     std::string problem;
-    Fields fields(params, "$", {"ctx", "target", "origin", "idem", "inputHash", "args", "acceptBy", "deadline", "waitMs", "approvalId", "previousKick"}, problem);
+    Fields fields(params, "$", {"ctx", "target", "origin", "idem", "inputHash", "args", "acceptBy", "deadline", "waitMs", "approvalId", "previousKick", "runtimeEnv"}, problem);
     ExecuteRequest out;
     out.scope = read_scope(fields.map("ctx"), problem);
     out.target = read_target(fields.map("target"), problem);
@@ -238,6 +238,14 @@ portus::ChainParsed<ExecuteRequest> parse_execute(const Json& params) {
     out.idem = fields.text("idem", portus::chain_id_valid);
     out.input_hash = fields.text("inputHash", hash_valid);
     out.args = fields.map("args");
+    if (fields.optional("runtimeEnv")) {
+        const auto& env = fields.map("runtimeEnv");
+        if (env.members().empty() || env.members().size()>64 || env.dump().size()>32768)
+            fields.wrong("runtimeEnv", "has invalid size");
+        for (const auto& [name, value] : env.members())
+            if (!value.is_string() || name.empty() || name.size()>128 || value.as_string().find('\0')!=std::string::npos)
+                fields.wrong("runtimeEnv", "contains invalid data");
+    }
     out.accept_by_ms = fields.time("acceptBy");
     out.deadline_ms = fields.time("deadline");
     out.wait_ms = fields.integer("waitMs", 1, portus::kChainMaxMs);

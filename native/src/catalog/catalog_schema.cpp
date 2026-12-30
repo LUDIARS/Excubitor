@@ -159,6 +159,7 @@ SchemaPtr build_service() {
         {"provides", opt(string_record())},
         {"env", opt(string_record())},
         {"required_env", def(strings(), Json::array())},
+        {"ephemeral_env", opt(string_record())},
         {"exec", opt(str())},
         {"exec_args", opt(strings())},
         {"app_kind", opt(enumeration({"tauri", "electron", "native", "cli"}))},

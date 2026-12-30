@@ -34,6 +34,8 @@ struct InjectContext {
     /** Non-fatal problems (an unavailable secret-agent token). */
     std::vector<std::string>* warnings = nullptr;
     const vault::PeerSource* peer_source = nullptr;
+    // Only from the supervised, authenticated Concordia path. Never part of a catalog.
+    const Json* runtime_env = nullptr;
 };
 
 /** Throws std::runtime_error (or a subclass) with the Node message when the service must not start. */

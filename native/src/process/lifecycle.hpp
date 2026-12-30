@@ -45,6 +45,8 @@ struct SpawnOptions {
     long long initial_restart_count = 0;
     bool allow_hot_reload = false;
     std::optional<std::uint64_t> expected_generation;
+    // One launch only, never copied into the watcher.
+    std::function<void()> revalidate;
 };
 
 struct SpawnedProcess {

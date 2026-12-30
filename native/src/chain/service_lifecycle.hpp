@@ -33,6 +33,7 @@ struct ServiceAction {
     /** The caller has just built the checkout. */
     bool built = false;
     std::string actor;
+    lapilli::Json runtime = nullptr;
 };
 
 /** How an action ended. */

@@ -59,7 +59,7 @@ private:
     void cancel_chain(const celeritas::Request& request, const celeritas::Reply& reply) const;
     /** Why this Execute cannot begin; nullopt when it can. */
     [[nodiscard]] std::optional<ServiceError> refusal(const ExecuteRequest& request, bool conflicts) const;
-    [[nodiscard]] ServiceChains::Run run(const Execution& execution, const portus::Json& args) const;
+    [[nodiscard]] ServiceChains::Run run(const Execution& execution, const portus::Json& args, const portus::Json* runtime) const;
 
     ServiceExecutionsDeps deps_;
     /** One Execute at a time: the look at what is there and the new row belong together. */

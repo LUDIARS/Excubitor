@@ -22,5 +22,6 @@ struct PeerSource {
 
 // No implicit authority for offline readers, including dump.
 Json resolve_vault_env(const std::string& code, Vault& vault,
-                       const PeerSource* source = nullptr, bool fallback = true);
+                       const PeerSource* source = nullptr, bool fallback = true,
+                       const std::set<std::string>& skip = {}, const std::set<std::string>& ephemeral = {});
 } // namespace excubitor::vault

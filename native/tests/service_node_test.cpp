@@ -265,6 +265,11 @@ LAPILLI_TEST("Concordia: the same names for something else are a conflict") {
 LAPILLI_TEST("Concordia: what is refused before anything is taken") {
     Fixture fixture;
     const Caller concordia = fixture.caller("concordia");
+    auto runtime=Asked().execute();
+    runtime.set("runtimeEnv",Json::object({{"DB_URL","not-logged"}}));
+    LAPILLI_CHECK_EQ(concordia.note(chain::kExecute,runtime),std::string("error FORBIDDEN"));
+    runtime.set("runtimeEnv",Json::object({{"DB_URL",42}}));
+    LAPILLI_CHECK(concordia.note(chain::kExecute,runtime).starts_with("error "));
     const auto note = [&](const std::function<void(Asked&)>& change) {
         Asked asked;
         change(asked);

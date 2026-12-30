@@ -43,6 +43,7 @@
 #include "secrets/master_key.hpp"
 #include "supervisor/adopted_reaper.hpp"
 #include "supervisor/catalog_runtime.hpp"
+#include "supervisor/runtime_env.hpp"
 #include "supervisor/dispatcher.hpp"
 #include "supervisor/launch.hpp"
 #include "supervisor/server.hpp"
@@ -166,8 +167,30 @@ struct LocalControlSupervisor::Impl {
 
     // ----- the services' environment -------------------------------------------------------------
 
+    bool owns_runtime(const Request& request) {
+#ifdef __linux__
+        if (!backend || request.peer_pid<=0 || !request.operation_id.starts_with("chain-") ||
+            request.operation_id.size()!=70 || !request.actor.starts_with("concordia:")) return false;
+        const auto status=backend->status();
+        return status.at("state")=="running" && status.at("desired_state")=="running" &&
+               status.at("pid")==request.peer_pid;
+#else
+        (void)request;
+        return false;
+#endif
+    }
+
+    void check_runtime(const Json& service,const Request& request,bool consume) {
+        if (!owns_runtime(request) || service.contains("cernere_launch_credentials"))
+            throw std::runtime_error("runtime injection denied");
+        if (!service.contains("ephemeral_env")) return;
+        secrets::MasterKeys keys(env);
+        secrets::ConfigStore config(env,keys);
+        verify_runtime(service,request,config,consume);
+    }
+
     /** resolveInjectEnv, with config.enc and the Vault read afresh. */
-    process::EnvList inject_env(const Json& service) {
+    process::EnvList inject_env(const Json& service, const Json* runtime=nullptr) {
         if (service.value("code","")==local_redis::code) return {};
         secrets::MasterKeys keys(env);
         secrets::ConfigStore config(env, keys);
@@ -194,6 +217,7 @@ struct LocalControlSupervisor::Impl {
             log(40, event, Json{{"code",code},{"fetched_at",fetched}});
         };
         context.peer_source = &source;
+        context.runtime_env = runtime;
         const Json resolved = process::resolve_inject_env(service, context);
         for (const auto& warning : warnings) log(40, warning);
         return env_list_of(resolved);
@@ -302,6 +326,13 @@ struct LocalControlSupervisor::Impl {
         catalog = std::make_unique<CatalogRuntime>(catalog_deps);
 
         ServiceExecutorDeps deps;
+        deps.runtime_env = [this](const Json& service,const Request& request) {
+            check_runtime(service,request,false);
+            return inject_env(service,&request.runtime.at("env"));
+        };
+        deps.revalidate = [this](const Json& service,const Request& request,bool consume) {
+            check_runtime(service,request,consume);
+        };
         deps.catalog = [this] { return catalog->refresh(); };
         deps.registry = registry.get();
         deps.database = &db;
@@ -431,7 +462,11 @@ struct LocalControlSupervisor::Impl {
 
     void build_dispatcher() {
         Host host;
-        host.operate = [this](const Request& request, TargetQueue& queue, const TellUnits& tell) { return unit_operations->run(request, queue, tell); };
+        host.operate = [this](const Request& request, TargetQueue& queue, const TellUnits& tell) {
+            if (!request.runtime.is_null() && !owns_runtime(request))
+                return failed_response(request.operation_id,"OPERATION_FAILED","runtime injection denied");
+            return unit_operations->run(request, queue, tell);
+        };
         host.execute_service = [this](const Request& request) { return executor->execute(request); };
         host.excubitor = [this](const std::string& action) -> Json {
             if (action == "start") return backend->start();

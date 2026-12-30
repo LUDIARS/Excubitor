@@ -40,6 +40,9 @@ LAPILLI_TEST("authorized peer, local override, restart, revocation and crash fen
         try { resolve(fallback); } catch(const std::runtime_error&) {return true;}
         return false;
     };
+    reply.body["env"]["RELAY_TOKEN"]="never-cache";
+    LAPILLI_CHECK(refused() && !read().contains("cache"));
+    reply=ok;
     auto env=resolve();
     LAPILLI_CHECK(env.at("SITE")=="local" && env.at("SECOND")=="second");
     auto cached=read().at("cache").at("demo");

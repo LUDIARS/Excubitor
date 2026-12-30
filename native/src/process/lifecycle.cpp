@@ -1,3 +1,4 @@
+#include "common/runtime_env.hpp"
 #include "common/local_redis.hpp"
 #include "process/lifecycle.hpp"
 
@@ -130,6 +131,7 @@ std::string signal_name(int number) {
 EnvList inheritable_supervisor_env(const EnvList& env) {
     EnvList out;
     for (const auto& entry : env) {
+        if (runtime_env::reserved(entry.first) || runtime_env::upper(entry.first)=="EXCUBITOR_MASTER_KEY") continue;
         if (entry.first == "INFISICAL_CLIENT_ID" || entry.first == "INFISICAL_CLIENT_SECRET") continue;
         out.push_back(entry);
     }
@@ -350,8 +352,16 @@ SpawnedProcess ProcessManager::Shared::spawn_reserved(const Json& service, const
 
     // The launch credential is issued after the build, right before the spawn; the issuer
     // secret is removed from the child's environment by prepare_env.
-    EnvList env = redis ? EnvList{} :
-        deps.prepare_env(service, merge_env(inheritable_supervisor_env(deps.supervisor_env()), options.env));
+    EnvList inherited;
+    if (!redis) inherited=inheritable_supervisor_env(deps.supervisor_env());
+    if ((code=="cernere" || service.value("project_code","")=="Cr") && service.value("runtime","")=="native") {
+        std::erase_if(inherited,[](const auto& entry){
+            const auto name=runtime_env::upper(entry.first);
+            return name!="PATH" && name!="HOME" && name!="LANG" && name!="TZ" && name!="SYSTEMROOT" &&
+                   name!="TMP" && name!="TEMP" && name!="TMPDIR" && !name.starts_with("LC_");
+        });
+    }
+    EnvList env = redis ? EnvList{} : deps.prepare_env(service,merge_env(inherited,options.env));
     const std::string version = deps.version(service);
     set_env(env, "EXCUBITOR_SERVICE_VERSION", version);
     set_env(env, "VITE_EXCUBITOR_SERVICE_VERSION", version);
@@ -371,6 +381,7 @@ SpawnedProcess ProcessManager::Shared::spawn_reserved(const Json& service, const
     }
     const ResolvedCommand resolved = runtime == "app" || runtime == "native" ? ResolvedCommand{plan.command, false, {}}
                                                                             : deps.resolve(plan.command, plan.cwd, env);
+    if (options.revalidate && deps.outside_job) throw std::runtime_error("runtime injection unavailable");
     if (deps.outside_job) return spawn_breakaway(service, options, generation, env, plan.cwd, resolved, plan.args, version);
     return spawn_child(service, options, generation, env, plan.cwd, resolved, plan.args, plan, version);
 }
@@ -479,6 +490,11 @@ SpawnedProcess ProcessManager::Shared::spawn_child(const Json& service, const Sp
     long long pid = 0;
     EpochMs spawned_at = 0;
     try {
+        if (options.revalidate) {
+            options.revalidate();
+            // A one-shot token must not reach process log files, even on child failure.
+            request.stdout_path = request.stderr_path = "/dev/null";
+        }
         pid = deps.spawn_child(request);
         spawned_at = deps.now();
     } catch (const std::exception& error) {
@@ -489,7 +505,13 @@ SpawnedProcess ProcessManager::Shared::spawn_child(const Json& service, const Sp
     // The child is registered and watched at once, so its exit is never missed; a start that a
     // stop superseded meanwhile is stopped as an intentional stop.
     const std::uint64_t token = registry.add_child(code, pid, spawned_at, options.initial_restart_count);
-    watch_child(service, options, pid, token);
+    if (options.revalidate) {
+        SpawnOptions finished;
+        finished.restart_policy = "no";
+        watch_child(service, finished, pid, token);
+    } else {
+        watch_child(service, options, pid, token);
+    }
     deps.record(code, "pending", pid, std::nullopt, spawned_at);
     if (!registry.is_current_running_generation(code, generation)) {
         registry.set_intentional_stop(code, token, true);

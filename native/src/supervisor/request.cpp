@@ -215,7 +215,16 @@ std::variant<Request, std::string> parse_request(const Json& value) {
             !p->at("timezone").is_string() || p->dump().size()>1024) return "invalid daily settings request";
         request.parameters=*p;
     } else check_parameters(member(value, "parameters"), request, issues);
-    unrecognized_keys(value, {"protocol_version", "operation_id", "target", "action", "actor", "dispatch", "parameters"},
+    if (const auto* runtime = member(value, "runtime")) {
+        if (request.version != kUnitProtocolVersion || !request.is_service() ||
+            (request.action != "start" && request.action != "restart") ||
+            !runtime->is_object() || runtime->size()!=3 || !runtime->contains("run") ||
+            !runtime->contains("step") || !runtime->contains("env") ||
+            !runtime->at("run").is_string() || !runtime->at("step").is_string() ||
+            !runtime->at("env").is_object()) return "invalid runtime environment";
+        request.runtime = *runtime;
+    }
+    unrecognized_keys(value, {"protocol_version", "operation_id", "target", "action", "actor", "dispatch", "parameters", "runtime"},
                       issues);
     if (!issues.aborted()) {
         const bool emergency = request.is_emergency();

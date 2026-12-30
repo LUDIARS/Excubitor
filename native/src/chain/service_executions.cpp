@@ -137,12 +137,14 @@ std::optional<ServiceError> ServiceExecutions::refusal(const ExecuteRequest& req
     return std::nullopt;
 }
 
-ServiceChains::Run ServiceExecutions::run(const Execution& execution, const Json& args) const {
+ServiceChains::Run ServiceExecutions::run(const Execution& execution, const Json& args, const Json* runtime) const {
     ServiceAction action;
     action.code = args.at("code").as_string();
     action.action = action_of(execution.pin);
     action.built = args.at("build").as_string() == "never";
     action.actor = person_of(execution.origin);
+    if (runtime) action.runtime = {{"run",execution.origin.at("run").as_string()},
+        {"step",execution.origin.at("step").as_string()},{"env",lapilli::json::parse(runtime->dump())}};
     const lapilli::Json line{{"execution", execution.id},
                              {"kick", execution.kick},
                              {"run", execution.origin.at("run").as_string()},
@@ -166,6 +168,9 @@ void ServiceExecutions::execute(const celeritas::Request& request, const celerit
     const Json* answer = capability(wanted.target.pin.at("subject").as_string());
     if (answer != nullptr && !args_allowed(*answer, wanted.args)) return refuse(ServiceError::invalid_argument, "args is not what the function needs");
     if (request.caller.service != kCaller || !deps_.has_scope(kCaller, kScope) || reserved(wanted.args.at("code").as_string())) return refuse(ServiceError::forbidden);
+    const auto* runtime = request.params.find("runtimeEnv");
+    if (runtime && (action_of(wanted.target.pin) == "stop" || !deps_.has_scope(kCaller, "service:inject")))
+        return refuse(ServiceError::forbidden);
     if (!deps_.chains->available()) return refuse(ServiceError::unavailable);
 
     Execution execution;
@@ -176,7 +181,7 @@ void ServiceExecutions::execute(const celeritas::Request& request, const celerit
     execution.idem = wanted.idem;
     execution.attempt = wanted.target.attempt;
     execution.pin = wanted.target.pin;
-    execution.digest = portus::chain_request_digest(kExecute, kServiceContractVersion, request.params, {"acceptBy", "deadline", "waitMs"});
+    execution.digest = portus::chain_request_digest(kExecute, kServiceContractVersion, request.params, {"acceptBy", "deadline", "waitMs", "runtimeEnv"});
     execution.origin = wanted.origin;
     execution.accepted_at_ms = deps_.now_ms();
 
@@ -202,7 +207,7 @@ void ServiceExecutions::execute(const celeritas::Request& request, const celerit
     context.wait_ms = (std::min)(wanted.wait_ms, portus::kChainDefaultWaitMs);
     context.deadline_ms = wanted.deadline_ms;
     deps_.carriage->ask(execution.key, reply, std::nullopt, [&](const portus::ChainDestination& to) -> std::optional<celeritas::Refusal> {
-        const auto admission = deps_.chains->accept({execution.key.service, ""}, operation, kRecordVersion, context, execution.digest, to, run(execution, wanted.args));
+        const auto admission = deps_.chains->accept({execution.key.service, ""}, operation, kRecordVersion, context, execution.digest, to, run(execution, wanted.args, runtime));
         if (admission.kind != portus::ChainAdmission::Kind::refused) return std::nullopt;
         // Nothing was taken, so the same names may come again.
         if (!taken) deps_.store->erase(execution.key);

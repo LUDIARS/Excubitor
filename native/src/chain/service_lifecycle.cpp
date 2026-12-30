@@ -213,6 +213,7 @@ std::optional<ServiceOutcome> ServiceLifecycle::follow(const portus::ChainKey& k
     request.action = action.action;
     request.actor = action.actor;
     request.built = action.built;
+    request.runtime = action.runtime;
     local_control::ClientOptions options;
     options.timeout = kLook;
     options.keep_waiting = [this] { return !stopping_.load(); };

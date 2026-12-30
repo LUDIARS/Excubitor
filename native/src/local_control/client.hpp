@@ -38,6 +38,7 @@ struct UnitRequest {
     std::string actor;
     /** The caller has just built the checkout. */
     bool built = false;
+    Json runtime = nullptr;
 };
 
 /**

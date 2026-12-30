@@ -100,6 +100,7 @@ add_library(excubitor_native_core STATIC
   src/process/topology.cpp
   src/process/git_head.cpp
   src/process/service_version.cpp
+  src/process/startup_env.cpp
   src/process/inject.cpp
   src/dump/dump.cpp)
 target_include_directories(excubitor_native_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -134,7 +135,6 @@ add_library(excubitor_native_process STATIC
   src/process/native_exec.cpp
   src/process/local_redis.cpp
   src/process/port_guard.cpp
-  src/process/startup_env.cpp
   src/process/process_log.cpp
   src/process/shell_run.cpp
   src/process/build.cpp
@@ -191,9 +191,9 @@ excubitor_configure_target(excubitor_native_supervisor)
 
 # Stage 3d-2b: the supervisor put together (Lapilli::net for Cernere's launch credential over HTTPS)
 # and its executable, which is also the job-breakaway launcher (`excubitor-supervisor breakaway-launch`).
-add_library(excubitor_native_supervisor_main STATIC src/supervisor/local_control_supervisor.cpp
+add_library(excubitor_native_supervisor_main STATIC src/supervisor/local_control_supervisor.cpp src/supervisor/runtime_env.cpp
   src/supervisor/vault_peer.cpp)
-target_link_libraries(excubitor_native_supervisor_main PUBLIC excubitor_native_supervisor Lapilli::net lapilli_boost)
+target_link_libraries(excubitor_native_supervisor_main PUBLIC excubitor_native_supervisor Lapilli::net lapilli_boost portus::portus)
 excubitor_configure_target(excubitor_native_supervisor_main)
 
 # Concordia service operations (AIFormat protocol/stateful-process-chain.md).

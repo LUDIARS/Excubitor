@@ -94,6 +94,7 @@ Linux の Node 不要版は `native/wire-v4` のサービス操作を使用す�
 | `ctx.waitMs`、`ctx.deadline`、`ctx.parentCall` | 付けたら `INVALID_ARGUMENT`。待ちと期限は `ctx` の外に書く |
 | `target.attempt` | 1 だけ (`maxAttempts` が 1)。2 以上は `PRECONDITION_FAILED`。失敗の後にもう一度頼むときは、新しい `idem` と `kick` で出す |
 | `origin` | [始まり方](https://github.com/LUDIARS/Excubitor/blob/e2b79fadad8faebe79893d3e77023300285212af/spec/interface/service-control.md#execute-の始まり方)のとおり。権限には使わず、記録に残す |
+| `runtimeEnv` | Linux native の起動・再起動で任意。追加権限 `service:inject` が必要。入力ハッシュ、再送比較、保存から除外。[起動設定と短命資格](../feature/runtime-env.md)を参照 |
 | `args.code` | 必須。catalog のサービスコード。`excubitor` と `excubitor-viewer-dmz` は `FORBIDDEN` |
 | `args.build` | 任意。`auto` (既定) か `never`。自分でビルドした後なら `never`。`service.stop` に付けたら `INVALID_ARGUMENT` |
 | `waitMs` | 1000 より長ければ 1000 とみなす |
