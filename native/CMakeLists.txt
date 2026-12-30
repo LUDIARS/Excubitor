@@ -266,7 +266,12 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
   function(excubitor_add_core_test name)
     excubitor_add_test(${name} excubitor_native_core excubitor_native_supervisor excubitor_native_process)
     if(EXCUBITOR_NATIVE_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
-      target_link_libraries(excubitor_native_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,excubitor_native_backend,excubitor_native_supervisor,excubitor_native_process,excubitor_native_core>")
+      # Resolve the circular static dependencies before SQLite and yaml-cpp.
+      set(group "excubitor_native_backend,excubitor_native_supervisor,excubitor_native_process,excubitor_native_core")
+      if(name MATCHES "^(supervisor_runner|supervised_collection|offline_cutover)$")
+        string(PREPEND group "excubitor_native_supervisor_main,")
+      endif()
+      target_link_libraries(excubitor_native_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,${group}>")
     endif()
     target_include_directories(excubitor_native_test_${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_compile_definitions(excubitor_native_test_${name} PRIVATE

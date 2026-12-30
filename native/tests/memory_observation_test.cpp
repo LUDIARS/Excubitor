@@ -13,5 +13,6 @@ LAPILLI_TEST("Insufficient points cannot trigger a leak or sustained CPU alarm")
     LAPILLI_CHECK(detect_leak({{1, 1024}}, 60000, 100, 3).verdict == Verdict::insufficient);
     CpuAlertOptions options{60000, 80, 0.75, 3};
     LAPILLI_CHECK(detect_sustained_cpu({{1,99}}, options).verdict == CpuVerdict::insufficient);
-    LAPILLI_CHECK(detect_sustained_cpu({{1,99},{500,90},{999,85}}, options).verdict == CpuVerdict::high);
+    LAPILLI_CHECK(detect_sustained_cpu({{1,99},{500,90},{999,85}}, options).verdict == CpuVerdict::insufficient);
+    LAPILLI_CHECK(detect_sustained_cpu({{1,99},{15000,90},{30001,85}}, options).verdict == CpuVerdict::high);
 }

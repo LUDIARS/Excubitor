@@ -147,6 +147,9 @@ Json health(long long pid, const std::string& token) {
     Json out = Json::object();
     out["pid"] = pid;
     out["instance_token"] = token;
+    out["ok"] = true;
+    out["service"] = "excubitor";
+    out["native_ready"] = true;
     return out;
 }
 
@@ -370,11 +373,12 @@ LAPILLI_TEST("backend: consecutive health identity failures terminate the owned 
     auto fake = std::make_shared<FakeBackend>();
     fake->pids = {3001, 3002};
     std::atomic<bool> healthy{true};
+    std::atomic<int> checks{0};
     auto deps = deps_for(fake);
-    deps.probe_health = [fake, &healthy] {
+    deps.probe_health = [fake, &healthy, &checks] {
         sv::HealthProbe probe;
         std::lock_guard lock(fake->mutex);
-        if (healthy && !fake->tokens.empty()) {
+        if (!fake->tokens.empty() && ++checks != 1 && healthy) {
             probe.body = health(fake->pids.at(fake->tokens.size() - 1), fake->tokens.back());
         } else {
             probe.error = "fetch failed";
@@ -387,10 +391,9 @@ LAPILLI_TEST("backend: consecutive health identity failures terminate the owned 
     sv::ExcubitorBackendController controller(deps);
     controller.start();
 
-    healthy = false;
-    std::this_thread::sleep_for(25ms); // one failure
-    healthy = true;
-    std::this_thread::sleep_for(60ms);
+    // The first probe fails, then two succeed. Do not depend on scheduling
+    // exactly one probe in a 25 ms wall-clock interval.
+    LAPILLI_CHECK(eventually([&] { return checks.load() >= 3; }));
     LAPILLI_CHECK_EQ(fake->spawns.load(), 1);
     LAPILLI_CHECK(fake->errors.empty());
 

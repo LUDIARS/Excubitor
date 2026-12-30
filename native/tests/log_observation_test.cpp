@@ -22,5 +22,10 @@ LAPILLI_TEST("Ring enforces registration, per-service and global limits") {
     LAPILLI_CHECK(!ring.append("unknown", Channel::out, 0, entry));
     for (int i=1; i<=5; ++i) LAPILLI_CHECK(ring.append(i<4?"one":"two", Channel::out, i, entry));
     LAPILLI_CHECK_EQ(ring.recent({}, 20).size(), 3u);
-    LAPILLI_CHECK_EQ(ring.recent({}, 20, "one").size(), 1u);
+    auto one = ring.recent({}, 20, "one");
+    LAPILLI_CHECK_EQ(one.size(), 2u);
+    LAPILLI_CHECK(one.front().time_ms == 3 && one.back().time_ms == 2);
+    Filter filter;
+    filter.codes = {"one"};
+    LAPILLI_CHECK_EQ(ring.recent(filter, 20).size(), 1u);
 }

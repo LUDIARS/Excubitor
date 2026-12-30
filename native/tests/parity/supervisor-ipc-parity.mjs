@@ -72,7 +72,7 @@ function send(path, bytes, count) {
 const base = { protocol_version: 1, operation_id: 'op-1', target: { kind: 'service', code: 'demo' }, action: 'status', actor: 't' };
 const objects = [
   null, 1, 'x', [], {}, base, true,
-  { ...base, protocol_version: 2 }, { ...base, protocol_version: undefined }, { ...base, protocol_version: '1' },
+  { ...base, protocol_version: 3 }, { ...base, protocol_version: undefined }, { ...base, protocol_version: '1' },
   { ...base, operation_id: '' }, { ...base, operation_id: 'a b' }, { ...base, operation_id: 'x'.repeat(129) },
   { ...base, operation_id: 5 }, { ...base, operation_id: 'x'.repeat(128) }, { ...base, operation_id: 'A.z_0:-' },
   { ...base, target: undefined }, { ...base, target: {} }, { ...base, target: { kind: 'other' } }, { ...base, target: 'svc' },
@@ -95,6 +95,18 @@ const objects = [
   { protocol_version: 1, operation_id: 'x-only' }, { operation_id: ['a'] },
 ];
 const cases = objects.map((value) => ({ name: JSON.stringify(value)?.slice(0, 80) ?? 'undefined', bytes: `${JSON.stringify(value)}\n`, count: 1 }));
+// v2 is native-only for service lifecycle commands. Status is rejected on
+// both servers. Pin each full wire reply, including the diagnostic and EOF,
+// so neither success nor an arbitrary pair of identical errors can pass.
+const v2Status = { name: 'v2 service status rejection', bytes: JSON.stringify({ ...base, protocol_version: 2 }) + '\n', count: 1 };
+cases.push(v2Status);
+function rejection(message) {
+  const line = JSON.stringify({
+    protocol_version: 1, operation_id: 'op-1', ok: false, state: 'failed',
+    error: { code: 'INVALID_REQUEST', message },
+  });
+  return JSON.stringify({ lines: [line], closed: false });
+}
 const raw = [
   ['not json', '{not json\n', 1],
   ['empty lines only', '\n\r\n\n', 0],
@@ -123,11 +135,14 @@ try {
     ]);
     // On a Windows named pipe Node's socket.end() after FRAME_TOO_LARGE does not reach the client as
     // EOF (libuv shuts a pipe down without closing it); C++ closes. Compare the close on POSIX only.
-    if (process.platform === 'win32') {
+    if (process.platform === 'win32' && testCase !== v2Status) {
       delete fromNode.closed;
       delete fromNative.closed;
     }
-    const same = JSON.stringify(fromNode) === JSON.stringify(fromNative);
+    const same = testCase === v2Status
+      ? JSON.stringify(fromNode) === rejection('Invalid literal value, expected 1') &&
+        JSON.stringify(fromNative) === rejection("protocol version 2 is for a service's start, stop and restart")
+      : JSON.stringify(fromNode) === JSON.stringify(fromNative);
     if (!same) {
       failures += 1;
       process.stdout.write(`DIFF ${testCase.name}\n  node:   ${JSON.stringify(fromNode)}\n  native: ${JSON.stringify(fromNative)}\n`);
@@ -139,5 +154,5 @@ try {
   nodeServer.stdin.end();
   nativeServer.stdin.end();
 }
-process.stdout.write(failures === 0 ? `parity: all ${cases.length} equal\n` : `parity: ${failures} of ${cases.length} differ\n`);
+process.stdout.write(failures === 0 ? `parity: ${cases.length - 1} equal and both v2 rejection contracts verified\n` : `parity: ${failures} of ${cases.length} differ\n`);
 process.exit(failures === 0 ? 0 : 1);
