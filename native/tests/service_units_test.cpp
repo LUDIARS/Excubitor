@@ -491,3 +491,29 @@ LAPILLI_TEST("units: a client that waits on hears a supervisor that is silent fo
     LAPILLI_CHECK_THROWS((void)lc::request_service_units({"op-2", "svc", "start", "test"}, [](const Json&) {}, client));
     server.close();
 }
+
+LAPILLI_TEST("native startup failures expose only closed diagnostics to the CLI and unit responses") {
+    Bench bench;
+    bench.service["runtime"]="native";
+    bench.service["exec"]="unused";
+    const auto check=[&](const std::string& stage) {
+        const auto result=bench.executor->control(bench.service,"start","test",true);
+        LAPILLI_CHECK(!result.ok);
+        LAPILLI_CHECK_EQ(result.command,"startup/"+stage);
+        LAPILLI_CHECK(result.stderr_text.find("CANARY")==std::string::npos && result.stdout_text.empty());
+        const auto answer=bench.operate("start",true);
+        LAPILLI_CHECK(value_of(answer).at("startup_stage")==stage);
+        LAPILLI_CHECK(answer.dump().find("CANARY")==std::string::npos);
+    };
+    bench.before_env=[] { throw std::runtime_error("vault_authorization_revoked"); };
+    check("authorization");
+    bench.before_env=[] { throw std::runtime_error("vault offline CANARY"); };
+    check("vault-unavailable");
+    bench.before_env=[] {};
+    bench.before_spawn=[] { throw pr::PortGuardError("held CANARY"); };
+    check("port-in-use");
+    bench.before_spawn=[] { throw pr::LaunchCredentialError("credential CANARY"); };
+    check("authorization");
+    bench.before_spawn=[] { throw pr::SpawnError("spawn CANARY"); };
+    check("spawn");
+}

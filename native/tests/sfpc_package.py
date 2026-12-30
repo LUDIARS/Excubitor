@@ -182,3 +182,5 @@ def run(root, binaries, client):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="ex-v4-") as folder:
         run(Path(folder).resolve(), Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+    subprocess.run([sys.executable, str(Path(__file__).with_name("startup_diagnostics.py")), sys.argv[1]],
+                   check=True, timeout=75)

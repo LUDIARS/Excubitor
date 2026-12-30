@@ -1,4 +1,6 @@
 #include "common/local_redis.hpp"
+#include "common/startup_diagnostic.hpp"
+#include "process/launch_plan.hpp"
 // Domain: local-control
 #include "supervisor/service_executor.hpp"
 
@@ -14,6 +16,7 @@
 
 #include <lapilli/text.hpp>
 
+#include <algorithm>
 #include <exception>
 #include <utility>
 
@@ -70,6 +73,40 @@ void fail_open_unit(UnitLog& units) {
         units.fail(unit.name, {unit.name == "stop-process" ? "stop-failed" : unit.name == "spawn" ? "spawn-failed" : "interrupted", true, unit.started_at ? "unknown" : "none"});
         return;
     }
+}
+
+// Do not persist a child command, stdout, stderr or exception text in a
+// native launch failure. Missing names are the only permitted detail.
+ControlResult startup_failure(const std::string& stage, const std::string& names={},long long status=-1) {
+    return {false,"",names.empty() ? stage : stage+": "+names,status,"startup/"+stage};
+}
+
+ControlResult environment_failure(const std::string& code,const std::exception& error) {
+    const std::string_view reason=error.what();
+    if (reason=="runtime injection denied" || reason=="runtime credential denied" ||
+        reason=="vault_authorization_revoked" || reason=="vault_source_not_authorized")
+        return startup_failure("authorization");
+    for (const char* label:{" missing required env: "," uses Vault values that are not set: ",
+                            " missing required Vault bindings or values: "}) {
+        const auto prefix="service "+code+label;
+        if (!reason.starts_with(prefix)) continue;
+        const auto names=reason.substr(prefix.size());
+        if (names.size()<=1024 && names.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789, ")==names.npos)
+            return startup_failure("env-missing",std::string(names));
+        return startup_failure("env-missing");
+    }
+    return startup_failure("vault-unavailable");
+}
+
+ControlResult process_failure(const std::exception& error) {
+    if (dynamic_cast<const process::LaunchError*>(&error)) return startup_failure("executable");
+    if (dynamic_cast<const process::PortGuardError*>(&error)) return startup_failure("port-in-use");
+    if (dynamic_cast<const process::LaunchCredentialError*>(&error) ||
+        std::string_view(error.what())=="runtime credential denied" ||
+        std::string_view(error.what())=="runtime injection denied") return startup_failure("authorization");
+    if (dynamic_cast<const process::SpawnError*>(&error) && std::string_view(error.what())=="executable loader unavailable")
+        return startup_failure("dependency");
+    return startup_failure("spawn");
 }
 
 UnitFailure env_failure(const std::exception& error) {
@@ -173,7 +210,36 @@ Json ServiceExecutor::execute(const Request& request) {
         return failed_response(request.operation_id, "EMERGENCY_FAILED", message, payload);
     }
 
-    const ControlResult result = control(service, request.action, request.actor, request.built());
+    ControlResult result = run_action(service, request.action, request.built(), nullptr);
+    if (runtime == "native" && request.action != "stop" && result.ok &&
+        result.command != "(noop)" && deps_.wait && deps_.registry) {
+        // Check only explicit network probes on the synchronous local control path.
+        const auto original = deps_.registry->managed_pid(code);
+        try {
+            const auto health = service.value("health", Json::object());
+            const auto type = string_field(health, "type");
+            const bool configured = (type == "http" || type == "tcp") && deps_.probe;
+            const auto grace = configured ? std::clamp(health.value("grace_period_sec", 10), 0, 120) : 0;
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(grace);
+            for (int attempt = 0; ; ++attempt) {
+                if (!deps_.wait(std::chrono::milliseconds(attempt ? 1000 : 300))) {
+                    result = startup_failure("interrupted");
+                    break;
+                }
+                const auto probe = configured ? deps_.probe(service) : std::nullopt;
+                if (!original || !deps_.registry->validate(code) || deps_.registry->managed_pid(code) != original) {
+                    result = startup_failure("early-exit");
+                    break;
+                }
+                if (!configured || (probe && probe->ok)) break;
+                if (attempt >= grace || std::chrono::steady_clock::now() >= deadline) {
+                    result = startup_failure("health-unconfirmed");
+                    break;
+                }
+            }
+        } catch (...) { result = startup_failure("health-unconfirmed"); }
+    }
+    audit(code, request.action, request.actor, result);
     Json payload = Json::object();
     payload["kind"] = "control-result";
     payload["value"] = bound_control_result(result);
@@ -238,7 +304,15 @@ ControlResult ServiceExecutor::control_process(const Json& service, const std::s
         result.command = action == "start" ? "spawn " + code : "restart " + code;
         return result;
     }
-    return action == "start" ? start(service, built, units, grant) : restart(service, built, units, grant);
+    const bool native=string_field(service,"runtime")=="native";
+    try {
+        auto result=action == "start" ? start(service,built,units,grant) : restart(service,built,units,grant);
+        if (native && !result.ok && startup::stage(result.command).empty()) return startup_failure("interrupted");
+        return result;
+    } catch (const std::exception& error) {
+        if (!native) throw;
+        return process_failure(error);
+    }
 }
 
 ControlResult ServiceExecutor::control_compose(const Json& service, const std::string& action, UnitLog* units) {
@@ -298,6 +372,7 @@ std::optional<ControlResult> ServiceExecutor::prepare_env(const Json& service, p
         return std::nullopt;
     } catch (const std::exception& error) {
         failed(units, "prepare-env", env_failure(error));
+        if (string_field(service,"runtime")=="native") return environment_failure(string_field(service,"code"),error);
         ControlResult result;
         result.stderr_text = error.what();
         result.command = "resolveStartupEnv";
@@ -342,6 +417,11 @@ process::ServiceBuildResult ServiceExecutor::build(const Json& service, const st
     if (built) return built_already();
     started(units, "build");
     auto out = deps_.build(service, reason);
+    if (string_field(service,"runtime")=="native") {
+        out.result.stdout_text.clear();
+        out.result.stderr_text=out.result.ok ? "" : "build";
+        out.command="startup/build";
+    }
     if (units == nullptr) return out;
     const auto directory = process::version_directory(service);
     const auto hash = directory ? process::read_head_hash(*directory) : std::nullopt;
@@ -368,6 +448,7 @@ ControlResult ServiceExecutor::spawn(const Json& service, const process::EnvList
     } catch (const std::exception& error) {
         deps_.registry->mark_stopped(code);
         failed(units, "spawn", spawn_failure(error));
+        if (string_field(service,"runtime")=="native") return process_failure(error);
         return {false, "", error.what(), -1, command};
     }
 }
@@ -540,18 +621,26 @@ Json ServiceExecutor::operate(const Request& request, UnitLog& units) {
         } catch (const std::exception& error) {
             result = {false, "", error.what(), -1, request.action + " " + request.code};
         }
-        audit(request.code, request.action, request.actor, result);
+
         // What ended the work without a unit of its own to say so, like an emergency in the middle of a restart.
         if (!result.ok) fail_open_unit(units);
     }
     value["changed"] = !noop && result.ok;
     if (result.ok && !stopping) value["health"] = check_health(service, units);
+    if (string_field(service,"runtime")=="native" && !stopping) {
+        if (value["health"]=="failed") {
+            result=startup_failure(is_running(service)==false ? "early-exit" : "health-unconfirmed");
+        }
+        const auto stage=startup::stage(result.command);
+        if (!stage.empty()) value["startup_stage"]=stage;
+    }
+    if (!noop) audit(request.code,request.action,request.actor,result);
     const auto now_running = is_running(service);
     value["running"] = now_running ? Json(*now_running) : stopping && result.ok ? Json(false) : value["health"].is_string() && value["health"] != "failed" ? Json(true) : Json(nullptr);
     const auto pid = local ? deps_.registry->managed_pid(request.code) : std::nullopt;
     value["pid"] = fields::or_null(pid);
     value["git_hash"] = fields::or_null(directory ? process::read_head_hash(*directory) : std::nullopt);
-    if (!result.ok) return answer("CONTROL_FAILED", result.stderr_text.empty() ? "service " + request.code + " " + request.action + " failed" : result.stderr_text);
+    if (!result.ok && value["health"]!="failed") return answer("CONTROL_FAILED", result.stderr_text.empty() ? "service " + request.code + " " + request.action + " failed" : result.stderr_text);
     if (value["health"] == "failed") return answer("UNHEALTHY", "service " + request.code + " did not pass its health check");
     return answer("", "");
 }
@@ -563,6 +652,8 @@ void ServiceExecutor::audit(const std::string& code, const std::string& action, 
     payload["ok"] = result.ok;
     payload["exit_code"] = result.exit_code;
     payload["command"] = result.command;
+    const auto stage=startup::stage(result.command);
+    if (!stage.empty()) payload["startup_stage"]=stage;
     payload["stdout_tail"] = js_tail(result.stdout_text, kAuditTailChars);
     payload["stderr_tail"] = js_tail(result.stderr_text, kAuditTailChars);
     try {

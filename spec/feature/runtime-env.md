@@ -85,3 +85,22 @@ Ex が Cr の失効情報を自動取得する機能は未接続。期限内の�
 [Vault 管理 API](vault.md) の登録と紐付けは既存の認可済み管理元で行う。紐付けと拠点上書きは一覧全体を置換する。
 将来 CLI を追加する場合は stdin・端末入力の非表示、対象サービス・キーの限定、既存値の上書き拒否、
 秘密の出力禁止を条件とする。
+
+## native の起動診断
+
+起動・再起動に失敗したときは、従来のエラーコードを維持し、excubitorctl の JSON、
+サービス制御 API、操作結果と監査 payload に判定できた `startup_stage` を添える。
+IPC v1 の失敗時の command は `startup/<分類>` とする。生のコマンド、子の出力、
+例外本文は診断に含めない。必須値の不足時は環境変数名だけを示す。
+
+- `env-missing`、`vault-unavailable`、`authorization` は設定、Vault、認可の確認に使う。
+- `build`、`executable`、`dependency`、`port-in-use`、`spawn` は起動準備と生成時の分類。
+  Linux の dependency は実行可能なファイルに対するローダー欠落の推定。共有ライブラリ欠落等で
+  exec 成功後に終了した場合は `early-exit` の可能性がある。
+- `interrupted` は中断、`health-unconfirmed` は起動後の正常性を確認できなかったことを示す。
+  IPC v1 の手動操作は起動約 300 ms 後に PID と指定された HTTP / TCP のヘルスを確認し、
+  異常時は grace_period_sec（既定 10 秒、最大 120 秒）を目安に再試行する。
+  未確認でもサービスが動いている場合がある。再実行前に status で確認する。
+  自動復旧と SFPC の既存ヘルス確認条件は維持する。
+
+Linux の実プロセス試験は native/tests/sfpc_package.py から startup_diagnostics.py を実行する。

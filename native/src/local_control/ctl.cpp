@@ -1,4 +1,5 @@
 #include "local_control/ctl.hpp"
+#include "common/startup_diagnostic.hpp"
 
 #include "lapilli/js_math.hpp"
 #include "lapilli/text.hpp"
@@ -97,7 +98,12 @@ CtlResult run_excubitorctl(const std::vector<std::string>& argv, const CtlDepend
         input.action = command->action;
         input.actor = "excubitorctl";
         input.port = port;
-        const Json response = dependencies.request(input);
+        Json response = dependencies.request(input);
+        if (json && response.at("ok")==false && response.contains("payload") &&
+            response.at("payload").value("kind","")=="control-result") {
+            const auto stage=startup::stage(response.at("payload").at("value").value("command",""));
+            if (!stage.empty()) response["startup_stage"]=stage;
+        }
         result.out = (json ? lapilli::json::stringify(response) : render_response(response)) + "\n";
         result.exit_code = response.at("ok").get<bool>() ? 0 : 1;
     } catch (const std::exception& error) {

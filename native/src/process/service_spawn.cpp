@@ -324,6 +324,9 @@ long long spawn_service_process(const SpawnRequest& request) {
     close(report[0]);
     if (got == static_cast<ssize_t>(sizeof child_errno)) {
         waitpid(pid, nullptr, 0);
+        if (child_errno==ENOENT && !request.shell && request.command.starts_with("/") &&
+            access(request.command.c_str(), X_OK)==0 && (!request.cwd || access(request.cwd->c_str(), X_OK)==0))
+            throw SpawnError("executable loader unavailable");
         throw SpawnError("spawn " + request.command + ": " + std::strerror(child_errno));
     }
     return static_cast<long long>(pid);

@@ -1,4 +1,5 @@
 #pragma once
+#include "common/startup_diagnostic.hpp"
 #include "backend/browser_guard.hpp"
 #include "backend/service_control.hpp"
 #include "local_control/client.hpp"
@@ -57,6 +58,10 @@ inline LocalResponse native_control(const LocalRequest& r, std::string_view body
         Json out{{"ok",value.at("ok")},{"action",action},{"exit_code",value.at("exit_code")},
                  {"command",""},{"stdout",""},{"stderr",""},
                  {"cli","excubitorctl service "+code+" "+action+" --json"}};
+        if (diagnosis.reason=="control_failed") {
+            const auto stage=startup::stage(value.value("command",""));
+            if (!stage.empty()) out["startup_stage"]=stage;
+        }
         return {diagnosis.status,"application/json",lapilli::json::stringify(out)};
     } catch (const std::exception&) {
         return local_error(503,"local_control_unavailable");
