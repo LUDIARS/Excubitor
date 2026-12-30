@@ -1,0 +1,28 @@
+name: Excubitor native Windows verification edaee22c
+on:
+  push:
+    branches: [ci/windows-edaee22c]
+    paths: ['.github/workflows/native-windows-edaee22c.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'LUDIARS/Excubitor' && github.event.repository.private == false && github.ref == 'refs/heads/ci/windows-edaee22c'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: edaee22cd24901be88329b0d7e20e55ec1018f56
+          persist-credentials: false
+          submodules: true
+      - name: OpenSSL (developer build)
+        shell: pwsh
+        run: |
+          choco install openssl --no-progress -y
+          "OPENSSL_ROOT_DIR=C:\Program Files\OpenSSL-Win64" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Configure
+        run: cmake -S native -B build-native -A x64
+      - name: Build
+        run: cmake --build build-native --config Release --parallel 3
+      - name: Test
+        run: ctest --test-dir build-native -C Release --output-on-failure
