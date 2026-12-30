@@ -507,13 +507,15 @@ struct LocalControlSupervisor::Impl {
                     secrets::MasterKeys fresh_keys(env);
                     secrets::ConfigStore fresh(env,fresh_keys);
                     settings::require(fresh.value()==config.value());
-                    settings::authenticate(fresh,request.parameters.at("token").get_ref<const std::string&>());
+                    const auto& token=request.parameters.at("token").get_ref<const std::string&>();
+                    if (request.parameters.at("op")==settings::approval) settings::authorization(env,token);
+                    else settings::authenticate(fresh,token,env);
                 };
                 auto reply=settings::handle(request,config,shared,*database,
                     [this](const std::string& code){return catalog->service(code);},owner,
                     [this](const std::string& code)->std::optional<long long>{
                         return registry->validate(code) ? registry->managed_pid(code) : std::nullopt;
-                    },env.get("EXCUBITOR_RESTRICTED")=="1",delivered,check_stopped);
+                    },env.get("EXCUBITOR_RESTRICTED")=="1",delivered,check_stopped,env);
                 return {completed_response(request.operation_id,reply),{}};
             }
         } catch (...) {}

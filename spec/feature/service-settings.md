@@ -112,3 +112,49 @@ Linux のローカル管理画面と同じ `POST /api/v1/settings` を使う。�
 ローカル binding ができると既存の解決規則により **親サービス全体がローカル優先になり、HQ の値と合成されない**。
 他に必要な HQ 項目がある場合は事前に確認し、未解決のまま起動しない。
 Cc の管理資格・保存鍵・実行用秘密をこの操作で発行、登録、転送しない。
+
+## 親 Concordia の初回登録を許可する本人操作（Linux）
+
+既存の本人管理 API で、停止中の親に対して `bind-concordia-mode` 一操作だけを許可する。
+環境変数 `EXCUBITOR_SETTINGS=1`、監督下のループバック専用 backend、既存のブラウザー検査、
+対象の排他、起動予約・起動希望なし、暗号化設定用の既存 master が前提。
+Cc の親子間認証には使わない。通常のサービス実行、dots、CLI からの委任や自己申告は受け付けない。
+
+1. 本人が対象 Ex の正規の OS 配備管理経路で、対象拠点の Cr 署名公開鍵を独立に照合する。
+   supervisor の保護された起動環境に `EXCUBITOR_CONCORDIA_POLICY_PIN` を固定する。
+   値は `site`（小文字英数字・ハイフン、最大96文字）、`kid`、`public_key`（Ed25519 公開鍵32バイトの標準 Base64）
+   の3フィールドだけを持つ JSON。秘密鍵、サービスリンクの接続鍵、URL は渡さない。
+   管理 API、個別サービスの環境変数、任意の公開鍵応答にはこのピンを設定する権限がない。
+   信頼できる照合元と本人の配備認可がなければ未設定のまま停止する。既存のアクセス制限を解除しない。
+2. Cr で本人の在席確認と操作承認を行う。Cr が発行する専用 PASETO v4.public を Authorization の Bearer として
+   `POST /api/v1/settings` に1回だけ渡す。本文は以下の2項目だけ。
+
+```json
+{"service":"concordia","op":"authorize-concordia-mode"}
+```
+
+3. 署名対象は `iss=cernere`、`aud=excubitor`、`kind=settings`、`sub=owner`、
+   `scope=["vault:manage"]`、`service=concordia`、固定の `site` と `kid`、
+   `action=authorize-concordia-mode`、`key=CONCORDIA_MODE`、`valueSha256`（上記 org と同じ）、
+   一意な `jti`、`iat`、`exp` と次の `runtimeIssuer`。時刻は ISO 8601、発行から最大300秒。
+   `runtimeIssuer` のフィールドは `keys`（ピンに一致する kid と public_key だけの1要素配列）、
+   `validUntil`（現在より後かつ exp 以内）、`revoked`（失効した jti の配列、最大128件）だけ。
+   署名をピンで検証してからこの情報を照合する。Cr の通常の service や user_for_service、公開鍵一覧、
+   署名されていない失効情報は使えない。Cr 側の専用発行機能は別途必要。
+4. 成功時は `{"status":200,"result":{"authorized":true}}`。暗号化 config の `settingsSite`、
+   `settingsPolicy.concordia`、`serviceRuntimeConfigs.excubitor.runtimeIssuer` を限定的に登録する。
+   owner の vault:manage と bind-concordia-mode の CONCORDIA_MODE だけを許し、public と secrets は空。
+   `purpose=bind-concordia-mode` の発行元は execution、describe、通常保存、他サービスの認可には使えない。
+   この段階で Vault、binding、起動状態は変わらない。専用ポリシーでは describe の許可も増やさない。
+5. 同じピンで Cr が新たに発行した別の `action=bind-concordia-mode` 本人認可を前節の登録に渡す。
+   こちらにも同じ `kid` が必要。`runtimeIssuer` は含めない。期限切れ時は新たな本人承認を得て
+   手順2から同じ操作で更新する。新しい発行時刻、同一鍵、失効集合の維持、有効期限の非後退が必要。
+   既存の汎用発行元、他の拠点、既存の Cc ポリシー、鍵交換、失効解除は変更対象外。
+   失効情報は署名済みスナップショットの範囲で有効。即時の自動同期はない。期限後は拒否する。
+
+既存の設定が復号不能、旧鍵のみで復号可能、権限不整合、リンク、他の writer と競合、
+または過去の登録成功後に設定を失った場合は自動再作成を拒否する。旧 writer は併用しない。
+設定ディレクトリのロック中に対象カタログ、認可、親の停止状態、設定、鍵、ディレクトリを再照合する。
+既存の scrypt と AES-256-GCM 形式で全体を再暗号化し、0600 の一時ファイルを fsync して原子置換し、
+ディレクトリも fsync する。既存の別項目を保持する。監査は操作、trace、結果、使用済み認可の照合値に限定し、
+トークンや設定値は返さない。通信途絶時は再送せず、管理者が監査を照合する。

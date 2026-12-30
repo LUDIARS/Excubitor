@@ -39,6 +39,7 @@ void verify_runtime(const Json& service,const Request& request,secrets::ConfigSt
         const auto now=duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
         const auto runtime=config.service_runtime_config("excubitor").value();
         const auto& issuer=runtime.at("runtimeIssuer");
+        require(!issuer.contains("purpose")); // A restricted settings issuer cannot authorize execution.
         const auto until=timestamp(issuer,"validUntil");
         require(until>now && until<=now+max_life && issuer.at("revoked").is_array());
         for (const auto& id:issuer.at("revoked")) require(id.is_string());
