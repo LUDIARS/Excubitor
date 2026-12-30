@@ -54,13 +54,25 @@ struct ProductEntry {
     /** What this place claims to be able to do; the executable's hash is added by the runner itself. */
     std::map<std::string, std::string> describe;
     std::optional<HealthCheck> health;
+    /** Each attempt gets a new folder in here for what the product makes; `{filesDir}` in the arguments. Empty: it makes no files. */
+    std::string files_dir;
+};
+
+/** The repository whose branches carry the asks and the answers of a cloud session. */
+struct RunBranch {
+    /** The clone that the session was given, absolute. */
+    std::string repository;
+    std::string remote = "origin";
+    /** Every report is a commit; the ledger waits five minutes for one. */
+    std::chrono::seconds report_every{60};
 };
 
 struct Config {
     /** Where the ledger is asked: the worker Cc's own endpoint on this PC (a socket's path or \\.\pipe\name), or a Cc at http:// on
-        this PC or https://. Exactly one of the two is set. */
+        this PC or https://, or the branches of a repository. Exactly one of the three is set. */
     std::string worker_endpoint;
     std::string cc_url;
+    std::optional<RunBranch> run_branch;
     std::vector<ProductEntry> products;
     /** The products' own output goes here, one file for each attempt. Empty: it is thrown away. */
     std::string log_dir;
@@ -72,8 +84,8 @@ Order parse_order(std::string_view text);
 /** Null when this PC has no such product. */
 const ProductEntry* find_product(const Config& config, const Order& order);
 
-/** The arguments with the input in place. Every given input must be used, and every named one given. */
-std::vector<std::string> make_arguments(const ProductEntry& product, const lapilli::Json& input);
+/** The arguments with the input and this attempt's folder in place. Every given input must be used, and every named one given. */
+std::vector<std::string> make_arguments(const ProductEntry& product, const lapilli::Json& input, const std::string& files_dir = {});
 
 /** All of the product's environment: what the system needs, what the entry names, and nothing else of the runner's. */
 lapilli::process::EnvList product_env(const ProductEntry& product, const lapilli::process::EnvList& own);

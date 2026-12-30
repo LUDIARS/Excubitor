@@ -6,6 +6,7 @@
 // Exit: 0 the ledger or the worker Cc has the result, 1 a person has to look, 2 wrong use, 3 refused, 4 the ledger did not permit it.
 #include "common/env.hpp"
 #include "common/file_digest.hpp"
+#include "session_run/branch_door.hpp"
 #include "session_run/cc_client.hpp"
 #include "session_run/runner.hpp"
 
@@ -23,6 +24,8 @@
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -87,6 +90,7 @@ int run_order(const std::string& config_path) {
     // The number is long and names nothing on this PC; its hash is enough to find the file again.
     const auto short_name = lapilli::crypto::sha256_hex(order.attempt_id).substr(0, 16);
     std::string log_file;
+    std::string files_dir;
     try {
         sha256 = excubitor::file_sha256(product->executable);
         if (!config.log_dir.empty()) {
@@ -97,9 +101,27 @@ int run_order(const std::string& config_path) {
     } catch (const std::exception& error) {
         return refuse("product_unreadable", error.what());
     }
+    if (!product->files_dir.empty()) {
+        const auto folder = lapilli::fs::from_utf8(product->files_dir);
+        std::error_code failed;
+        std::filesystem::create_directories(folder, failed);
+        // A folder that is there already belongs to another run of the same attempt.
+        if (failed || !std::filesystem::create_directory(folder / short_name, failed)) return refuse("files_folder_unusable", "the folder for this attempt's files cannot be made anew");
+        files_dir = lapilli::fs::to_posix(folder / short_name);
+    }
 
     run::RunnerPorts ports;
-    ports.post = [&config](const std::string& path, const std::string& bearer, const std::string& body) {
+    run::RunnerSettings settings;
+    std::unique_ptr<run::BranchWriter> branches;
+    std::optional<run::BranchDoor> door;
+    if (config.run_branch) {
+        branches = run::git_branches(*config.run_branch);
+        door.emplace(*branches, order.attempt_id, files_dir, now<std::chrono::steady_clock>, [](milliseconds time) { std::this_thread::sleep_for(time); });
+        settings.report_every = config.run_branch->report_every;
+        settings.last_retry = std::chrono::seconds(10);
+    }
+    ports.post = [&config, &door](const std::string& path, const std::string& bearer, const std::string& body) {
+        if (door) return door->post(path, bearer, body);
         return config.worker_endpoint.empty() ? run::post_to_cc(config.cc_url, path, bearer, body) : run::post_to_worker(config.worker_endpoint, path, bearer, body);
     };
     ports.health = run::see_health;
@@ -119,7 +141,7 @@ int run_order(const std::string& config_path) {
 #else
     if (std::freopen("/dev/null", "w", stdout) == nullptr) return 1;
 #endif
-    switch (run::run_attempt(order, *product, sha256, log_file, lapilli::process::current_environment(), ports)) {
+    switch (run::run_attempt(order, *product, sha256, log_file, lapilli::process::current_environment(), ports, settings, files_dir)) {
         case run::RunnerEnd::recorded: return 0;
         case run::RunnerEnd::not_recorded: return 1;
         case run::RunnerEnd::not_granted: return 4;

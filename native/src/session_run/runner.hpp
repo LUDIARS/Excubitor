@@ -69,7 +69,7 @@ enum class RunnerEnd {
 
 /** `product` is the entry of the order. `executable_sha256` was measured before the order was accepted. */
 RunnerEnd run_attempt(const Order& order, const ProductEntry& product, const std::string& executable_sha256, const std::string& log_file, const lapilli::process::EnvList& own_env, const RunnerPorts& ports,
-                      const RunnerSettings& settings = {});
+                      const RunnerSettings& settings = {}, const std::string& files_dir = {});
 
 /** Of a health answer's body. */
 bool says_ok(const std::string& body);

@@ -69,8 +69,8 @@ struct Ending {
 
 class Attempt {
 public:
-    Attempt(const Order& order, const ProductEntry& product, const std::string& sha256, const std::string& log_file, const lapilli::process::EnvList& own_env, const RunnerPorts& ports, const RunnerSettings& settings)
-        : order_(order), entry_(product), sha256_(sha256), log_file_(log_file), own_env_(own_env), ports_(ports), settings_(settings) {}
+    Attempt(const Order& order, const ProductEntry& product, const std::string& sha256, const std::string& log_file, const lapilli::process::EnvList& own_env, const RunnerPorts& ports, const RunnerSettings& settings, const std::string& files_dir)
+        : order_(order), entry_(product), sha256_(sha256), log_file_(log_file), own_env_(own_env), ports_(ports), settings_(settings), files_dir_(files_dir) {}
 
     RunnerEnd run() {
         if (!claim()) return RunnerEnd::not_granted;
@@ -78,7 +78,7 @@ public:
         std::string reason;
         try {
             if (ports_.digest(entry_.executable) != sha256_) throw PlanError("the executable changed after the order was accepted");
-            ProductStart start{.executable = entry_.executable, .args = make_arguments(entry_, work_.input), .cwd = entry_.cwd, .env = product_env(entry_, own_env_), .log_file = log_file_};
+            ProductStart start{.executable = entry_.executable, .args = make_arguments(entry_, work_.input, files_dir_), .cwd = entry_.cwd, .env = product_env(entry_, own_env_), .log_file = log_file_};
             product = ports_.start(start);
         } catch (const PlanError& error) {
             reason = "input_or_executable_refused";
@@ -243,8 +243,8 @@ private:
                 const auto told = lapilli::json::try_parse(answer.body);
                 const auto status = told ? text_of(*told, "status") : std::string();
                 if (status == "kept") {
-                    // The worker Cc has it on disk and hands it to the ledger by itself, also after a restart.
-                    ports_.log("the worker Cc keeps the result until the ledger takes it");
+                    // The worker Cc has it on disk, or GitHub has it on the branch; either way it reaches the ledger without this runner.
+                    ports_.log("the result is kept until the ledger takes it");
                     return RunnerEnd::recorded;
                 }
                 if (status == "accepted" || status == "duplicate") return RunnerEnd::recorded;
@@ -273,6 +273,7 @@ private:
     const lapilli::process::EnvList& own_env_;
     const RunnerPorts& ports_;
     const RunnerSettings& settings_;
+    const std::string& files_dir_;
     std::string key_;
     Work work_;
     milliseconds counted_from_{0};
@@ -286,8 +287,8 @@ private:
 } // namespace
 
 RunnerEnd run_attempt(const Order& order, const ProductEntry& product, const std::string& executable_sha256, const std::string& log_file, const lapilli::process::EnvList& own_env, const RunnerPorts& ports,
-                      const RunnerSettings& settings) {
-    return Attempt(order, product, executable_sha256, log_file, own_env, ports, settings).run();
+                      const RunnerSettings& settings, const std::string& files_dir) {
+    return Attempt(order, product, executable_sha256, log_file, own_env, ports, settings, files_dir).run();
 }
 
 bool says_ok(const std::string& body) {

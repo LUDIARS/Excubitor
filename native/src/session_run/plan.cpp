@@ -21,6 +21,7 @@ namespace {
 constexpr std::size_t kMaxText = 1u << 20;
 constexpr std::size_t kMaxProducts = 200;
 constexpr std::string_view kOpen = "{input.";
+constexpr std::string_view kFilesDir = "{filesDir}";
 
 [[noreturn]] void fail(const std::string& what) { throw PlanError(what); }
 
@@ -122,7 +123,7 @@ HealthCheck health_of(const Json& value, const std::string& at) {
 
 ProductEntry product_of(const Json& value, const std::string& at) {
     if (!value.is_object()) fail(at + " must be an object");
-    only(value, at, {"service", "operation", "profile", "executable", "args", "cwd", "env", "passEnv", "describe", "health"});
+    only(value, at, {"service", "operation", "profile", "executable", "args", "cwd", "env", "passEnv", "describe", "health", "filesDir"});
     ProductEntry out;
     out.service = token_at(value, at, "service");
     out.operation = token_at(value, at, "operation");
@@ -138,6 +139,27 @@ ProductEntry product_of(const Json& value, const std::string& at) {
     out.describe = map_at(value, at, "describe");
     if (out.describe.contains("executableSha256")) fail(at + ".describe.executableSha256 is measured, not written here");
     if (const auto health = value.find("health"); health != value.end()) out.health = health_of(*health, at + ".health");
+    const bool named = std::any_of(out.args.begin(), out.args.end(), [](const std::string& each) { return each.find(kFilesDir) != std::string::npos; });
+    if (value.contains("filesDir")) {
+        out.files_dir = text_at(value, at, "filesDir");
+        if (!node_path::is_absolute(out.files_dir)) fail(at + ".filesDir must be an absolute path");
+    }
+    if (named != !out.files_dir.empty()) fail(at + ": filesDir and {filesDir} in args go together");
+    return out;
+}
+
+RunBranch run_branch_of(const Json& value, const std::string& at) {
+    if (!value.is_object()) fail(at + " must be an object");
+    only(value, at, {"repository", "remote", "reportSec"});
+    RunBranch out;
+    out.repository = text_at(value, at, "repository");
+    if (!node_path::is_absolute(out.repository)) fail(at + ".repository must be an absolute path");
+    if (value.contains("remote")) out.remote = token_at(value, at, "remote", 64);
+    if (out.remote.starts_with('-') || out.remote.find(':') != std::string::npos) fail(at + ".remote must be the name of a remote");
+    if (const auto every = value.find("reportSec"); every != value.end()) {
+        if (!every->is_number_integer() || every->get<long long>() < 5 || every->get<long long>() > 120) fail(at + ".reportSec must be 5 to 120");
+        out.report_every = std::chrono::seconds(every->get<long long>());
+    }
     return out;
 }
 
@@ -154,10 +176,12 @@ std::string input_text(const Json& value, const std::string& name) {
 
 Config parse_config(std::string_view text) {
     const auto root = parse(text, "config");
-    only(root, "config", {"workerEndpoint", "ccUrl", "products", "logDir"});
+    only(root, "config", {"workerEndpoint", "ccUrl", "runBranch", "products", "logDir"});
     Config out;
-    if (root.contains("workerEndpoint") == root.contains("ccUrl")) fail("config must have either workerEndpoint or ccUrl");
+    const int ways = static_cast<int>(root.contains("workerEndpoint")) + static_cast<int>(root.contains("ccUrl")) + static_cast<int>(root.contains("runBranch"));
+    if (ways != 1) fail("config must have one of workerEndpoint, ccUrl and runBranch");
     if (root.contains("ccUrl")) out.cc_url = cc_url_of(root);
+    else if (root.contains("runBranch")) out.run_branch = run_branch_of(root.at("runBranch"), "config.runBranch");
     else out.worker_endpoint = worker_endpoint_of(root);
     if (root.contains("logDir")) {
         out.log_dir = text_at(root, "config", "logDir");
@@ -197,11 +221,13 @@ const ProductEntry* find_product(const Config& config, const Order& order) {
     return it == config.products.end() ? nullptr : &*it;
 }
 
-std::vector<std::string> make_arguments(const ProductEntry& product, const Json& input) {
+std::vector<std::string> make_arguments(const ProductEntry& product, const Json& input, const std::string& files_dir) {
     if (!input.is_object()) fail("input must be an object");
     std::vector<std::string> out;
     std::set<std::string> used;
-    for (const auto& pattern : product.args) {
+    for (auto pattern : product.args) {
+        // Before the input goes in, so that a value cannot name the folder.
+        for (auto at = pattern.find(kFilesDir); at != std::string::npos; at = pattern.find(kFilesDir, at + files_dir.size())) pattern.replace(at, kFilesDir.size(), files_dir);
         std::string made;
         std::size_t at = 0;
         for (auto open = pattern.find(kOpen); open != std::string::npos; open = pattern.find(kOpen, at)) {

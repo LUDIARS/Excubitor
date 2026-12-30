@@ -250,6 +250,8 @@ excubitor_configure_target(excubitor-viewer)
 
 # One attempt of Concordia's session-run ledger: claim, run a listed product, clean up, tell the result (spec/feature/session-runner.md).
 add_library(excubitor_native_session_run STATIC
+  src/session_run/branch_door.cpp
+  src/session_run/branch_git.cpp
   src/session_run/cc_client.cpp
   src/session_run/plan.cpp
   src/session_run/product_posix.cpp
@@ -637,6 +639,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_dns_filter PRIVATE excubitor_native_defense lapilli_boost)
   excubitor_add_core_test(session_run)
   target_link_libraries(excubitor_native_test_session_run PRIVATE excubitor_native_session_run excubitor_native_supervisor)
+  excubitor_add_core_test(session_run_branch)
+  target_link_libraries(excubitor_native_test_session_run_branch PRIVATE excubitor_native_session_run)
   excubitor_add_core_test(memory)
   target_link_libraries(excubitor_native_test_memory PRIVATE excubitor_native_backend)
   excubitor_add_core_test(update)

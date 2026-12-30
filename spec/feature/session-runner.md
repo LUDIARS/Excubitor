@@ -32,7 +32,7 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 | 行 | 意味 |
 |---|---|
 | `{"state":"accepted"}` | 注文を引き受けた。この後で台帳に許しを求める。呼んだ側は待たなくてよい |
-| `{"state":"refused","reason":"…"}` | 何もしていない。終了コード 3。`config_unusable`・`order_unusable`・`product_not_listed`・`product_unreadable`・`system_unsupported` |
+| `{"state":"refused","reason":"…"}` | 何もしていない。終了コード 3。`config_unusable`・`order_unusable`・`product_not_listed`・`product_unreadable`・`files_folder_unusable`・`system_unsupported` |
 
 終了コード: 0 結果を台帳かワーカー用 Cc が受け取った / 1 人が見る / 2 使い方が違う / 3 引き受けなかった / 4 許しが出なかった。
 
@@ -49,12 +49,14 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 | 欄 | 決まり |
 |---|---|
 | `workerEndpoint` | 同じ PC のワーカー用 Cc (`concordia-worker`) の口。Unix ソケットの絶対パスか `\\.\pipe\名前`。形は Concordia の `spec/feature/execution-worker.md` 第 2 章 |
-| `ccUrl` | ワーカーの居ない所で使う。同じ PC の Cc (`http://`) か、`https://`。道は書かない。`workerEndpoint` とどちらか片方だけ |
+| `ccUrl` | ワーカーの居ない所で使う。同じ PC の Cc (`http://`) か、`https://`。道は書かない。`workerEndpoint`・`ccUrl`・`runBranch` のどれか 1 つだけ |
+| `runBranch` | クラウドのセッションの中で使う。`{"repository": "<渡された clone の絶対パス>", "remote": "origin", "reportSec": 60}`。頼みと答えを GitHub の枝で運ぶ (下の「枝で運ぶ道」) |
 | `executable`・`cwd` | 絶対パス。`.cmd` と `.bat` は断る |
 | `args` | `{input.名前}` を入力の値に替える。来た入力は全部使い、書いた名前は全部来ていなければ始めない |
 | `env`・`passEnv` | 足す値と、ランナーの環境から渡す名前 |
 | `describe` | この場所にできること。登録の `requires` と一字一句同じでなければ、台帳が許しを出さない |
 | `health` | `service` の仕事だけ。`{"url": "http://127.0.0.1:…", "everySec": 15}` |
+| `filesDir` | 製品が作るファイルの置き場 (絶対パス)。試行ごとの新しいフォルダを作り、`args` の `{filesDir}` に入れる。片方だけでは断る |
 | `logDir` | 製品の出力の置き場所。無ければ捨てる |
 
 知らない欄は断る。秘密は書かない。交換用の資格は、同じ PC のワーカー用 Cc か、クラウドの通信の出口が付ける。
@@ -79,6 +81,16 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 
 5. 終わるように頼み、片付けの時間の半分まで待ち、残りは強制して止め、数える
 6. `finish`。受け取られるまで同じ中身で送り直す (6 時間まで。PC が止めようとしているときは 60 秒まで)。ワーカー用 Cc が `kept` (預かった) と答えれば終わる。後はワーカーが届ける
+
+## 枝で運ぶ道 (`runBranch`)
+
+形の正本は Concordia の `spec/feature/run-branch.md` (契約 `cc-run-branch/1`)。上の動きは変わらない。
+
+- 頼みを `claude/run-<番号の SHA-256>` に書き、本社の Nexus が書いた答えを `…-cc` で読む。鍵はここへ来ず、乱数は書かない
+- 渡された clone の作業中のファイル・枝・索引には触らない。強制の push はしない。先に始めた同じ試行のランナーが居れば、書けないので何も始めない
+- 報告は書くだけで待たない。取消は、前の報告への答えで知る
+- 結果は枝に置けたら、1 分まで答えを待って終わる。置けない間は、上と同じに送り直す
+- `filesDir` の中身は `…-files` に置く。100 件・50 MB まで。リンクや変わった名前があれば 1 つも送らず、理由だけを結果に添える
 
 ## 子孫の数え方
 
