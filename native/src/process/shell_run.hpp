@@ -4,7 +4,8 @@
 //   Windows: `<ComSpec> /d /s /c "<command>"`, as Node's spawn({ shell: true }) builds it.
 //            The child runs in a Job Object; at the deadline the whole job is terminated
 //            (Node runs `taskkill /T /F`).
-//   POSIX:   `/bin/sh -c <command>`; at the deadline the child gets SIGTERM, as Node.
+//   POSIX:   `/bin/sh -c <command>`; at the deadline SIGTERM goes to the command's
+//            own process group on Linux and to the child on other POSIX systems.
 // Lapilli's process::run never uses a shell on purpose; the services' build_command needs one.
 #pragma once
 

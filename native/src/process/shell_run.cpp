@@ -211,6 +211,10 @@ ShellResult run_shell(const std::string& command, const std::string& cwd, std::c
     }
     const pid_t pid = fork();
     if (pid == 0) {
+#ifdef __linux__
+        // A failed build must not leave its pipeline writing into the next run.
+        if (setpgid(0, 0) != 0) _exit(127);
+#endif
         const int null_in = open("/dev/null", O_RDONLY);
         if (null_in >= 0) dup2(null_in, 0);
         dup2(out_pipe[1], 1);
@@ -263,7 +267,13 @@ ShellResult run_shell(const std::string& command, const std::string& cwd, std::c
     result.stdout_text = lapilli::text::sanitize_utf8(out_bytes);
     result.stderr_text = lapilli::text::sanitize_utf8(err_bytes);
     if (timed_out) {
+#ifdef __linux__
+        // The unreaped child owns this group. A zero timeout may win the
+        // race with setpgid, before there can be any descendants.
+        if (kill(-pid, SIGTERM) < 0 && errno == ESRCH) kill(pid, SIGTERM);
+#else
         kill(pid, SIGTERM);
+#endif
         // Reap it in the background, as Node lets the child go.
         std::thread([pid] { waitpid(pid, nullptr, 0); }).detach();
         result.stderr_text += "\n[timeout]";

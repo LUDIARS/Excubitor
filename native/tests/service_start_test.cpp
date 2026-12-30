@@ -19,6 +19,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace pr = excubitor::process;
@@ -387,3 +388,14 @@ LAPILLI_TEST("run_shell captures output and the exit code, and stops at the dead
                   timed_out.stderr_text.substr(timed_out.stderr_text.size() - 10) == "\n[timeout]");
     LAPILLI_CHECK(std::chrono::steady_clock::now() - started < 15s);
 }
+
+#ifdef __linux__
+LAPILLI_TEST("a timed-out build cannot leave a background writer in the next build") {
+    TempDir dir;
+    const auto result = pr::run_shell("(echo ready > started && sleep 1 && echo late > finished) & wait", dir.str(), 500ms);
+    LAPILLI_CHECK(result.timed_out);
+    LAPILLI_CHECK(std::filesystem::exists(dir.file("started")));
+    std::this_thread::sleep_for(800ms);
+    LAPILLI_CHECK(!std::filesystem::exists(dir.file("finished")));
+}
+#endif
