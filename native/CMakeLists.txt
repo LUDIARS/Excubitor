@@ -560,6 +560,7 @@ if(EXCUBITOR_PARENT_UPDATE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 if(EXCUBITOR_PARENT_UPDATE AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET excubitor_sfpc_checks)
   add_executable(excubitor_parent_probe tests/parent_probe.cpp)
+  target_link_libraries(excubitor_parent_probe PRIVATE excubitor_native_core)
   add_dependencies(excubitor_sfpc_checks excubitor_parent_probe)
   add_test(NAME excubitor.native.parent_update COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/parent_update.py" "$<TARGET_FILE_DIR:excubitorctl>" "$<TARGET_FILE:excubitor_parent_probe>")

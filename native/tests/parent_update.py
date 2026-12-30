@@ -40,6 +40,7 @@ def run(root,bin,probe,official):
              EXCUBITOR_ARS_ROOT=str(root/"ars"),EXCUBITOR_TRUSTED_FRAGMENT_REPOS=str(root/"ars/demo"),
              EXCUBITOR_CONTROL_ENDPOINT=str(root/"ctl.sock"),EXCUBITOR_VAULT_DIR=str(root/"vault"),
              EXCUBITOR_PARENT_UPDATE_ROOT=str(parent),EXCUBITOR_MASTER_KEY=secrets.token_hex(32))
+    subprocess.run([probe,"--prepare-test-vault"],cwd=root/"vault",check=True,timeout=10)
     (root/"excubitor.config.yaml").write_text("{}\n")
     (root/"ars/demo/excubitor.catalog.yaml").write_text(f"""services:
   - code: concordia
@@ -49,13 +50,13 @@ def run(root,bin,probe,official):
     exec: {active}/concordia
     autostart: false
     restart_policy: "no"
+    required_env: [CONCORDIA_SECRET_KEY]
     env:
       CONCORDIA_MODE: "org"
       CONCORDIA_HOST: "127.0.0.1"
       CONCORDIA_PORT: "{p}"
       CONCORDIA_DB_CREATE: "1"
       CONCORDIA_DB_PATH: "{root}/lab.sqlite"
-      CONCORDIA_SECRET_KEY: "{secrets.token_hex(32)}"
       CONCORDIA_EXCUBITOR_URL: "http://127.0.0.1:{port()}"
       CONCORDIA_MEMORIA_URL: "http://127.0.0.1:{port()}"
       CONCORDIA_WEB_DIST: "{active}/web"

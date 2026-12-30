@@ -6,7 +6,31 @@
 #include <cstdlib>
 #include <string>
 
-int main() {
+#include "secrets/cipher.hpp"
+#include <lapilli/crypto.hpp>
+#include <lapilli/fs.hpp>
+#include <lapilli/json.hpp>
+#include <filesystem>
+
+// Only run by parent_update.py inside an empty private fixture directory.
+int prepare_vault() {
+    namespace crypto=lapilli::crypto;
+    if (!std::filesystem::is_empty(".")) return 3;
+    const auto key=crypto::random_bytes(32), iv=crypto::random_bytes(12);
+    std::string tag;
+    const std::string name="CONCORDIA_SECRET_KEY";
+    const auto ct=excubitor::secrets::aes_256_gcm_seal(key,iv,name,crypto::random_hex(32),tag);
+    const lapilli::Json sealed={{"iv",crypto::base64_encode(iv)},{"ct",crypto::base64_encode(ct)},{"tag",crypto::base64_encode(tag)}};
+    const lapilli::Json doc={{"version",1},{"bindings",{{"concordia",{name}}}},
+                             {"entries",{{name,{{"sealed",sealed},{"updated_at",1}}}}}};
+    lapilli::fs::write_file("vault.key",crypto::base64_encode(key),true);
+    lapilli::fs::write_file("vault.json",doc.dump(),true);
+    return 0;
+}
+
+int main(int argc,char** argv) {
+    if (argc==2 && std::string(argv[1])=="--prepare-test-vault") return prepare_vault();
+    if (!std::getenv("CONCORDIA_SECRET_KEY") || std::string(std::getenv("CONCORDIA_SECRET_KEY")).size()!=64) return 4;
     const int s=socket(AF_INET,SOCK_STREAM,0);
     int one=1;
     setsockopt(s,SOL_SOCKET,SO_REUSEADDR,&one,sizeof(one));
