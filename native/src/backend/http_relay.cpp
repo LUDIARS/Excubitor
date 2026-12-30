@@ -1,3 +1,4 @@
+#include "common/env.hpp"
 #include <lapilli/url.hpp>
 #include "backend/http_relay.hpp"
 #include "backend/browser_guard.hpp"
@@ -306,7 +307,10 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
             }
             std::optional<LocalResponse> answer;
             try {
-                if (options.settings && (path=="/api/v1/settings" || path=="/ui/vault" || path=="/ui/vault.js")) {
+                const bool restricted=options.settings && !options.isolated_mcp &&
+                    excubitor::env::get("EXCUBITOR_RESTRICTED")=="1";
+                if (options.settings && (path=="/api/v1/settings" || path=="/ui/vault" || path=="/ui/vault.js" ||
+                    (!options.isolated_mcp && (path=="/mcp" || path=="/health") && restricted))) {
                     std::string_view grant;
                     bool seen=false;
                     for (const auto& field:request.base()) {

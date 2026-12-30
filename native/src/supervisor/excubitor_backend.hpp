@@ -79,6 +79,7 @@ struct BackendDeps {
     std::function<bool(long long pid)> is_alive;
     /** GET /health (1 s). */
     std::function<HealthProbe()> probe_health;
+    std::function<HealthProbe(const std::string&)> private_health{};
     /** Before a spawn, refuse when something else already answers /health (the real spawn only). */
     bool spawn_checks_occupant = false;
     /** Waits for the spawned backend to become ready (the /health poll by default). Throws. */

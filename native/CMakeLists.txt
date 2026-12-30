@@ -264,6 +264,7 @@ target_link_libraries(excubitor_native_mcp PUBLIC excubitor_native_supervisor)
 excubitor_configure_target(excubitor_native_mcp)
 target_link_libraries(excubitor-backend PRIVATE excubitor_native_mcp)
 
+option(EXCUBITOR_SETTINGS_TESTS "Run isolated Linux Vault browser and authenticated MCP checks (requires SFPC tests and Python test dependencies)" OFF)
 option(EXCUBITOR_SFPC_TESTS "Build Linux service-chain and native package regressions independently" OFF)
 if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
   enable_testing()
@@ -306,6 +307,19 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
     add_test(NAME excubitor.native.sfpc_package COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/sfpc_package.py" "$<TARGET_FILE_DIR:excubitor-backend>" "$<TARGET_FILE:excubitor_sfpc_caller>")
     set_tests_properties(excubitor.native.sfpc_package PROPERTIES TIMEOUT 180)
+    if(EXCUBITOR_SETTINGS_TESTS)
+      file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/settings-evidence")
+      add_test(NAME excubitor.native.settings_package COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_package.py" "$<TARGET_FILE_DIR:excubitor-backend>"
+        "${CMAKE_CURRENT_BINARY_DIR}/settings-evidence")
+      add_test(NAME excubitor.native.restricted_mcp COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/restricted_mcp.py" "$<TARGET_FILE_DIR:excubitor-backend>")
+      add_test(NAME excubitor.native.settings_scope COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_scope.py" "$<TARGET_FILE_DIR:excubitor-backend>"
+        "${CMAKE_CURRENT_BINARY_DIR}/settings-evidence")
+      set_tests_properties(excubitor.native.settings_package excubitor.native.restricted_mcp
+        excubitor.native.settings_scope PROPERTIES TIMEOUT 180)
+    endif()
   endif()
   if(EXCUBITOR_SFPC_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_custom_target(excubitor_sfpc_checks DEPENDS excubitor-supervisor excubitor-backend excubitorctl

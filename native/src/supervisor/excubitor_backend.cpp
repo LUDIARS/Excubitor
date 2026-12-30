@@ -1,3 +1,5 @@
+#include "common/health_proof.hpp"
+#include "common/env.hpp"
 #include "supervisor/excubitor_backend.hpp"
 
 #include "process/breakaway.hpp"
@@ -215,8 +217,12 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
 
     bool pid_alive(long long pid) const { return deps.is_alive(pid); }
 
-    std::optional<Json> read_health_identity() const {
-        const HealthProbe health = deps.probe_health();
+    HealthProbe probe(const std::string& token) const {
+        return deps.private_health && !token.empty() ? deps.private_health(token) : deps.probe_health();
+    }
+
+    std::optional<Json> read_health_identity(const std::string& token={}) const {
+        const HealthProbe health = probe(token);
         return health.body && health.body->is_object() ? health.body : std::nullopt;
     }
 
@@ -228,7 +234,7 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
     }
 
     std::optional<Json> matching_health(long long pid, const std::string& token) const {
-        auto health = read_health_identity();
+        auto health = read_health_identity(token);
         if (!health || int_field(*health, "pid") != pid || text_field(*health, "instance_token") != token) return std::nullopt;
         return health;
     }
@@ -668,7 +674,7 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
             case ReadinessDecision::wait:
                 break;
             }
-            const HealthProbe health = deps.probe_health();
+            const HealthProbe health = probe(token);
             if (health.body) {
                 const bool same = health.body->is_object() && int_field(*health.body, "pid") == std::optional<long long>(pid) &&
                                   text_field(*health.body, "instance_token") == token;
@@ -685,7 +691,7 @@ struct ExcubitorBackendController::Shared : std::enable_shared_from_this<Shared>
     std::optional<long long> wait_for_persisted_identity(std::optional<long long> expected_pid, const std::string& token, bool* ready = nullptr) {
         const auto deadline = Clock::now() + milliseconds(readiness_timeout_ms());
         while (true) {
-            const auto health = read_health_identity();
+            const auto health = read_health_identity(token);
             const auto health_pid = positive_integer(health, "pid");
             if (health_pid && text_field(*health, "instance_token") == token && (!expected_pid || *health_pid == *expected_pid) &&
                 pid_alive(*health_pid)) {
@@ -1207,6 +1213,26 @@ BackendDeps default_backend_deps(const BackendLaunchConfig& config, BackendProfi
     };
     deps.is_alive = [](long long pid) { return process::is_pid_alive(pid); };
     const int port = config.port;
+#ifdef __linux__
+    if (!isolated && env::get("EXCUBITOR_RESTRICTED")=="1") {
+        deps.private_health=[port](const std::string& key)->HealthProbe {
+            try {
+                auto challenge=health_proof::challenge(key);
+                auto reply=loopback_request(port,"GET","/health",{{"Authorization","Bearer "+challenge}},milliseconds(1000));
+                if (reply && reply->ok()) {
+                    auto body=lapilli::json::parse(reply->body);
+                    auto proof=body.at("proof").get<std::string>();
+                    body.erase("proof");
+                    if (lapilli::crypto::constant_time_equal(proof,health_proof::response(key,challenge,body.dump()))) {
+                        body["instance_token"]=key;
+                        return {body,{}};
+                    }
+                }
+            } catch (...) {}
+            return {std::nullopt,"private health unavailable"};
+        };
+    }
+#endif
     deps.probe_health = [port] {
         HealthProbe probe;
         LoopbackFailure failure;

@@ -13,23 +13,25 @@ Linux 専用の候補。既定は無効。既存の supervisor、backend、Vault
 ## 有効化条件
 
 - supervisor の環境で EXCUBITOR_SETTINGS=1 を明示する。既存の Vault と DEK が必要。
-  単一管理元の root に限定し、拠点用上書きや同じサービスの project がある場合は拒否する。
+  書き込みは単一管理元の root に限定する。拠点や対象サービスに project がある場合は参照のみ。
 - 暗号化済み config のトップレベルに settingsPolicy を用意する。対象のコードごとに
   subjects の許可リスト、public の許可値、secrets の本人編集対象を定義する。
   例は試験用。実際のサービス設定や認可を自動で追加しない。
 
 ```json
-{"settingsPolicy":{"demo":{
+{"settingsSite":"lab","settingsPolicy":{"demo":{
   "subjects":{"owner":["vault:manage"],"concordia":["settings:write"]},
-  "public":{"APP_ENV":["production","staging"],"PUBLIC_URL":["https://demo.example.invalid"]},
+  "allow":{"owner":{"describe":true,"set-secret":["DATABASE_URL","WEBAUTHN_RP_ID"],"set-public":["APP_ENV"]},
+           "concordia":{"set-public":["DISPLAY_LABEL"]}},
+  "public":{"DISPLAY_LABEL":["Demo","Demo 2"],"APP_ENV":["production","staging"],"PUBLIC_URL":["https://demo.example.invalid"]},
   "secrets":["DATABASE_URL","WEBAUTHN_RP_ID"]
 }}}
 ```
 
 - 署名検証は既存の runtimeIssuer を使う。失効情報の残存期限は最大 300 秒。
   Cr の v4.public で iss=cernere, kind=settings, aud=excubitor, service=対象コード、
-  sub と単一 scope、iat、exp（最大 300 秒）、一意の jti が必要。
-  Cc は run、step、key、valueSha256（UTF-8 入力値の SHA-256 小文字 hex）を付ける。
+  site=settingsSite、sub と単一 scope、iat、exp（最大 300 秒）、一意の jti が必要。
+  Cc は action=set-public、run、step、key、valueSha256（UTF-8 入力値の SHA-256 小文字 hex）を付ける。
   Cc の jti はハッシュを監査記録で照合する。保存結果不明時は再送しない。
   本人用は管理下の backend からのみ受け付ける。有効期間中も操作ごとに再検証する。
 
@@ -52,12 +54,27 @@ token を含む JSON 1 行を入力する。秘密の CLI 登録は提供しな�
 
 ## 次回起動時
 
-公開値はサービス別に明示許可した列挙値のみ。環境名、ループバック、catalog の単一予約ポート、
+非秘密の値でも、操作権限や通信先が変わる項目は本人のみ扱える。Cc と dots の自律更新は
+対象拠点・サービス・主体・操作・キーの許可が一致し、catalog に宣言した DISPLAY_LABEL に限る。
+候補値は public の明示列挙が必要。旧 secret:false や visibility:shared に書き込み権限はない。
+CONCORDIA_OWNER_DISCORD_IDS は本人限定で、Cc の起動時の runtimeEnv 上書きも拒否する。
+ホスト、環境、URL やポートなどの変更は本人の個別許可が必要。環境名、ループバック、catalog の単一予約ポート、
 認証情報・パスのない HTTPS オリジンに制限する。公開設定を既存 Vault 文書内の
 public_settings[service] に保持し、再検証後に同名の catalog 既定値へ優先する。未登録なら catalog を使う。
 起動中のプロセスは変更しない。旧 writer は追加フィールドを破棄し得る。
 
 秘密設定は宣言済み必須名かつ本人編集許可がある場合だけ root の既存形式で暗号化し、
-当該サービスに紐付ける。他サービスとの共有、未紐付けの既存値、復号不能、更新競合は拒否する。
+既存の当該サービス専用 binding を使う。通常保存で binding の追加、区分変更、再起動は行わない。他サービスとの共有、未紐付けの既存値、復号不能、更新競合は拒否する。
 WebAuthn、鍵、接続設定は AI 更新対象外。実行ごとの資格は保存しない。
 通常の runtimeEnv 優先と Cr の Vault 専用制約は [起動時の設定](runtime-env.md) に従う。
+
+
+## 保存状態と起動への反映
+
+本人用 describe の registered は保存済み、bound は紐付け、effective は起動時の解決見込みを示す。
+同名の project binding は local より優先し、不足なら missing に残す。peer は照会せず未確認とし、
+ローカル上書きのあるキーだけ個別に確認する。秘密値とピアの識別情報は返さない。
+applied は表示ラベルを渡した管理下プロセスの PID と起動時の値が一致したときだけ true。
+保存後に差があれば false、監督プロセス再起動後や秘密値の反映を判断できない場合は null。
+これは起動環境への引渡しを示す。アプリ内での再読込を保証しない。
+監査の trace で要求と結果を照合する。入力値や認可本文は含めない。

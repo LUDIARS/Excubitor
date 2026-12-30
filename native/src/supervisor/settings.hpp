@@ -15,6 +15,8 @@
 #include <mutex>
 #include <algorithm>
 #include <regex>
+#include <map>
+#include "process/service_spawn.hpp"
 
 namespace excubitor::supervisor::settings {
 inline void require(bool ok) { if (!ok) throw std::runtime_error("settings denied"); }
@@ -56,7 +58,10 @@ inline Json authenticate(secrets::ConfigStore& config,const std::string& token) 
     return claims;
 }
 
+// The presentation field is the entire autonomous write surface. Vault
+// visibility and legacy secret:false do not grant any management actions.
 inline std::string type(const std::string& key) {
+    if (key=="DISPLAY_LABEL") return "label";
     if (key=="PORT" || key=="LISTEN_PORT") return "port";
     if (key=="HOST" || key=="LISTEN_HOST") return "loopback";
     if (key=="APP_ENV" || key=="CERNERE_ENV" || key=="NODE_ENV") return "environment";
@@ -67,6 +72,11 @@ inline void validate(const Json& service,const Json& policy,const std::string& k
     const auto kind=type(key);
     require(!kind.empty() && !value.empty() && value.size()<=256 &&
             has(policy.at("public").at(key),value) && !service.value("ephemeral_env",Json::object()).contains(key));
+    if (kind=="label") {
+        require(value.size()<=96 && value.find_first_not_of(" ")!=value.npos &&
+                value.find_first_of("/\\:@<>") == value.npos &&
+                std::none_of(value.begin(),value.end(),[](unsigned char c){return c<32 || c==127;}));
+    }
     if (kind=="environment") require(value=="production" || value=="staging" || value=="test" || value=="development");
     if (kind=="loopback") require(value=="127.0.0.1" || value=="::1");
     if (kind=="https") {
@@ -79,6 +89,31 @@ inline void validate(const Json& service,const Json& policy,const std::string& k
                 value==std::to_string(ports.front().port));
     }
 }
+
+// Keep evidence only for known, non-secret presentation fields. A supervisor
+// restart, adoption, or missing sample never implies that a save took effect.
+class Delivery {
+    std::mutex guard;
+    std::map<long long,std::string> labels;
+public:
+    void launched(long long pid,const process::EnvList& env) noexcept {
+        try {
+            const std::lock_guard lock(guard);
+            labels.erase(pid);
+            if (const auto value=process::lookup_env(env,"DISPLAY_LABEL"))
+                labels.emplace(pid,lapilli::crypto::sha256_hex(*value));
+        } catch (...) {}
+    }
+    void exited(long long pid) {
+        const std::lock_guard lock(guard);
+        labels.erase(pid);
+    }
+    Json confirmed(long long pid,const std::string& label) {
+        const std::lock_guard lock(guard);
+        if (!labels.contains(pid)) return nullptr;
+        return labels.at(pid)==lapilli::crypto::sha256_hex(label);
+    }
+};
 
 inline Json applied(const Json& service,secrets::ConfigStore& config,vault::Vault& shared) {
     const auto code=service.at("code").get<std::string>();
@@ -97,12 +132,14 @@ inline Json applied(const Json& service,secrets::ConfigStore& config,vault::Vaul
 }
 
 inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Vault& shared,db::Database& db,
-                   const std::function<std::optional<Json>(const std::string&)>& lookup,bool backend) {
+                   const std::function<std::optional<Json>(const std::string&)>& lookup,bool backend,
+                   const std::function<std::optional<long long>(const std::string&)>& current,bool restricted,Delivery& delivery) {
     static std::mutex mutex;
     const std::lock_guard lock(mutex);
-    std::string actor="unknown",target="unknown",operation="denied",key;
+    std::string actor="unknown",target="unknown",operation="denied",key,site;
+    const auto trace=lapilli::crypto::random_hex(12);
     auto audit=[&](const std::string& outcome,const std::string& marker="") {
-        Json data{{"outcome",outcome},{"operation",operation},{"name",key}};
+        Json data{{"outcome",outcome},{"operation",operation},{"name",key},{"site",site},{"trace",trace}};
         if (!marker.empty()) data["receipt"]=marker;
         db.run("INSERT INTO audit_log(actor,action,target_type,target_id,payload) VALUES(?1,'settings.access','service',?2,?3)",
             {actor,target,data.dump()});
@@ -113,17 +150,45 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
         const auto code=claims.at("service").get<std::string>();
         const auto sub=claims.at("sub").get<std::string>();
         const auto op=input.at("op").get<std::string>();
-        require(code==request.code && !code.empty() && code.size()<=96 &&
+        const bool dots=restricted && backend && sub=="dots";
+        const bool discover=dots && op=="mcp-rights" && input.size()==2 && request.code=="by-grant";
+        require((discover || code==request.code) && !code.empty() && code.size()<=96 &&
                 code.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-")==code.npos);
+        const auto local=config.value().at("settingsSite").get<std::string>();
+        require(!local.empty() && local.size()<=96 && local.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-")==local.npos);
+        site=local;
+        require(claims.at("site")==site);
         const auto& policy=config.value().at("settingsPolicy").at(code);
         bool owner=sub=="owner" && backend;
-        const auto scope=owner?"vault:manage":"settings:write";
-        require((owner || sub=="concordia") && claims.at("scope")==Json::array({scope}) &&
+        const bool read=dots && claims.at("scope")==Json::array({"settings:read"});
+        const auto scope=owner?"vault:manage":read?"settings:read":"settings:write";
+        require((owner || sub=="concordia" || dots) && claims.at("scope")==Json::array({scope}) &&
                 has(policy.at("subjects").at(sub),scope));
         actor=sub;
         target=code;
+        const auto& actions=policy.at("allow").at(sub);
+        const std::string action=discover?(read?"mcp-status":"mcp-write"):op;
+        require(action=="describe" || action=="mcp-status" || action=="set-secret" ||
+                action=="set-public" || action=="mcp-write");
+        operation=action;
+        if (!owner) require(claims.at("action")==action);
+        if (action=="describe" || action=="mcp-status") require(actions.at(action)==true);
+        else if (!owner) {
+            const auto requested=claims.at("key").get<std::string>();
+            if (requested.size()<=128 && policy.at("public").contains(requested) &&
+                requested.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789")==requested.npos)
+                key=requested;
+            require(requested=="DISPLAY_LABEL" && has(actions.at(action),requested));
+        }
         const auto service=lookup(code).value();
         require(service.at("runtime")=="native" && !service.value("disabled",false));
+        if (discover) {
+            operation="mcp-rights";
+            audit("ok");
+            return {{"status",200},{"result",{{"scope",scope},{"service",code}}}};
+        }
+        if (dots) require((read && op=="mcp-status") || (!read && op=="mcp-write"));
+        else require(!op.starts_with("mcp-"));
         auto infisical=config.service_infisical(code);
         if (!infisical && service.contains("infisical")) infisical=service.at("infisical");
         const auto names=process::required_env_keys(service,infisical);
@@ -134,39 +199,83 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
             runtime_env::upper(name).ends_with("_TOKEN");};
         auto writable=[&](const std::string& name){return required(name) && runtime_env::injectable(name) &&
             !temporary(name) && type(name).empty() && has(policy.at("secrets"),name) && name!="CERNERE_TRUSTED_PROXIES";};
+        auto declared=[&](const std::string& name){return required(name) || defaults.contains(name);};
         auto result=vault::with_settings(shared,code,[&](vault::SettingsView& view)->Json {
             require(now()<date(claims,"exp") && lookup(code)==service);
+            if (op=="mcp-status") {
+                require(read && input.size()==2);
+                operation=op;
+                auto missing=Json::array(), temporary_names=Json::array(), unresolved=Json::array();
+                for (const auto& name:names) {
+                    if (!runtime_env::injectable(name) && name!="NODE_ENV") continue;
+                    if (temporary(name)) temporary_names.push_back(name);
+                    else if (!type(name).empty() || name=="CERNERE_TRUSTED_PROXIES") {
+                        if (!view.public_values.contains(name) && !defaults.contains(name)) missing.push_back(name);
+                    } else {
+                        const auto state=view.metadata(name);
+                        if (state.at("effective").is_null()) unresolved.push_back(name);
+                        else if (state.at("effective")==false) missing.push_back(name);
+                    }
+                }
+                Json status={{"service",code},{"state",current(code)?"running":"stopped"},
+                             {"missing",missing},{"runtimeRequired",temporary_names}};
+                if (!unresolved.empty()) status["peerUnverified"]=unresolved;
+                return status;
+            }
             if (op=="describe") {
                 require(owner && input.size()==2);
                 operation=op;
-                Json fields=Json::array();
+                Json fields=Json::array(), missing=Json::array();
+                const auto pid=current(code);
                 std::set<std::string> keys(names.begin(),names.end());
-                for (const auto& item:policy.at("public").items()) if (!type(item.key()).empty()) keys.insert(item.key());
+                for (const auto& item:policy.at("public").items()) if (!type(item.key()).empty() && declared(item.key())) keys.insert(item.key());
                 for (const auto& name:keys) {
                     if (!runtime_env::injectable(name) && name!="NODE_ENV") continue;
                     Json field={{"name",name},{"required",required(name)},{"type","secret"},{"editable",false},
                                 {"registered",false},{"revision",0}};
-                    if (temporary(name)) field["type"]="ephemeral";
-                    else if (!type(name).empty()) {
-                        field["type"]=type(name);
-                        field["registered"]=view.public_values.contains(name) || defaults.contains(name);
-                        field["source"]=view.public_values.contains(name)?"settings":"catalog";
-                        field["editable"]=policy.at("public").contains(name);
+                    field["applied"]=pid ? Json(nullptr) : Json(false);
+                    if (temporary(name)) {
+                        field["type"]="ephemeral";
+                        field["effective"]=nullptr;
+                        field["source"]="runtime";
+                    } else if (!type(name).empty() || name=="CERNERE_TRUSTED_PROXIES") {
+                        const bool saved=view.public_values.contains(name);
+                        field["type"]=name=="CERNERE_TRUSTED_PROXIES"?"routing":type(name);
+                        field["registered"]=saved;
+                        field["bound"]=declared(name);
+                        field["source"]=saved?"settings":"catalog";
+                        const auto value=saved ? view.public_values.at(name) : defaults.value(name,Json(nullptr));
+                        bool valid=value.is_string() && !value.get_ref<const std::string&>().empty();
+                        if (saved) {
+                            try { validate(service,policy,name,value.get<std::string>()); }
+                            catch (...) { valid=false; }
+                        }
+                        field["effective"]=valid;
+                        if (pid && valid && name=="DISPLAY_LABEL") field["applied"]=delivery.confirmed(*pid,value.get<std::string>());
+                        field["editable"]=view.local_writer && policy.at("public").contains(name) &&
+                            !type(name).empty() && has(actions.value("set-public",Json::array()),name);
                     } else {
                         field.update(view.metadata(name));
-                        field["editable"]=field.at("editable")==true && writable(name);
+                        if (runtime_env::authority(name)) field["type"]="authority";
+                        field["editable"]=field.at("editable")==true && writable(name) &&
+                            has(actions.value("set-secret",Json::array()),name);
                     }
+                    if (required(name) && field.at("effective")==false) missing.push_back(name);
                     fields.push_back(field);
                 }
-                return Json{{"fields",fields}};
+                return Json{{"fields",fields},{"missing",missing},{"running",bool(pid)}};
             }
-            require(op=="set-public" || (owner && op=="set-secret"));
+            require(op=="set-public" || op=="mcp-write" || (owner && op=="set-secret"));
             auto name=input.at("name").get<std::string>();
             auto& value=input.at("value").get_ref<const std::string&>();
             require(input.size()==(op=="set-secret"?5u:4u) && !temporary(name) && !value.empty() &&
                     value.size()<=16384 && value.find('\0')==value.npos && value.find_first_not_of(" \t\n\r")!=value.npos &&
                     !value.starts_with("v4.public.") && !value.starts_with("v4.local."));
-            if (op=="set-public") validate(service,policy,name,value);
+            require(view.local_writer && declared(name) && has(actions.at(op),name));
+            if (op!="set-secret") {
+                if (!owner) require(name=="DISPLAY_LABEL" && view.metadata(name).at("bound")==false);
+                validate(service,policy,name,value);
+            }
             else require(writable(name) && input.at("revision").is_number_integer());
             operation=op;
             key=name;

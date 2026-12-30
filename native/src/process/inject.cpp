@@ -29,7 +29,7 @@ std::string string_field(const Json& service, const char* key) {
 
 bool fixed_web_key(const std::string& name) {
     static const std::set<std::string> names{
-        "HOST","PORT","LISTEN_HOST","LISTEN_PORT","APP_ENV","NODE_ENV","CERNERE_ENV",
+        "DISPLAY_LABEL","HOST","PORT","LISTEN_HOST","LISTEN_PORT","APP_ENV","NODE_ENV","CERNERE_ENV",
         "PUBLIC_URL","BASE_URL","FRONTEND_URL","CERNERE_PUBLIC_URL","CERNERE_TRUSTED_PROXIES"};
     return names.contains(name);
 }
@@ -149,7 +149,8 @@ Json resolve_inject_env(const Json& service, const InjectContext& context) {
     if (context.runtime_env) {
         const std::set<std::string> allowed(keys.begin(),keys.end());
         for (const auto& [name,value]:context.runtime_env->items()) {
-            if (!allowed.contains(name) || fixed_web_key(name) || !runtime_env::injectable(name) || !value.is_string() ||
+            if (!allowed.contains(name) || fixed_web_key(name) || runtime_env::authority(name) ||
+                !runtime_env::injectable(name) || !value.is_string() ||
                 (ephemeral.contains(name) && !policies.contains(name)) ||
                 (bootstrap && !policies.contains(name))) throw std::runtime_error("runtime injection denied");
             const auto& text=value.get_ref<const std::string&>();
