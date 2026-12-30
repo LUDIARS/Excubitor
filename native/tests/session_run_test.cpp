@@ -1,7 +1,9 @@
 // Domain: session-run
 // The runner: what it may start, and one attempt from claim to result. The ledger, the clock and the product are fakes; the last
 // tests start real processes.
+#include "session_run/cc_client.hpp"
 #include "session_run/runner.hpp"
+#include "supervisor/listener.hpp"
 #include "support/test_support.hpp"
 
 #include <lapilli/test/check.hpp>
@@ -23,9 +25,11 @@ namespace {
 #ifdef _WIN32
 const std::string kProgram = "C:/Tools/shot.exe";
 const std::string kFolder = "C:/work";
+const std::string kEndpoint = R"(\\.\pipe\excubitor-session-run-test)";
 #else
 const std::string kProgram = "/opt/tools/shot";
 const std::string kFolder = "/work";
+const std::string kEndpoint = "/tmp/excubitor-session-run-test.sock";
 #endif
 const std::string kSha(64, 'b');
 
@@ -170,6 +174,17 @@ LAPILLI_TEST("a list with a relative path, a script, a far health check or an un
     for (const char* url : {"http://192.168.0.2:1", "http://127.0.0.1:1/path", "https://user:pass@example.com", "ftp://127.0.0.1", ""}) {
         LAPILLI_CHECK(!refusal([&] { (void)parse_config(config_json(product_json(), {{"ccUrl", url}}).dump()); }).empty());
     }
+    {
+        auto local = config_json(product_json());
+        local["workerEndpoint"] = kEndpoint;
+        LAPILLI_CHECK(!refusal([&] { (void)parse_config(local.dump()); }).empty());  // not both
+        local.erase("ccUrl");
+        LAPILLI_CHECK_EQ(parse_config(local.dump()).worker_endpoint, kEndpoint);
+        for (const char* bad : {"", "worker.sock", "http://127.0.0.1:1", R"(\\server\pipe\x)"}) {
+            local["workerEndpoint"] = bad;
+            LAPILLI_CHECK(!refusal([&] { (void)parse_config(local.dump()); }).empty());
+        }
+    }
     LAPILLI_CHECK_EQ(parse_config(config_json(product_json(), {{"ccUrl", "https://cc.example.com/"}}).dump()).cc_url, std::string("https://cc.example.com"));
     auto twice = config_json();
     twice["products"].push_back(product_json());
@@ -283,6 +298,40 @@ LAPILLI_TEST("a cut line does not stop the product, and the result is sent again
     World refused;
     refused.answers["finish"] = {{200, R"({"ok":true,"status":"rejected","reason":"run_over"})"}};
     LAPILLI_CHECK(refused.run() == RunnerEnd::not_recorded);
+}
+
+LAPILLI_TEST("a result that the worker Cc keeps is recorded, and is not sent again") {
+    World world;
+    world.answers["finish"] = {{503, ""}, {202, R"({"ok":true,"status":"kept"})"}};
+    LAPILLI_CHECK(world.run() == RunnerEnd::recorded);
+    LAPILLI_CHECK_EQ(world.calls("finish").size(), std::size_t{2});
+}
+
+LAPILLI_TEST("the worker Cc's endpoint: the call, the key and the body arrive, and a silent or absent one is told apart") {
+    const auto nobody = post_to_worker(kEndpoint + "-none", "/v1/session-runs/attempts/claim", "", "{}");
+    LAPILLI_CHECK_EQ(nobody.status, 0);
+    LAPILLI_CHECK(!nobody.maybe_arrived);
+    const auto listener = excubitor::supervisor::listen_endpoint(kEndpoint);
+    std::vector<std::string> heard;
+    std::thread server([&] {
+        for (const bool answers : {true, false}) {
+            const auto stream = listener->accept();
+            std::string line;
+            while (line.find('\n') == std::string::npos) line += stream->read_some().value_or("\n");
+            heard.push_back(line);
+            if (answers) (void)stream->write_all("{\"status\":409,\"body\":\"{\\\"error\\\":\\\"x\\\"}\"}\n");
+            // The peer reads before this end is closed.
+            if (answers) (void)stream->read_some();
+        }
+    });
+    const auto answer = post_to_worker(kEndpoint, "/v1/session-runs/attempts/finish", "the-key", "{\"a\":1}");
+    const auto silent = post_to_worker(kEndpoint, "/v1/session-runs/attempts/report", "the-key", "{}");
+    server.join();
+    LAPILLI_CHECK_EQ(answer.status, 409);
+    LAPILLI_CHECK_EQ(answer.body, std::string(R"({"error":"x"})"));
+    LAPILLI_CHECK_EQ(Json::parse(heard.at(0)), (Json{{"contract", "cc-worker-door/1"}, {"call", "finish"}, {"proof", "the-key"}, {"body", "{\"a\":1}"}}));
+    LAPILLI_CHECK_EQ(silent.status, 0);
+    LAPILLI_CHECK(silent.maybe_arrived);
 }
 
 LAPILLI_TEST("a cancel, a refused report and the PC's own end stop the product and say why") {

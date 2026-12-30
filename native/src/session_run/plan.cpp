@@ -83,6 +83,18 @@ std::map<std::string, std::string> map_at(const Json& object, const std::string&
 
 bool is_loopback(const std::string& host) { return host == "127.0.0.1" || host == "localhost" || host == "[::1]" || host == "::1"; }
 
+std::string worker_endpoint_of(const Json& root) {
+    auto text = text_at(root, "config", "workerEndpoint", 200);
+#ifdef _WIN32
+    constexpr std::string_view kPipe = R"(\\.\pipe\)";
+    const bool local = text.starts_with(kPipe) && text.size() > kPipe.size() && text.find('\\', kPipe.size()) == std::string::npos;
+#else
+    const bool local = text.starts_with('/');
+#endif
+    if (!local) fail("config.workerEndpoint must be the worker Cc's endpoint on this PC");
+    return text;
+}
+
 std::string cc_url_of(const Json& root) {
     auto text = text_at(root, "config", "ccUrl");
     const auto url = lapilli::url::parse(text);
@@ -142,9 +154,11 @@ std::string input_text(const Json& value, const std::string& name) {
 
 Config parse_config(std::string_view text) {
     const auto root = parse(text, "config");
-    only(root, "config", {"ccUrl", "products", "logDir"});
+    only(root, "config", {"workerEndpoint", "ccUrl", "products", "logDir"});
     Config out;
-    out.cc_url = cc_url_of(root);
+    if (root.contains("workerEndpoint") == root.contains("ccUrl")) fail("config must have either workerEndpoint or ccUrl");
+    if (root.contains("ccUrl")) out.cc_url = cc_url_of(root);
+    else out.worker_endpoint = worker_endpoint_of(root);
     if (root.contains("logDir")) {
         out.log_dir = text_at(root, "config", "logDir");
         if (!node_path::is_absolute(out.log_dir)) fail("config.logDir must be an absolute path");

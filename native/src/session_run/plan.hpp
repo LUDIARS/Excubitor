@@ -57,7 +57,9 @@ struct ProductEntry {
 };
 
 struct Config {
-    /** http:// on this PC (the worker Cc), or https://. */
+    /** Where the ledger is asked: the worker Cc's own endpoint on this PC (a socket's path or \\.\pipe\name), or a Cc at http:// on
+        this PC or https://. Exactly one of the two is set. */
+    std::string worker_endpoint;
     std::string cc_url;
     std::vector<ProductEntry> products;
     /** The products' own output goes here, one file for each attempt. Empty: it is thrown away. */

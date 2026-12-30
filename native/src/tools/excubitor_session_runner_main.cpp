@@ -3,7 +3,7 @@
 //   excubitor-session-runner --config <runner.json>     the order comes as one line of JSON on stdin
 // It writes one line to stdout: {"state":"accepted"} before it asks the ledger, or {"state":"refused","reason":"..."} (exit 3) when
 // it has done nothing. Then it goes on by itself; what started it need not stay. Its log goes to stderr.
-// Exit: 0 the ledger has the result, 1 a person has to look, 2 wrong use, 3 refused, 4 the ledger did not permit it.
+// Exit: 0 the ledger or the worker Cc has the result, 1 a person has to look, 2 wrong use, 3 refused, 4 the ledger did not permit it.
 #include "common/env.hpp"
 #include "common/file_digest.hpp"
 #include "session_run/cc_client.hpp"
@@ -99,7 +99,9 @@ int run_order(const std::string& config_path) {
     }
 
     run::RunnerPorts ports;
-    ports.post = [&config](const std::string& path, const std::string& bearer, const std::string& body) { return run::post_to_cc(config.cc_url, path, bearer, body); };
+    ports.post = [&config](const std::string& path, const std::string& bearer, const std::string& body) {
+        return config.worker_endpoint.empty() ? run::post_to_cc(config.cc_url, path, bearer, body) : run::post_to_worker(config.worker_endpoint, path, bearer, body);
+    };
     ports.health = run::see_health;
     ports.start = run::start_product;
     ports.digest = excubitor::file_sha256;

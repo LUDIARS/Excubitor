@@ -239,9 +239,14 @@ private:
         for (;;) {
             // The same bytes each time, so that the ledger knows a repeat from another result.
             const auto answer = post(kFinishPath, body, key_);
-            if (answer.status == 200) {
+            if (answer.status == 200 || answer.status == 202) {
                 const auto told = lapilli::json::try_parse(answer.body);
                 const auto status = told ? text_of(*told, "status") : std::string();
+                if (status == "kept") {
+                    // The worker Cc has it on disk and hands it to the ledger by itself, also after a restart.
+                    ports_.log("the worker Cc keeps the result until the ledger takes it");
+                    return RunnerEnd::recorded;
+                }
                 if (status == "accepted" || status == "duplicate") return RunnerEnd::recorded;
                 ports_.log("the result was refused: " + (told ? text_of(*told, "reason") : std::string("unreadable answer")));
                 return RunnerEnd::not_recorded;

@@ -34,12 +34,12 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 | `{"state":"accepted"}` | 注文を引き受けた。この後で台帳に許しを求める。呼んだ側は待たなくてよい |
 | `{"state":"refused","reason":"…"}` | 何もしていない。終了コード 3。`config_unusable`・`order_unusable`・`product_not_listed`・`product_unreadable`・`system_unsupported` |
 
-終了コード: 0 結果が台帳に入った / 1 人が見る / 2 使い方が違う / 3 引き受けなかった / 4 許しが出なかった。
+終了コード: 0 結果を台帳かワーカー用 Cc が受け取った / 1 人が見る / 2 使い方が違う / 3 引き受けなかった / 4 許しが出なかった。
 
 ## 設定 (`runner.json`)
 
 ```json
-{ "ccUrl": "http://127.0.0.1:11111",
+{ "workerEndpoint": "\\\\.\\pipe\\concordia-worker",
   "logDir": "C:/ProgramData/LUDIARS/session-runs",
   "products": [ { "service": "ergo-studio", "operation": "capture", "profile": "cpu",
                   "executable": "C:/Tools/ergo-studio/ergo-studio.exe", "args": ["--capture", "--date", "{input.date}"],
@@ -48,7 +48,8 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 
 | 欄 | 決まり |
 |---|---|
-| `ccUrl` | 同じ PC の Cc (`http://`) か、`https://`。道は書かない |
+| `workerEndpoint` | 同じ PC のワーカー用 Cc (`concordia-worker`) の口。Unix ソケットの絶対パスか `\\.\pipe\名前`。形は Concordia の `spec/feature/execution-worker.md` 第 2 章 |
+| `ccUrl` | ワーカーの居ない所で使う。同じ PC の Cc (`http://`) か、`https://`。道は書かない。`workerEndpoint` とどちらか片方だけ |
 | `executable`・`cwd` | 絶対パス。`.cmd` と `.bat` は断る |
 | `args` | `{input.名前}` を入力の値に替える。来た入力は全部使い、書いた名前は全部来ていなければ始めない |
 | `env`・`passEnv` | 足す値と、ランナーの環境から渡す名前 |
@@ -77,7 +78,7 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 | PC がランナーを止めようとしている | `failed` (`runner_stopped`) |
 
 5. 終わるように頼み、片付けの時間の半分まで待ち、残りは強制して止め、数える
-6. `finish`。受け取られるまで同じ中身で送り直す (6 時間まで。PC が止めようとしているときは 60 秒まで)
+6. `finish`。受け取られるまで同じ中身で送り直す (6 時間まで。PC が止めようとしているときは 60 秒まで)。ワーカー用 Cc が `kept` (預かった) と答えれば終わる。後はワーカーが届ける
 
 ## 子孫の数え方
 
@@ -89,5 +90,5 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 
 ## 確かめた範囲
 
-`native/tests/session_run_test.cpp`: 台帳・時計・製品が偽物の筋書きと、本物のプロセス (終了コード、強制の停止、Linux では残された子孫)。
+`native/tests/session_run_test.cpp`: 台帳・時計・製品が偽物の筋書きと、本物のプロセス (終了コード、強制の停止、Linux では残された子孫)、ワーカーの口への本物の接続。
 まだ確かめていない: 本物の製品、本社PC、クラウドの中。
