@@ -24,6 +24,8 @@ constexpr const char* kContractVersion = "cc-session-run/1";
 constexpr int kAskShare = 2;
 /** The ledger permits no more than this. */
 constexpr milliseconds kLongest{std::chrono::hours(6)};
+/** Telling Nexus is a write to its own file; the result must not wait for more. */
+constexpr milliseconds kCloseWithin{std::chrono::seconds(10)};
 
 std::string iso(milliseconds at) {
     const auto count = at.count();
@@ -97,13 +99,18 @@ public:
             reason = "product_did_not_start";
             ports_.log(std::string("not started: ") + error.what());
         }
-        if (!product) return finish({"failed", reason}, false, std::nullopt, 0);
+        if (!product) {
+            close_records();
+            return finish({"failed", reason}, false, std::nullopt, 0);
+        }
         started_at_ = ports_.wall_clock();
         ports_.log("started");
         const auto why = watch(*product);
         const auto exited = product->poll();
         stop(*product, why);
         const auto left = product->end_all(clean_up_left());
+        // What is still running could still be judged, and Nexus takes no record after the end.
+        if (left == 0) close_records();
         return finish(ending(why, exited), true, exited ? exited->code : std::nullopt, left);
     }
 
@@ -218,6 +225,24 @@ private:
         while (!product.poll() && ports_.steady_clock() < until) ports_.sleep(settings_.look_every);
     }
     [[nodiscard]] milliseconds clean_up_left() const { return std::max(clean_up_until_ - ports_.steady_clock(), milliseconds(500)); }
+
+    /** Says that this step's records are complete. Whatever comes of it, the result of the attempt is the same. */
+    void close_records() const {
+        if (!entry_.harness_close || work_.step.empty()) return;
+        try {
+            ProductStart start{.executable = entry_.harness_close->nexus, .args = {"harness", "close", "--store", entry_.harness_close->store}, .cwd = entry_.cwd, .env = product_env(entry_, own_env_), .log_file = {}};
+            start.env.insert(start.env.end(), work_.step.begin(), work_.step.end());
+            const auto nexus = ports_.start(start);
+            const auto until = ports_.steady_clock() + kCloseWithin;
+            auto ended = nexus->poll();
+            for (; !ended && ports_.steady_clock() < until; ended = nexus->poll()) ports_.sleep(std::min(settings_.look_every, milliseconds(200)));
+            (void)nexus->end_all(milliseconds(500));
+            if (ended && ended->code == 0) return;
+            ports_.log(ended ? "nexus did not close the records of this step" : "nexus did not answer in time; the records of this step are not closed");
+        } catch (const std::exception&) {
+            ports_.log("nexus could not be started; the records of this step are not closed");
+        }
+    }
 
     [[nodiscard]] Ending ending(Why why, const std::optional<ProductExit>& exited) const {
         switch (why) {

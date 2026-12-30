@@ -38,6 +38,13 @@ struct HealthCheck {
     std::chrono::seconds every{15};
 };
 
+/** Nexus keeps what the product's development tools were allowed and denied; it is told when a workflow step's records are complete. */
+struct HarnessClose {
+    /** Absolute: the `nexus` program, and the folder where it keeps the records. */
+    std::string nexus;
+    std::string store;
+};
+
 struct ProductEntry {
     std::string service;
     std::string operation;
@@ -56,6 +63,7 @@ struct ProductEntry {
     std::optional<HealthCheck> health;
     /** Each attempt gets a new folder in here for what the product makes; `{filesDir}` in the arguments. Empty: it makes no files. */
     std::string files_dir;
+    std::optional<HarnessClose> harness_close;
 };
 
 /** The repository whose branches carry the asks and the answers of a cloud session. */

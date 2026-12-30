@@ -121,9 +121,18 @@ HealthCheck health_of(const Json& value, const std::string& at) {
     return out;
 }
 
+HarnessClose harness_close_of(const Json& value, const std::string& at) {
+    if (!value.is_object()) fail(at + " must be an object");
+    only(value, at, {"nexus", "store"});
+    HarnessClose out{.nexus = text_at(value, at, "nexus"), .store = text_at(value, at, "store")};
+    if (!node_path::is_absolute(out.nexus) || !node_path::is_absolute(out.store)) fail(at + " must have absolute paths");
+    if (lapilli::process::is_shell_script_name(out.nexus)) fail(at + ".nexus must not be a .cmd or .bat");
+    return out;
+}
+
 ProductEntry product_of(const Json& value, const std::string& at) {
     if (!value.is_object()) fail(at + " must be an object");
-    only(value, at, {"service", "operation", "profile", "executable", "args", "cwd", "env", "passEnv", "describe", "health", "filesDir"});
+    only(value, at, {"service", "operation", "profile", "executable", "args", "cwd", "env", "passEnv", "describe", "health", "filesDir", "harnessClose"});
     ProductEntry out;
     out.service = token_at(value, at, "service");
     out.operation = token_at(value, at, "operation");
@@ -139,6 +148,7 @@ ProductEntry product_of(const Json& value, const std::string& at) {
     out.describe = map_at(value, at, "describe");
     if (out.describe.contains("executableSha256")) fail(at + ".describe.executableSha256 is measured, not written here");
     if (const auto health = value.find("health"); health != value.end()) out.health = health_of(*health, at + ".health");
+    if (const auto close = value.find("harnessClose"); close != value.end()) out.harness_close = harness_close_of(*close, at + ".harnessClose");
     const bool named = std::any_of(out.args.begin(), out.args.end(), [](const std::string& each) { return each.find(kFilesDir) != std::string::npos; });
     if (value.contains("filesDir")) {
         out.files_dir = text_at(value, at, "filesDir");

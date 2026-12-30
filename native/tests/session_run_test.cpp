@@ -8,6 +8,7 @@
 
 #include <lapilli/test/check.hpp>
 
+#include <algorithm>
 #include <deque>
 #include <filesystem>
 #include <map>
@@ -250,6 +251,40 @@ LAPILLI_TEST("the product is told which step of which workflow run it is, and no
     (void)inside.run();
     world.product.seen = inside.product.seen;
     LAPILLI_CHECK_EQ(told(), std::string("RUN_ID=run-1;NODE_ID=build;ATTEMPT=2;"));
+}
+
+LAPILLI_TEST("nexus is told that the records of a step are complete, after the clean-up, and the result does not depend on it") {
+    const auto entry = product_json(Json{{"harnessClose", Json{{"nexus", kProgram + "-nexus"}, {"store", kFolder}}}});
+    const auto step = [](World& world) {
+        world.work["workflowAttempt"] = Json{{"workflowRunId", "run-1"}, {"nodeId", "build"}, {"attempt", 2}};
+        world.granted();
+    };
+    World outside;
+    LAPILLI_CHECK(outside.run(entry) == RunnerEnd::recorded);
+    LAPILLI_CHECK_EQ(outside.product.starts, 1);
+    World inside;
+    step(inside);
+    LAPILLI_CHECK(inside.run(entry) == RunnerEnd::recorded);
+    LAPILLI_CHECK_EQ(inside.product.starts, 2);
+    LAPILLI_CHECK_EQ(inside.product.seen.executable, kProgram + "-nexus");
+    LAPILLI_CHECK(inside.product.seen.args == (std::vector<std::string>{"harness", "close", "--store", kFolder}));
+    LAPILLI_CHECK(std::ranges::count_if(inside.product.seen.env, [](const auto& each) { return each.first.starts_with("CONCORDIA_WORKFLOW_"); }) == 3);
+    // Something is left, or cannot be counted: it may still be judged.
+    for (const auto left : {std::optional<long long>(1), std::optional<long long>()}) {
+        World world;
+        step(world);
+        world.product.left = left;
+        (void)world.run(entry);
+        LAPILLI_CHECK_EQ(world.product.starts, 1);
+    }
+    World lost;
+    step(lost);
+    lost.start_fails = true;
+    LAPILLI_CHECK(lost.run(entry) == RunnerEnd::recorded);
+    LAPILLI_CHECK_EQ(lost.finished().at("reason").get<std::string>(), std::string("product_did_not_start"));
+    for (const auto& bad : {Json{{"nexus", kProgram}}, Json{{"nexus", "nexus"}, {"store", kFolder}}, Json{{"nexus", kProgram}, {"store", "store"}}, Json{{"nexus", kProgram + ".cmd"}, {"store", kFolder}}, Json{{"nexus", kProgram}, {"store", kFolder}, {"args", Json::array()}}}) {
+        LAPILLI_CHECK(!refusal([&] { (void)parse_config(config_json(product_json(Json{{"harnessClose", bad}})).dump()); }).empty());
+    }
 }
 
 LAPILLI_TEST("without a permission nothing starts, and nothing is finished") {
