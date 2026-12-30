@@ -42,6 +42,7 @@
 #include "backend/web_ui.hpp"
 #ifdef __linux__
 #include "backend/settings_ui.hpp"
+#include "backend/owner_receiver.hpp"
 #include "mcp/restricted.hpp"
 #endif
 #include "local_control/daily.hpp"
@@ -672,6 +673,15 @@ int main(int argc, char** argv) {
     });
 
     if (standalone) {
+#if defined(__linux__) && !defined(EXCUBITOR_COLLECTION_FIXTURE)
+        std::unique_ptr<be::OwnerReceiver> receiver;
+        const auto directory=excubitor::env::get("EXCUBITOR_OWNER_RECEIVER_DIR");
+        if (directory && !directory->empty() && options.settings && !options.access_guard &&
+            excubitor::env::get("EXCUBITOR_RESTRICTED")=="1") {
+            try { receiver=std::make_unique<be::OwnerReceiver>(*directory); }
+            catch (...) { log_line(40,"Owner receiver unavailable"); }
+        }
+#endif
         relay.start();
         retention.start();
 #ifndef EXCUBITOR_COLLECTION_FIXTURE
