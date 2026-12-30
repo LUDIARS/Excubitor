@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.25)
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/OwnerPort.cmake")
+if(DEFINED sample)
+  excubitor_owner_port("${sample}" selected)
+  return()
+endif()
+
+set(path "${CMAKE_CURRENT_BINARY_DIR}/test-owner-port.yaml")
+set(other "  - code: excubitor-viewer-dmz\n    port: 9000\n")
+set(owner "  - code: excubitor\n")
+file(WRITE "${path}" "services:\n${other}${owner}    port: 9090\n${other}")
+excubitor_owner_port("${path}" selected)
+if(NOT selected STREQUAL "9090")
+  message(FATAL_ERROR "Selected another service's port")
+endif()
+foreach(bad IN ITEMS "" "${owner}" "${owner}    port: 0" "${owner}    port: 65536"
+    "${owner}    port: 123x" "${owner}    port: 123\n    port: 124"
+    "${owner}    port: 123\n${owner}    port: 124")
+  file(WRITE "${path}" "services:\n${other}${bad}\n")
+  execute_process(COMMAND "${CMAKE_COMMAND}" "-Dsample=${path}" -P "${CMAKE_CURRENT_LIST_FILE}"
+    RESULT_VARIABLE result ERROR_VARIABLE error)
+  if(result EQUAL 0 OR NOT error MATCHES "Excubitor owner")
+    message(FATAL_ERROR "Did not reject invalid owner: ${bad} ${error}")
+  endif()
+endforeach()
+file(REMOVE "${path}")
