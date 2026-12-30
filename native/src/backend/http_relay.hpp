@@ -52,6 +52,8 @@ struct RelayOptions {
     // Only a loopback listener with no upstream or public policy can dispatch.
     // Body and attribution are borrowed for one synchronous call.
     std::function<LocalResponse(const LocalRequest&,std::string_view,std::optional<std::string>)> isolated_control{};
+    // Only on a verified loopback listener. Borrow credentials and body for this call only.
+    std::function<LocalResponse(const LocalRequest&,std::string_view,std::string_view)> settings{};
     std::size_t max_connections = 256;
     std::size_t header_bytes = 64 * 1024;
     std::size_t body_bytes = 64 * 1024 * 1024;

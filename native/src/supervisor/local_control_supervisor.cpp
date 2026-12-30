@@ -1,3 +1,4 @@
+#include "supervisor/settings.hpp"
 #include "common/json_fields.hpp"
 #include "process/port_rules.hpp"
 #include "process/service_version.hpp"
@@ -218,7 +219,12 @@ struct LocalControlSupervisor::Impl {
         };
         context.peer_source = &source;
         context.runtime_env = runtime;
-        const Json resolved = process::resolve_inject_env(service, context);
+        Json configured=service;
+#ifdef __linux__
+        if (env.get("EXCUBITOR_SETTINGS")=="1" && service.value("runtime","")=="native")
+            configured=settings::applied(service,config,shared);
+#endif
+        const Json resolved = process::resolve_inject_env(configured, context);
         for (const auto& warning : warnings) log(40, warning);
         return env_list_of(resolved);
     }
@@ -460,6 +466,26 @@ struct LocalControlSupervisor::Impl {
         return unavailable();
     }
 
+    Dispatch settings_request(const Request& request) {
+#ifdef __linux__
+        try {
+            if (env.get("EXCUBITOR_SETTINGS")=="1" && schedule_ready.load() && !dispatcher->closing() &&
+                request.peer_pid>0 && !daily_active() && !safe_mode()) {
+                const auto status=backend->status();
+                const bool owner=status.at("state")=="running" && status.at("desired_state")=="running" &&
+                                 status.at("pid")==request.peer_pid;
+                secrets::MasterKeys keys(env);
+                secrets::ConfigStore config(env,keys);
+                vault::Vault shared(secrets::vault_dir(env));
+                auto reply=settings::handle(request,config,shared,*database,
+                    [this](const std::string& code){return catalog->service(code);},owner);
+                return {completed_response(request.operation_id,reply),{}};
+            }
+        } catch (...) {}
+#endif
+        return {failed_response(request.operation_id,"DENIED","settings denied"),{}};
+    }
+
     void build_dispatcher() {
         Host host;
         host.operate = [this](const Request& request, TargetQueue& queue, const TellUnits& tell) {
@@ -503,6 +529,7 @@ struct LocalControlSupervisor::Impl {
         ServerOptions server_options;
         server_options.endpoint = options.endpoint;
         server_options.handler = [this](const Request& request) { if (request.action=="process-log-read") return read_labels(request);
+            if (request.action=="service-settings") return settings_request(request);
             return dispatcher->dispatch(request); };
         server_options.unit_handler = [this](const Request& request, const TellUnits& tell) { return dispatcher->dispatch(request, tell); };
         server_options.on_error = [this](const std::string& message) { log(50, "local-control IPC error", err_field(message)); };
