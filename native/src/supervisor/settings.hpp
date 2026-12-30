@@ -2,6 +2,7 @@
 #pragma once
 #ifdef __linux__
 #include "supervisor/request.hpp"
+#include "supervisor/concordia_policy.hpp"
 #include "secrets/config_store.hpp"
 #include "vault/settings.hpp"
 #include "process/startup_env.hpp"
@@ -19,45 +20,6 @@
 #include "process/service_spawn.hpp"
 
 namespace excubitor::supervisor::settings {
-inline void require(bool ok) { if (!ok) throw std::runtime_error("settings denied"); }
-inline bool has(const Json& items,const std::string& name) {
-    return items.is_array() && std::find(items.begin(),items.end(),Json(name))!=items.end();
-}
-inline std::int64_t now() {
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
-}
-inline std::int64_t date(const Json& obj,const char* name) {
-    return portus::parse_iso8601_ms(obj.at(name).get<std::string>()).value();
-}
-
-inline Json authenticate(secrets::ConfigStore& config,const std::string& token) {
-    auto issuer=config.service_runtime_config("excubitor").value().at("runtimeIssuer");
-    auto time=now();
-    require(date(issuer,"validUntil")>time && date(issuer,"validUntil")<=time+300000 &&
-            issuer.at("revoked").is_array());
-    for (auto& id:issuer.at("revoked")) require(id.is_string());
-    auto keys=portus::parse_paseto_key_set(portus::Json::parse(issuer.dump()));
-    require(!keys.keys.empty() && keys.keys.size()==issuer.at("keys").size());
-    portus::PasetoVerifyOptions options;
-    options.now_ms=time;
-    options.audience="excubitor";
-    Json claims;
-    for (auto& key:keys.keys) {
-        if (auto result=portus::paseto_v4_public_verify(token,key.key,options)) {
-            claims=lapilli::json::parse(result->payload.dump());
-            break;
-        }
-    }
-    auto iat=date(claims,"iat"),exp=date(claims,"exp");
-    auto id=claims.at("jti").get<std::string>();
-    require(iat>0 && iat<=time && time<exp && exp-iat<=300000 &&
-            (!claims.contains("nbf") || date(claims,"nbf")<=time) &&
-            claims.at("iss")=="cernere" && claims.at("kind")=="settings" && claims.at("aud")=="excubitor" &&
-            !id.empty() && id.size()<=128 && !has(issuer.at("revoked"),id));
-    return claims;
-}
-
 // The presentation field is the entire autonomous write surface. Vault
 // visibility and legacy secret:false do not grant any management actions.
 inline std::string type(const std::string& key) {
@@ -134,7 +96,7 @@ inline Json applied(const Json& service,secrets::ConfigStore& config,vault::Vaul
 inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Vault& shared,db::Database& db,
                    const std::function<std::optional<Json>(const std::string&)>& lookup,bool backend,
                    const std::function<std::optional<long long>(const std::string&)>& current,bool restricted,Delivery& delivery,
-                   const std::function<void()>& check_stopped) {
+                   const std::function<void()>& check_stopped,const env::Reader& environment) {
     static std::mutex mutex;
     const std::lock_guard lock(mutex);
     std::string actor="unknown",target="unknown",operation="denied",key,site;
@@ -147,7 +109,32 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
     };
     try {
         const auto& input=request.parameters;
-        auto claims=authenticate(config,input.at("token").get_ref<const std::string&>());
+        if (input.at("op")==approval) {
+            operation=approval;
+            require(backend && request.code=="concordia" && input.size()==2);
+            const auto service=lookup(request.code).value();
+            require(service.at("runtime")=="native" && !service.value("disabled",false));
+            const auto claims=authorization(environment,input.at("token").get_ref<const std::string&>());
+            actor="owner";
+            site=claims.at("site").get<std::string>();
+            target="concordia";
+            key="CONCORDIA_MODE";
+            const auto marker=lapilli::crypto::sha256_hex(claims.at("jti").get<std::string>());
+            require(db.all("SELECT 1 FROM audit_log WHERE action='settings.access' AND instr(payload,?1)>0 LIMIT 1",{marker}).empty());
+            if (!config.value().contains("settingsSite"))
+                require(db.all("SELECT 1 FROM audit_log WHERE action='settings.access' AND actor='owner' "
+                    "AND target_id='concordia' AND json_extract(payload,'$.operation')='authorize-concordia-mode' "
+                    "AND json_extract(payload,'$.outcome')='ok' LIMIT 1").empty());
+            check_stopped();
+            audit("requested",marker);
+            register_policy(environment,config,claims,[&] {
+                check_stopped();
+                require(lookup(request.code)==service);
+            });
+            audit("ok");
+            return {{"status",200},{"result",{{"authorized",true}}}};
+        }
+        auto claims=authenticate(config,input.at("token").get_ref<const std::string&>(),environment);
         const auto code=claims.at("service").get<std::string>();
         const auto sub=claims.at("sub").get<std::string>();
         const auto op=input.at("op").get<std::string>();

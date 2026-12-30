@@ -51,7 +51,7 @@ inline bool present(const fs::path& path,bool directory=false) {
 class Directory {
     Fd dir;
 public:
-    explicit Directory(const fs::path& path) {
+    explicit Directory(const fs::path& path,bool create=true) {
         check(!path.empty());
         constexpr int flags=O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW;
         dir.value=::open("/",flags);
@@ -61,7 +61,7 @@ public:
             if (part.empty() || part==".") continue;
             check(part!="..");
             int next=::openat(dir.value,part.c_str(),flags);
-            if (next<0 && errno==ENOENT) {
+            if (create && next<0 && errno==ENOENT) {
                 check(!::mkdirat(dir.value,part.c_str(),0700) || errno==EEXIST);
                 check(!::fsync(dir.value));
                 next=::openat(dir.value,part.c_str(),flags);
@@ -81,6 +81,7 @@ public:
         check(!::fstat(dir.value,&st));
         return st;
     }
+    int descriptor() const { return dir.value; }
     void lock() const { check(!::flock(dir.value,LOCK_EX|LOCK_NB)); }
     bool read(const std::string& name,Clean& out) const {
         Fd file(::openat(dir.value,name.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC));
