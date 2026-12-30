@@ -247,6 +247,10 @@ excubitor_configure_target(excubitor_native_backend)
 target_compile_features(excubitor_native_backend PUBLIC cxx_std_23)
 
 add_executable(excubitor-backend src/tools/excubitor_backend_main.cpp)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(excubitor-backend PRIVATE src/backend/owner_receiver.cpp)
+  target_link_libraries(excubitor-backend PRIVATE OpenSSL::SSL)
+endif()
 target_link_libraries(excubitor-backend PRIVATE excubitor_native_backend excubitor_native_supervisor excubitor_native_chain)
 excubitor_configure_target(excubitor-backend)
 
@@ -323,6 +327,13 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/local_keys.py" "$<TARGET_FILE_DIR:excubitor-backend>")
       add_test(NAME excubitor.native.concordia_policy COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/concordia_policy.py" "$<TARGET_FILE_DIR:excubitor-backend>")
+      set(EXCUBITOR_CR_APPROVAL_DIST "" CACHE PATH "Disposable, pinned Cr approval UI build for the Linux browser test")
+      if(EXCUBITOR_CR_APPROVAL_DIST)
+        add_test(NAME excubitor.native.owner_receiver COMMAND "${Python3_EXECUTABLE}" -B
+          "${CMAKE_CURRENT_SOURCE_DIR}/tests/owner_receiver.py" "$<TARGET_FILE_DIR:excubitor-backend>"
+          "${EXCUBITOR_CR_APPROVAL_DIST}")
+        set_tests_properties(excubitor.native.owner_receiver PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+      endif()
       set_tests_properties(excubitor.native.concordia_policy excubitor.native.local_keys excubitor.native.concordia_mode
         excubitor.native.settings_package excubitor.native.restricted_mcp
         excubitor.native.settings_scope PROPERTIES TIMEOUT 180)
