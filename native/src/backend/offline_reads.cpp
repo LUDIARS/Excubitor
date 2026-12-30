@@ -103,7 +103,9 @@ Reply review_file(std::string_view path, const Json& snapshot) {
     // A listing or a dates snapshot cannot supply a file. Never resolve paths here.
     if (!snapshot.contains("review_file")) return fail(404, "not_found");
     const auto& item = snapshot.at("review_file");
-    if (item.at("repo") != repo || item.at("date") != date || item.at("file") != file)
+    if (item.at("repo") != Json(std::string(repo)) ||
+        item.at("date") != Json(std::string(date)) ||
+        item.at("file") != Json(std::string(file)))
         return fail(404, "not_found");
     const auto& state = item.at("state");
     if (state == "missing") return fail(404, "not_found");
@@ -119,7 +121,7 @@ Reply listing_error() {
 
 Reply review_dates(std::string_view repo, const Json& snapshot) {
     if (!review_repo(repo)) return fail(400, "invalid repo");
-    if (snapshot.at("repo") != repo) return fail(503, "snapshot_unavailable");
+    if (snapshot.at("repo") != Json(std::string(repo))) return fail(503, "snapshot_unavailable");
     if (snapshot.at("listing_failed").get<bool>()) return listing_error();
     std::vector<std::string> dates;
     const auto& entries = snapshot.at("entries");
@@ -258,7 +260,7 @@ Reply Reads::local(std::uint64_t g, const Local& caller, std::string_view method
         if (path.starts_with(prefix)) {
             const auto id = path.substr(prefix.size());
             if (id.empty() || id.size() > 64 || id.find_first_not_of("0123456789abcdef-") != std::string_view::npos ||
-                snapshot.is_null() || snapshot.at("id") != id) return fail(404,"job_not_found");
+                snapshot.is_null() || snapshot.at("id") != Json(std::string(id))) return fail(404,"job_not_found");
             return {200,receipt(snapshot)};
         }
         if (path == "/api/v1/colab/site") {
