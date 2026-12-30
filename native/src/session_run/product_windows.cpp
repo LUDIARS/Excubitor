@@ -115,13 +115,16 @@ std::unique_ptr<Product> start_product(const ProductStart& start) {
     startup.StartupInfo.hStdOutput = output.get();
     startup.StartupInfo.hStdError = output.get();
     startup.lpAttributeList = attributes;
-    std::vector<std::string> argv{start.executable};
+    // Windows' own programs read their whole command line: cmd.exe takes the "/c" of "C:/.../cmd.exe" for its option.
+    std::string executable = start.executable;
+    std::replace(executable.begin(), executable.end(), '/', '\\');
+    std::vector<std::string> argv{executable};
     argv.insert(argv.end(), start.args.begin(), start.args.end());
     std::wstring command = env::widen(lapilli::process::windows_command_line(argv));
     std::wstring block = environment_block(start.env);
     PROCESS_INFORMATION info{};
     const bool created = UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited, sizeof inherited, nullptr, nullptr) &&
-                         CreateProcessW(env::widen(start.executable).c_str(), command.data(), nullptr, nullptr, TRUE,
+                         CreateProcessW(env::widen(executable).c_str(), command.data(), nullptr, nullptr, TRUE,
                                         CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT, block.data(), env::widen(start.cwd).c_str(),
                                         &startup.StartupInfo, &info);
     const auto failure = failed("start the product");
