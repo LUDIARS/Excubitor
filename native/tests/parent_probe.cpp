@@ -24,6 +24,7 @@ int prepare_vault() {
     const lapilli::Json doc={{"version",1},{"bindings",{{"concordia",{name}}}},
                              {"entries",{{name,{{"sealed",sealed},{"updated_at",1}}}}}};
     lapilli::fs::write_file("vault.key",crypto::base64_encode(key),true);
+    std::filesystem::permissions("vault.key",std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
     lapilli::fs::write_file("vault.json",doc.dump(),true);
     return 0;
 }

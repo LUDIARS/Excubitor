@@ -49,15 +49,21 @@ def check(root, bins, case):
     enc = AESGCM(key).encrypt(iv, f.secret.encode(), b"CERNERE_SECRET_KEY")
     sealed = dict(iv=b64(iv), ct=b64(enc[:-16]), tag=b64(enc[-16:]))
     entry = dict(updated_at=13, sealed=sealed, visibility="secret")
+    nonce = os.urandom(12)
+    cached = AESGCM(key).encrypt(nonce, f.secret.encode(), b"cache:concordia:OTHER")
+    cache_value = dict(iv=b64(nonce), ct=b64(cached[:-16]), tag=b64(cached[-16:]))
     doc = dict(version=1, source_peer_id="hq-fixture", entries={"CERNERE_SECRET_KEY":entry},
                bindings={"cernere":["CERNERE_SECRET_KEY"]}, overrides={"other":["SITE"]},
-               cache={SERVICE:dict(env={"OTHER":sealed}, fetched_at=13)}, extra={"kept":True})
+               cache={SERVICE:dict(env={"OTHER":cache_value}, fetched_at=13)}, extra={"kept":True})
     if case == "binding":
         doc["bindings"][SERVICE] = ["PRIOR"]
     if case == "override":
         doc["overrides"][SERVICE] = ["PRIOR"]
     if case == "entry":
-        doc["entries"][MODE] = entry
+        prior_iv = os.urandom(12)
+        prior = AESGCM(key).encrypt(prior_iv, b"solo", MODE.encode())
+        doc["entries"][MODE] = dict(updated_at=1,visibility="secret",
+                                    sealed=dict(iv=b64(prior_iv),ct=b64(prior[:-16]),tag=b64(prior[-16:])))
     if case == "other":
         doc["bindings"]["other"] = [MODE]
     if case == "project":
