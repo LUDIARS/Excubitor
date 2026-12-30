@@ -63,7 +63,7 @@ struct Work {
 };
 
 lapilli::process::EnvList step_env(const Json& work) {
-    const auto step = work.is_object() ? work.value("step", Json()) : Json();
+    const auto step = work.is_object() ? work.value("workflowAttempt", Json()) : Json();
     const auto attempt = step.is_object() ? step.value("attempt", Json()) : Json();
     if (text_of(step, "workflowRunId").empty() || text_of(step, "nodeId").empty() || !attempt.is_number_integer()) return {};
     return {{"CONCORDIA_WORKFLOW_RUN_ID", text_of(step, "workflowRunId")}, {"CONCORDIA_WORKFLOW_NODE_ID", text_of(step, "nodeId")}, {"CONCORDIA_WORKFLOW_ATTEMPT", std::to_string(attempt.get<long long>())}};

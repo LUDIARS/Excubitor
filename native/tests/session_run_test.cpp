@@ -245,7 +245,7 @@ LAPILLI_TEST("the product is told which step of which workflow run it is, and no
     (void)world.run();
     LAPILLI_CHECK_EQ(told(), std::string());
     World inside;
-    inside.work["step"] = Json{{"workflowRunId", "run-1"}, {"nodeId", "build"}, {"attempt", 2}};
+    inside.work["workflowAttempt"] = Json{{"workflowRunId", "run-1"}, {"nodeId", "build"}, {"attempt", 2}};
     inside.granted();
     (void)inside.run();
     world.product.seen = inside.product.seen;
