@@ -58,7 +58,16 @@ struct Work {
     milliseconds time_limit{0};
     milliseconds clean_up{0};
     Json input = Json::object();
+    /** Which step of which workflow run this is, for what the product's own tools record. Empty outside a workflow. */
+    lapilli::process::EnvList step;
 };
+
+lapilli::process::EnvList step_env(const Json& work) {
+    const auto step = work.is_object() ? work.value("step", Json()) : Json();
+    const auto attempt = step.is_object() ? step.value("attempt", Json()) : Json();
+    if (text_of(step, "workflowRunId").empty() || text_of(step, "nodeId").empty() || !attempt.is_number_integer()) return {};
+    return {{"CONCORDIA_WORKFLOW_RUN_ID", text_of(step, "workflowRunId")}, {"CONCORDIA_WORKFLOW_NODE_ID", text_of(step, "nodeId")}, {"CONCORDIA_WORKFLOW_ATTEMPT", std::to_string(attempt.get<long long>())}};
+}
 
 enum class Why { product_ended, time_limit, cancelled, refused, runner_stopped };
 
@@ -79,6 +88,7 @@ public:
         try {
             if (ports_.digest(entry_.executable) != sha256_) throw PlanError("the executable changed after the order was accepted");
             ProductStart start{.executable = entry_.executable, .args = make_arguments(entry_, work_.input, files_dir_), .cwd = entry_.cwd, .env = product_env(entry_, own_env_), .log_file = log_file_};
+            start.env.insert(start.env.end(), work_.step.begin(), work_.step.end());
             product = ports_.start(start);
         } catch (const PlanError& error) {
             reason = "input_or_executable_refused";
@@ -142,7 +152,7 @@ private:
             const auto it = work.is_object() ? work.find(name) : work.end();
             return work.is_object() && it != work.end() && it->is_number_integer() ? milliseconds(std::clamp<long long>(it->get<long long>(), 0, kLongest.count())) : milliseconds(0);
         };
-        work_ = {kind == "service", length("timeLimitMs"), length("cleanupMs"), work.is_object() ? work.value("input", Json::object()) : Json::object()};
+        work_ = {kind == "service", length("timeLimitMs"), length("cleanupMs"), work.is_object() ? work.value("input", Json::object()) : Json::object(), step_env(work)};
         const bool same = text_of(work, "service") == order_.service && text_of(work, "operation") == order_.operation && text_of(work, "profile") == order_.profile;
         if (key_.empty() || !same || (kind != "one-shot" && kind != "service") || work_.time_limit.count() == 0) {
             // The permission is spent. Its key lapses by itself; what it was for is not what this runner was told.

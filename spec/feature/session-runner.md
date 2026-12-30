@@ -65,6 +65,7 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 
 1. `claim`。返事を失えば同じ乱数で聞き直す (15 分まで)。制限時間は、最初に届いたかもしれない `claim` から数える
 2. 許しの中身が注文と同じか、実行ファイルが変わっていないかを確かめ、製品を始める
+   ワークフローの工程の仕事なら、`CONCORDIA_WORKFLOW_RUN_ID`・`CONCORDIA_WORKFLOW_NODE_ID`・`CONCORDIA_WORKFLOW_ATTEMPT` を製品の環境に足す (製品の中の開発ツールの判定の記録に付ける番号)。台帳が答えた値で、入力からは変えられない
 3. 15 秒ごとに報告する。答えが無くても仕事は続ける
 4. 次のどれかで終わる
 

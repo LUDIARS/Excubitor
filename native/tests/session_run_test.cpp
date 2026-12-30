@@ -233,6 +233,25 @@ LAPILLI_TEST("one attempt: claim with the measured hash, reports in order, and t
     for (const auto& line : world.logs) LAPILLI_CHECK(line.find("the-key") == std::string::npos && line.find("2026-12-30") == std::string::npos);
 }
 
+LAPILLI_TEST("the product is told which step of which workflow run it is, and nothing outside a workflow") {
+    World world;
+    const auto told = [&] {
+        std::string out;
+        for (const auto& [name, value] : world.product.seen.env) {
+            if (name.starts_with("CONCORDIA_WORKFLOW_")) out += name.substr(19) + "=" + value + ";";
+        }
+        return out;
+    };
+    (void)world.run();
+    LAPILLI_CHECK_EQ(told(), std::string());
+    World inside;
+    inside.work["step"] = Json{{"workflowRunId", "run-1"}, {"nodeId", "build"}, {"attempt", 2}};
+    inside.granted();
+    (void)inside.run();
+    world.product.seen = inside.product.seen;
+    LAPILLI_CHECK_EQ(told(), std::string("RUN_ID=run-1;NODE_ID=build;ATTEMPT=2;"));
+}
+
 LAPILLI_TEST("without a permission nothing starts, and nothing is finished") {
     for (const auto& answer : {CcAnswer{200, R"({"ok":true,"granted":false,"reason":"already_claimed"})"}, CcAnswer{401, "{}"}, CcAnswer{403, "{}"}, CcAnswer{200, "not json"}}) {
         World world;
