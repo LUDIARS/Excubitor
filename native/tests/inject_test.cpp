@@ -188,8 +188,8 @@ LAPILLI_TEST("Cc values replace only required keys, blanks fall back, static and
 
 LAPILLI_TEST("runtimeEnv cannot change owner, access, route or display policy even for declared names") {
     Fixture f;
-    for (auto name:{"CONCORDIA_OWNER_DISCORD_IDS","CONCORDIA_ACCESS_ROLE","PUBLIC_URL","DISPLAY_LABEL"}) {
-        Json service={{"code","demo"},{"required_env",Json::array({name})}};
+    for (auto name:{"CONCORDIA_OWNER_DISCORD_IDS","CONCORDIA_ACCESS_ROLE","PUBLIC_URL","DISPLAY_LABEL","CONCORDIA_MODE"}) {
+        Json service={{"code",std::string_view(name)=="CONCORDIA_MODE"?"concordia":"demo"},{"required_env",Json::array({name})}};
         Json runtime={{name,"synthetic"}};
         f.context.runtime_env=&runtime;
         try {

@@ -494,11 +494,25 @@ struct LocalControlSupervisor::Impl {
                 secrets::MasterKeys keys(env);
                 secrets::ConfigStore config(env,keys);
                 vault::Vault shared(secrets::vault_dir(env));
+                std::unique_ptr<TargetQueue::Turn> turn;
+                auto check_stopped=[&] {
+                    if (!turn) turn=dispatcher->operations().try_turn("service:concordia");
+                    const auto live=backend->status();
+                    settings::require(turn && owner && schedule_ready.load() && !dispatcher->closing() &&
+                        !daily_active() && !safe_mode() && live.at("state")=="running" &&
+                        live.at("desired_state")=="running" && live.at("pid")==request.peer_pid &&
+                        !registry->is_managed("concordia") && !registry->has_reservation("concordia") &&
+                        registry->desired("concordia")!=process::ProcessRegistry::DesiredState::running);
+                    secrets::MasterKeys fresh_keys(env);
+                    secrets::ConfigStore fresh(env,fresh_keys);
+                    settings::require(fresh.value()==config.value());
+                    settings::authenticate(fresh,request.parameters.at("token").get_ref<const std::string&>());
+                };
                 auto reply=settings::handle(request,config,shared,*database,
                     [this](const std::string& code){return catalog->service(code);},owner,
                     [this](const std::string& code)->std::optional<long long>{
                         return registry->validate(code) ? registry->managed_pid(code) : std::nullopt;
-                    },env.get("EXCUBITOR_RESTRICTED")=="1",delivered);
+                    },env.get("EXCUBITOR_RESTRICTED")=="1",delivered,check_stopped);
                 return {completed_response(request.operation_id,reply),{}};
             }
         } catch (...) {}
