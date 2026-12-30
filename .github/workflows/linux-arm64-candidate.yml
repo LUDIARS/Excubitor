@@ -1,0 +1,118 @@
+name: Linux ARM64 candidate (excubitor)
+on:
+  push:
+    branches: ['ci/arm64-49616cc0']
+    paths: ['.github/workflows/linux-arm64-candidate.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'LUDIARS/Excubitor' && github.event.repository.private == false && github.ref == 'refs/heads/ci/arm64-49616cc0'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      SOURCE_SHA: '49616cc06798226e888d571477b86468a0cf4d4f'
+      LC_ALL: C.UTF-8
+      CONCORDIA_DISABLE_CLAUDE: '1'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Verify source, architecture and dependency pin
+        run: |
+          test "$RUNNER_ARCH" = ARM64
+          test "$(uname -m)" = aarch64
+          test "$(dpkg --print-architecture)" = arm64
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD:lib/lapilli)" = 'ddb3a35b009984e492e29c0a25997b68fbae0d78'
+          git submodule update --init --depth 1 lib/lapilli
+          test "$(git -C lib/lapilli rev-parse HEAD)" = 'ddb3a35b009984e492e29c0a25997b68fbae0d78'
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libssl-dev libsqlite3-dev binutils jq patchelf
+      - name: Release and native regression tests
+        run: |
+          cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build/native --parallel 3
+          ctest --test-dir build/native --no-tests=error --output-on-failure --timeout 300 --parallel 2
+      - name: Stage the supervisor, backend and local-control CLI
+        run: |
+          mkdir stage publish
+          for exe in excubitor-supervisor excubitor-backend excubitorctl; do
+            strip -o "stage/$exe" "build/native/$exe"
+            ldd "build/native/$exe" > "$RUNNER_TEMP/$exe.libs"
+            while read -r soname path; do
+              case "$path" in
+                "$PWD"/build/native/*)
+                  [[ "$soname" =~ ^lib[A-Za-z0-9_.+-]+\.so(\.[0-9]+)*$ ]]
+                  if [[ -f "stage/$soname" ]]; then
+                    cmp "$path" "stage/$soname"
+                  else
+                    cp -L "$path" "stage/$soname"
+                  fi ;;
+              esac
+            done < <(awk '$2 == "=>" {print $1, $3}' "$RUNNER_TEMP/$exe.libs")
+          done
+          for file in stage/*; do
+            patchelf --set-rpath '$ORIGIN' "$file"
+          done
+          tar -czf publish/excubitor.tar.gz -C stage .
+          mkdir unpacked
+          tar -xzf publish/excubitor.tar.gz -C unpacked
+          digest=$(sha256sum publish/excubitor.tar.gz | cut -d' ' -f1)
+          jq -n --arg sha "$digest" --arg rev "$SOURCE_SHA" '{service:"excubitor",revision:$rev,platform:"linux",arch:"arm64",sha256:$sha}' > publish/MANIFEST.json
+      - name: Isolated argument validation without starting a daemon
+        run: |
+          lab=$(mktemp -d)
+          bin="$PWD/unpacked"
+          cd "$lab"
+          for exe in excubitor-supervisor excubitor-backend excubitorctl; do
+            args=(--port=invalid)
+            if [[ "$exe" == excubitorctl ]]; then args=(); fi
+            rc=0
+            timeout 10 env -i HOME="$lab" PATH="$bin" "$bin/$exe" "${args[@]}" >"$exe.log" 2>&1 || rc=$?
+            test "$rc" -eq 2
+            test -s "$exe.log"
+          done
+          grep -q 'Usage:' excubitorctl.log
+          grep -q 'unknown argument:' excubitor-backend.log
+          grep -qF '[service-runner]' excubitor-supervisor.log
+      - name: Verify the extracted ELF and dependencies
+        run: |
+          {
+            echo "repo=$GITHUB_REPOSITORY source=$SOURCE_SHA workflow=$GITHUB_SHA run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+            git submodule status lib/lapilli
+            gcc --version
+            cmake --version
+            getconf GNU_LIBC_VERSION
+          } > publish/BUILD.txt
+          out="$PWD/publish"
+          cd unpacked
+          shopt -s nullglob
+          for file in excubitor-supervisor excubitor-backend excubitorctl lib*.so*; do
+            test -f "$file"
+            readelf -h "$file" > "$RUNNER_TEMP/elf-header"
+            grep -Eq 'Class: +ELF64' "$RUNNER_TEMP/elf-header"
+            grep -Eq 'Machine: +AArch64' "$RUNNER_TEMP/elf-header"
+            ldd "./$file" > "$RUNNER_TEMP/elf-libs"
+            if grep -Eq 'not found|/build/native/' "$RUNNER_TEMP/elf-libs"; then exit 1; fi
+            { echo "$file"; cat "$RUNNER_TEMP/elf-header" "$RUNNER_TEMP/elf-libs"; readelf -d "$file"; } >> "$out/ELF.txt"
+            sha256sum "$file" >> "$out/ELF.sha256"
+          done
+          cat "$out/ELF.sha256"
+          cd "$out"
+          sha256sum excubitor.tar.gz MANIFEST.json BUILD.txt ELF.txt ELF.sha256 > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: excubitor-linux-arm64-49616cc0-${{ github.run_attempt }}
+          path: publish/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
