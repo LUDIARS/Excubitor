@@ -197,7 +197,9 @@ std::variant<Request, std::string> parse_request(const Json& value) {
     // Keep the public CLI action set and its validation messages unchanged.
     const bool daily=value.contains("action") && value.at("action")=="daily-save";
     const bool logs=value.contains("action") && value.at("action")=="process-log-read";
-    if (logs) request.action="process-log-read";
+    const bool settings=value.contains("action") && value.at("action")=="service-settings";
+    if (settings) request.action="service-settings";
+    else if (logs) request.action="process-log-read";
     else if (daily) request.action="daily-save";
     else if (auto action = check_enum(member(value, "action"), kActions, issues)) request.action = *action;
     if (auto actor = check_string(member(value, "actor"), 1, 256, false, issues)) request.actor = *actor;
@@ -207,7 +209,14 @@ std::variant<Request, std::string> parse_request(const Json& value) {
     if (logs && (!request.is_service() || request.dispatch!="execute" ||
                  request.actor!="local-admin-ui" || value.contains("parameters")))
         return "invalid log request";
-    if (daily) {
+    if (settings) {
+        auto* body=member(value,"parameters");
+        if (request.version!=1 || !request.is_service() || request.dispatch!="execute" ||
+            request.actor!="settings" || !body || !body->is_object() || body->dump().size()>49152 ||
+            !body->contains("token") || !body->at("token").is_string() || !body->contains("op") ||
+            !body->at("op").is_string()) return "invalid settings request";
+        request.parameters=*body;
+    } else if (daily) {
         const auto* p=member(value,"parameters");
         if (request.target_kind!="excubitor" || request.dispatch!="execute" || request.actor!="local-admin-ui" ||
             !p || !p->is_object() || p->size()!=3 || !p->contains("enabled") || !p->at("enabled").is_boolean() ||
@@ -234,7 +243,7 @@ std::variant<Request, std::string> parse_request(const Json& value) {
         }
         if (request.target_kind == "excubitor" && emergency) issues.add("emergency actions require a service target");
         const auto has = [&request](const char* key) { return !request.parameters.is_null() && request.parameters.contains(key); };
-        if (!daily && !emergency && !request.parameters.is_null() && (has("port") || has("prompt") || !has("build"))) {
+        if (!settings && !daily && !emergency && !request.parameters.is_null() && (has("port") || has("prompt") || !has("build"))) {
             issues.add("parameters are supported only for emergency actions");
         }
         if (has("build") && !(request.version == kUnitProtocolVersion && request.is_service() && (request.action == "start" || request.action == "restart"))) {

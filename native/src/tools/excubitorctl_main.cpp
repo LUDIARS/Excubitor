@@ -1,3 +1,8 @@
+#ifdef __linux__
+#include "local_control/settings.hpp"
+#include <unistd.h>
+#include <iostream>
+#endif
 // excubitorctl: the C++ build of the local-control CLI (see local_control/ctl.hpp).
 #include "local_control/ctl.hpp"
 
@@ -25,6 +30,24 @@ void write_all(std::FILE* stream, const std::string& text) {
 }
 
 int run(const std::vector<std::string>& args) {
+#ifdef __linux__
+    if (args==std::vector<std::string>{"settings","set-public","--stdin"}) {
+        try {
+            std::string line;
+            if (!isatty(STDIN_FILENO) && std::getline(std::cin,line) && line.size()<=32768) {
+                auto input=lapilli::json::parse(line);
+                if (input.is_object() && !input.contains("op")) {
+                    input["op"]="set-public";
+                    auto result=excubitor::local_control::service_settings(input);
+                    std::cout<<result.dump()<<std::endl;
+                    return result.at("status")==200?0:1;
+                }
+            }
+        } catch (...) {}
+        std::cerr<<"invalid settings input"<<std::endl;
+        return 2;
+    }
+#endif
 #ifdef EXCUBITOR_PARENT_UPDATE
     if (args.size()==2 && args[0]=="parent-update") return excubitor::update::parent_update(args[1]);
 #endif

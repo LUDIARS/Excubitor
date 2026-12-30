@@ -1,5 +1,6 @@
 #pragma once
 #include <charconv>
+#include "common/env.hpp"
 #include "backend/backup_preview.hpp"
 #include <lapilli/url.hpp>
 #include <lapilli/text.hpp>
@@ -38,7 +39,13 @@ button.stop{background:#913830}button:disabled{opacity:.55}code,small{color:#456
 </style><header><nav><strong>Excubitor</strong><a href="/">サービス</a>
 <a href="/ui/ports">ポート</a><a href="/ui/memory">メモリ</a>
 <a href="/ui/compute">AWS 計算</a><a href="/ui/colab">Colab 拠点</a>
-<a href="/ui/daily">日次更新設定</a><a href="/ui/releases">リリース</a></nav></header><main>)HTML"+content+"</main></html>"};
+ )HTML"
+#ifdef __linux__
++ std::string(env::get("EXCUBITOR_SETTINGS")=="1"?"<a href='/ui/vault'>Vault</a>":"")
+#else
++ std::string()
+#endif
++ R"HTML(<a href="/ui/daily">日次更新設定</a><a href="/ui/releases">リリース</a></nav></header><main>)HTML"+content+"</main></html>"};
 }
 inline std::string form(const std::string& url,const std::string& label,bool disabled=false) {
     return "<form method=post action=\""+escape(url)+"\"><button type=submit"+

@@ -40,6 +40,9 @@
 #include "common/service_port.hpp"
 #include "backend/local_colab.hpp"
 #include "backend/web_ui.hpp"
+#ifdef __linux__
+#include "backend/settings_ui.hpp"
+#endif
 #include "local_control/daily.hpp"
 #include "local_control/log_view.hpp"
 #include "mcp/local_http.hpp"
@@ -551,6 +554,11 @@ int main(int argc, char** argv) {
                 return checked;
             };
         }
+#endif
+#if defined(__linux__) && !defined(EXCUBITOR_COLLECTION_FIXTURE)
+        if (!args.safe && lease && identity && !identity->empty() && !options.access_guard &&
+            options.host=="127.0.0.1" && excubitor::env::get("EXCUBITOR_SETTINGS")=="1")
+            options.settings=be::ui::settings_route;
 #endif
         be::ui::attach(options,std::move(writer),std::move(log_reader),std::move(check_backup));
     }

@@ -1,3 +1,5 @@
+#include "vault/settings.hpp"
+#include <algorithm>
 #include "common/runtime_env.hpp"
 #include "vault/vault_inject.hpp"
 #include "secrets/cipher.hpp"
@@ -103,7 +105,7 @@ class PeerCache {
         finish();
     }
 public:
-    PeerCache(Vault& v,const std::string& service,const std::string& id)
+    PeerCache(Vault& v,const std::string& service,const std::optional<std::string>& id)
       : vault(v),dir{::open(v.dir_.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)},
         code(service),marker(".vault-pending-"+lapilli::crypto::sha256_hex(code)) {
         struct stat st{};
@@ -202,7 +204,65 @@ public:
         }
         return result;
     }
+    Json settings(const std::function<Json(SettingsView&)>& fn) {
+        const auto parsed=parse_vault(original);
+        require(!parsed.source_peer_id && parsed.overrides.empty());
+        for (const auto& project:vault.project_ids())
+            require(!vault.project(project).read().bindings.contains(code));
+        const auto all=doc.value("public_settings",Json::object());
+        auto saved=all.value(code,Json::object());
+        bool changed=false;
+        const auto metadata=[&](const std::string& name) {
+            bool bound=false,other=false;
+            for (const auto& [target,names]:parsed.bindings.items()) {
+                if (std::find(names.begin(),names.end(),Json(name))==names.end()) continue;
+                if (target==code) bound=true; else other=true;
+            }
+            bool stored=parsed.entries.contains(name);
+            bool available=false;
+            long long revision=0;
+            if (stored && bound) {
+                const auto& entry=parsed.entries.at(name);
+                revision=entry.at("updated_at").get<long long>();
+                if (entry.at("visibility")!="secret") other=true;
+                try {
+                    auto plain=open_value(vault.key_->get(),name,entry.at("sealed"));
+                    available=plain.find_first_not_of(" \t\r\n")!=plain.npos && plain.find('\0')==plain.npos;
+                    lapilli::crypto::cleanse(plain);
+                } catch (...) {}
+            }
+            return Json{{"registered",stored && bound},{"decryptable",available},{"revision",revision},
+                        {"editable",!other && (!stored || (bound && available))}};
+        };
+        SettingsView view{saved,metadata,[&](const std::string& name,const std::string& value,long long expected) {
+            const auto state=metadata(name);
+            require(!changed && state.at("editable")==true && state.at("revision")==expected &&
+                    (state.at("registered")==false || expected>0));
+            const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count();
+            require(now>expected);
+            auto& names=doc["bindings"][code];
+            if (names.is_null()) names=Json::array();
+            if (std::find(names.begin(),names.end(),Json(name))==names.end()) names.push_back(name);
+            doc["entries"][name]={{"sealed",seal(vault.key_->get(),name,value)},{"visibility","secret"},{"updated_at",now}};
+            changed=true;
+        }};
+        auto reply=fn(view);
+        if (view.public_values!=saved) {
+            doc["public_settings"][code]=view.public_values;
+            changed=true;
+        }
+        if (changed) {
+            (void)parse_vault(doc.dump());
+            commit();
+        }
+        return reply;
+    }
 };
+
+Json with_settings(Vault& shared,const std::string& code,const std::function<Json(SettingsView&)>& fn) {
+    return PeerCache(shared,code,std::nullopt).settings(fn);
+}
 #endif
 
 Json resolve_vault_env(const std::string& code, Vault& vault,const PeerSource* source,bool fallback,

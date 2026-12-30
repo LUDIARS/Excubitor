@@ -74,7 +74,7 @@ void hard_shutdown(tcp::socket& socket) {
 
 template <class Stream>
 void write_simple(Stream& stream, int status, const std::string& content_type, std::string body, unsigned version, bool keep_alive,
-                  bool head) {
+                  bool head, bool vault_page=false) {
     http::response<http::string_body> response{static_cast<http::status>(status), version};
     response.set(http::field::content_type, content_type);
     response.set(http::field::cache_control, "no-store");
@@ -83,6 +83,8 @@ void write_simple(Stream& stream, int status, const std::string& content_type, s
         response.set("X-Content-Type-Options","nosniff");
         response.set("Referrer-Policy","same-origin");
     }
+    if (vault_page && content_type=="text/html; charset=utf-8")
+        response.set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
     response.keep_alive(keep_alive);
     response.body() = std::move(body);
     response.prepare_payload();
@@ -304,7 +306,25 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
             }
             std::optional<LocalResponse> answer;
             try {
-                answer = options.local(local);
+                if (options.settings && (path=="/api/v1/settings" || path=="/ui/vault" || path=="/ui/vault.js")) {
+                    std::string_view grant;
+                    bool seen=false;
+                    for (const auto& field:request.base()) {
+                        auto name=lower(field.name_string());
+                        if (name=="authorization") {
+                            std::string_view header(field.value().data(),field.value().size());
+                            if (seen || !header.starts_with("Bearer ")) local.ambiguous=true;
+                            else grant=header.substr(7);
+                            seen=true;
+                        }
+                        if (name=="cookie" || name=="proxy-authorization" || name=="x-real-ip" ||
+                            name.starts_with("x-excubitor-") || name.starts_with("x-cc-")) local.ambiguous=true;
+                    }
+                    if (options.access_guard || !local.verified_loopback || local.proxied ||
+                        local.ambiguous || local.target!=local.path || browser_gate(local,false)!=BrowserGate::local)
+                        answer=LocalResponse{403,"application/json",R"({"error":"denied"})"};
+                    else answer=options.settings(local,request.body(),grant);
+                } else answer = options.local(local);
                 if (!answer && options.isolated_control && !options.access_guard &&
                     options.host=="127.0.0.1" && path.starts_with("/api/v1/services/") && path.ends_with("/control")) {
                     std::optional<std::string> actor;
@@ -352,7 +372,7 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
             }
             if (answer) {
                 write_simple(connection.client, answer->status, answer->content_type, std::move(answer->body), request.version(),
-                             request.keep_alive(), head);
+                             request.keep_alive(), head, options.settings && path=="/ui/vault");
                 return true;
             }
         }
