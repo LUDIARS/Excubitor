@@ -112,7 +112,8 @@ int run_order(const std::string& config_path) {
     say(lapilli::Json{{"state", "accepted"}});
     // Whoever reads it may go now; a later write must not end the runner.
 #ifdef _WIN32
-    if (std::freopen("NUL", "w", stdout) == nullptr) return 1;
+    FILE* reopened = nullptr;
+    if (freopen_s(&reopened, "NUL", "w", stdout) != 0) return 1;
 #else
     if (std::freopen("/dev/null", "w", stdout) == nullptr) return 1;
 #endif
