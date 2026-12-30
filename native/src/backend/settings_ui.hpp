@@ -118,6 +118,8 @@ inline LocalResponse settings_route(const LocalRequest& r,std::string_view body,
         try {
             auto input=lapilli::json::parse(body,{32768,512,6});
             if (!input.is_object() || input.contains("token") || !input.contains("service")) throw std::runtime_error("invalid");
+            if (!input.contains("op") || (input.at("op")!="describe" && input.at("op")!="set-public" &&
+                input.at("op")!="set-secret")) throw std::runtime_error("invalid");
             input["token"]=token;
             auto out=local_control::service_settings(input);
             return {out.at("status").get<int>(),"application/json",out.dump()};

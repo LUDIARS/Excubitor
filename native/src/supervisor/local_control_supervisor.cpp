@@ -478,7 +478,9 @@ struct LocalControlSupervisor::Impl {
                 secrets::ConfigStore config(env,keys);
                 vault::Vault shared(secrets::vault_dir(env));
                 auto reply=settings::handle(request,config,shared,*database,
-                    [this](const std::string& code){return catalog->service(code);},owner);
+                    [this](const std::string& code){return catalog->service(code);},owner,
+                    [this](const std::string& code){return registry->validate(code);},
+                    env.get("EXCUBITOR_RESTRICTED")=="1");
                 return {completed_response(request.operation_id,reply),{}};
             }
         } catch (...) {}

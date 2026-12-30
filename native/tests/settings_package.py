@@ -117,7 +117,9 @@ class Fixture:
                 if self.request("",dict(op="describe",service="demo"))[0]==403:
                     status=subprocess.run([self.bins/"excubitorctl","excubitor","status","--json"],
                         cwd=self.root,env=self.env,timeout=5,capture_output=True)
-                    if status.returncode==0 and json.loads(status.stdout)["payload"].get("state")=="running": return
+                    # The supervisor finishes catalog recovery after the backend starts.
+                    if status.returncode==0 and json.loads(status.stdout)["payload"].get("state")=="running":
+                        if self.request(self.token(),dict(op="describe",service="demo"))[0]==200: return
             except OSError:
                 pass
             time.sleep(.1)
@@ -164,13 +166,20 @@ def browser(f,folder):
             assert page.locator(".kv input").get_attribute("type")=="password"
             page.fill(".kv input",value)
             page.click(".kv button")
-            page.wait_for_function("name => document.querySelector('#notice').textContent.includes(name+' を保存')",arg=name)
+            page.locator("#notice").filter(has_text=name+" を保存").wait_for()
             assert f.secret not in page.content()
         page.fill("#filter","")
         assert "不足 0 件" in page.inner_text("#notice")
         page.set_viewport_size({"width":390,"height":844})
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.screenshot(path=str(folder/"settings-mobile.png"),full_page=True)
+        page.on("dialog",lambda dialog:dialog.accept())
+        page.fill("#filter","APP_ENV")
+        page.fill(".kv input","invalid")
+        page.click(".kv button")
+        page.locator("#notice").filter(has_text="保存結果を確認できません").wait_for()
+        assert page.input_value(".kv input")==""
+        page.screenshot(path=str(folder/"settings-denied.png"),full_page=True)
         page.click("#close")
         b.close()
 

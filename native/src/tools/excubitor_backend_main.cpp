@@ -42,6 +42,7 @@
 #include "backend/web_ui.hpp"
 #ifdef __linux__
 #include "backend/settings_ui.hpp"
+#include "mcp/restricted.hpp"
 #endif
 #include "local_control/daily.hpp"
 #include "local_control/log_view.hpp"
@@ -562,6 +563,11 @@ int main(int argc, char** argv) {
 #endif
         be::ui::attach(options,std::move(writer),std::move(log_reader),std::move(check_backup));
     }
+#ifdef __linux__
+    if (const auto restricted=excubitor::env::get("EXCUBITOR_RESTRICTED"); restricted && *restricted!="0") {
+        if (*restricted!="1" || !identity || !excubitor::mcp::restricted::install(options,*identity)) return 2;
+    }
+#endif
     options.port = static_cast<std::uint16_t>(port);
     be::RelayServer relay(options);
     try {

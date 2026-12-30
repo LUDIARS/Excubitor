@@ -97,7 +97,8 @@ inline Json applied(const Json& service,secrets::ConfigStore& config,vault::Vaul
 }
 
 inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Vault& shared,db::Database& db,
-                   const std::function<std::optional<Json>(const std::string&)>& lookup,bool backend) {
+                   const std::function<std::optional<Json>(const std::string&)>& lookup,bool backend,
+                   const std::function<bool(const std::string&)>& running,bool restricted) {
     static std::mutex mutex;
     const std::lock_guard lock(mutex);
     std::string actor="unknown",target="unknown",operation="denied",key;
@@ -113,17 +114,27 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
         const auto code=claims.at("service").get<std::string>();
         const auto sub=claims.at("sub").get<std::string>();
         const auto op=input.at("op").get<std::string>();
-        require(code==request.code && !code.empty() && code.size()<=96 &&
+        const bool dots=restricted && backend && sub=="dots";
+        const bool discover=dots && op=="mcp-rights" && input.size()==2 && request.code=="by-grant";
+        require((discover || code==request.code) && !code.empty() && code.size()<=96 &&
                 code.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-")==code.npos);
         const auto& policy=config.value().at("settingsPolicy").at(code);
         bool owner=sub=="owner" && backend;
-        const auto scope=owner?"vault:manage":"settings:write";
-        require((owner || sub=="concordia") && claims.at("scope")==Json::array({scope}) &&
+        const bool read=dots && claims.at("scope")==Json::array({"settings:read"});
+        const auto scope=owner?"vault:manage":read?"settings:read":"settings:write";
+        require((owner || sub=="concordia" || dots) && claims.at("scope")==Json::array({scope}) &&
                 has(policy.at("subjects").at(sub),scope));
         actor=sub;
         target=code;
         const auto service=lookup(code).value();
         require(service.at("runtime")=="native" && !service.value("disabled",false));
+        if (discover) {
+            operation="mcp-rights";
+            audit("ok");
+            return {{"status",200},{"result",{{"scope",scope},{"service",code}}}};
+        }
+        if (dots) require((read && op=="mcp-status") || (!read && op=="mcp-write"));
+        else require(!op.starts_with("mcp-"));
         auto infisical=config.service_infisical(code);
         if (!infisical && service.contains("infisical")) infisical=service.at("infisical");
         const auto names=process::required_env_keys(service,infisical);
@@ -136,6 +147,20 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
             !temporary(name) && type(name).empty() && has(policy.at("secrets"),name) && name!="CERNERE_TRUSTED_PROXIES";};
         auto result=vault::with_settings(shared,code,[&](vault::SettingsView& view)->Json {
             require(now()<date(claims,"exp") && lookup(code)==service);
+            if (op=="mcp-status") {
+                require(read && input.size()==2);
+                operation=op;
+                auto missing=Json::array(), temporary_names=Json::array();
+                for (const auto& name:names) {
+                    if (!runtime_env::injectable(name) && name!="NODE_ENV") continue;
+                    if (temporary(name)) temporary_names.push_back(name);
+                    else if (!type(name).empty() || name=="CERNERE_TRUSTED_PROXIES") {
+                        if (!view.public_values.contains(name) && !defaults.contains(name)) missing.push_back(name);
+                    } else if (!view.metadata(name).at("decryptable").get<bool>()) missing.push_back(name);
+                }
+                return {{"service",code},{"state",running(code)?"running":"stopped"},
+                    {"missing",missing},{"runtimeRequired",temporary_names}};
+            }
             if (op=="describe") {
                 require(owner && input.size()==2);
                 operation=op;
@@ -160,13 +185,13 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
                 }
                 return Json{{"fields",fields}};
             }
-            require(op=="set-public" || (owner && op=="set-secret"));
+            require(op=="set-public" || op=="mcp-write" || (owner && op=="set-secret"));
             auto name=input.at("name").get<std::string>();
             auto& value=input.at("value").get_ref<const std::string&>();
             require(input.size()==(op=="set-secret"?5u:4u) && !temporary(name) && !value.empty() &&
                     value.size()<=16384 && value.find('\0')==value.npos && value.find_first_not_of(" \t\n\r")!=value.npos &&
                     !value.starts_with("v4.public.") && !value.starts_with("v4.local."));
-            if (op=="set-public") validate(service,policy,name,value);
+            if (op!="set-secret") validate(service,policy,name,value);
             else require(writable(name) && input.at("revision").is_number_integer());
             operation=op;
             key=name;
