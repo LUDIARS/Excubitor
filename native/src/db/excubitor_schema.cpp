@@ -36,6 +36,8 @@ const char* const kStatements[] = {
     R"SQL(INSERT OR IGNORE INTO launch_profile (id, configured, auto_launch, selection, updated_at) VALUES (1, 0, 1, '[]', unixepoch() * 1000))SQL",
     R"SQL(CREATE TABLE IF NOT EXISTS service_prefs (code TEXT PRIMARY KEY, uses_corpus INTEGER, updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)))SQL",
     R"SQL(CREATE TABLE IF NOT EXISTS service_deployments (service_code TEXT PRIMARY KEY, git_hash TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)))SQL",
+    // Notices to Concordia that have not arrived yet (supervisor/deploy_notice).
+    R"SQL(CREATE TABLE IF NOT EXISTS deploy_notices (id INTEGER PRIMARY KEY AUTOINCREMENT, service_code TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL))SQL",
     R"SQL(CREATE TABLE IF NOT EXISTS remote_peers (id TEXT PRIMARY KEY, name TEXT NOT NULL, base_url TEXT NOT NULL, token TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, last_ok_at INTEGER, last_error TEXT, created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000), updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)))SQL",
     R"SQL(CREATE TABLE IF NOT EXISTS mesh_request_nonces (subject TEXT NOT NULL, nonce TEXT NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(subject, nonce)))SQL",
     R"SQL(CREATE INDEX IF NOT EXISTS mesh_request_nonces_expiry ON mesh_request_nonces(expires_at))SQL",

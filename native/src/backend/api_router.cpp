@@ -83,6 +83,13 @@ std::optional<std::map<std::string, std::string>> match_path(const std::vector<s
     return params;
 }
 
+bool is_local_request(const HttpRequest& request) {
+    const auto url = lapilli::url::parse("http://" + request.header("host").value_or("") + "/");
+    if (!url || (url->hostname != "localhost" && url->hostname != "127.0.0.1" && url->hostname != "[::1]")) return false;
+    const std::string origin = request.header("origin").value_or("");
+    return origin.empty() || origin == url->origin();
+}
+
 Json redacted_query(const lapilli::url::QueryList& query) {
     if (query.empty()) return nullptr;
     Json out = Json::object();

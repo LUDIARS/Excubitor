@@ -55,6 +55,11 @@ void HealthCache::set_version(const std::string& version) {
     body_["version"] = version;
 }
 
+void HealthCache::set_monitor_checked_at(const std::string& at) {
+    std::lock_guard lock(mutex_);
+    body_["monitor_checked_at"] = at;
+}
+
 std::string HealthCache::answer() const {
     std::lock_guard lock(mutex_);
     return lapilli::json::stringify(body_);

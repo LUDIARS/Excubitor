@@ -1,6 +1,7 @@
 // Domain: shared-primitives
 #include "common/env.hpp"
 
+#include "common/narrow.hpp"
 #include "lapilli/text.hpp"
 
 #include <cstdlib>
@@ -44,11 +45,11 @@ std::string locale_lower_en_us(std::string_view text) {
     if (text.empty()) return std::string();
     const std::wstring wide = widen(text);
     const DWORD flags = LCMAP_LOWERCASE | LCMAP_LINGUISTIC_CASING;
-    int size = LCMapStringEx(L"en-US", flags, wide.c_str(), static_cast<int>(wide.size()), nullptr, 0, nullptr,
+    int size = LCMapStringEx(L"en-US", flags, wide.c_str(), excubitor::narrow<int>(wide.size()), nullptr, 0, nullptr,
                              nullptr, 0);
     if (size <= 0) return lapilli::text::ascii_lower(text);
     std::wstring lowered(static_cast<std::size_t>(size), L'\0');
-    LCMapStringEx(L"en-US", flags, wide.c_str(), static_cast<int>(wide.size()), lowered.data(), size, nullptr,
+    LCMapStringEx(L"en-US", flags, wide.c_str(), excubitor::narrow<int>(wide.size()), lowered.data(), size, nullptr,
                   nullptr, 0);
     return narrow(lowered);
 }

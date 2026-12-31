@@ -96,6 +96,9 @@ private:
 /** Matches a path against a pattern's segments (":name" takes one non-empty segment, a last "*" the rest). */
 std::optional<std::map<std::string, std::string>> match_path(const std::vector<std::string>& segments, std::string_view path);
 
+/** True when the client names this machine itself: loopback in Host, and in Origin when there is one. */
+bool is_local_request(const HttpRequest& request);
+
 /** redactedQuery: secret-looking names hidden, values cut at 200; null without a query. */
 lapilli::Json redacted_query(const lapilli::url::QueryList& query);
 

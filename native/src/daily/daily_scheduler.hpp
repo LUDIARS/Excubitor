@@ -34,9 +34,13 @@ std::string normalize_discord_webhook_url(const std::string& input);
 struct DiscordConfig {
     std::string webhook_url;
     bool enabled = true;
+    /** 60 .. 86400 */
+    long long downtime_threshold_sec = 60;
+    bool notify_recovery = true;
+    bool peer_alerts = false;
 };
 
-/** getDiscordNotificationConfig's url and enabled: EXCUBITOR_DISCORD_WEBHOOK_URL, else settings.notifications.discord. */
+/** getDiscordNotificationConfig: EXCUBITOR_DISCORD_WEBHOOK_URL, else settings.notifications.discord. */
 std::optional<DiscordConfig> discord_config(const std::optional<std::string>& env_url, const Json& config_store);
 
 /** sendDiscordWebhook: POST {"content", "allowed_mentions"} (2000 UTF-16 units at most), 5 s, no redirect. Throws. */
@@ -77,6 +81,7 @@ struct DailySchedulerOptions {
     std::function<std::unique_ptr<DailyTransaction>()> transaction;
 };
 
+/** Thread-safety: thread-safe (one tick at a time), except start() and close(), which are the owner's. Reentrancy: DailySchedulerOptions is called with tick_mutex_ held and must not call tick(), start() or close(). */
 class DailyScheduler {
 public:
     explicit DailyScheduler(DailySchedulerOptions options);
