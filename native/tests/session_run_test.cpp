@@ -1,11 +1,13 @@
 // Domain: session-run
 // The runner: what it may start, and one attempt from claim to result. The ledger, the clock and the product are fakes; the last
 // tests start real processes.
+#include "session_run/answer_text.hpp"
 #include "session_run/cc_client.hpp"
 #include "session_run/runner.hpp"
 #include "supervisor/listener.hpp"
 #include "support/test_support.hpp"
 
+#include <lapilli/fs.hpp>
 #include <lapilli/test/check.hpp>
 
 #include <algorithm>
@@ -143,8 +145,9 @@ struct World {
         ports.sleep = [this](milliseconds time) { product.steady += time; };
         ports.stopping = [this] { return stopping_at && product.steady >= *stopping_at; };
         ports.log = [this](const std::string& line) { logs.push_back(line); };
-        return run_attempt(order, config.products[0], kSha, "", {{"PATH", "/bin"}, {"CONCORDIA_SECRET", "x"}}, ports);
+        return run_attempt(order, config.products[0], kSha, "", {{"PATH", "/bin"}, {"CONCORDIA_SECRET", "x"}}, ports, {}, files_dir);
     }
+    std::string files_dir;
     [[nodiscard]] std::vector<Sent> calls(const std::string& name) const {
         std::vector<Sent> out;
         for (const auto& each : sent) {
@@ -312,6 +315,41 @@ LAPILLI_TEST("nexus is told that the records of a step are complete, after the c
     for (const auto& bad : {Json{{"nexus", kProgram}}, Json{{"nexus", "nexus"}, {"store", kFolder}}, Json{{"nexus", kProgram}, {"store", "store"}}, Json{{"nexus", kProgram + ".cmd"}, {"store", kFolder}}, Json{{"nexus", kProgram}, {"store", kFolder}, {"args", Json::array()}}}) {
         LAPILLI_CHECK(!refusal([&] { (void)parse_config(config_json(product_json(Json{{"harnessClose", bad}})).dump()); }).empty());
     }
+}
+
+LAPILLI_TEST("the answer of a product goes with its result, for people to read; what cannot be shown is named") {
+    const TempDir dir;
+    World world;
+    world.files_dir = dir.file("files");
+    const auto path = lapilli::fs::from_utf8(world.files_dir) / "answer.md";
+    const auto told = [&](const std::string& text) {
+        lapilli::fs::write_file(path, text);
+        return answer_in(world.files_dir).value();
+    };
+    LAPILLI_CHECK(!answer_in(world.files_dir));
+    LAPILLI_CHECK(!answer_in(""));
+    LAPILLI_CHECK_EQ(told("1\r\n\t<b>答え</b>\x1b[31m"), (Json{{"text", "1\n\t<b>答え</b>\xEF\xBF\xBD[31m"}, {"bytes", 22}, {"cut", false}}));
+    LAPILLI_CHECK_EQ(told(""), (Json{{"text", ""}, {"bytes", 0}, {"cut", false}}));
+    LAPILLI_CHECK_EQ(told("\x82\xa0"), (Json{{"problem", "not_text"}}));
+    LAPILLI_CHECK_EQ(told(std::string("a\0b", 3)), (Json{{"problem", "not_text"}}));
+    LAPILLI_CHECK(!told(std::string(kMaxAnswerText, 'a')).at("cut").get<bool>());
+    // Never half of a character, and still within the limit after what cannot be seen was replaced.
+    std::string many;
+    while (many.size() <= kMaxAnswerText) many += "あ";
+    const auto cut = told(many);
+    LAPILLI_CHECK_EQ(cut.at("text").get<std::string>(), many.substr(0, kMaxAnswerText / 3 * 3));
+    LAPILLI_CHECK(cut.at("cut").get<bool>() && cut.at("bytes") == many.size());
+    const auto grown = told(std::string(kMaxAnswerText, '\x01'));
+    LAPILLI_CHECK(grown.at("cut").get<bool>() && grown.at("text").get<std::string>().size() == kMaxAnswerText / 3 * 3);
+    (void)told("done");
+    LAPILLI_CHECK(world.run() == RunnerEnd::recorded);
+    LAPILLI_CHECK_EQ(world.finished().at("answer").at("text").get<std::string>(), std::string("done"));
+    std::filesystem::remove(path);
+    std::filesystem::create_directory(path);
+    LAPILLI_CHECK_EQ(answer_in(world.files_dir).value(), (Json{{"problem", "unreadable"}}));
+    World plain;
+    LAPILLI_CHECK(plain.run() == RunnerEnd::recorded);
+    LAPILLI_CHECK(!plain.finished().contains("answer"));
 }
 
 LAPILLI_TEST("without a permission nothing starts, and nothing is finished") {

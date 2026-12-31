@@ -1,6 +1,8 @@
 // Domain: session-run
 #include "session_run/runner.hpp"
 
+#include "session_run/answer_text.hpp"
+
 #include <lapilli/crypto.hpp>
 
 #include <algorithm>
@@ -268,6 +270,7 @@ private:
         Json body{{"schemaVersion", 1}, {"attemptId", order_.attempt_id}, {"outcome", ending.outcome}, {"productStarted", started}, {"exitCode", exit_code ? Json(*exit_code) : Json(nullptr)},
                   {"cleanup", Json{{"state", cleanup}, {"remaining", left ? Json(*left) : Json(nullptr)}}}, {"finishedAt", iso(ports_.wall_clock())}};
         if (!ending.reason.empty()) body["reason"] = ending.reason;
+        if (auto answer = started ? answer_in(files_dir_) : std::nullopt) body["answer"] = std::move(*answer);
         ports_.log("ended: " + ending.outcome + (ending.reason.empty() ? "" : " (" + ending.reason + ")") + ", clean-up " + cleanup);
         const auto begun = ports_.steady_clock();
         auto pause = settings_.first_retry;

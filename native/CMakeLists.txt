@@ -282,6 +282,7 @@ excubitor_configure_target(excubitorctl)
 
 # One attempt of Concordia's session-run ledger: claim, run a listed product, clean up, tell the result (spec/feature/session-runner.md).
 add_library(excubitor_native_session_run STATIC
+  src/session_run/answer_text.cpp
   src/session_run/branch_door.cpp
   src/session_run/branch_git.cpp
   src/session_run/cc_client.cpp
