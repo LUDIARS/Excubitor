@@ -10,16 +10,19 @@ status: draft
 Linux 専用の候補。既定は無効。既存の supervisor、backend、Vault、監査 DB を使う。
 自動移行、鍵作成、外部向けのポート追加は行わない。旧版の書き込み処理との併用は禁止。
 
-## 書き換えの入り口は拠点ごとに 1 つ
+## 拠点ごとの管理画面
 
 | 拠点 | 入り口 |
 |---|---|
-| Linux、`EXCUBITOR_SETTINGS=1` | `/ui/vault` と `/api/v1/settings` だけ。本人の Cernere サインインが要る |
+| Linux、`EXCUBITOR_SETTINGS=1` | `/ui/vault` と `/api/v1/settings`。本人の Cernere サインインが要る |
 | Linux、それ以外の値か未設定 | なし。設定し忘れても、サインインの要らない画面は開かない |
 | Linux 以外 (本社PC の Windows など) | これまでの設定ページと保管庫ページだけ (`/api/v1/config*`、`/api/v1/vault*`) |
 | Linux 以外で `EXCUBITOR_SETTINGS=1` | なし。頼まれた入り口が Linux 用にしか無いため |
 
 決める所は `native/src/secrets/settings_entrance.hpp` の 1 か所。安全モードと、監督が起動していない本体では、どれも開かない。
+
+以下は管理画面の条件。HQ 由来の拠点で既存の非公開上書きを更新する場合は
+[本人専用のローカル操作](#本人専用のローカル操作) を使う。管理画面の書き込み対象は増えない。
 
 ## 有効化条件
 
@@ -169,3 +172,66 @@ Cc の親子間認証には使わない。通常のサービス実行、dots、C
 既存の scrypt と AES-256-GCM 形式で全体を再暗号化し、0600 の一時ファイルを fsync して原子置換し、
 ディレクトリも fsync する。既存の別項目を保持する。監査は操作、trace、結果、使用済み認可の照合値に限定し、
 トークンや設定値は返さない。通信途絶時は再送せず、管理者が監査を照合する。
+
+## 本人専用のローカル操作
+
+Linux の `excubitorctl settings replace-private` で、HQ を参照する拠点の既存の非公開値を 1 件だけ更新する。
+対象は、同じ native サービスのローカル binding と override に 1 回ずつ指定された暗号化済みの項目に限る。
+新規登録、分類や binding の変更、値の表示、サービス再起動はできない。HTTP、MCP、SFPC、Cc には操作を追加しない。
+
+### 利用前の条件
+
+- 既定は無効。正規の OS 配備管理者が supervisor で `EXCUBITOR_RESTRICTED=1` と
+  `EXCUBITOR_SETTINGS=1` を選び、独立に確認した Cr の署名公開鍵と対象の許可リストを
+  `EXCUBITOR_PRIVATE_OVERRIDE_PIN` に設定する。稼働中の管理経路が変わるため、本番での有効化は別途承認を要する。
+  下記は構造だけを示す。実際の公開鍵は Ed25519 の 32 バイトを標準 Base64 にしたもの。
+  `source` は既存の `source_peer_id`、`owner` と `org` は本人と組織の固定 ID。
+  ワイルドカードは使えない。
+
+```json
+{"site":"lab","source":"hq","owner":"operator","org":"lab-org","kid":"test","public_key":"<base64>",
+ "allow":{"example":{"EXAMPLE_IMAGE":"image-id"},"demo":{"DEMO_PASSWORD":"secret"}}}
+```
+
+- managed backend と supervisor が正常稼働し、同じパッケージの ctl が同じ UID で既存の Unix ソケットを使えること。
+  `/proc` で相互に実行ファイルを確認する。既存の config.enc と Vault、鍵が本人所有で復号可能なこと。
+  ファイルの権限は 0600。古い writer との併用不可。設定済みの settingsSite や署名鍵との不一致、一般 issuer の期限切れ、
+  失効済み ID は拒否する。Concordia 専用の issuer はこの操作への許可を与えない。
+- 既存の `settingsPolicy.<service>` がある場合は `subjects.owner` に `vault:manage`、
+  `secrets` と `allow.owner["replace-private"]` の両方にそのキーが必要。
+  `public` または `allow.owner["set-secret"]` に含むキーは使えない。
+  policy がないサービスでも、配備時の明示的な許可と署名付き本人証明の両方が必須。
+- `image-id` は `_IMAGE` で終わる名前で、値は `sha256:` に小文字の 16 進数 64 桁を続けた固定 ID のみ。
+  `secret` はカタログで必須と宣言した他の非公開項目に限る。カタログの固定値、公開設定、共有項目、
+  他サービスからの参照、対象の project binding、短命資格、主体や権限の変更は拒否する。
+
+### 本人証明の発行契約
+
+Cr が本人の WebAuthn ユーザー検証と mTLS を確認した後に、非 Web の本人専用経路で 1 操作ごとに発行する。
+**現行の Concordia 承認画面やその発行 API はこの操作を発行できない。**
+正規の専用発行元が利用できるまで本番では無効を維持する。自己発行、既存の汎用 Bearer の転用は禁止。
+認可前に本人が対象・現行の更新番号・入力値を照合する。発行元には値を渡さず、本人端末で計算したダイジェストを束縛する。
+
+署名形式は PASETO v4.public。既存の `iss=cernere`、`aud=excubitor`、`kind=settings`、
+`sub=owner`、`scope=["vault:manage"]` に次の条件を加える。
+
+- `action=replace-private`、`amr=["webauthn-uv","mtls"]`、pin と一致する `site/source/owner/org/kid`
+- `service`、`key`、正の整数 `revision`（現行 updated_at）、`valueSha256`（改行なし UTF-8 の SHA-256 小文字 hex）
+- 一意な `jti`、ISO 8601 の `iat/exp`（最大 90 秒）、署名対象の `runtimeIssuer`
+  （pin と一致する 1 件の keys、revoked、exp と同じ validUntil）。一般の設定操作はこの snapshot 付き証明を拒否する。
+  発行後の失効はローカルの失効一覧に反映されるか有効期限が来るまでに遅延し得る。
+
+### 操作
+
+記録・画面共有・自動入力のない本人専用の対話端末で、承認済みのサービス名、キー名、更新番号だけを引数にする。
+
+```sh
+excubitorctl settings replace-private example EXAMPLE_IMAGE 7
+```
+
+本人証明、次に新しい値を非表示のプロンプトで 1 行ずつ入力する。いずれも最大 4096 バイト。
+パイプ、ファイル、引数、環境変数で値や証明を渡さない。CLI は既存 supervisor を自動起動しない。
+成功時は保存の確認だけを表示する。新しい値の適用には別途承認された次回起動が必要。
+監査には操作、対象、結果、追跡 ID と再利用防止用の jti ハッシュを記録する。書き込み直前に認可と
+スナップショットを再検査し、ファイルとディレクトリを同期して原子的に置換する。
+通信断や同期エラーで結果不明の場合は、監査と更新番号を照合するまで再試行しない。

@@ -1,6 +1,7 @@
 // Domain: local-control
 #ifdef __linux__
 #include "local_control/settings.hpp"
+#include "local_control/private_override.hpp"
 #include <unistd.h>
 #include <iostream>
 #endif
@@ -33,6 +34,8 @@ void write_all(std::FILE* stream, const std::string& text) {
 
 int run(const std::vector<std::string>& args) {
 #ifdef __linux__
+    if (args.size()>=2 && args[0]=="settings" && args[1]=="replace-private")
+        return excubitor::local_control::replace_private(args);
     if (args==std::vector<std::string>{"settings","set-public","--stdin"}) {
         try {
             std::string line;

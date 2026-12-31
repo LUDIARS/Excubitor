@@ -13,5 +13,10 @@ struct SettingsView {
 };
 // No arbitrary key, value, target or general writer capability.
 void bind_concordia_mode(Vault&,const std::function<void()>& revalidate);
+// Only an already private, exclusively bound local override. No change
+// to bindings, visibility, project documents, peer configuration or cache.
+void replace_private_override(Vault&,const std::string& code,const std::string& name,
+                              const std::string& source,const std::string& value,long long revision,
+                              const std::function<void()>& consume,const std::function<void()>& revalidate);
 Json with_settings(Vault&,const std::string&,const std::function<Json(SettingsView&)>&);
 }

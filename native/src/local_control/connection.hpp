@@ -17,6 +17,9 @@ struct IdleTimeout {};
 class Connection {
 public:
     virtual ~Connection() = default;
+#ifdef __linux__
+    virtual bool installed_supervisor() const { return false; }
+#endif
     virtual void write_all(std::string_view data, std::optional<std::chrono::milliseconds> timeout) = 0;
     /** Received bytes; nullopt when the peer closed. Throws IdleTimeout / TransportError. */
     virtual std::optional<std::string> read_some(std::optional<std::chrono::milliseconds> timeout) = 0;

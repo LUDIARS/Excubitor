@@ -434,6 +434,9 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
       add_test(NAME excubitor.native.settings_package COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_package.py" "$<TARGET_FILE_DIR:excubitor-backend>"
         "${CMAKE_CURRENT_BINARY_DIR}/settings-evidence")
+      add_test(NAME excubitor.native.private_override COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/private_override.py" "$<TARGET_FILE_DIR:excubitor-backend>")
+      set_tests_properties(excubitor.native.private_override PROPERTIES TIMEOUT 180)
       add_test(NAME excubitor.native.restricted_mcp COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/restricted_mcp.py" "$<TARGET_FILE_DIR:excubitor-backend>")
       add_test(NAME excubitor.native.settings_scope COMMAND "${Python3_EXECUTABLE}" -B
