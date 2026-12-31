@@ -1,4 +1,6 @@
 /** Vault 管理 API のクライアント。共有値は shared API で取得する。 */
+import { EMPTY_JSON_BODY } from './json-request';
+
 
 export type VaultVisibility = 'secret' | 'shared';
 export interface SharedVaultEntry { name: string; value: string; updated_at: number }
@@ -16,8 +18,8 @@ export interface VaultStatus {
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    ...(method === 'GET' ? {} : EMPTY_JSON_BODY),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const data = await res.json().catch(() => null) as { error?: string; message?: string } | null;
   if (!res.ok) throw new Error(data?.message ?? data?.error ?? `HTTP ${res.status}`);

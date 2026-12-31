@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type {
   Project, Component, ControlAction, PortReport, ServicePortStatus,
-  LaunchPlan, MemoryCard, UpdateStatus, DiscoveryResult, LivenessSeries,
+  LaunchItemResult, LaunchPlan, MemoryCard, UpdateStatus, DiscoveryResult, LivenessSeries,
   CommitInfo, RecentLogLine,
 } from '../lib/api';
 import {
@@ -111,12 +111,12 @@ export default function Monitor({ snapshot }: { snapshot?: Project[] } = {}) {
   const doStartSet = () => run('start', async () => {
     await saveLaunchProfile(codes, autoLaunch);
     const r = await launchStart(codes);
-    setMsg(`Started ${r.results.filter((x) => x.ok).length}/${r.results.length}`);
+    setMsg(launchSummary('Started', r.results));
     await reloadCore();
   });
   const doStopSet = () => run('stop', async () => {
-    await launchStop(codes);
-    setMsg('Stopped selected services');
+    const r = await launchStop(codes);
+    setMsg(launchSummary('Stopped', r.results));
     await reloadCore();
   });
   const doCheckUpdates = () => run('updates', async () => {
@@ -599,6 +599,13 @@ function CatalogEditWindow({
       </form>
     </div>
   );
+}
+
+/** 「Started 3/4」と、動かなかったものの理由。 */
+function launchSummary(done: string, results: LaunchItemResult[]): string {
+  const failed = results.filter((item) => !item.ok);
+  const reasons = failed.map((item) => `${item.code}: ${item.message}`).join(' / ');
+  return `${done} ${results.length - failed.length}/${results.length}${reasons ? ` (${reasons})` : ''}`;
 }
 
 function frontendUrl(c: Component): string | null {
