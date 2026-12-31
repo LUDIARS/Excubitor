@@ -4,6 +4,7 @@
 #include "common/json_fields.hpp"
 #include "common/local_redis.hpp"
 #include "common/node_path.hpp"
+#include "preflight/launch_arguments.hpp"
 #include "preflight/platform.hpp"
 #include "process/launch_plan.hpp"
 #include "process/native_exec.hpp"
@@ -14,7 +15,6 @@
 #include <lapilli/text.hpp>
 
 #include <algorithm>
-#include <array>
 #include <concepts>
 #include <filesystem>
 #include <system_error>
@@ -83,25 +83,6 @@ void missing_artifact(Checks& out, const Json& service, const std::string& path,
                    built ? reason + "。起動時の build_command が作る前提 (起動セットの自動起動では飛ばされる)" : reason});
 }
 
-/** The script node / python would run: the first argument that is not an option. nullopt when it runs inline code. */
-std::optional<std::string> script_argument(const std::string& program, const std::vector<std::string>& args) {
-    const std::string name = program_name(program);
-    const bool python = name.starts_with("python") || name == "py";
-    if (name != "node" && !python) return std::nullopt;
-    constexpr std::array inline_code = std::to_array<std::string_view>({"-e", "--eval", "-p", "--print", "-c", "-m", "--test"});
-    constexpr std::array with_value = std::to_array<std::string_view>(
-        {"-r", "--require", "--import", "--loader", "--experimental-loader", "-C", "--conditions", "-W", "-X"});
-    for (std::size_t i = 0; i < args.size(); ++i) {
-        if (std::ranges::find(inline_code, args[i]) != inline_code.end()) return std::nullopt;
-        if (std::ranges::find(with_value, args[i]) != with_value.end()) {
-            ++i;
-            continue;
-        }
-        if (!args[i].starts_with('-')) return args[i];
-    }
-    return std::nullopt;
-}
-
 std::optional<Json> read_package(const std::string& cwd) {
     const auto read = lapilli::fs::read_file(lapilli::fs::from_utf8(node_path::join(cwd, "package.json")), kMaxPackageJson);
     if (read.status != lapilli::fs::ReadStatus::ok) return std::nullopt;
@@ -110,22 +91,44 @@ std::optional<Json> read_package(const std::string& cwd) {
     return parsed;
 }
 
-/** `npm run <name>` and its short forms: the script must be in package.json. */
-void check_npm_script(Checks& out, const std::string& cwd, const std::string& program, const std::vector<std::string>& args) {
-    const std::string manager = program_name(program);
-    if ((manager != "npm" && manager != "pnpm") || args.empty()) return;
-    std::string script;
-    if (args[0] == "run" || args[0] == "run-script") script = args.size() > 1 ? args[1] : "";
-    else if (args[0] == "start") script = "start";
-    else return;
-    if (script.starts_with('-')) return;  // An option in between (`npm run --silent x`) is not read further.
-    const auto package = read_package(cwd);
+/** The folder at or above `cwd` that holds a package.json: npm and `node --run` both look upwards. */
+std::optional<std::string> package_folder(const std::string& cwd) {
+    for (stdfs::path folder = lapilli::fs::from_utf8(cwd); !folder.empty(); folder = folder.parent_path()) {
+        if (is_file(lapilli::fs::to_utf8(folder / "package.json"))) return lapilli::fs::to_utf8(folder);
+        if (folder == folder.parent_path()) break;
+    }
+    return std::nullopt;
+}
+
+/** launch.script: a script the command names must be in package.json. */
+void check_package_script(Checks& out, const std::string& cwd, const std::string& program, const std::string& script) {
+    const auto folder = package_folder(cwd);
+    const auto package = folder ? read_package(*folder) : std::nullopt;
     const Json* scripts = package ? fields::member(*package, "scripts") : nullptr;
-    const bool found = scripts != nullptr && !fields::text_or_empty(*scripts, script.c_str()).empty();
-    out.push_back({"launch.script", found ? Status::ok : Status::fail, script,
-                   found       ? "package.json にある"
-                   : !package  ? "package.json を読めない"
-                               : "package.json の scripts に無い"});
+    if (scripts != nullptr && !fields::text_or_empty(*scripts, script.c_str()).empty()) {
+        out.push_back({"launch.script", Status::ok, script, "package.json にある"});
+    } else if (package && program != "node" && script == "start" && is_file(node_path::join(*folder, "server.js"))) {
+        out.push_back({"launch.script", Status::ok, script, "scripts に無いので server.js を使う"});
+    } else {
+        out.push_back({"launch.script", Status::fail, script, package ? "package.json の scripts に無い" : "package.json を読めない"});
+    }
+}
+
+/** What the command starts: a file the arguments name, or a script of package.json. */
+void check_entry(Checks& out, const Json& service, const std::string& cwd, const process::LaunchPlan& plan) {
+    const std::string program = program_name(plan.command);
+    const Entry entry = launch_entry(program, plan.args);
+    switch (entry.kind) {
+        case Entry::Kind::none: return;
+        case Entry::Kind::script: return check_package_script(out, cwd, program, entry.name);
+        case Entry::Kind::other_package:
+            out.push_back({"launch.script", Status::unknown, entry.name, "別の package を指す指定なので、確かめていない"});
+            return;
+        case Entry::Kind::file: break;
+    }
+    const std::string path = node_path::resolve(cwd, entry.name);
+    if (is_module(path)) out.push_back({"build.artifact", Status::ok, path, "ある"});
+    else missing_artifact(out, service, path, "起動するファイルが無い");
 }
 
 void check_node_modules(Checks& out, const std::string& cwd) {
@@ -210,12 +213,7 @@ void check_process(Checks& out, const Json& service, const env::Reader& env, con
     if (scripted || runtime == "app" || runtime == "native") return;
     check_program(out, service, env, plan.command, cwd);
     if (!cwd_ready) return;
-    if (const auto file = script_argument(plan.command, plan.args)) {
-        const std::string path = node_path::resolve(cwd, *file);
-        if (is_module(path)) out.push_back({"build.artifact", Status::ok, path, "ある"});
-        else missing_artifact(out, service, path, "起動するファイルが無い");
-    }
-    check_npm_script(out, cwd, plan.command, plan.args);
+    check_entry(out, service, cwd, plan);
     if (runtime != "python") check_node_modules(out, cwd);
 }
 

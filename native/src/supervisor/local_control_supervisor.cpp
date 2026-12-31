@@ -511,11 +511,15 @@ struct LocalControlSupervisor::Impl {
                     if (request.parameters.at("op")==settings::approval) settings::authorization(env,token);
                     else settings::authenticate(fresh,token,env);
                 };
+                const Json provided=[this] {
+                    std::lock_guard lock(published_mutex);
+                    return process::provided_env(global_env,topology);
+                }();
                 auto reply=settings::handle(request,config,shared,*database,
                     [this](const std::string& code){return catalog->service(code);},owner,
                     [this](const std::string& code)->std::optional<long long>{
                         return registry->validate(code) ? registry->managed_pid(code) : std::nullopt;
-                    },env.get("EXCUBITOR_RESTRICTED")=="1",delivered,check_stopped,env);
+                    },env.get("EXCUBITOR_RESTRICTED")=="1",delivered,check_stopped,env,provided);
                 return {completed_response(request.operation_id,reply),{}};
             }
         } catch (...) {}

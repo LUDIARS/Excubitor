@@ -3,6 +3,7 @@
 // ports and a stand-in for Cloudflare. Acceptance cases: spec/feature/startup-preflight.md.
 #include "backend/preflight_route.hpp"
 #include "preflight/cli.hpp"
+#include "preflight/launch_arguments.hpp"
 #include "preflight/origin_checks.hpp"
 #include "preflight/platform.hpp"
 #include "preflight/preflight.hpp"
@@ -296,6 +297,100 @@ LAPILLI_TEST("an unknown code fails alone; without codes only what can be starte
     std::string codes;
     for (const auto& item : world.check({}).targets) codes += item.code + ",";
     LAPILLI_CHECK_EQ(codes, std::string("excubitor,ready,"));
+}
+
+LAPILLI_TEST("node --run names a script of package.json, not a file") {
+    World world;
+    world.repository("Web", "  - {code: web, name: W, runtime: node, cwd: '${ARS_ROOT}/Web', command: 'node --run start:server'}\n"
+                            "  - {code: inner, name: I, runtime: node, cwd: '${ARS_ROOT}/Web/packages/api', command: 'node --run=start:server'}\n"
+                            "  - {code: typo, name: T, runtime: node, cwd: '${ARS_ROOT}/Web', command: 'node --run strat'}\n"
+                            "  - {code: user, name: U, runtime: node, cwd: '${ARS_ROOT}/Web', command: node main.js, depends_on: [web]}\n");
+    world.dir.write("Web/package.json", R"({"scripts":{"start:server":"node main.js"}})");
+    world.dir.write("Web/packages/api/.keep", "");
+    world.dir.write("Web/main.js", "");
+    const auto report = world.check({"web", "inner", "typo", "user"});
+    for (const char* code : {"web", "inner"}) {
+        LAPILLI_CHECK_EQ(failures(target(report, code)), std::string());
+        LAPILLI_CHECK_EQ(states(target(report, code), "launch.script", "start:server"), std::string("ok"));
+    }
+    LAPILLI_CHECK_EQ(failures(target(report, "typo")), std::string("launch.script|strat;"));
+    LAPILLI_CHECK_EQ(states(target(report, "user"), "dependency", "web"), std::string("warn"));
+}
+
+LAPILLI_TEST("npm: a start without a script uses server.js, and another package's script is not judged here") {
+    World world;
+    for (const char* name : {"bin/npm", "bin/npm.exe"}) world.program(name);
+    world.repository("Web", "  - {code: plain, name: P, runtime: node, cwd: '${ARS_ROOT}/Web', command: npm start}\n"
+                            "  - {code: space, name: S, runtime: node, cwd: '${ARS_ROOT}/Web', command: npm run serve --workspace=api}\n"
+                            "  - {code: absent, name: A, runtime: node, cwd: '${ARS_ROOT}/Web', command: npm run serve}\n");
+    world.dir.write("Web/package.json", R"({"scripts":{}})");
+    world.dir.write("Web/server.js", "");
+    const auto report = world.check({"plain", "space", "absent"});
+    LAPILLI_CHECK_EQ(states(target(report, "plain"), "launch.script", "start"), std::string("ok"));
+    LAPILLI_CHECK_EQ(states(target(report, "space"), "launch.script", "serve"), std::string("unknown"));
+    LAPILLI_CHECK_EQ(states(target(report, "absent"), "launch.script", "serve"), std::string("fail"));
+}
+
+LAPILLI_TEST("launch_entry: an option's value is never taken for the file") {
+    using preflight::Entry;
+    using enum Entry::Kind;
+    struct Case {
+        std::string program;
+        std::vector<std::string> args;
+        Entry expected;
+    };
+    const std::vector<Case> cases{
+        {"node", {"main.js", "--run", "x"}, {file, "main.js"}},
+        {"node", {"--enable-source-maps", "--run", "serve", "--", "--port", "1"}, {script, "serve"}},
+        {"node", {"--run=serve"}, {script, "serve"}},
+        {"node", {"--run"}, {}},
+        {"node", {"--env-file", ".env", "main.js"}, {file, "main.js"}},
+        {"node", {"--env-file=.env", "main.js"}, {file, "main.js"}},
+        {"node", {"--import", "tsx", "src/main.ts"}, {file, "src/main.ts"}},
+        {"node", {"--title", "web", "--", "main.js"}, {file, "main.js"}},
+        {"node", {"-e", "1"}, {}},
+        {"node", {"--eval=1", "main.js"}, {}},
+        {"node", {"-"}, {}},
+        {"python3", {"-X", "utf8", "-u", "main.py"}, {file, "main.py"}},
+        {"python3", {"-Xutf8", "main.py"}, {file, "main.py"}},
+        {"python", {"-um", "service.main"}, {}},
+        {"py", {"-3.12", "main.py"}, {file, "main.py"}},
+        {"npm", {"run", "serve", "--", "--prefix", "x"}, {script, "serve"}},
+        {"npm", {"run", "serve", "--if-present"}, {}},
+        {"npm", {"run", "--prefix", "web", "serve"}, {other_package, ""}},
+        {"npm", {"run", "--silent", "serve"}, {}},
+        {"pnpm", {"start"}, {script, "start"}},
+        {"tsx", {"src/main.ts"}, {}},
+    };
+    for (const auto& item : cases) LAPILLI_CHECK(preflight::launch_entry(item.program, item.args) == item.expected);
+}
+
+LAPILLI_TEST("a public setting in the catalog satisfies its requirement, a secret name there does not") {
+    World world;
+    world.repository("Web", "  - {code: web, name: W, runtime: node, cwd: '${ARS_ROOT}/Web', command: node main.js, "
+                            "env: {SAMPLE_HOST: 127.0.0.1, SAMPLE_API_KEY: static, SAMPLE_DATABASE_URL: 'postgres://db.example.test/a'}, "
+                            "required_env: [SAMPLE_HOST, SAMPLE_API_KEY, SAMPLE_DATABASE_URL]}\n");
+    world.dir.write("Web/main.js", "");
+    const auto report = world.check({"web"});
+    LAPILLI_CHECK_EQ(states(target(report, "web"), "env.required", "SAMPLE_HOST"), std::string("ok"));
+    LAPILLI_CHECK_EQ(failures(target(report, "web")), std::string("env.required|SAMPLE_API_KEY;env.required|SAMPLE_DATABASE_URL;"));
+}
+
+LAPILLI_TEST("the global env and the topology satisfy a requirement as they do at a start") {
+    World world;
+    world.dir.write("Excubitor/excubitor.config.yaml", "global: {env: {SAMPLE_ALLOWED_HOSTS: .example.test}}\n");
+    world.repository("Web", "  - {code: api, name: A, runtime: node, cwd: '${ARS_ROOT}/Web', command: node main.js, port: 45020, "
+                            "provides: {SAMPLE_BASE_URL: 'http://${host}:${port}'}}\n"
+                            "  - {code: web, name: W, runtime: node, cwd: '${ARS_ROOT}/Web', command: node main.js, "
+                            "env: {SAMPLE_PUBLIC_URL: 'https://user:pass@web.example.test'}, "
+                            "required_env: [SAMPLE_ALLOWED_HOSTS, SAMPLE_BASE_URL, API_URL, SAMPLE_PUBLIC_URL, OTHER_URL]}\n");
+    world.dir.write("Web/main.js", "");
+    const auto report = world.check({"web"});
+    for (const char* name : {"SAMPLE_ALLOWED_HOSTS", "SAMPLE_BASE_URL", "API_URL"}) {
+        LAPILLI_CHECK_EQ(states(target(report, "web"), "env.required", name), std::string("ok"));
+    }
+    LAPILLI_CHECK_EQ(failures(target(report, "web")), std::string("env.required|SAMPLE_PUBLIC_URL;env.required|OTHER_URL;"));
+    LAPILLI_CHECK(lapilli::json::stringify(to_json(report)).find("user:pass") == std::string::npos);
 }
 
 LAPILLI_TEST("Excubitor itself: broken stores and settings are named without stopping at the first") {
