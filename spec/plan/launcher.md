@@ -34,7 +34,7 @@ v0.4 で対象を「ローカル**サービス** (port を持つ常駐型)」だ
 - catalog の `log_path` を持つサービスは Vestigium JSONL を tail 可能 (既存 file-tail)。
 - API/GUI で **`has_vestigium`** (= `log_path` 設定済み) を公開し、 Monitor にバッジ表示。
 - **ライブログ SSE** `GET /api/v1/services/:code/logs` (`src/log/sse.ts`) を新設。
-  log bus を購読し、 docker-tail / process-bridge / Vestigium file-tail いずれの行も配信。
+  log bus を購読し、 docker-tail / process-log-tail / Vestigium file-tail いずれの行も配信。
   frontend `subscribeLogs` (EventSource) が購読 (従来 endpoint 不在で壊れていたのを修復)。
 
 ## 3. ローカルサービスの起動 + Tr / Di 追加

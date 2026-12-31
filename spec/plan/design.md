@@ -59,7 +59,7 @@ Corpus が大規模 Hub の役割を担っていくにあたり、サービス�
 2. **scanner** — docker / プロセス / git / package version の周期スキャン → 死活 state。
 3. **local-control** — persistent supervisor + versioned IPC + `excubitorctl`。API/UI は同じ IPC の proxy。
 4. **process** — supervisor が `autostart`、secret 注入、restart policy を所有。backend は状態を観測する。
-5. **log** — docker-tail / file-tail (Vestigium JSONL、 共有ログルート配下の `<code>/` を全サービス自動発見) / process-bridge を log bus に集約 + 保存。
+5. **log** — docker-tail / file-tail (Vestigium JSONL、 共有ログルート配下の `<code>/` を全サービス自動発見) / process-log-tail を log bus に集約 + 保存。
 6. **error** — error_rules でパターン検知 → error_tasks triage キュー + 通知。
 7. **auto_fix** — error_task から Claude Code CLI を spawn し修正 PR まで (任意)。
 8. **Web UI** — Monitor / Catalog / Errors / LogsDrawer (Concordia から移植)。
@@ -125,7 +125,7 @@ PORT-MAP では旧 Excubitor の 17331 は Concordia web に再割当済み。**
 | `src/scanner/{docker,git,host,loop,sync}.ts` | `observability/scanner/` | 周期スキャン → state / git / version |
 | `src/control/{manager,docker-compose}.ts` | `observability/control/` | start / stop / restart |
 | `src/process/{manager,autostart,dev-process-md,inject}.ts` | `observability/process/` | 子プロセス管理 + 一括起動 + secret 注入 |
-| `src/log/{bus,docker-tail,file-tail,process-bridge,error-detector,vestigium-reader}.ts` | `observability/log/` | ログ集約 + エラー検知 |
+| `src/log/{bus,docker-tail,file-tail,process-log-tail,error-detector,vestigium-reader}.ts` | `observability/log/` | ログ集約 + エラー検知 |
 | `src/auto_fix/{runner,investigate,seed}.ts` | `observability/auto_fix/` | 自動修正 |
 | `src/db/{client,schema}.ts` | `observability/db/` | SQLite client + drizzle schema |
 | `src/app.ts` | `observability/index.ts` の router 部 | Hono router |
