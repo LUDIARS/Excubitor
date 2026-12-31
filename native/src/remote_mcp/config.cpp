@@ -69,8 +69,14 @@ const zod::Schema& section_schema() {
                                                 lapilli::json::parse("[\"https://claude.ai/api/mcp/auth_callback\"]"))},
             {"allowed_emails", zod::optional(emails_schema())},
             {"access", zod::optional(zod::object({{"team_domain", zod::string({.min = 1})}, {"audience", zod::string({.min = 1})}}))},
+            {"identity", zod::with_default(zod::enumeration({"access", "cernere"}), "access")},
+            {"cernere", zod::optional(zod::object({{"issuer", zod::string()},
+                                                   {"client_id", zod::string({.min = 1, .max = 128})},
+                                                   {"allowed_subjects", zod::with_default(zod::array(zod::string({.min = 1, .max = 128})), none)},
+                                                   {"backchannel_url", zod::optional(zod::string())}}))},
             {"access_token_ttl_sec", whole(60, 3600, 600)},
             {"refresh_token_ttl_sec", whole(3600, 90 * 86400, 30 * 86400)},
+            {"control_timeout_sec", whole(10, 230, 200)},
             {"db_path", zod::with_default(zod::string({.min = 1}), "data/remote-mcp.sqlite")},
             {"allowed_services",
              zod::with_default(zod::record(zod::array(zod::enumeration({"start", "stop", "restart"}), 1)), empty)},
@@ -114,6 +120,17 @@ std::pair<std::string, std::string> access_from_env(const env::Reader& env) {
             lapilli::text::ascii_lower(lapilli::text::js_trim(access["audience"].get<std::string>()))};
 }
 
+bool is_loopback_http(const std::string& value) {
+    const auto url = lapilli::url::parse(value);
+    return url && url->protocol == "http:" && (url->hostname == "127.0.0.1" || url->hostname == "localhost" || url->hostname == "[::1]");
+}
+
+/** EXCUBITOR_REMOTE_MCP_ALLOWED_EMAILS, or none when it is not set. */
+std::vector<std::string> optional_emails_from_env(const env::Reader& env) {
+    if (lapilli::text::js_trim(env.get("EXCUBITOR_REMOTE_MCP_ALLOWED_EMAILS").value_or("")).empty()) return {};
+    return emails_from_env(env);
+}
+
 std::string loopback_url(const char* name, const env::Reader& env) {
     std::string value = env.get(name).value_or("");
     if (value.empty()) throw std::runtime_error(std::string(name) + " is not set (Excubitor injects it from the catalog topology)");
@@ -146,17 +163,40 @@ Config parse_section(const Json& raw, const env::Reader& env) {
     out.public_base_url = section["public_base_url"].get<std::string>();
     out.client_id = section["client_id"].get<std::string>();
     out.redirect_uris = texts(section["redirect_uris"]);
-    out.allowed_emails = section.contains("allowed_emails") ? texts(section["allowed_emails"]) : emails_from_env(env);
-    if (section.contains("access")) {
-        out.access_team_domain = section["access"]["team_domain"].get<std::string>();
-        out.access_audience = section["access"]["audience"].get<std::string>();
+    if (section["identity"] == "cernere") {
+        // Cloudflare Access is not read at all: the CloudFront entrance has none, and a header of that name proves nothing there.
+        out.identity = IdentitySource::cernere;
+        if (!section.contains("cernere")) throw std::runtime_error("remote_mcp: identity cernere needs the cernere section (issuer, client_id, allowed_subjects)");
+        const Json& cr = section["cernere"];
+        if (!is_public_base(cr["issuer"])) throw std::runtime_error("remote_mcp: cernere.issuer must be https:// without a trailing slash");
+        out.cernere.issuer = cr["issuer"].get<std::string>();
+        out.cernere.client_id = cr["client_id"].get<std::string>();
+        out.cernere.allowed_subjects = texts(cr["allowed_subjects"]);
+        if (out.cernere.allowed_subjects.size() > 4) throw std::runtime_error("remote_mcp: cernere.allowed_subjects must hold at most 4");
+        if (cr.contains("backchannel_url")) {
+            std::string back = cr["backchannel_url"].get<std::string>();
+            if (!is_loopback_http(back)) throw std::runtime_error("remote_mcp: cernere.backchannel_url must be a loopback http URL");
+            if (back.ends_with("/")) back.pop_back();
+            out.cernere.backchannel_url = back;
+        }
+        out.allowed_emails = section.contains("allowed_emails") ? texts(section["allowed_emails"]) : optional_emails_from_env(env);
+        if (out.cernere.allowed_subjects.empty() && out.allowed_emails.empty()) {
+            throw std::runtime_error("remote_mcp: nobody may log in: put cernere.allowed_subjects or allowed_emails (verified at Cernere)");
+        }
     } else {
-        const auto access = access_from_env(env);
-        out.access_team_domain = access.first;
-        out.access_audience = access.second;
+        out.allowed_emails = section.contains("allowed_emails") ? texts(section["allowed_emails"]) : emails_from_env(env);
+        if (section.contains("access")) {
+            out.access_team_domain = section["access"]["team_domain"].get<std::string>();
+            out.access_audience = section["access"]["audience"].get<std::string>();
+        } else {
+            const auto access = access_from_env(env);
+            out.access_team_domain = access.first;
+            out.access_audience = access.second;
+        }
     }
     out.access_token_ttl_sec = section["access_token_ttl_sec"].get<int>();
     out.refresh_token_ttl_sec = section["refresh_token_ttl_sec"].get<int>();
+    out.control_timeout_sec = section["control_timeout_sec"].get<int>();
     out.db_path = section["db_path"].get<std::string>();
     const Json& services = section["allowed_services"];
     for (const auto& [code, actions] : services.items()) out.allowed_services[code] = texts(actions);
@@ -176,6 +216,12 @@ Config load_config(const Json& raw, const env::Reader& env) {
         throw std::runtime_error("EXCUBITOR_REMOTE_MCP_PORT is not set (Excubitor injects it from the catalog)");
     }
     out.listen_port = std::stoi(port);
+    if (out.identity == IdentitySource::cernere) {
+        out.cernere.client_secret = env.get("EXCUBITOR_REMOTE_MCP_CERNERE_CLIENT_SECRET").value_or("");
+        if (lapilli::text::to_utf16(out.cernere.client_secret).size() < 16) {
+            throw std::runtime_error("EXCUBITOR_REMOTE_MCP_CERNERE_CLIENT_SECRET must be set (the secret Cernere gave this client, from Vault)");
+        }
+    }
     out.excubitor_url = loopback_url("EXCUBITOR_URL", env);
     if (!out.spawn_templates.empty()) {
         const std::string token = lapilli::text::js_trim(env.get("CONCORDIA_REMOTE_CALLER_TOKEN").value_or(""));

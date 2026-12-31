@@ -83,10 +83,23 @@ struct AuthorizeRequest {
 struct Consent {
     std::string email;
     AuthorizeRequest request;
+    /** With Cernere: the value of the browser's cookie, which the answer must carry. Empty with Access, which signs every request. */
+    std::string browser;
 };
 using ConsentRequests = OnceStore<Consent>;
 
+/** A browser sent to log in at Cernere, under the state it carries there and back. */
+struct LoginAttempt {
+    AuthorizeRequest request;
+    std::string nonce;
+    std::string verifier;
+    /** The value of the cookie set on that browser: the way back must come from it. */
+    std::string browser;
+};
+using LoginAttempts = OnceStore<LoginAttempt>;
+
 extern template class OnceStore<Confirmed>;
 extern template class OnceStore<Consent>;
+extern template class OnceStore<LoginAttempt>;
 
 } // namespace excubitor::remote_mcp

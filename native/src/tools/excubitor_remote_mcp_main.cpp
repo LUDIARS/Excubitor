@@ -114,7 +114,23 @@ int serve(const std::string& root) {
     listening["port"] = port;
     listening["public_base_url"] = deps.config.public_base_url;
     deps.store = &store;
-    deps.identity = rm::access_identity(deps.config);
+    if (deps.config.identity == rm::IdentitySource::cernere) {
+        // The consent page is opened after a login at Cernere; no Cloudflare Access header is read.
+        deps.cernere = std::make_shared<const rm::CernereLogin>(
+            deps.config, [config = deps.config](const lapilli::http::ClientRequest& request) { return rm::fetch_cernere(config, request); }, epoch_ms);
+        listening["identity"] = "cernere";
+    } else {
+#ifdef EXCUBITOR_REMOTE_MCP_LAB
+        // Lab build only: the Access keys come from a local JWKS file instead of the team's certs URL.
+        deps.identity = rm::access_identity(deps.config, [](const std::string&) {
+            const auto file = excubitor::env::get("EXCUBITOR_REMOTE_MCP_LAB_JWKS").value_or("");
+            return lapilli::json::parse(lapilli::fs::read_file_or_throw(lapilli::fs::from_utf8(file), 1u << 20));
+        });
+#else
+        deps.identity = rm::access_identity(deps.config);
+#endif
+        listening["identity"] = "access";
+    }
     deps.now_ms = epoch_ms;
     deps.audit = [](const Json& event) {
         Json line = Json::object();

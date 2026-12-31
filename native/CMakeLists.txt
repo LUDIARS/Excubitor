@@ -369,6 +369,7 @@ add_library(excubitor_native_remote_mcp STATIC
   src/mcp/protocol.cpp
   src/mcp/arguments.cpp
   src/remote_mcp/app.cpp
+  src/remote_mcp/cernere.cpp
   src/remote_mcp/config.cpp
   src/remote_mcp/http.cpp
   src/remote_mcp/pending.cpp
@@ -383,6 +384,11 @@ target_compile_features(excubitor_native_remote_mcp PUBLIC cxx_std_23)
 add_executable(excubitor-remote-mcp src/tools/excubitor_remote_mcp_main.cpp)
 target_link_libraries(excubitor-remote-mcp PRIVATE excubitor_native_remote_mcp)
 excubitor_configure_target(excubitor-remote-mcp)
+# The same program with the Access keys read from a local file, for the end-to-end lab (native/tests/remote_mcp_e2e.py). Never installed.
+add_executable(excubitor-remote-mcp-lab EXCLUDE_FROM_ALL src/tools/excubitor_remote_mcp_main.cpp)
+target_compile_definitions(excubitor-remote-mcp-lab PRIVATE EXCUBITOR_REMOTE_MCP_LAB=1)
+target_link_libraries(excubitor-remote-mcp-lab PRIVATE excubitor_native_remote_mcp)
+excubitor_configure_target(excubitor-remote-mcp-lab)
 
 option(EXCUBITOR_SETTINGS_TESTS "Run isolated Linux Vault browser and authenticated MCP checks (requires SFPC tests and Python test dependencies)" OFF)
 option(EXCUBITOR_SFPC_TESTS "Build Linux service-chain and native package regressions independently" OFF)
@@ -605,6 +611,8 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_link_libraries(excubitor_native_test_health_pass PRIVATE excubitor_native_backend)
   excubitor_add_core_test(remote_mcp)
   target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
+  excubitor_add_core_test(remote_mcp_cernere)
+  target_link_libraries(excubitor_native_test_remote_mcp_cernere PRIVATE excubitor_native_remote_mcp)
   # The restricted mode refuses the control API: the server must not start beside it.
   add_test(NAME excubitor.native.remote_mcp_restricted COMMAND excubitor-remote-mcp WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   set_tests_properties(excubitor.native.remote_mcp_restricted PROPERTIES ENVIRONMENT "EXCUBITOR_RESTRICTED=1"
@@ -686,7 +694,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set_target_properties(excubitor-backend PROPERTIES INSTALL_RPATH "$ORIGIN")
   install(TARGETS lorica_contracts LIBRARY DESTINATION bin COMPONENT excubitor NAMELINK_SKIP)
 endif()
-install(TARGETS excubitor-supervisor excubitor-backend excubitorctl RUNTIME DESTINATION bin COMPONENT excubitor)
+install(TARGETS excubitor-supervisor excubitor-backend excubitorctl excubitor-remote-mcp RUNTIME DESTINATION bin COMPONENT excubitor)
 if(EXCUBITOR_NATIVE_TESTS)
   add_executable(excubitor-guest-check EXCLUDE_FROM_ALL tests/guest_smoke.cpp)
   target_compile_definitions(excubitor-guest-check PRIVATE EXCUBITOR_OWNER_DENY_PORT=${owner_port})

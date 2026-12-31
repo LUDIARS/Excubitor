@@ -333,8 +333,9 @@ private:
         try {
             Json body = Json::object();
             body["action"] = action;
-            // claude.ai gives a call 240 s.
-            const Answer answer = ask("POST", config().excubitor_url, "/api/v1/services/" + lapilli::url::encode_uri_component(code) + "/control", body, std::chrono::seconds(200));
+            // claude.ai gives a call 240 s; the entrance in front may give less (remote_mcp.control_timeout_sec).
+            const Answer answer = ask("POST", config().excubitor_url, "/api/v1/services/" + lapilli::url::encode_uri_component(code) + "/control", body,
+                                      std::chrono::seconds(config().control_timeout_sec));
             const Json exit_code = or_null(answer.body, "exit_code");
             const Json error = or_null(answer.body, "error");
             const bool ok = or_null(answer.body, "ok") == true;
