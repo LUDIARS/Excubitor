@@ -291,6 +291,27 @@ target_link_libraries(excubitor_native_mcp PUBLIC excubitor_native_supervisor)
 excubitor_configure_target(excubitor_native_mcp)
 target_link_libraries(excubitor-backend PRIVATE excubitor_native_mcp)
 
+# The MCP server Duet (claude.ai) reaches: a program of its own beside the backend, loopback only, OAuth for one owner,
+# service control through the backend's loopback API (spec/feature/remote-mcp-duet.md, spec/plan/duet-ops-requirements.md).
+add_library(excubitor_native_remote_mcp STATIC
+  src/mcp/protocol.cpp
+  src/mcp/arguments.cpp
+  src/remote_mcp/app.cpp
+  src/remote_mcp/config.cpp
+  src/remote_mcp/http.cpp
+  src/remote_mcp/pending.cpp
+  src/remote_mcp/policy.cpp
+  src/remote_mcp/token_store.cpp
+  src/remote_mcp/tools.cpp)
+target_include_directories(excubitor_native_remote_mcp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_remote_mcp PUBLIC excubitor_native_core excubitor_native_process excubitor_native_common Lapilli::net lapilli_boost OpenSSL::Crypto)
+excubitor_configure_target(excubitor_native_remote_mcp)
+target_compile_features(excubitor_native_remote_mcp PUBLIC cxx_std_23)
+
+add_executable(excubitor-remote-mcp src/tools/excubitor_remote_mcp_main.cpp)
+target_link_libraries(excubitor-remote-mcp PRIVATE excubitor_native_remote_mcp)
+excubitor_configure_target(excubitor-remote-mcp)
+
 option(EXCUBITOR_SETTINGS_TESTS "Run isolated Linux Vault browser and authenticated MCP checks (requires SFPC tests and Python test dependencies)" OFF)
 option(EXCUBITOR_SFPC_TESTS "Build Linux service-chain and native package regressions independently" OFF)
 if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
@@ -505,6 +526,12 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_sources(excubitor_native_test_reference_view PRIVATE src/secrets/reference_view.cpp)
   excubitor_add_core_test(health_pass)
   target_link_libraries(excubitor_native_test_health_pass PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(remote_mcp)
+  target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
+  # The restricted mode refuses the control API: the server must not start beside it.
+  add_test(NAME excubitor.native.remote_mcp_restricted COMMAND excubitor-remote-mcp WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+  set_tests_properties(excubitor.native.remote_mcp_restricted PROPERTIES ENVIRONMENT "EXCUBITOR_RESTRICTED=1"
+    PASS_REGULAR_EXPRESSION "does not run in the restricted mode" TIMEOUT 30)
   excubitor_add_core_test(access_jwt)
   if(EXCUBITOR_ISOLATED_PORT_READS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_property(SOURCE src/backend/access_http.cpp APPEND PROPERTY COMPILE_DEFINITIONS EXCUBITOR_ISOLATED_PORT_READS=1)

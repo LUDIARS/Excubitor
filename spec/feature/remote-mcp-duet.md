@@ -542,3 +542,29 @@ Actio (catalog `actio`、loopback):
    `excubitor-remote-mcp` と `concordia` の両方へ紐付ける)。
 3. remote-mcp に `cc_*` / `actio_*` を足す (loopback だけで試す)。
 4. §13 の公開 (K.M. さんの確認後)。最初の 1 週間は読み取りだけ。
+
+## 16. C++ 版 (2026-12-31) {#SPEC-EX-REMOTE-MCP-DUET-NATIVE}
+
+[duet-ops-requirements.md](../plan/duet-ops-requirements.md) の決定 (12/19) に沿って、窓口を C++ の別プログラム
+`excubitor-remote-mcp` (native/) にした。段6b の枝 (`native/6b`) の `native/src/remote_mcp/` を土台に、今の main の部品へ
+つなぎ替えたもの。作り直していない。
+
+| 項目 | 内容 |
+|---|---|
+| 待ち受け | `127.0.0.1` だけ。`EXCUBITOR_REMOTE_MCP_PORT`。backend の 17332 とは別のリスナー (lapilli::http::Server) |
+| 認可 | §12 と同じ (OAuth の AS 兼 RS、PKCE S256、事前登録の client 1 件、refresh rotation、token は hash だけを SQLite に保存) |
+| 本人確認 | `/oauth/authorize` の Cloudflare Access JWT と email 許可リスト。検証は main の `backend/access_jwt` を使う。email の claim が無い (service token の sub だけの) assertion は通さない |
+| ツール | 読み取り (一覧・状態・概要・最近の異常)、再起動は確認 token の 2 段階。停止と設定変更は出さない (要件 2)。Concordia の起動は spawn templates が空なら出さない |
+| 下流 | backend の loopback API (`EXCUBITOR_URL`) の `/api/v1/services`・`/api/v1/overview`・`/api/v1/error-tasks`・`/api/v1/services/:code/control`。actor は `remote-mcp:<email>` |
+| 拒否 | Excubitor 自身と cloudflared は許可リストに何を書いても拒否 (§6.1)。main の backend は `runtime: native` でないサービスの操作に 501 を返す |
+| 制限モード | `EXCUBITOR_RESTRICTED` (0 以外) では起動を拒否する。制限モードは操作 API を拒否するので、窓口を並べても Duet は拒否しか受けない。制限モードと窓口を両立させる経路は未決 |
+| 停止・失効 | `excubitor-remote-mcp status|disable|enable|revoke-all` (同じ PC で、再起動なしに効く) |
+
+段6b との違い:
+
+- `/mcp` の応答は event stream を 1 回で返す (途中の keep-alive コメントを送らない)。再起動は最長 200 秒待つので、
+  前段 (トンネルや CDN) のアイドル切断はそれより長くする。
+- 設定の検査は zod の形の検査の後に同じ規則 (https・URL・email・サービス名) を手で確かめる (main の zod に refine が無いため)。
+
+まだ無いもの: catalog の `excubitor-remote-mcp` を C++ の実行ファイルへ切り替えること (catalog は全拠点で共有するので、
+Node 版の拠点との兼ね合いを決めてから)、公開の入口、Duet への登録、制限モードとの両立。
