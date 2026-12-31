@@ -13,10 +13,8 @@ import { db } from '../db/client.js';
 import { subscribe, type LogLine } from './bus.js';
 import type { Service } from '../catalog/loader.js';
 import { maybeDispatchCrashFixToConcordia } from '../auto_fix/concordia-dispatch.js';
-// 自勁Etrigger は v0.2 で廁E��、Eerror_task は記録するだけ、E「調査、E「修正、Eは
-// ユーザぁEUI 上�Eボタンから手動で叩く、EmaybeTriggerAutoFix は封E��戻す可能性
-// がある�Eで関数自体�E残してある (現在は呼ばれなぁE、E
-// import { maybeTriggerAutoFix } from '../auto_fix/trigger.js';
+// 自動 trigger は v0.2 で廃止。 error_task は記録するだけで、 「調査」「修正」 は
+// /api/v1/error-tasks/:id/investigate と /auto-fix から手動で始める。
 
 const logger = createNamedLogger('excubitor.errors');
 
