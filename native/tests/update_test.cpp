@@ -103,8 +103,8 @@ LAPILLI_TEST("apply: stops at the first failure, restarts only a running service
     const up::Checkouts checkouts(repos.dir.str());
     const up::UpdateSteps steps(checkouts, {});
     std::vector<std::string> asked;
-    const lc::ServiceAdapter control([&asked](const lc::RequestInput& input, const lc::ClientOptions&, bool built) {
-        asked.push_back(input.action + " " + input.target.code + " by " + input.actor + (built ? " built" : ""));
+    const lc::ServiceAdapter control([&asked](const lc::RequestInput& input, const lc::ClientOptions&) {
+        asked.push_back(input.action + " " + input.target.code + " by " + input.actor + (input.built ? " built" : ""));
         return lapilli::json::parse(R"({"payload":{"kind":"control-result","value":{"ok":true,"stdout":"back","stderr":"","exit_code":0,"command":"c"}}})");
     });
     up::WorkSlots slots;

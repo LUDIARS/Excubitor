@@ -188,6 +188,10 @@ service-start                                service-restart                    
 
 `POST /api/v1/services/:code/control`、本文は `{ "action": "start"|"stop"|"restart", "build": "auto"|"never" }`。`build` は任意で、意味は[要求](#要求)と同じ。`stop` では見ない。
 
+`runtime: native` のサービスでは、`command`・`stdout`・`stderr` は空文字で返す (プログラムの出力と引数はログにだけ残す)。起動に失敗して段が分かる時は `startup_stage` を添える。
+
+安全モードと、監督が起動していない時の C++ 本体は、サービスを見せるだけで操作しない。この口は 502、`ctx` 付きと `/api/chains` は受けない。
+
 | 項目 | 内容 |
 |---|---|
 | 今の応答 | 終わるまで答えない (ビルドの上限 30 分に、前の操作の終わりを待つ時間が足される)。`ok, action, exit_code, command, stdout, stderr, cli`、切ったときは `*_truncated`、監督役の失敗なら `error: "local_control_<種類>"`。`stdout` と `stderr` は 24KiB まで |

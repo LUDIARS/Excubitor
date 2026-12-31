@@ -688,6 +688,27 @@ int main(int argc, char** argv) {
         return 1;
     }
 #ifndef EXCUBITOR_COLLECTION_FIXTURE
+    // No service control on read-only or safe boots. An absent or rejected link
+    // must leave the existing local management interface usable.
+    const bool controls_services = standalone && !args.safe && lease && identity && !identity->empty();
+    const auto read_service_link = []() -> std::optional<excubitor::chain::ServiceLink> {
+        try {
+            const auto& env = excubitor::env::process_reader();
+            excubitor::secrets::MasterKeys keys(env);
+            excubitor::secrets::ConfigStore config(env, keys);
+            auto link = excubitor::chain::read_service_link(config.service_runtime_config("excubitor"));
+            if (!link.link) log_line(30, "service-link disabled", Json{{"reason", link.reason}});
+            return std::move(link.link);
+        } catch (const std::exception&) {
+            log_line(50, "service-link initialization failed");
+            return std::nullopt;
+        }
+    };
+    const auto linked_catalog = [&inventory]() -> std::shared_ptr<const Json> {
+        const auto current = inventory.load();
+        if (!current || g_stopping) return std::make_shared<const Json>(Json::object());
+        return {current, &current->catalog};
+    };
     if (standalone && !restricted_mode) {
         try {
             be::FullBackendOptions features;
@@ -696,6 +717,9 @@ int main(int argc, char** argv) {
             features.boot = boot;
             features.env = &excubitor::env::process_reader();
             features.log = log_named;
+            features.control = controls_services;
+            if (controls_services) features.service_link = read_service_link();
+            features.linked_catalog = linked_catalog;
             features.on_version = [&health](const std::string& version) { health.set_version(version); };
             features.on_monitor_round = [&health] { health.set_monitor_checked_at(excubitor::process::iso_now()); };
             full = std::make_unique<be::FullBackend>(std::move(features));
@@ -741,32 +765,21 @@ int main(int argc, char** argv) {
         relay.start();
         retention.start();
 #ifndef EXCUBITOR_COLLECTION_FIXTURE
-        // No service control on read-only or safe boots. An absent or rejected link
-        // must leave the existing local management interface usable.
+        // Where the features run, the entrance is theirs: one ledger, one lock.
         std::unique_ptr<excubitor::db::SharedDatabase> chain_db;
         std::unique_ptr<excubitor::chain::ServiceEntrance> entrance;
-        if (!args.safe && lease && identity && !identity->empty()) {
+        if (controls_services && !full) {
             try {
-                const auto& env = excubitor::env::process_reader();
-                excubitor::secrets::MasterKeys keys(env);
-                excubitor::secrets::ConfigStore config(env, keys);
-                auto link = excubitor::chain::read_service_link(config.service_runtime_config("excubitor"));
-                if (link.link) {
+                if (auto link = read_service_link()) {
                     excubitor::chain::EntranceOptions entry;
-                    entry.link = std::move(*link.link);
+                    entry.link = std::move(link);
                     entry.lock_path = lapilli::fs::to_utf8(data_dir / "chains.lock");
-                    entry.catalog = [&inventory]() -> std::shared_ptr<const Json> {
-                        const auto current = inventory.load();
-                        if (!current || g_stopping) return std::make_shared<const Json>(Json::object());
-                        return {current, &current->catalog};
-                    };
+                    entry.catalog = linked_catalog;
                     entry.log = log_line;
                     entry.request = excubitor::local_control::request_service_units;
                     chain_db = std::make_unique<excubitor::db::SharedDatabase>(db_path);
                     entrance = std::make_unique<excubitor::chain::ServiceEntrance>(*chain_db, std::move(entry));
                     log_line(30, "service-link local IPC started");
-                } else {
-                    log_line(30, "service-link disabled", Json{{"reason", link.reason}});
                 }
             } catch (const std::exception&) {
                 log_line(50, "service-link initialization failed");

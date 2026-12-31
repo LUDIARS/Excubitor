@@ -4,18 +4,30 @@
 #include "backend/api_router.hpp"
 #include "backend/build_version.hpp"
 #include "backend/catalog_state.hpp"
+#include "backend/chain_routes.hpp"
+#include "backend/control_routes.hpp"
+#include "backend/discovery.hpp"
 #include "backend/hub_routes.hpp"
+#include "backend/launch_routes.hpp"
 #include "backend/service_routes.hpp"
 #include "backend/system_routes.hpp"
+#include "catalog/root_catalog.hpp"
+#include "catalog/roots.hpp"
+#include "chain/service_entrance.hpp"
+#include "chain/service_launch.hpp"
 #include "common/node_path.hpp"
 #include "common/static_files.hpp"
 #include "daily/daily_scheduler.hpp"
+#include "db/shared_database.hpp"
 #include "local_control/client.hpp"
+#include "local_control/service_adapter.hpp"
 #include "monitor/monitor.hpp"
 #include "monitor/periodic.hpp"
 #include "secrets/config_store.hpp"
 #include "secrets/master_key.hpp"
 #include "supervisor/catalog_runtime.hpp"
+#include "supervisor/service_env.hpp"
+#include "supervisor/vault_peer.hpp"
 
 #include <charconv>
 #include <chrono>
@@ -52,6 +64,15 @@ std::optional<daily::DiscordConfig> read_discord_config(const env::Reader& env) 
     }
 }
 
+/** The supervisor; where this backend may not control services, only what asks how they are reaches it. */
+local_control::Requester requester(bool control) {
+    if (control) return {};
+    return [](const local_control::RequestInput& input, const local_control::ClientOptions& options) {
+        if (input.action != "status") throw std::runtime_error("service control is off: a safe boot, or not started by the supervisor");
+        return local_control::request_local_control(input, options);
+    };
+}
+
 } // namespace
 
 long long positive_env(const env::Reader& env, const char* name, long long fallback) {
@@ -69,6 +90,17 @@ struct FullBackend::Parts {
     VersionState versions;
     ApiRouter router{router_options(options)};
     monitor::Monitor monitor{monitor_options()};
+    supervisor::ServiceEnv service_env{*options.env, options.root, logger("excubitor.launch")};
+    /** What changes services has a connection of its own, so a long write never holds the reading routes. */
+    db::SharedDatabase control_db{options.db_path};
+    local_control::ServiceAdapter control{requester(options.control)};
+    /** The chains of the screens and of the other services: all or none (options.control). */
+    chain::HttpChains screens;
+    std::unique_ptr<chain::ServiceEntrance> entrance = make_entrance();
+    std::unique_ptr<chain::ServiceLaunch> launch =
+        entrance ? std::make_unique<chain::ServiceLaunch>(entrance->chains(), entrance->lifecycle()) : nullptr;
+    Discovery discovery{{&catalog, catalog::ars_root(*options.env, options.root), epoch_ms,
+                         positive_env(*options.env, "EXCUBITOR_DISCOVERY_CACHE_MS", 30000), logger("excubitor.discovery")}};
     /** publishExcubitorRuntimeVersion: what this process runs is read once; the checkout on disk may move on. */
     bool version_known = false;
     monitor::PeriodicTask version_watch{{[this] { read_version(); },
@@ -76,7 +108,14 @@ struct FullBackend::Parts {
                                          [this](const std::string& error) { log(40, "the build version could not be read", Json{{"err", error}}); }}};
 
     explicit Parts(FullBackendOptions given) : options(std::move(given)) {
-        catalog.on_change([this](const CatalogPtr& next) { monitor.use_catalog(*next); });
+        catalog.on_change([this](const CatalogPtr& next) {
+            monitor.use_catalog(*next);
+            service_env.use_catalog(*next);
+        });
+        service_env.set_peer_fetch([this](secrets::MasterKeys& keys, const std::string& id, const std::string& code) {
+            db::Database own(options.db_path);
+            return supervisor::fetch_peer_env(own, *options.env, keys, id, code);
+        });
         add_system_routes(router, options.boot, versions, catalog, *options.env);
         add_service_routes(router, monitor, catalog,
                            {.hostname = secrets::host_name(),
@@ -87,6 +126,54 @@ struct FullBackend::Parts {
             const Json running = versions.runtime();
             return running.is_string() ? running.get<std::string>() : std::string();
         });
+        if (entrance) add_chain_routes(router, screens);
+        add_control_routes(router, {&catalog, &control, &control_db, [this] { monitor.sync_docker_soon(); }, logger("excubitor.control"),
+                                    entrance ? &screens : nullptr, entrance ? &entrance->lifecycle() : nullptr});
+        add_launch_routes(router, launch_deps());
+        add_discovery_routes(router, discovery);
+    }
+
+    [[nodiscard]] std::function<void(int, const std::string&, const Json&)> logger(const char* name) const {
+        return [log = options.log, name](int level, const std::string& message, const Json& fields) { log(name, level, message, fields); };
+    }
+
+    std::unique_ptr<chain::ServiceEntrance> make_entrance() {
+        if (!options.control) return nullptr;
+        chain::EntranceOptions entry;
+        entry.link = std::move(options.service_link);
+        entry.lock_path = node_path::join(node_path::dirname(options.db_path), "chains.lock");
+        entry.catalog = options.linked_catalog ? options.linked_catalog : [this] { return catalog.get(); };
+        entry.log = logger("excubitor.chain");
+        entry.request = local_control::request_service_units;
+        entry.screens = &screens;
+        entry.more_operations = chain::launch_operations();
+        entry.done = [this] { monitor.sync_docker_soon(); };
+        return std::make_unique<chain::ServiceEntrance>(control_db, std::move(entry));
+    }
+
+    LaunchRoutesDeps launch_deps() {
+        LaunchRoutesDeps out;
+        out.catalog = &catalog;
+        out.control = &control;
+        out.database = &control_db;
+        out.downtime = &monitor.downtime();
+        out.service_env = &service_env;
+        out.fragments = [this] {
+            catalog::FragmentContext context;
+            context.env = options.env;
+            context.cwd = options.root;
+            context.ars_root = catalog::ars_root(*options.env, options.root);
+            return context;
+        };
+        out.reload_catalog = [this](const std::string& reason) {
+            use_catalog(catalog::load_root_catalog(*options.env, options.root).catalog);
+            log(30, "catalog reloaded", Json{{"reason", reason}});
+        };
+        out.now_ms = epoch_ms;
+        out.log = logger("excubitor.launch");
+        out.chains = entrance ? &screens : nullptr;
+        out.launch = launch.get();
+        return out;
     }
 
     void log(int level, const std::string& message, const Json& fields) const { options.log("excubitor.backend", level, message, fields); }
@@ -136,9 +223,12 @@ struct FullBackend::Parts {
     void start() {
         version_watch.start();
         monitor.start();
+        discovery.start();
     }
 
     void stop() {
+        if (entrance) entrance->stop();
+        discovery.stop();
         monitor.stop();
         version_watch.stop();
     }

@@ -15,6 +15,7 @@
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/write.hpp>
 
+#include <filesystem>
 #include <future>
 #include <string>
 #include <vector>
@@ -145,6 +146,44 @@ LAPILLI_TEST("full backend: routes and the built page answer what the scoped han
     LAPILLI_CHECK(get(port, "/health").ends_with("{}"));
     server.stop();
     full.stop();
+}
+
+LAPILLI_TEST("full backend: a safe boot shows the services and controls none; otherwise the screens' chains have the ledger") {
+    for (const bool control : {false, true}) {
+        excubitor::test::TempDir dir;
+        const FakeEnv env({{"HOME", dir.str()}, {"EXCUBITOR_BUILD_NUMBER", "5"}, {"EXCUBITOR_CONFIG_PATH", dir.file("config.enc")}});
+        be::FullBackendOptions features;
+        features.root = dir.str();
+        features.db_path = dir.file("excubitor.sqlite");
+        features.env = &env;
+        features.log = [](const std::string&, int, const std::string&, const Json&) {};
+        features.control = control;
+        {
+            excubitor::db::Database database(features.db_path, true);
+            excubitor::db::ensure_excubitor_schema(database);
+        }
+        be::FullBackend full(std::move(features));
+        Json catalog = kCatalog;
+        catalog["services"].push_back(Json{{"code", "demo"}, {"name", "Demo"}, {"runtime", "native"}, {"exec", "/nowhere"}});
+        full.use_catalog(catalog);
+        const auto call = [&full](const std::string& method, const std::string& path, const std::string& body = "") {
+            be::HttpRequest request;
+            request.method = method;
+            request.target = request.path = path;
+            request.headers = {{"host", "localhost"}, {"content-type", "application/json"}};
+            request.body = body;
+            return full.answer(request).value_or(be::LocalResponse{501, "", ""});
+        };
+        LAPILLI_CHECK(has(call("GET", "/api/v1/projects").body, R"("code":"demo")"));
+        LAPILLI_CHECK_EQ(call("GET", "/api/chains/c-1/1").status != 501, control);
+        LAPILLI_CHECK_EQ(std::filesystem::exists(dir.file("chains.lock")), control);
+        if (!control) {
+            const auto refused = call("POST", "/api/v1/services/demo/control", R"({"action":"start"})");
+            LAPILLI_CHECK(refused.status == 502 && !has(refused.body, "\"ok\":true") && has(refused.body, "service control is off"));
+            LAPILLI_CHECK_EQ(call("POST", "/api/v1/excubitor/control", R"({"action":"restart"})").status, 503);
+        }
+        full.stop();
+    }
 }
 
 LAPILLI_TEST("server: a path's own body limit, never above the server's; the whole request reaches the routes") {

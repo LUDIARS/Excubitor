@@ -43,10 +43,10 @@ Json request_service_units(const UnitRequest& request, const std::function<void(
     input.target = Target::service(request.code);
     input.action = request.action;
     input.actor = request.actor;
+    input.built = request.built && request.action != "stop";
     Json message = build_request(input);
     message["protocol_version"] = kUnitProtocolVersion;
     if (!request.runtime.is_null()) message["runtime"] = request.runtime;
-    if (request.built && request.action != "stop") message["parameters"] = Json{{"build", "never"}};
 
     ExchangeOptions exchange;
     exchange.endpoint = options.endpoint ? *options.endpoint : endpoint(env::process_reader(), env::current_uid());

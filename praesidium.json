@@ -223,7 +223,9 @@
       "packages": [
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
-        "excubitor-json-3-11-3"
+        "excubitor-json-3-11-3",
+        "pt-32659970a4f9",
+        "celeritas-551d539022b5"
       ]
     },
     {
@@ -4485,7 +4487,9 @@
         "lp-ddb3a35b0099",
         "lr-bf6e494bb709",
         "excubitor-json-3-11-3",
-        "odeum-boost-1-87-0"
+        "odeum-boost-1-87-0",
+        "pt-32659970a4f9",
+        "celeritas-551d539022b5"
       ]
     },
     {

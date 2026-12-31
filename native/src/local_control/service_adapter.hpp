@@ -12,7 +12,7 @@
 namespace excubitor::local_control {
 
 /** request_local_control, or a test's stand-in. */
-using Requester = std::function<Json(const RequestInput&, const ClientOptions&, bool)>;
+using Requester = std::function<Json(const RequestInput&, const ClientOptions&)>;
 
 class ServiceAdapter {
 public:
@@ -21,6 +21,13 @@ public:
     /** controlServiceViaLocalTool: a LocalControlResult, with `local_control_error` when there was no answer.
         `built`: the caller has just run build_command here; start and restart do not run it again. */
     [[nodiscard]] Json control(const std::string& code, const std::string& action, const std::string& actor, bool built = false) const;
+    /** emergencyServiceViaLocalTool: a LocalEmergencyResult, likewise. */
+    [[nodiscard]] Json emergency(const std::string& code, const std::string& action, const std::string& actor,
+                                 const std::optional<double>& port, const std::optional<std::string>& prompt) const;
+    /** localControlStatus: the excubitor-status payload. Throws. */
+    [[nodiscard]] Json excubitor_status(const ClientOptions& options = {}) const;
+    [[nodiscard]] Json request(const RequestInput& input, const ClientOptions& options = {}) const { return request_(input, options); }
+
 private:
     Requester request_;
 };

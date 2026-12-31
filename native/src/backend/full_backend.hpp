@@ -9,6 +9,7 @@
 
 #include "backend/health_cache.hpp"
 #include "backend/http_relay.hpp"
+#include "chain/service_node.hpp"
 #include "common/env.hpp"
 
 #include <lapilli/json.hpp>
@@ -31,6 +32,12 @@ struct FullBackendOptions {
     BootInfo boot;
     const env::Reader* env = nullptr;
     NamedLog log;
+    /** False (a safe boot, or not started by the supervisor): services are shown, and nothing starts or stops one. */
+    bool control = false;
+    /** The entrance for the other services on this machine; nullopt keeps it shut. Needs `control`. */
+    std::optional<chain::ServiceLink> service_link;
+    /** The catalog those services are let act on; the default is the last one of use_catalog(). */
+    std::function<std::shared_ptr<const lapilli::Json>()> linked_catalog;
     /** The version this process runs, once it is known (from git, a moment after start()). */
     std::function<void(const std::string& version)> on_version;
     /** After each health round. */
