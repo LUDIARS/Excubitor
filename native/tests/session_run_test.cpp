@@ -202,6 +202,29 @@ LAPILLI_TEST("the input goes into its places as whole values, and never becomes 
     }
 }
 
+LAPILLI_TEST("a long text of the input goes to a file, line breaks and all, and the argument is its path") {
+    const auto with = [](const std::string& argument, const Json& more = Json::object()) {
+        auto product = product_json({{"args", {"--task", argument, "{input.date}"}}, {"inputDir", kFolder + "/in"}});
+        product.update(more);
+        return config_json(product).dump();
+    };
+    const auto entry = parse_config(with("{inputFile.task}")).products[0];
+    std::vector<std::pair<std::string, std::string>> kept;
+    const KeepText keep = [&](const std::string& name, const std::string& text) { return kept.emplace_back(name, text), "/in/" + name + ".txt"; };
+    const std::string text = "--first\n\tsecond {input.date}\n" + std::string(16000, 'x');
+    LAPILLI_CHECK(make_arguments(entry, Json{{"task", text}, {"date", "today"}}, {}, keep) == (std::vector<std::string>{"--task", "/in/task.txt", "today"}));
+    LAPILLI_CHECK(kept == (std::vector<std::pair<std::string, std::string>>{{"task", text}}));
+    for (const auto& input : {Json{{"date", "x"}}, Json{{"task", 1}, {"date", "x"}}, Json{{"task", "x"}, {"date", "a\nb"}}}) {
+        LAPILLI_CHECK(!refusal([&] { (void)make_arguments(entry, input, {}, keep); }).empty());
+    }
+    LAPILLI_CHECK(!refusal([&] { (void)make_arguments(entry, Json{{"task", "x"}, {"date", "x"}}); }).empty());
+    for (const char* bad : {"{inputFile.../x}", "{inputFile.}", "--task={inputFile.task}", "{inputFile.a b}", "{inputFile.task", "{input.task}"}) {
+        LAPILLI_CHECK(!refusal([&] { (void)parse_config(with(bad)); }).empty());
+    }
+    LAPILLI_CHECK(!refusal([&] { (void)parse_config(with("{inputFile.task}", {{"inputDir", "in"}})); }).empty());
+    LAPILLI_CHECK(!refusal([&] { (void)parse_config(config_json(product_json({{"args", {"{inputFile.task}"}}})).dump()); }).empty());
+}
+
 LAPILLI_TEST("the product gets the system's names and what its entry gives, not the runner's own") {
     auto entry = parse_config(config_json(product_json({{"env", {{"Lang", "ja"}}}, {"passEnv", {"DISPLAY"}}})).dump()).products[0];
     const auto env = product_env(entry, {{"PATH", "/bin"}, {"LANG", "C"}, {"DISPLAY", ":0"}, {"CONCORDIA_SECRET", "x"}});

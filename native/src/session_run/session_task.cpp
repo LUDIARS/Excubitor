@@ -21,6 +21,7 @@ constexpr const char* kTask = "task.md";
 constexpr const char* kAnswers = "answer";
 constexpr const char* kAnswer = "answer.md";
 constexpr const char* kDone = "done";
+constexpr std::size_t kMaxTask = 1u << 20;
 constexpr std::chrono::milliseconds kLook{1000};
 
 /** The mark, once it is there: "ok", or anything else. A link or a folder of that name is not the mark. */
@@ -53,6 +54,7 @@ bool hand_over(const fs::path& answers, const fs::path& out, const std::function
 TaskEnd do_session_task(const SessionTask& task, const SessionTaskPorts& ports) {
     try {
         const auto dir = lapilli::fs::from_utf8(task.dir);
+        const auto text = lapilli::fs::read_file_or_throw(lapilli::fs::from_utf8(task.task_file), kMaxTask);
         fs::create_directories(dir.parent_path());
         // What is there already belongs to another task, whose answer must not pass for this one's.
         if (!fs::create_directory(dir) && !fs::is_empty(dir)) {
@@ -61,7 +63,7 @@ TaskEnd do_session_task(const SessionTask& task, const SessionTaskPorts& ports) 
         }
         fs::create_directory(dir / kAnswers);
         // The session waits for this name, so it must not see half of it.
-        lapilli::fs::write_file_atomic(dir / kTask, task.task + "\n");
+        lapilli::fs::write_file_atomic(dir / kTask, text);
         ports.log("the task is there; waiting for the session");
         auto mark = mark_in(dir);
         for (; !mark; mark = mark_in(dir)) ports.sleep(kLook);

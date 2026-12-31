@@ -127,6 +127,28 @@ int run_order(const std::string& config_path) {
     ports.health = run::see_health;
     ports.start = run::start_product;
     ports.digest = excubitor::file_sha256;
+    // What was asked is not left lying about. Its folder is new, like the one for the files.
+    struct TextFolder {
+        std::filesystem::path path;
+        ~TextFolder() {
+            std::error_code failed;
+            if (!path.empty()) std::filesystem::remove_all(path, failed);
+        }
+    } texts;
+    if (!product->input_dir.empty()) {
+        ports.keep_text = [&texts, &short_name, product](const std::string& name, const std::string& text) {
+            if (texts.path.empty()) {
+                const auto folder = lapilli::fs::from_utf8(product->input_dir);
+                std::filesystem::create_directories(folder);
+                if (!std::filesystem::create_directory(folder / short_name)) throw std::runtime_error("the folder for this attempt's input is there already");
+                texts.path = folder / short_name;
+                std::filesystem::permissions(texts.path, std::filesystem::perms::owner_all);
+            }
+            const auto file = texts.path / (name + ".txt");
+            lapilli::fs::write_file(file, text);
+            return lapilli::fs::to_posix(file);
+        };
+    }
     ports.wall_clock = now<std::chrono::system_clock>;
     ports.steady_clock = now<std::chrono::steady_clock>;
     ports.sleep = [](milliseconds time) { std::this_thread::sleep_for(time); };

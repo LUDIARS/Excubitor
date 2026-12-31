@@ -25,8 +25,9 @@ struct World {
     World() { fs::create_directories(out); }
     void write(const std::string& name, const std::string& text) const { lapilli::fs::write_file(dir / name, text); }
     [[nodiscard]] std::string read(const fs::path& path) const { return lapilli::fs::read_file_or_throw(path, 1u << 20); }
-    TaskEnd run(const std::function<void(int)>& session, const std::string& task = "数を足す") {
-        return do_session_task({lapilli::fs::to_posix(dir), lapilli::fs::to_posix(out), task}, {[&](std::chrono::milliseconds) { session(++waited); }, [&](const std::string& line) { logs.push_back(line); }});
+    TaskEnd run(const std::function<void(int)>& session, const std::string& task = "数を足す\n1 と 2\n") {
+        lapilli::fs::write_file(lapilli::fs::from_utf8(temp.file("task.txt")), task);
+        return do_session_task({lapilli::fs::to_posix(dir), lapilli::fs::to_posix(out), temp.file("task.txt")}, {[&](std::chrono::milliseconds) { session(++waited); }, [&](const std::string& line) { logs.push_back(line); }});
     }
 };
 
@@ -36,7 +37,7 @@ LAPILLI_TEST("the task is there before the wait, and the answer goes along with 
     World world;
     const auto end = world.run([&](int turn) {
         if (turn == 1) {
-            LAPILLI_CHECK_EQ(world.read(world.dir / "task.md"), std::string("数を足す\n"));
+            LAPILLI_CHECK_EQ(world.read(world.dir / "task.md"), std::string("数を足す\n1 と 2\n"));
             world.write("answer/answer.md", "3");
             world.write("answer/parts/one.txt", "1");
             return; // Not done yet: what is written so far must not be taken.

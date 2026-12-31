@@ -15,7 +15,8 @@ struct SessionTask {
     std::string dir;
     /** This attempt's folder for the files that go back ({filesDir}). */
     std::string out;
-    std::string task;
+    /** The file with the task, as the runner made it ({inputFile.task}). */
+    std::string task_file;
 };
 
 enum class TaskEnd {

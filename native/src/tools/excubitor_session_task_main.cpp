@@ -1,6 +1,6 @@
 // Domain: session-run
 // excubitor-session-task: a product of the session runner whose work the session's own Claude does (spec/feature/session-runner.md).
-//   excubitor-session-task --dir <folder the session reads> --out <{filesDir}> --task <{input.task}>
+//   excubitor-session-task --dir <folder the session reads> --out <{filesDir}> --task-file <{inputFile.task}>
 // Exit: 0 answered, 1 the folder is in use or unusable, 2 wrong use, 3 no answer, 4 the session could not do it.
 #include "common/env.hpp"
 #include "common/node_path.hpp"
@@ -19,12 +19,12 @@ int run_with(const std::vector<std::string>& args) {
     run::SessionTask task;
     bool usable = args.size() == 6;
     for (std::size_t i = 0; usable && i < args.size(); i += 2) {
-        auto* field = args[i] == "--dir" ? &task.dir : args[i] == "--out" ? &task.out : args[i] == "--task" ? &task.task : nullptr;
+        auto* field = args[i] == "--dir" ? &task.dir : args[i] == "--out" ? &task.out : args[i] == "--task-file" ? &task.task_file : nullptr;
         usable = field != nullptr && field->empty() && !args[i + 1].empty();
         if (usable) *field = args[i + 1];
     }
-    if (!usable || !excubitor::node_path::is_absolute(task.dir) || !excubitor::node_path::is_absolute(task.out)) {
-        std::fprintf(stderr, "usage: excubitor-session-task --dir <absolute folder> --out <absolute folder> --task <text>\n");
+    if (!usable || !excubitor::node_path::is_absolute(task.dir) || !excubitor::node_path::is_absolute(task.out) || !excubitor::node_path::is_absolute(task.task_file)) {
+        std::fprintf(stderr, "usage: excubitor-session-task --dir <absolute folder> --out <absolute folder> --task-file <absolute file>\n");
         return 2;
     }
     const auto end = run::do_session_task(task, {[](std::chrono::milliseconds time) { std::this_thread::sleep_for(time); }, [](const std::string& line) {

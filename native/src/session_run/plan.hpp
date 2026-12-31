@@ -8,6 +8,7 @@
 #include <lapilli/process.hpp>
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -63,6 +64,8 @@ struct ProductEntry {
     std::optional<HealthCheck> health;
     /** Each attempt gets a new folder in here for what the product makes; `{filesDir}` in the arguments. Empty: it makes no files. */
     std::string files_dir;
+    /** Long texts of the input do not fit an argument: `{inputFile.<name>}` is the path of a file in here with the value of that name. */
+    std::string input_dir;
     std::optional<HarnessClose> harness_close;
 };
 
@@ -92,8 +95,11 @@ Order parse_order(std::string_view text);
 /** Null when this PC has no such product. */
 const ProductEntry* find_product(const Config& config, const Order& order);
 
+/** Writes one long text of the input to a file that only this attempt uses, and gives its path. */
+using KeepText = std::function<std::string(const std::string& name, const std::string& text)>;
+
 /** The arguments with the input and this attempt's folder in place. Every given input must be used, and every named one given. */
-std::vector<std::string> make_arguments(const ProductEntry& product, const lapilli::Json& input, const std::string& files_dir = {});
+std::vector<std::string> make_arguments(const ProductEntry& product, const lapilli::Json& input, const std::string& files_dir = {}, const KeepText& keep_text = {});
 
 /** All of the product's environment: what the system needs, what the entry names, and nothing else of the runner's. */
 lapilli::process::EnvList product_env(const ProductEntry& product, const lapilli::process::EnvList& own);

@@ -11,7 +11,7 @@ Concordia の[1 回だけ動かす台帳](https://github.com/LUDIARS/Concordia/b
 | EX-SR-01 | 許しが返るまで、製品を始めない。返らなければ何もせずに終わる |
 | EX-SR-02 | 動かしてよい物は、この PC の設定 (`runner.json`) に書いた物だけ。渡された注文からは、実行ファイルも引数の形も足せない |
 | EX-SR-03 | 名乗る SHA-256 は、その場で測った値。設定には書けない。許しの後に実行ファイルが変わっていれば始めない |
-| EX-SR-04 | 入力の値は、決めた場所に 1 つの文字列として入れる。シェルを通さない。引数の頭に来る値は `-` で始められない |
+| EX-SR-04 | 入力の値は、決めた場所に 1 つの文字列として入れる。改行のある値は、ファイルでだけ渡す。シェルを通さない。引数の頭に来る値は `-` で始められない |
 | EX-SR-05 | 製品の環境変数は、動くのに要る決まった名前と、設定に書いた物だけ。ランナーの環境は渡さない |
 | EX-SR-06 | 終わったら、製品が残した子孫まで止め、数えて返す。数えられなければ「残り 0」と言わない |
 | EX-SR-07 | ランナーが落ちたら、製品も終わる |
@@ -57,6 +57,7 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 | `describe` | この場所にできること。登録の `requires` と一字一句同じでなければ、台帳が許しを出さない |
 | `health` | `service` の仕事だけ。`{"url": "http://127.0.0.1:…", "everySec": 15}` |
 | `filesDir` | 製品が作るファイルの置き場 (絶対パス)。試行ごとの新しいフォルダを作り、`args` の `{filesDir}` に入れる。片方だけでは断る |
+| `inputDir` | 長い文の入力の置き場 (絶対パス)。`args` の `{inputFile.名前}` は、その入力の値を書いたファイルのパスに替わる。1 つの引数の全部として書く。試行ごとの新しいフォルダに置き、終わったら消す。片方だけでは断る |
 | `harnessClose` | `{"nexus": "<nexus の絶対パス>", "store": "<Nexus の保存のフォルダ>"}`。ワークフローの工程の仕事だけ、終わりに `nexus harness close --store …` を呼ぶ (下の「判定の記録を閉じる」) |
 | `logDir` | 製品の出力の置き場所。無ければ捨てる |
 
@@ -109,7 +110,7 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 
 ```json
 { "service": "claude-cloud", "operation": "answer", "profile": "cpu", "executable": "/opt/cc-run/excubitor-session-task",
-  "args": ["--dir", "/tmp/cc-task", "--out", "{filesDir}", "--task", "{input.task}"], "cwd": "/tmp", "filesDir": "/tmp/cc-files", "describe": { "claude": "session" } }
+  "args": ["--dir", "/tmp/cc-task", "--out", "{filesDir}", "--task-file", "{inputFile.task}"], "cwd": "/tmp", "filesDir": "/tmp/cc-files", "inputDir": "/tmp/cc-input", "describe": { "claude": "session" } }
 ```
 
 | 順番 | する人 | すること |
@@ -131,7 +132,7 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 - **1 つのセッションは 1 件だけ。** フォルダに何かあれば始めない。前の仕事の答えを、次の仕事の答えにしない。
 - 制限時間はランナーが見る。時間が来た時に書きかけの答えは渡さない。
 - 答えの正しさは見ない。頼みと答えは枝に残るので、非公開のリポジトリだけで使う。
-- 頼みは 1 行 (入力の値は、改行などの制御文字を断る)。
+- 頼みは長い文でよい。改行もそのまま渡る。長さは管制が決める (Concordia の `spec/feature/session-runs.md` の `textKeys`、16,384 バイトまで)。
 
 ## 子孫の数え方
 

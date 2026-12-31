@@ -37,6 +37,8 @@ struct RunnerPorts {
     std::function<std::unique_ptr<Product>(const ProductStart& start)> start;
     /** SHA-256 in lower-case hex. Throws std::exception when the file cannot be read. */
     std::function<std::string(const std::string& path)> digest;
+    /** Puts a long text of the input where only this attempt looks. Throws std::exception. Unset when the product takes none. */
+    KeepText keep_text;
     std::function<std::chrono::milliseconds()> wall_clock;
     std::function<std::chrono::milliseconds()> steady_clock;
     std::function<void(std::chrono::milliseconds)> sleep;

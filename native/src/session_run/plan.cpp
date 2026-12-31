@@ -21,6 +21,7 @@ namespace {
 constexpr std::size_t kMaxText = 1u << 20;
 constexpr std::size_t kMaxProducts = 200;
 constexpr std::string_view kOpen = "{input.";
+constexpr std::string_view kOpenFile = "{inputFile.";
 constexpr std::string_view kFilesDir = "{filesDir}";
 
 [[noreturn]] void fail(const std::string& what) { throw PlanError(what); }
@@ -130,9 +131,18 @@ HarnessClose harness_close_of(const Json& value, const std::string& at) {
     return out;
 }
 
+/** `{inputFile.<name>}` and nothing else. */
+bool is_text_file(std::string_view pattern) {
+    if (!pattern.starts_with(kOpenFile) || !pattern.ends_with('}')) return false;
+    const auto name = pattern.substr(kOpenFile.size(), pattern.size() - kOpenFile.size() - 1);
+    return !name.empty() && name.size() <= 64 && std::all_of(name.begin(), name.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+    });
+}
+
 ProductEntry product_of(const Json& value, const std::string& at) {
     if (!value.is_object()) fail(at + " must be an object");
-    only(value, at, {"service", "operation", "profile", "executable", "args", "cwd", "env", "passEnv", "describe", "health", "filesDir", "harnessClose"});
+    only(value, at, {"service", "operation", "profile", "executable", "args", "cwd", "env", "passEnv", "describe", "health", "filesDir", "inputDir", "harnessClose"});
     ProductEntry out;
     out.service = token_at(value, at, "service");
     out.operation = token_at(value, at, "operation");
@@ -155,6 +165,18 @@ ProductEntry product_of(const Json& value, const std::string& at) {
         if (!node_path::is_absolute(out.files_dir)) fail(at + ".filesDir must be an absolute path");
     }
     if (named != !out.files_dir.empty()) fail(at + ": filesDir and {filesDir} in args go together");
+    bool kept = false;
+    for (const auto& pattern : out.args) {
+        if (pattern.find(kOpenFile) == std::string::npos) continue;
+        // The name becomes the file's, and the path is an argument of its own.
+        if (!is_text_file(pattern)) fail(at + ".args: {inputFile.<name>} must be a whole argument, its name 1 to 64 of a-z, A-Z, 0-9, _ and -");
+        kept = true;
+    }
+    if (value.contains("inputDir")) {
+        out.input_dir = text_at(value, at, "inputDir");
+        if (!node_path::is_absolute(out.input_dir)) fail(at + ".inputDir must be an absolute path");
+    }
+    if (kept != !out.input_dir.empty()) fail(at + ": inputDir and {inputFile.<name>} in args go together");
     return out;
 }
 
@@ -231,11 +253,20 @@ const ProductEntry* find_product(const Config& config, const Order& order) {
     return it == config.products.end() ? nullptr : &*it;
 }
 
-std::vector<std::string> make_arguments(const ProductEntry& product, const Json& input, const std::string& files_dir) {
+std::vector<std::string> make_arguments(const ProductEntry& product, const Json& input, const std::string& files_dir, const KeepText& keep_text) {
     if (!input.is_object()) fail("input must be an object");
     std::vector<std::string> out;
     std::set<std::string> used;
     for (auto pattern : product.args) {
+        if (is_text_file(pattern)) {
+            const auto name = pattern.substr(kOpenFile.size(), pattern.size() - kOpenFile.size() - 1);
+            const auto value = input.find(name);
+            if (value == input.end() || !value->is_string()) fail("input." + name + " is needed, as a string");
+            if (!keep_text) fail("input." + name + " has no place for its file");
+            out.push_back(keep_text(name, value->get<std::string>()));
+            used.insert(name);
+            continue;
+        }
         // Before the input goes in, so that a value cannot name the folder.
         for (auto at = pattern.find(kFilesDir); at != std::string::npos; at = pattern.find(kFilesDir, at + files_dir.size())) pattern.replace(at, kFilesDir.size(), files_dir);
         std::string made;

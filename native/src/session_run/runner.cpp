@@ -89,7 +89,7 @@ public:
         std::string reason;
         try {
             if (ports_.digest(entry_.executable) != sha256_) throw PlanError("the executable changed after the order was accepted");
-            ProductStart start{.executable = entry_.executable, .args = make_arguments(entry_, work_.input, files_dir_), .cwd = entry_.cwd, .env = product_env(entry_, own_env_), .log_file = log_file_};
+            ProductStart start{.executable = entry_.executable, .args = make_arguments(entry_, work_.input, files_dir_, ports_.keep_text), .cwd = entry_.cwd, .env = product_env(entry_, own_env_), .log_file = log_file_};
             start.env.insert(start.env.end(), work_.step.begin(), work_.step.end());
             product = ports_.start(start);
         } catch (const PlanError& error) {
