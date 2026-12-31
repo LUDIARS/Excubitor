@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstdint>
 #include <functional>
 #include <span>
 #include <string_view>
@@ -40,6 +41,21 @@ bool ends_with_any(const std::string& name, std::span<const std::string_view> en
     return std::ranges::any_of(endings, [&name](std::string_view ending) { return name.size() > ending.size() && name.ends_with(ending); });
 }
 
+/**
+ * Settings that name a place in the file system. Whole words on purpose: a bare _DIR, _ROOT or _FILE
+ * would also take the folders and files that hold keys.
+ */
+bool is_path_name(const std::string& name) {
+    static constexpr auto kEndings = std::to_array<std::string_view>({"_DATA_DIR", "_REVIEW_ROOT", "_CHILD_FILE"});
+    return ends_with_any(name, kEndings);
+}
+
+/** A path whose name says that credentials are kept there. */
+bool names_secret_place(const std::string& name) {
+    static constexpr auto kPlaces = std::to_array<std::string_view>({"VAULT", "CERT", "PEM", "AUTH", "SSH", "GPG"});
+    return is_path_name(name) && std::ranges::any_of(kPlaces, [&name](std::string_view word) { return name.contains(word); });
+}
+
 /** Neither a word for a secret, nor a name with a meaning of its own (per run, authority, the process's own). */
 bool may_be_public(const std::string& name) {
     static constexpr auto kSecretWords = std::to_array<std::string_view>(
@@ -59,12 +75,37 @@ bool is_plain_url(const std::string& text, bool path) {
            (path || url->pathname == "/");
 }
 
+/** Whole milliseconds, up to what a 32-bit timer takes. */
+bool is_milliseconds(std::string_view text) {
+    std::int32_t value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    return error == std::errc{} && end == text.data() + text.size() && value >= 0;
+}
+
+/**
+ * A Windows or POSIX path that says it is one: a drive, a share, a leading slash, or ./ and ../. A bare
+ * word, an address, `name=value` pairs and an unexpanded variable are not.
+ */
+bool is_plain_path(std::string_view text) {
+    static constexpr auto kStarts = std::to_array<std::string_view>({"/", "\\\\", "./", ".\\", "../", "..\\"});
+    if (text.empty() || text.size() > 1024 || text.back() == ' ') return false;
+    const bool drive = text.size() > 2 && (kLower.contains(text[0]) || kUpper.contains(text[0])) && text[1] == ':' &&
+                       (text[2] == '/' || text[2] == '\\');
+    const std::string_view rest = drive ? text.substr(2) : text;
+    if (!drive && std::ranges::none_of(kStarts, [rest](std::string_view start) { return rest.starts_with(start); })) return false;
+    return std::ranges::none_of(rest, [](char c) {
+        return static_cast<unsigned char>(c) < 0x20 || c == 0x7f || std::string_view(":@=;$%?*|<>\"").contains(c);
+    });
+}
+
 /** Whether a catalog value has the form that the end of the name promises. */
 bool fits(const std::string& name, const std::string& value) {
     static constexpr auto kPagePath = std::to_array<std::string_view>({"_PUBLIC_URL", "_FRONTEND_URL"});
     if (name.ends_with("_PORT")) return is_port(value);
     if (name.ends_with("_HOST")) return is_made_of(value, ".-_:[]", 255);
     if (name.ends_with("_ENV")) return is_made_of(value, "-_", 32);
+    if (name.ends_with("_TIMEOUT_MS")) return is_milliseconds(value);
+    if (is_path_name(name)) return is_plain_path(value);
     return is_plain_url(value, ends_with_any(name, kPagePath));
 }
 
@@ -99,8 +140,8 @@ bool is_vault_only_name(const std::string& name) {
 }
 
 bool is_public_setting_name(const std::string& name) {
-    static constexpr auto kEndings = std::to_array<std::string_view>({"_HOST", "_PORT", "_ENV", "_URL"});
-    return ends_with_any(name, kEndings) && may_be_public(name);
+    static constexpr auto kEndings = std::to_array<std::string_view>({"_HOST", "_PORT", "_ENV", "_URL", "_TIMEOUT_MS"});
+    return (ends_with_any(name, kEndings) || (is_path_name(name) && !names_secret_place(name))) && may_be_public(name);
 }
 
 Json provided_env(const Json& global_env, const Json& topology) {

@@ -50,8 +50,8 @@ class Fixture:
     cwd: {root}/ars/demo
     exec: /usr/bin/sleep
     exec_args: ["120"]
-    required_env: [DATABASE_URL, APP_ENV, PUBLIC_URL, WEBAUTHN_RP_ID, SAMPLE_HOST]
-    env: {{DISPLAY_LABEL: default, APP_ENV: production, PUBLIC_URL: 'https://demo.example.invalid', SAMPLE_HOST: 127.0.0.1}}
+    required_env: [DATABASE_URL, APP_ENV, PUBLIC_URL, WEBAUTHN_RP_ID, SAMPLE_HOST, SAMPLE_DATA_DIR]
+    env: {{DISPLAY_LABEL: default, APP_ENV: production, PUBLIC_URL: 'https://demo.example.invalid', SAMPLE_HOST: 127.0.0.1, SAMPLE_DATA_DIR: 'C:\\Sample Data\\web'}}
     autostart: false
     restart_policy: "no"
 """)
@@ -194,7 +194,7 @@ def exercise(f,folder):
     describe=dict(op="describe",service="demo")
     status,out=f.request(owner,describe)
     assert status==200,(status,list(out))
-    assert len(out["result"]["fields"])==6
+    assert len(out["result"]["fields"])==7
     # The catalog's public value satisfies the start, so it is not missing; nothing new becomes writable.
     sample=next(x for x in out["result"]["fields"] if x["name"]=="SAMPLE_HOST")
     assert sample["effective"] is True and sample["source"]=="catalog" and sample["editable"] is False
@@ -235,6 +235,7 @@ def exercise(f,folder):
     child=Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
     assert b"DISPLAY_LABEL=demo label" in child and b"APP_ENV=production" in child and b"DATABASE_URL="+f.secret.encode() in child
     assert b"PUBLIC_URL=https://demo.example.invalid" in child and b"SAMPLE_HOST=127.0.0.1" in child
+    assert b"SAMPLE_DATA_DIR=C:\\Sample Data\\web" in child
     p=subprocess.run([f.bins/"excubitorctl","settings","set-public","--stdin"],env=f.env,cwd=f.root,
                      input=json.dumps(dict(service="demo",name="DISPLAY_LABEL",value="second",token=cc(value="second"))).encode(),
                      capture_output=True,timeout=10)
