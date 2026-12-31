@@ -16,7 +16,10 @@ namespace excubitor::process {
 /** The names that are only ever read from the Vault: connection strings, signing and encryption keys, passkey origins. */
 bool is_vault_only_name(const std::string& name);
 
-/** Whether the catalog `env` may satisfy `name`: _HOST, _PORT, _ENV or _URL at the end and no word for a secret in it. */
+/**
+ * Whether the catalog `env` may satisfy `name`: an address (_HOST, _PORT, _ENV, _URL), a time limit (_TIMEOUT_MS) or a
+ * place (_DATA_DIR, _REVIEW_ROOT, _CHILD_FILE) at the end, and no word for a secret or for where one is kept.
+ */
 bool is_public_setting_name(const std::string& name);
 
 /** Global env, then the topology over it: what every start receives (resolve_inject_env). */

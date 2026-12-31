@@ -1,6 +1,7 @@
 // Topology and the child environment: sources, priority and variable order.
 #include "process/inject.hpp"
 #include "process/public_env.hpp"
+#include "process/startup_env.hpp"
 #include "process/service_version.hpp"
 #include "process/topology.hpp"
 #include "secrets/cipher.hpp"
@@ -207,8 +208,9 @@ LAPILLI_TEST("runtimeEnv cannot change owner, access, route or display policy ev
     }
 }
 
-LAPILLI_TEST("public setting names: addresses and environments only, never what may hold a credential") {
-    for (const char* name : {"SAMPLE_HOST", "SAMPLE_API_PORT", "SAMPLE_ENV", "SAMPLE_PUBLIC_URL", "SAMPLE_FRONTEND_URL", "SAMPLE_API_URL"}) {
+LAPILLI_TEST("public setting names: addresses, time limits and plain places, never what may hold a credential") {
+    for (const char* name : {"SAMPLE_HOST", "SAMPLE_API_PORT", "SAMPLE_ENV", "SAMPLE_PUBLIC_URL", "SAMPLE_FRONTEND_URL", "SAMPLE_API_URL",
+                             "SAMPLE_DATA_DIR", "SAMPLE_REVIEW_ROOT", "SAMPLE_CHILD_FILE", "SAMPLE_JOB_TIMEOUT_MS"}) {
         LAPILLI_CHECK(process::is_public_setting_name(name));
     }
     for (const char* name :
@@ -217,7 +219,12 @@ LAPILLI_TEST("public setting names: addresses and environments only, never what 
           "WEBAUTHN_ORIGINS", "SAMPLE_TOKEN", "SAMPLE_API_KEY", "SAMPLE_PASSWORD", "SAMPLE_TOKEN_HOST", "SAMPLE_SECRET_PORT",
           "SAMPLE_KEY_ENV", "SAMPLE_PASSWORD_HOST", "SAMPLE_WEBHOOK_PUBLIC_URL", "SAMPLE_SESSION_HOST", "SAMPLE_CREDENTIAL_HOST",
           "RELAY_TOKEN", "SAMPLE_OWNER_IDS", "CONCORDIA_ACCESS_ROLE", "CONCORDIA_MODE", "EXCUBITOR_HOST", "NODE_SAMPLE_ENV",
-          "LD_SAMPLE_HOST", "_HOST", "sample_host", "SAMPLE_HOSTS", "SAMPLE HOST"}) {
+          "LD_SAMPLE_HOST", "_HOST", "sample_host", "SAMPLE_HOSTS", "SAMPLE HOST",
+          // Only these whole endings: any folder or file could be where a key is kept.
+          "SAMPLE_DIR", "SAMPLE_CONFIG_DIR", "SAMPLE_ROOT", "SAMPLE_FILE", "SAMPLE_ENV_FILE", "SAMPLE_TLS_FILE", "SAMPLE_PATH",
+          "SAMPLE_TOKEN_FILE", "SAMPLE_TOKEN_MODE", "SAMPLE_PROJECT_KEY", "SAMPLE_KEY_DATA_DIR", "SAMPLE_SECRET_REVIEW_ROOT",
+          "SAMPLE_TOKEN_CHILD_FILE", "SAMPLE_VAULT_DATA_DIR", "SAMPLE_CERT_DATA_DIR", "SAMPLE_AUTH_CHILD_FILE", "SAMPLE_SSH_DATA_DIR",
+          "SAMPLE_TOKEN_TIMEOUT_MS", "SAMPLE_MS", "EXCUBITOR_DATA_DIR", "_DATA_DIR"}) {
         LAPILLI_CHECK(!process::is_public_setting_name(name));
     }
 }
@@ -246,6 +253,39 @@ LAPILLI_TEST("public_value: a catalog value must have the form the name promises
     LAPILLI_CHECK(value_of("SAMPLE_ENV", "production") == "production");
     LAPILLI_CHECK(!value_of("SAMPLE_ENV", std::string(33, 'a')));
     LAPILLI_CHECK(!value_of("SAMPLE_PORT", 8080));
+    for (const char* limit : {"0", "30000", "2147483647"}) LAPILLI_CHECK(value_of("SAMPLE_TIMEOUT_MS", limit) == limit);
+    for (const char* limit : {"", "-1", "2147483648", "1.5", "30s", " 5", "+5"}) LAPILLI_CHECK(!value_of("SAMPLE_TIMEOUT_MS", limit));
+}
+
+LAPILLI_TEST("catalog paths: the requirement is judged on the very value the child receives") {
+    Fixture f;
+    const auto child = [&](const char* name, const std::string& value) -> std::optional<std::string> {
+        const Json service = {{"code", "plain"}, {"required_env", Json::array({name})}, {"env", {{name, value}}}};
+        const auto needs = process::env_requirements(service, std::nullopt, Json::object());
+        try {
+            const std::string given = process::resolve_inject_env(service, f.context).at(name);
+            LAPILLI_CHECK_EQ(needs.defaults.at(name), given);
+            return given;
+        } catch (const process::StartupEnvError& error) {
+            LAPILLI_CHECK_EQ(std::string(error.what()), std::string("service plain missing required env: ") + name);
+            LAPILLI_CHECK(!needs.defaults.contains(name));
+            return std::nullopt;
+        }
+    };
+    for (const char* name : {"SAMPLE_DATA_DIR", "SAMPLE_REVIEW_ROOT", "SAMPLE_CHILD_FILE"}) {
+        for (const char* path : {R"(C:\Sample Data\web (1)\data)", R"(d:\)", "E:/Sample/data", R"(\\files\share\web data)", R"(C:\PROGRA~1\web)",
+                                 R"(C:\サンプル\データ)", "/var/lib/sample", "./data", R"(..\web\data)", "../web/child.mjs"}) {
+            LAPILLI_CHECK(child(name, path) == path);
+        }
+        for (const char* path : {"", " ", "data", "secret-value", "web/data", "C:", "C:data", R"(\data)", "...//x", "https://web.example.test/a",
+                                 "file:///C:/a", "/a/user:pass@web.example.test", R"(\\user@files\share)", "/a;Password=b", "/a?key=b",
+                                 "%APPDATA%/web", "${SAMPLE}/web", "/a/$HOME", "/a\nb", " /a", "/a ", "~/data"}) {
+            LAPILLI_CHECK(!child(name, path));
+        }
+        LAPILLI_CHECK(!child(name, "/" + std::string(1024, 'a')));
+    }
+    LAPILLI_CHECK(child("SAMPLE_TIMEOUT_MS", "30000") == "30000");
+    LAPILLI_CHECK(!child("SAMPLE_TIMEOUT_MS", "soon"));
 }
 
 LAPILLI_TEST("a public name is satisfied by the catalog; a secret one still needs the Vault") {
