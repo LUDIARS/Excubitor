@@ -47,6 +47,7 @@
 #include "supervisor/adopted_reaper.hpp"
 #include "supervisor/catalog_runtime.hpp"
 #include "supervisor/runtime_env.hpp"
+#include "supervisor/service_env.hpp"
 #include "supervisor/dispatcher.hpp"
 #include "supervisor/launch.hpp"
 #include "supervisor/server.hpp"
@@ -153,13 +154,16 @@ struct LocalControlSupervisor::Impl {
     std::unique_ptr<daily::DailyScheduler> scheduler;
     std::atomic<bool> schedule_ready{false};
 
-    // What the last catalog refresh published (setGlobalEnv / setTopologyFromCatalog).
+    ServiceEnv start_env;
+    /** One catalog is published at a time. */
     std::mutex published_mutex;
-    Json global_env = Json::object();
-    Json topology = Json::object();
 
     explicit Impl(LocalControlSupervisorOptions value)
-        : options(std::move(value)), env(options.env != nullptr ? *options.env : env::process_reader()) {
+        : options(std::move(value)), env(options.env != nullptr ? *options.env : env::process_reader()),
+          start_env(env, options.root_dir, [this](int level, const std::string& message, const Json& fields) { log(level, message, fields); }) {
+        start_env.set_peer_fetch([this](secrets::MasterKeys& keys, const std::string& id, const std::string& code) {
+            return fetch_peer_env(*database, env, keys, id, code);
+        });
         if (!options.now) options.now = process::iso_now;
         if (options.endpoint.empty()) options.endpoint = local_control::endpoint(env, env::current_uid());
         if (!options.fetch) options.fetch = [](const lapilli::http::ClientRequest& request) { return lapilli::http::fetch(request); };
@@ -195,60 +199,8 @@ struct LocalControlSupervisor::Impl {
         verify_runtime(service,request,config,consume);
     }
 
-    /** resolveInjectEnv, with config.enc and the Vault read afresh. */
-    process::EnvList inject_env(const Json& service, const Json* runtime=nullptr) {
-        if (service.value("code","")==local_redis::code) return {};
-        secrets::MasterKeys keys(env);
-        secrets::ConfigStore config(env, keys);
-        vault::Vault shared(secrets::vault_dir(env));
-        std::vector<std::string> warnings;
-        process::InjectContext context;
-        context.env = &env;
-        context.cwd = options.root_dir;
-        context.ars_root = catalog::ars_root(env, options.root_dir);
-        {
-            std::lock_guard lock(published_mutex);
-            context.global_env = global_env;
-            context.topology = topology;
-        }
-        context.config = &config;
-        context.master_keys = &keys;
-        context.vault = &shared;
-        context.warnings = &warnings;
-        vault::PeerSource source;
-        source.fetch = [&](const auto& id, const auto& code) {
-            return fetch_peer_env(*database, env, keys, id, code);
-        };
-        source.notice = [this](const char* event, const std::string& code, std::int64_t fetched) {
-            log(40, event, Json{{"code",code},{"fetched_at",fetched}});
-        };
-        context.peer_source = &source;
-        context.runtime_env = runtime;
-        Json configured=service;
-#ifdef __linux__
-        if (env.get("EXCUBITOR_SETTINGS")=="1" && service.value("runtime","")=="native")
-            configured=settings::applied(service,config,shared);
-#endif
-        const Json resolved = process::resolve_inject_env(configured, context);
-        for (const auto& warning : warnings) log(40, warning);
-        return env_list_of(resolved);
-    }
-
-    /** resolveServiceInfisical: config.enc's service map entry, else the catalog's own. */
-    std::optional<Json> infisical(const Json& service) {
-        try {
-            secrets::MasterKeys keys(env);
-            secrets::ConfigStore config(env, keys);
-            if (const auto code = service.find("code"); code != service.end() && code->is_string()) {
-                if (auto mapped = config.service_infisical(code->get<std::string>())) return mapped;
-            }
-        } catch (const std::exception& error) {
-            log(40, "config store unreadable for the service map", err_field(error.what()));
-        }
-        const auto found = service.find("infisical");
-        if (found == service.end() || !found->is_object()) return std::nullopt;
-        return *found;
-    }
+    process::EnvList inject_env(const Json& service, const Json* runtime=nullptr) { return env_list_of(start_env.resolve(service, runtime)); }
+    std::optional<Json> infisical(const Json& service) { return start_env.infisical(service); }
 
     /** loadBackendReadinessTimeout: env, then settings.backendReadinessTimeoutMs, then 90 s. */
     long long readiness_timeout_ms() {
@@ -288,16 +240,8 @@ struct LocalControlSupervisor::Impl {
     }
 
     void publish_catalog(const Json& value) {
-        std::vector<std::string> warnings;
-        Json next_topology = process::topology_from_catalog(value, env, warnings);
-        for (const auto& warning : warnings) log(40, warning);
-        Json next_global = Json::object();
-        if (const auto global = value.find("global"); global != value.end() && global->is_object()) {
-            if (const auto genv = global->find("env"); genv != global->end() && genv->is_object()) next_global = *genv;
-        }
         std::lock_guard lock(published_mutex);
-        topology = std::move(next_topology);
-        global_env = std::move(next_global);
+        start_env.use_catalog(value);
         if (summary_catalog) summary_catalog->publish(value);
     }
 
@@ -512,10 +456,7 @@ struct LocalControlSupervisor::Impl {
                     if (request.parameters.at("op")==settings::approval) settings::authorization(env,token);
                     else settings::authenticate(fresh,token,env);
                 };
-                const Json provided=[this] {
-                    std::lock_guard lock(published_mutex);
-                    return process::provided_env(global_env,topology);
-                }();
+                const Json provided=start_env.provided();
                 auto reply=settings::handle(request,config,shared,*database,
                     [this](const std::string& code){return catalog->service(code);},owner,
                     [this](const std::string& code)->std::optional<long long>{

@@ -14,7 +14,7 @@ import tempfile
 import time
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from settings_package import Fixture, b64
+from settings_package import Fixture, b64, old_entrance_shut
 
 
 def start(f, accepted):
@@ -38,6 +38,7 @@ def start(f, accepted):
                 c.request("GET","/health")
                 response=c.getresponse()
                 if response.status==200 and json.loads(response.read()).get("native_ready"):
+                    old_entrance_shut(f.port)
                     return
             except OSError:
                 pass

@@ -7,8 +7,6 @@
 
 namespace excubitor::secrets {
 
-namespace {
-
 std::string home_dir(const env::Reader& env) {
 #ifdef _WIN32
     // os.homedir() on Windows: USERPROFILE, which is always set for a logged-on user.
@@ -17,8 +15,6 @@ std::string home_dir(const env::Reader& env) {
     return env::posix_homedir(env);
 #endif
 }
-
-} // namespace
 
 std::string excubitor_config_dir(const env::Reader& env) {
     std::string base;

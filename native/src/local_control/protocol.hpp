@@ -1,4 +1,5 @@
 // Domain: local-control
+// @spec Local control operations and test plan
 // local-control IPC v1 messages (src/local-control/protocol.ts).
 //
 // The Node client sends `LocalControlRequestSchema.parse(...)` and prints
@@ -19,6 +20,7 @@ namespace excubitor::local_control {
 using lapilli::Json;
 
 inline constexpr int kProtocolVersion = 1;
+/** request_service_units() (client.hpp). */
 inline constexpr int kUnitProtocolVersion = 2;
 inline constexpr std::size_t kOutputJsonBytes = 24 * 1024;
 inline constexpr std::size_t kCommandJsonBytes = 4 * 1024;
@@ -41,6 +43,10 @@ struct RequestInput {
     std::string dispatch = "execute";
     /** parameters.port (the only parameter the CLI passes). */
     std::optional<double> port;
+    /** parameters.prompt (claude-port-fix from the Web UI). */
+    std::optional<std::string> prompt;
+    /** parameters.build = "never" (a service's start / restart): the caller has just built the checkout. */
+    bool built = false;
 };
 
 /** A request LocalControlRequestSchema refuses; what() is zod's ZodError message. */
