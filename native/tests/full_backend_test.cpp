@@ -129,7 +129,7 @@ LAPILLI_TEST("full backend: routes and the built page answer what the scoped han
     for (const char* target : {"/assets", "/none.js", "/../outside.txt", "/%2e%2e/outside.txt", "/..%5coutside.txt", "/api/v1/none"}) {
         LAPILLI_CHECK(get(port, target).starts_with("HTTP/1.1 501"));
     }
-    LAPILLI_CHECK(send_raw(port, "POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").starts_with("HTTP/1.1 501"));
+    LAPILLI_CHECK(send_raw(port, "POST /assets/app.js HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").starts_with("HTTP/1.1 501"));
     LAPILLI_CHECK(get(port, "/health").ends_with("{}"));
     server.stop();
     full.stop();
