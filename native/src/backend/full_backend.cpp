@@ -8,6 +8,7 @@
 #include "backend/config_routes.hpp"
 #include "backend/control_routes.hpp"
 #include "backend/discovery.hpp"
+#include "backend/federation_routes.hpp"
 #include "backend/hub_routes.hpp"
 #include "backend/launch_routes.hpp"
 #include "backend/log_routes.hpp"
@@ -23,6 +24,10 @@
 #include "common/static_files.hpp"
 #include "daily/daily_scheduler.hpp"
 #include "db/shared_database.hpp"
+#include "federation/mesh_listener.hpp"
+#include "federation/mesh_node.hpp"
+#include "federation/mesh_policy.hpp"
+#include "federation/mesh_service.hpp"
 #include "local_control/client.hpp"
 #include "local_control/service_adapter.hpp"
 #include "log/log_service.hpp"
@@ -30,6 +35,7 @@
 #include "monitor/monitor.hpp"
 #include "monitor/periodic.hpp"
 #include "process/breakaway.hpp"
+#include "process/git_head.hpp"
 #include "process/process_log.hpp"
 #include "secrets/agent_token.hpp"
 #include "secrets/config_paths.hpp"
@@ -97,6 +103,8 @@ long long positive_env(const env::Reader& env, const char* name, long long fallb
 struct FullBackend::Parts {
     FullBackendOptions options;
     std::string pages = node_path::join(options.root, "frontend/dist");
+    /** The settings, the Vault and the peers are changed here. */
+    bool edits_settings = options.control && options.edits_settings;
     CatalogState catalog;
     VersionState versions;
     ApiRouter router{router_options(options)};
@@ -105,6 +113,9 @@ struct FullBackend::Parts {
     /** Lines come in all the time: a connection of their own. */
     db::SharedDatabase log_db{options.db_path};
     log::LogService logs{log_options()};
+    /** The other sites have a connection of their own: their questions come from the listener's threads. */
+    db::SharedDatabase mesh_db{options.db_path};
+    federation::MeshNode mesh_node{*options.env, mesh_db, options.log};
     supervisor::ServiceEnv service_env{*options.env, options.root, logger("excubitor.launch")};
     /** What changes services has a connection of its own, so a long write never holds the reading routes. */
     db::SharedDatabase control_db{options.db_path};
@@ -116,6 +127,9 @@ struct FullBackend::Parts {
     std::unique_ptr<chain::ServiceEntrance> entrance = make_entrance();
     std::unique_ptr<chain::ServiceLaunch> launch =
         entrance ? std::make_unique<chain::ServiceLaunch>(entrance->chains(), entrance->lifecycle()) : nullptr;
+    federation::MeshService mesh{mesh_options()};
+    /** Made by start(), when the catalog (its default port) is known; nothing asks for it earlier. */
+    std::unique_ptr<federation::MeshListener> mesh_listener;
     Discovery discovery{{&catalog, catalog::ars_root(*options.env, options.root), epoch_ms,
                          positive_env(*options.env, "EXCUBITOR_DISCOVERY_CACHE_MS", 30000), logger("excubitor.discovery")}};
     /** publishExcubitorRuntimeVersion: what this process runs is read once; the checkout on disk may move on. */
@@ -130,10 +144,12 @@ struct FullBackend::Parts {
             logs.use_catalog(*next);
             service_env.use_catalog(*next);
         });
-        service_env.set_peer_fetch([this](secrets::MasterKeys& keys, const std::string& id, const std::string& code) {
-            db::Database own(options.db_path);
-            return supervisor::fetch_peer_env(own, *options.env, keys, id, code);
-        });
+        service_env.set_peers(
+            [this](secrets::MasterKeys& keys, const std::string& id, const std::string& code) {
+                db::Database own(options.db_path);
+                return supervisor::fetch_peer_env(own, *options.env, keys, id, code);
+            },
+            mesh_node.vault_source());
         add_system_routes(router, options.boot, versions, catalog, *options.env);
         add_service_routes(router, monitor, catalog,
                            {.hostname = secrets::host_name(),
@@ -155,7 +171,8 @@ struct FullBackend::Parts {
         add_control_routes(router, {&catalog, &control, &control_db, [this] { monitor.sync_docker_soon(); }, logger("excubitor.control"),
                                     entrance ? &screens : nullptr, entrance ? &entrance->lifecycle() : nullptr});
         add_launch_routes(router, launch_deps());
-        if (options.control && options.edits_settings) add_settings();
+        if (edits_settings) add_settings();
+        add_mesh();
         add_discovery_routes(router, discovery);
     }
 
@@ -232,15 +249,83 @@ struct FullBackend::Parts {
             const Json* service = find_service(*known, code);
             return service_env.vault_values(service == nullptr ? Json{{"code", code}} : *service);
         };
-        deps.peer_exists = [this](const std::string& id) {
-            return control_db.with([&id](db::Database& db) { return !db.all("SELECT id FROM remote_peers WHERE id = ?1", {id}).empty(); });
-        };
+        deps.peer_exists = [this](const std::string& id) { return mesh_node.peers().get(id).has_value(); };
         deps.master_secret = [this] { return secrets::MasterKeys(*options.env).current(); };
         const std::string agent_token = secrets::load_or_create_agent_token(*options.env, logger("excubitor.secrets.agent"));
         if (options.env->get("EXCUBITOR_SECRET_AGENT_LEGACY_TOKEN").value_or("") != "reject") deps.legacy_token = agent_token;
         deps.now_ms = epoch_ms;
         deps.log = options.log;
         add_vault_routes(router, deps);
+    }
+
+    federation::MeshServiceOptions mesh_options() {
+        federation::MeshServiceOptions out;
+        out.env = options.env;
+        out.node = &mesh_node;
+        out.database = &mesh_db;
+        out.catalog = &catalog;
+        out.vault = &vault;
+        out.self.node = federation::local_node_name(*options.env);
+        const auto head = process::read_head(process::locate_git_checkout(options.root), options.root);
+        out.self.git_branch = head.branch;
+        out.self.git_hash = head.hash;
+        out.self.started_at = epoch_ms();
+        // No Node.js here; a site that still shows the version gets a word it knows.
+        out.self.platform = federation::platform_info(secrets::host_name(), "unknown");
+        out.version = [this] {
+            const Json running = versions.runtime();
+            return running.is_string() ? running.get<std::string>() : std::string("unknown");
+        };
+        out.health = [this] { return monitor.health(); };
+        out.alerts = [this] { return memory.resource_alerts()["alerts"]; };
+        out.listener = [this] { return listener_status(); };
+        out.discord = [this] { return read_discord_config(*options.env); };
+        out.send = [](const std::string& url, const std::string& content) {
+            daily::send_discord_webhook(url, content, [](const auto& request) { return lapilli::http::fetch(request); });
+        };
+        out.now_ms = epoch_ms;
+        out.log = options.log;
+        return out;
+    }
+
+    [[nodiscard]] federation::ListenerStatus listener_status() const { return mesh_listener ? mesh_listener->status() : federation::ListenerStatus{}; }
+
+    federation::MeshListenerOptions listener_options() {
+        federation::MeshListenerOptions out;
+        out.env = options.env;
+        out.default_port = federation::mesh_port_of(*catalog.get());
+        out.handle = [this](const HttpRequest& request) {
+            auto answer = mesh.peer_route(request);
+            return answer ? std::move(*answer) : json_response(Json{{"error", "not_found"}}, 404);
+        };
+        out.body_limit = federation::MeshService::body_limit;
+        out.body_bytes = federation::MeshService::max_body();
+        out.log = logger("excubitor.federation.listener");
+        return out;
+    }
+
+    void add_mesh() {
+        if (edits_settings) {
+            (void)mesh_node.mesh_token();
+            const auto sealed = mesh_node.peers().reseal_legacy();
+            if (sealed.resealed + sealed.failed > 0) {
+                log(30, "peer secrets resealed with the stored master key", Json{{"resealed", sealed.resealed}, {"failed", sealed.failed}});
+            }
+        }
+        add_federation_routes(router, {.env = options.env,
+                                       .mesh = &mesh,
+                                       .peers = &mesh_node.peers(),
+                                       .database = &mesh_db,
+                                       .catalog = &catalog,
+                                       .node = federation::local_node_name(*options.env),
+                                       .listener = [this] { return listener_status(); },
+                                       .may_write = edits_settings,
+                                       .new_id = [] { return local_control::random_uuid(); },
+                                       .now_ms = epoch_ms,
+                                       .log = logger("excubitor.federation")});
+        if (const Json auth = federation::describe_mesh_auth(*options.env); auth["warning"].is_string()) {
+            log(40, auth["warning"].get<std::string>(), Json{{"mesh_auth", auth}});
+        }
     }
 
     LaunchRoutesDeps launch_deps() {
@@ -315,10 +400,16 @@ struct FullBackend::Parts {
         memory.start();
         logs.start();
         discovery.start();
+        // The other sites are let in where EXCUBITOR_FEDERATION_LISTEN names an address, and never by a safe boot.
+        if (options.control) mesh_listener = std::make_unique<federation::MeshListener>(listener_options());
+        mesh.start();
+        if (mesh_listener) mesh_listener->start();
     }
 
     void stop() {
         if (entrance) entrance->stop();
+        if (mesh_listener) mesh_listener->stop();
+        mesh.stop();
         discovery.stop();
         logs.stop();
         memory.stop();
