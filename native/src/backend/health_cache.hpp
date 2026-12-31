@@ -30,6 +30,8 @@ public:
                 const std::string& started_at);
     [[nodiscard]] const std::string& manifest() const { return manifest_; }
     [[nodiscard]] std::string answer() const;
+    /** The version this process runs, once it is known. */
+    void set_version(const std::string& version);
 
 private:
     mutable std::mutex mutex_;
