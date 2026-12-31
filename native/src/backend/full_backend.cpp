@@ -75,9 +75,6 @@ std::optional<daily::DiscordConfig> read_discord_config(const env::Reader& env) 
     }
 }
 
-/** The settings page and the Vault page write here; with EXCUBITOR_SETTINGS=1 only the supervisor does (/ui/vault). Never both. */
-bool edits_settings(const FullBackendOptions& options) { return options.control && options.env->get("EXCUBITOR_SETTINGS") != "1"; }
-
 /** The supervisor; where this backend may not control services, only what asks how they are reaches it. */
 local_control::Requester requester(bool control) {
     if (control) return {};
@@ -158,7 +155,7 @@ struct FullBackend::Parts {
         add_control_routes(router, {&catalog, &control, &control_db, [this] { monitor.sync_docker_soon(); }, logger("excubitor.control"),
                                     entrance ? &screens : nullptr, entrance ? &entrance->lifecycle() : nullptr});
         add_launch_routes(router, launch_deps());
-        if (edits_settings(options)) add_settings();
+        if (options.control && options.edits_settings) add_settings();
         add_discovery_routes(router, discovery);
     }
 

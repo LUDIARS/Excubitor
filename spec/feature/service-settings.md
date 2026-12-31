@@ -10,6 +10,17 @@ status: draft
 Linux 専用の候補。既定は無効。既存の supervisor、backend、Vault、監査 DB を使う。
 自動移行、鍵作成、外部向けのポート追加は行わない。旧版の書き込み処理との併用は禁止。
 
+## 書き換えの入り口は拠点ごとに 1 つ
+
+| 拠点 | 入り口 |
+|---|---|
+| Linux、`EXCUBITOR_SETTINGS=1` | `/ui/vault` と `/api/v1/settings` だけ。本人の Cernere サインインが要る |
+| Linux、それ以外の値か未設定 | なし。設定し忘れても、サインインの要らない画面は開かない |
+| Linux 以外 (本社PC の Windows など) | これまでの設定ページと保管庫ページだけ (`/api/v1/config*`、`/api/v1/vault*`) |
+| Linux 以外で `EXCUBITOR_SETTINGS=1` | なし。頼まれた入り口が Linux 用にしか無いため |
+
+決める所は `native/src/secrets/settings_entrance.hpp` の 1 か所。安全モードと、監督が起動していない本体では、どれも開かない。
+
 ## 有効化条件
 
 - supervisor の環境で EXCUBITOR_SETTINGS=1 を明示する。既存の Vault と DEK が必要。

@@ -59,6 +59,7 @@
 #include "common/env.hpp"
 #include "process/process_log.hpp"
 #include "secrets/master_key.hpp"
+#include "secrets/settings_entrance.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/retention.hpp"
 #include "db/sqlite.hpp"
@@ -574,7 +575,8 @@ int main(int argc, char** argv) {
 #endif
 #if defined(__linux__) && !defined(EXCUBITOR_COLLECTION_FIXTURE)
         if (!args.safe && lease && identity && !identity->empty() && !options.access_guard &&
-            options.host=="127.0.0.1" && excubitor::env::get("EXCUBITOR_SETTINGS")=="1")
+            options.host=="127.0.0.1" &&
+            excubitor::secrets::settings_entrance(excubitor::env::process_reader())==excubitor::secrets::SettingsEntrance::signed_in)
             options.settings=be::ui::settings_route;
 #endif
         be::ui::attach(options,std::move(writer),std::move(log_reader),std::move(check_backup));
@@ -718,6 +720,8 @@ int main(int argc, char** argv) {
             features.env = &excubitor::env::process_reader();
             features.log = log_named;
             features.control = controls_services;
+            features.edits_settings =
+                excubitor::secrets::settings_entrance(excubitor::env::process_reader()) == excubitor::secrets::SettingsEntrance::pages;
             if (controls_services) features.service_link = read_service_link();
             features.linked_catalog = linked_catalog;
             features.on_version = [&health](const std::string& version) { health.set_version(version); };

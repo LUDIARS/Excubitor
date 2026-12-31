@@ -34,6 +34,8 @@ struct FullBackendOptions {
     NamedLog log;
     /** False (a safe boot, or not started by the supervisor): services are shown, and nothing starts or stops one. */
     bool control = false;
+    /** The settings and Vault pages change them (secrets::settings_entrance). Needs `control`. */
+    bool edits_settings = false;
     /** The entrance for the other services on this machine; nullopt keeps it shut. Needs `control`. */
     std::optional<chain::ServiceLink> service_link;
     /** The catalog those services are let act on; the default is the last one of use_catalog(). */
