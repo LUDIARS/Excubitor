@@ -85,7 +85,6 @@ application, release build orchestration, and service discovery.
 - **delivery-tasks**: update, release, and discovery route/task surfaces.
 - **task-api-glue**: `src/index.ts#resolveTaskAndService` for generated
   auto-fix/investigation dispatch from the central routes.
-- **review-ui**: Reviews page for generated review work.
 
 ## test-environment
 
