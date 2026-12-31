@@ -50,6 +50,11 @@ HealthCache::HealthCache(long long self_pid, std::optional<std::string> token, c
             {"instance_token", token ? Json(*token) : Json()}, {"safe_mode", boot.safe},
             {"log_safe_mode", boot.log_safe}, {"started_at", started_at}} {}
 
+void HealthCache::set_version(const std::string& version) {
+    std::lock_guard lock(mutex_);
+    body_["version"] = version;
+}
+
 std::string HealthCache::answer() const {
     std::lock_guard lock(mutex_);
     return lapilli::json::stringify(body_);

@@ -19,6 +19,9 @@
 #include "backend/access_http.hpp"
 #include "secrets/config_store.hpp"
 #include "backend/health_cache.hpp"
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+#include "backend/full_backend.hpp"
+#endif
 #include "backend/overview_cache.hpp"
 #include "backend/local_overview.hpp"
 #include "backend/http_relay.hpp"
@@ -125,11 +128,11 @@ void on_signal(int) { request_stop(); }
 #endif
 
 /** One pino-shaped line on stdout (data/process-logs/excubitor.out.log under the supervisor). */
-void log_line(int level, const std::string& message, Json fields = Json::object()) {
+void log_named(const std::string& name, int level, const std::string& message, const Json& fields) {
     Json line = Json::object();
     line["level"] = level;
     line["time"] = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    line["name"] = "excubitor.backend";
+    line["name"] = name;
     line["pid"] = current_pid();
     for (auto it = fields.begin(); it != fields.end(); ++it) line[it.key()] = it.value();
     line["msg"] = message;
@@ -137,6 +140,8 @@ void log_line(int level, const std::string& message, Json fields = Json::object(
     std::fwrite(text.data(), 1, text.size(), stdout);
     std::fflush(stdout);
 }
+
+void log_line(int level, const std::string& message, Json fields = Json::object()) { log_named("excubitor.backend", level, message, fields); }
 
 void apply_boot_schema(const std::string& path,bool create) {
     excubitor::db::Database database(path,create);
@@ -217,6 +222,9 @@ int main(int argc, char** argv) {
     if (args.isolated_ports && (!args.read_only || port == EXCUBITOR_OWNER_DENY_PORT || !be::loopback_only())) return 2;
 #endif
     const bool standalone = !args.read_only;
+#if defined(__linux__) || !defined(EXCUBITOR_COLLECTION_FIXTURE)
+    const bool restricted_mode = excubitor::env::get("EXCUBITOR_RESTRICTED").value_or("0") != "0";
+#endif
     if (standalone && (!args.service || args.read_only ||
         excubitor::env::get("EXCUBITOR_LIFECYCLE_OWNER") != "supervisor" ||
         excubitor::env::get("EXCUBITOR_SERVICE_MODE") != "1" ||
@@ -572,8 +580,28 @@ int main(int argc, char** argv) {
         be::ui::attach(options,std::move(writer),std::move(log_reader),std::move(check_backup));
     }
 #ifdef __linux__
-    if (const auto restricted=excubitor::env::get("EXCUBITOR_RESTRICTED"); restricted && *restricted!="0") {
+    if (restricted_mode) {
+        const auto restricted=excubitor::env::get("EXCUBITOR_RESTRICTED");
         if (*restricted!="1" || !identity || !excubitor::mcp::restricted::install(options,*identity)) return 2;
+    }
+#endif
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+    // Everything the scoped handlers above leave: the features' routes and the built page.
+    std::unique_ptr<be::FullBackend> full;
+    if (standalone && !restricted_mode) {
+        full = std::make_unique<be::FullBackend>(be::FullBackendOptions{
+            root, boot, &excubitor::env::process_reader(), log_named, [&health](const std::string& version) { health.set_version(version); }});
+        if (const auto current = control_catalog.load()) full->use_catalog(*current);
+        options.routes = [&full](const be::HttpRequest& request) { return full->answer(request); };
+        options.routes_take = [&full](const std::string& method, const std::string& path) { return full->takes(method, path); };
+        // The built page has "/"; the plain one is at "/ui/" too.
+        options.local = [plain = std::move(options.local)](const be::LocalRequest& r) -> std::optional<be::LocalResponse> {
+            if (r.path != "/ui/") return plain(r);
+            be::LocalRequest front = r;
+            front.path = "/";
+            front.target.replace(0, r.path.size(), "/");
+            return plain(front);
+        };
     }
 #endif
     options.port = static_cast<std::uint16_t>(port);
@@ -689,6 +717,9 @@ int main(int argc, char** argv) {
             catch (...) { log_line(40,"Owner receiver unavailable"); }
         }
 #endif
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+        if (full) full->start();
+#endif
         relay.start();
         retention.start();
 #ifndef EXCUBITOR_COLLECTION_FIXTURE
@@ -741,6 +772,9 @@ int main(int argc, char** argv) {
                         ports->invalidate();
                         publish_catalog(next);
                         published_reads.store(generation);
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+                        if (full) full->use_catalog(next);
+#endif
                     }
                 } catch (...) {
                     ports->invalidate();
@@ -798,6 +832,7 @@ int main(int argc, char** argv) {
         }
 #ifndef EXCUBITOR_COLLECTION_FIXTURE
         entrance.reset();
+        if (full) full->stop();
 #endif
         retention.stop();
         relay.stop();

@@ -13,7 +13,7 @@ Concordia が、サービスの起動、再起動、停止を頼み、進み具�
 運び方は[サービス間 transport](https://github.com/LUDIARS/AIFormat/blob/main/protocol/service-transport.md)、続きの受け取り方は
 [ステートフルプロセスチェーン](https://github.com/LUDIARS/AIFormat/blob/main/protocol/stateful-process-chain.md) (版 1) にある。
 ここには、Excubitor が決めた値と、正本が受け手に任せていることだけを書く。操作の意味、単位、時間は
-[service-control.md](https://github.com/LUDIARS/Excubitor/blob/e2b79fadad8faebe79893d3e77023300285212af/spec/interface/service-control.md#サービスの操作に共通すること) に書く。
+[service-control.md](service-control.md#サービスの操作に共通すること) に書く。
 
 Linux の Node 不要版は `native/wire-v4` のサービス操作を使用する。
 
@@ -93,7 +93,7 @@ Linux の Node 不要版は `native/wire-v4` のサービス操作を使用す�
 | `ctx.unitLimit` | `service.start` と `service.restart` は 7 以上、`service.stop` は 3 以上。足りなければ `CHAIN_LIMIT_EXCEEDED` (`0x0406`) |
 | `ctx.waitMs`、`ctx.deadline`、`ctx.parentCall` | 付けたら `INVALID_ARGUMENT`。待ちと期限は `ctx` の外に書く |
 | `target.attempt` | 1 だけ (`maxAttempts` が 1)。2 以上は `PRECONDITION_FAILED`。失敗の後にもう一度頼むときは、新しい `idem` と `kick` で出す |
-| `origin` | [始まり方](https://github.com/LUDIARS/Excubitor/blob/e2b79fadad8faebe79893d3e77023300285212af/spec/interface/service-control.md#execute-の始まり方)のとおり。権限には使わず、記録に残す |
+| `origin` | [始まり方](service-control.md#execute-の始まり方)のとおり。権限には使わず、記録に残す |
 | `runtimeEnv` | Linux native の起動・再起動で任意。追加権限 `service:inject` が必要。入力ハッシュ、再送比較、保存から除外。[起動設定と短命資格](../feature/runtime-env.md)を参照 |
 | `args.code` | 必須。catalog のサービスコード。`excubitor` と `excubitor-viewer-dmz` は `FORBIDDEN` |
 | `args.build` | 任意。`auto` (既定) か `never`。自分でビルドした後なら `never`。`service.stop` に付けたら `INVALID_ARGUMENT` |
@@ -113,7 +113,7 @@ Linux の Node 不要版は `native/wire-v4` のサービス操作を使用す�
 ### 封筒
 
 応答、push、`ReadChain` の応答の封筒は、どれも `data` に `snapshot` と、終端のときだけ `result` を入れる。`trace` は
-[単位](https://github.com/LUDIARS/Excubitor/blob/e2b79fadad8faebe79893d3e77023300285212af/spec/interface/service-control.md#単位)のとおり。
+[単位](service-control.md#単位)のとおり。
 
 ```json
 {
