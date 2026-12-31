@@ -6,6 +6,8 @@
 #include "backend/build_version.hpp"
 #include "backend/full_backend.hpp"
 #include "backend/http_relay.hpp"
+#include "db/excubitor_schema.hpp"
+#include "db/sqlite.hpp"
 #include "support/test_support.hpp"
 
 #include <lapilli/json.hpp>
@@ -90,8 +92,18 @@ LAPILLI_TEST("full backend: routes and the built page answer what the scoped han
     be::BootInfo boot;
     boot.service = true;
     boot.version = "unknown";
-    be::FullBackend full({dir.str(), boot, &env, [](const std::string&, int, const std::string&, const Json&) {},
-                          [&published](const std::string& version) { published.set_value(version); }});
+    be::FullBackendOptions features;
+    features.root = dir.str();
+    features.db_path = dir.file("excubitor.sqlite");
+    features.boot = boot;
+    features.env = &env;
+    features.log = [](const std::string&, int, const std::string&, const Json&) {};
+    features.on_version = [&published](const std::string& version) { published.set_value(version); };
+    {
+        excubitor::db::Database database(features.db_path, true);
+        excubitor::db::ensure_excubitor_schema(database);
+    }
+    be::FullBackend full(std::move(features));
     full.use_catalog(kCatalog);
     full.start();
     be::RelayOptions options;

@@ -32,6 +32,8 @@ public:
     [[nodiscard]] std::string answer() const;
     /** The version this process runs, once it is known. */
     void set_version(const std::string& version);
+    /** When the monitor last finished a round over the services. */
+    void set_monitor_checked_at(const std::string& at);
 
 private:
     mutable std::mutex mutex_;

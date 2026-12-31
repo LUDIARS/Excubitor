@@ -1,10 +1,21 @@
 // Domain: http-api
 #include "backend/full_backend.hpp"
 
+#include "backend/api_router.hpp"
 #include "backend/build_version.hpp"
+#include "backend/catalog_state.hpp"
+#include "backend/hub_routes.hpp"
+#include "backend/service_routes.hpp"
+#include "backend/system_routes.hpp"
 #include "common/node_path.hpp"
 #include "common/static_files.hpp"
+#include "daily/daily_scheduler.hpp"
 #include "local_control/client.hpp"
+#include "monitor/monitor.hpp"
+#include "monitor/periodic.hpp"
+#include "secrets/config_store.hpp"
+#include "secrets/master_key.hpp"
+#include "supervisor/catalog_runtime.hpp"
 
 #include <charconv>
 #include <chrono>
@@ -30,6 +41,17 @@ ApiRouterOptions router_options(const FullBackendOptions& options) {
     return out;
 }
 
+/** getDiscordNotificationConfig(), read again each time (the settings page changes it); unreadable counts as unset. */
+std::optional<daily::DiscordConfig> read_discord_config(const env::Reader& env) {
+    try {
+        secrets::MasterKeys keys(env);
+        secrets::ConfigStore store(env, keys);
+        return daily::discord_config(env.get("EXCUBITOR_DISCORD_WEBHOOK_URL"), store.value());
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+}
+
 } // namespace
 
 long long positive_env(const env::Reader& env, const char* name, long long fallback) {
@@ -39,32 +61,103 @@ long long positive_env(const env::Reader& env, const char* name, long long fallb
     return error == std::errc{} && end == text.data() + text.size() && value > 0 ? value : fallback;
 }
 
-FullBackend::FullBackend(FullBackendOptions options)
-    : options_(std::move(options)), pages_(node_path::join(options_.root, "frontend/dist")), router_(router_options(options_)) {
-    add_system_routes(router_, options_.boot, versions_, catalog_, *options_.env);
-}
+/** In the order they depend on each other: what comes later may use what comes earlier, and goes first. */
+struct FullBackend::Parts {
+    FullBackendOptions options;
+    std::string pages = node_path::join(options.root, "frontend/dist");
+    CatalogState catalog;
+    VersionState versions;
+    ApiRouter router{router_options(options)};
+    monitor::Monitor monitor{monitor_options()};
+    /** publishExcubitorRuntimeVersion: what this process runs is read once; the checkout on disk may move on. */
+    bool version_known = false;
+    monitor::PeriodicTask version_watch{{[this] { read_version(); },
+                                         [this] { return std::chrono::milliseconds(positive_env(*options.env, "EXCUBITOR_BUILD_VERSION_CACHE_MS", 60000)); },
+                                         [this](const std::string& error) { log(40, "the build version could not be read", Json{{"err", error}}); }}};
+
+    explicit Parts(FullBackendOptions given) : options(std::move(given)) {
+        catalog.on_change([this](const CatalogPtr& next) { monitor.use_catalog(*next); });
+        add_system_routes(router, options.boot, versions, catalog, *options.env);
+        add_service_routes(router, monitor, catalog,
+                           {.hostname = secrets::host_name(),
+                            .now_ms = epoch_ms,
+                            .function_metrics_timeout_ms = positive_env(*options.env, "EXCUBITOR_FUNCTION_METRICS_TIMEOUT_MS", 10000),
+                            .last_log = {}});
+        add_hub_routes(router, monitor.read_database(), [this] {
+            const Json running = versions.runtime();
+            return running.is_string() ? running.get<std::string>() : std::string();
+        });
+    }
+
+    void log(int level, const std::string& message, const Json& fields) const { options.log("excubitor.backend", level, message, fields); }
+
+    monitor::MonitorOptions monitor_options() {
+        monitor::MonitorOptions out;
+        out.db_path = options.db_path;
+        out.root = options.root;
+        out.hostname = secrets::host_name();
+        out.env = options.env;
+        out.catalog = [this] { return catalog.get(); };
+        out.now_ms = epoch_ms;
+        out.new_id = [] { return local_control::random_uuid(); };
+        out.excubitor_disk_version = [this](const Json& current) {
+            return runtime_version_of(resolve_build_version(current, "excubitor", options.root, *options.env));
+        };
+        out.discord = [this] { return read_discord_config(*options.env); };
+        out.checked = options.on_monitor_round;
+        out.log = options.log;
+        out.port_report_ms = positive_env(*options.env, "EXCUBITOR_PORT_REPORT_CACHE_MS", 5000);
+        return out;
+    }
+
+    void read_version() {
+        const Json build = resolve_build_version(*catalog.get(), "excubitor", options.root, *options.env);
+        versions.set_build(build);
+        if (version_known) return;
+        version_known = true;
+        const std::string version = options.boot.version == "unknown" ? runtime_version_of(build) : options.boot.version;
+        versions.set_runtime(version);
+        if (options.on_version) options.on_version(version);
+        log(30, "Excubitor runtime version published",
+            Json{{"version", version},
+                 {"versionSource", build.is_object() ? build["patch_source"] : Json("unversioned")},
+                 {"gitHash", build.is_object() ? build["git_hash"] : Json(nullptr)}});
+    }
+
+    /** syncCatalog: the services rows that the monitor writes to. */
+    void use_catalog(Json next) {
+        {
+            db::Database database(options.db_path);
+            (void)supervisor::sync_catalog(database, next, [] { return local_control::random_uuid(); });
+        }
+        catalog.set(std::move(next));
+    }
+
+    void start() {
+        version_watch.start();
+        monitor.start();
+    }
+
+    void stop() {
+        monitor.stop();
+        version_watch.stop();
+    }
+};
+
+FullBackend::FullBackend(FullBackendOptions options) : parts_(std::make_unique<Parts>(std::move(options))) {}
 
 FullBackend::~FullBackend() { stop(); }
 
-void FullBackend::use_catalog(Json catalog) { catalog_.set(std::move(catalog)); }
+void FullBackend::use_catalog(Json catalog) { parts_->use_catalog(std::move(catalog)); }
 
-void FullBackend::start() {
-    version_thread_ = std::thread([this] { watch_version(); });
-}
+void FullBackend::start() { parts_->start(); }
 
-void FullBackend::stop() {
-    {
-        std::lock_guard lock(mutex_);
-        stopping_ = true;
-    }
-    wake_.notify_all();
-    if (version_thread_.joinable()) version_thread_.join();
-}
+void FullBackend::stop() { parts_->stop(); }
 
 std::optional<LocalResponse> FullBackend::answer(const HttpRequest& request) const {
-    auto answer = router_.handle(request);
+    auto answer = parts_->router.handle(request);
     if (answer || (request.method != "GET" && request.method != "HEAD")) return answer;
-    auto file = read_static_file(pages_, request.path);
+    auto file = read_static_file(parts_->pages, request.path);
     if (!file) return std::nullopt;
     LocalResponse page;
     page.content_type = std::move(file->content_type);
@@ -75,32 +168,8 @@ std::optional<LocalResponse> FullBackend::answer(const HttpRequest& request) con
 }
 
 bool FullBackend::takes(const std::string& method, const std::string& path) const {
-    if (router_.takes(method, path)) return true;
-    return (method == "GET" || method == "HEAD") && (path == "/" || path == "/index.html") && read_static_file(pages_, "/index.html");
-}
-
-void FullBackend::watch_version() {
-    // publishExcubitorRuntimeVersion: what this process runs is read once; the checkout on disk may move on.
-    const auto resolve = [this] {
-        Json build = resolve_build_version(*catalog_.get(), "excubitor", options_.root, *options_.env);
-        versions_.set_build(build);
-        return build;
-    };
-    const Json build = resolve();
-    const std::string version = options_.boot.version == "unknown" ? runtime_version_of(build) : options_.boot.version;
-    versions_.set_runtime(version);
-    if (options_.on_version) options_.on_version(version);
-    options_.log("excubitor.backend", 30, "Excubitor runtime version published",
-                 Json{{"version", version},
-                      {"versionSource", build.is_object() ? build["patch_source"] : Json("unversioned")},
-                      {"gitHash", build.is_object() ? build["git_hash"] : Json(nullptr)}});
-    const std::chrono::milliseconds again(positive_env(*options_.env, "EXCUBITOR_BUILD_VERSION_CACHE_MS", 60000));
-    std::unique_lock lock(mutex_);
-    while (!wake_.wait_for(lock, again, [this] { return stopping_; })) {
-        lock.unlock();
-        (void)resolve();
-        lock.lock();
-    }
+    if (parts_->router.takes(method, path)) return true;
+    return (method == "GET" || method == "HEAD") && (path == "/" || path == "/index.html") && read_static_file(parts_->pages, "/index.html");
 }
 
 } // namespace excubitor::backend

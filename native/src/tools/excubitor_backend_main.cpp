@@ -589,9 +589,7 @@ int main(int argc, char** argv) {
     // Everything the scoped handlers above leave: the features' routes and the built page.
     std::unique_ptr<be::FullBackend> full;
     if (standalone && !restricted_mode) {
-        full = std::make_unique<be::FullBackend>(be::FullBackendOptions{
-            root, boot, &excubitor::env::process_reader(), log_named, [&health](const std::string& version) { health.set_version(version); }});
-        if (const auto current = control_catalog.load()) full->use_catalog(*current);
+        // Made below, once the database has its tables; no request comes in before.
         options.routes = [&full](const be::HttpRequest& request) { return full->answer(request); };
         options.routes_take = [&full](const std::string& method, const std::string& path) { return full->takes(method, path); };
         // The built page has "/"; the plain one is at "/ui/" too.
@@ -689,6 +687,26 @@ int main(int argc, char** argv) {
         relay.stop();
         return 1;
     }
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+    if (standalone && !restricted_mode) {
+        try {
+            be::FullBackendOptions features;
+            features.root = root;
+            features.db_path = db_path;
+            features.boot = boot;
+            features.env = &excubitor::env::process_reader();
+            features.log = log_named;
+            features.on_version = [&health](const std::string& version) { health.set_version(version); };
+            features.on_monitor_round = [&health] { health.set_monitor_checked_at(excubitor::process::iso_now()); };
+            full = std::make_unique<be::FullBackend>(std::move(features));
+            if (const auto current = control_catalog.load()) full->use_catalog(*current);
+        } catch (const std::exception& error) {
+            log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+            relay.stop();
+            return 1;
+        }
+    }
+#endif
     be::RetentionLoop retention({
         [&root] {
             return excubitor::db::retention_config_of(

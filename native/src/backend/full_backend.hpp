@@ -7,20 +7,16 @@
 // Only the backend that the supervisor started has one: not the read-only diagnostics and not EXCUBITOR_RESTRICTED=1.
 #pragma once
 
-#include "backend/api_router.hpp"
-#include "backend/catalog_state.hpp"
 #include "backend/health_cache.hpp"
-#include "backend/system_routes.hpp"
+#include "backend/http_relay.hpp"
 #include "common/env.hpp"
 
 #include <lapilli/json.hpp>
 
-#include <condition_variable>
 #include <functional>
-#include <mutex>
+#include <memory>
 #include <optional>
 #include <string>
-#include <thread>
 
 namespace excubitor::backend {
 
@@ -30,11 +26,15 @@ using NamedLog = std::function<void(const std::string& logger, int level, const 
 struct FullBackendOptions {
     /** The Excubitor checkout. */
     std::string root;
+    /** data/excubitor.sqlite, its tables made already. */
+    std::string db_path;
     BootInfo boot;
     const env::Reader* env = nullptr;
     NamedLog log;
     /** The version this process runs, once it is known (from git, a moment after start()). */
     std::function<void(const std::string& version)> on_version;
+    /** After each health round. */
+    std::function<void()> on_monitor_round;
 };
 
 /**
@@ -43,6 +43,7 @@ struct FullBackendOptions {
  */
 class FullBackend {
 public:
+    /** Throws when the database cannot be used. */
     explicit FullBackend(FullBackendOptions options);
     ~FullBackend();
     FullBackend(const FullBackend&) = delete;
@@ -60,18 +61,8 @@ public:
     [[nodiscard]] bool takes(const std::string& method, const std::string& path) const;
 
 private:
-    void watch_version();
-
-    FullBackendOptions options_;
-    std::string pages_;
-    CatalogState catalog_;
-    VersionState versions_;
-    ApiRouter router_;
-
-    std::mutex mutex_;
-    std::condition_variable wake_;
-    bool stopping_ = false;
-    std::thread version_thread_;
+    struct Parts;
+    std::unique_ptr<Parts> parts_;
 };
 
 /** readPositiveIntEnv(name, fallback) for a decimal value. */

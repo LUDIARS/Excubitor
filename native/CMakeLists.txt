@@ -144,6 +144,7 @@ add_library(excubitor_native_process STATIC
   src/process/service_spawn.cpp
   src/process/breakaway.cpp
   src/process/lifecycle.cpp
+  src/monitor/periodic.cpp
   src/process/launch_credential.cpp
   src/db/sqlite.cpp
   src/backend/daily_save.cpp
@@ -269,6 +270,21 @@ endif()
 excubitor_configure_target(excubitor_native_backend)
 target_compile_features(excubitor_native_backend PUBLIC cxx_std_23)
 
+# The watching half (src/scanner/, src/process-snapshot/, src/docker/ in Node).
+add_library(excubitor_native_monitor STATIC
+  src/monitor/docker_engine.cpp
+  src/monitor/downtime.cpp
+  src/monitor/health_probe.cpp
+  src/monitor/health_state.cpp
+  src/monitor/inventory.cpp
+  src/monitor/monitor.cpp
+  src/monitor/port_report.cpp
+  src/monitor/process_snapshot.cpp
+  src/monitor/process_table.cpp)
+target_include_directories(excubitor_native_monitor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_monitor PUBLIC excubitor_native_supervisor Lapilli::net)
+excubitor_configure_target(excubitor_native_monitor)
+
 # The features behind the HTTP API (backend/full_backend): the routes, what they read and the threads that work for them.
 # The parts above it do not know it.
 add_library(excubitor_native_features STATIC
@@ -276,10 +292,12 @@ add_library(excubitor_native_features STATIC
   src/backend/build_version.cpp
   src/backend/catalog_state.cpp
   src/backend/full_backend.cpp
+  src/backend/hub_routes.cpp
+  src/backend/service_routes.cpp
   src/backend/system_routes.cpp
   src/common/static_files.cpp
   src/security/browser_allowlist.cpp)
-target_link_libraries(excubitor_native_features PUBLIC excubitor_native_backend excubitor_native_supervisor excubitor_native_chain)
+target_link_libraries(excubitor_native_features PUBLIC excubitor_native_monitor excubitor_native_backend excubitor_native_supervisor excubitor_native_chain)
 excubitor_configure_target(excubitor_native_features)
 
 add_executable(excubitor-backend src/tools/excubitor_backend_main.cpp)
@@ -597,7 +615,7 @@ if(EXCUBITOR_NATIVE_TESTS)
     add_dependencies(excubitor_native_test_supervised_collection excubitor-backend-fixture excubitor-backend )
   endif()
   excubitor_add_core_test(backend_relay)
-  foreach(name api_router full_backend)
+  foreach(name api_router full_backend monitor)
     excubitor_add_core_test(${name})
     target_link_libraries(excubitor_native_test_${name} PRIVATE excubitor_native_features)
   endforeach()
@@ -642,7 +660,7 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET excubitor_sfpc_checks)
   add_library(excubitor_checkout_update STATIC
     src/update/apply.cpp src/update/checkout.cpp src/update/steps.cpp src/update/work_slots.cpp
-    src/monitor/periodic.cpp src/process/exec_capture.cpp src/process/git_lock_recovery.cpp
+    src/process/exec_capture.cpp src/process/git_lock_recovery.cpp
     src/local_control/service_adapter.cpp)
   excubitor_configure_target(excubitor_checkout_update)
   target_link_libraries(excubitor_checkout_update PUBLIC excubitor_native_process excubitor_native_core)
