@@ -80,6 +80,7 @@ npm run ctl -- service concordia kill-port --port=17332 --json
   起動のたびにコンソールが確保され、既定ターミナルへの引き渡しで窓が一瞬出る (neco 2026-10-11、design.md §17.7)。
   ランチャーは GUI subsystem で Node を CREATE_NO_WINDOW で起動して終了を待つだけで、Node は Task の Job に残る。
   導入済みの Task は `scripts/set-service-headless.ps1` で action だけ書き換える (手で足した Node 引数を保つ)。
+- サービスや Excubitor の再起動の前に `excubitorctl preflight [<code>...]` で、足りない物を何も変えずに全部調べられる (C++ 版だけ。[仕様](spec/feature/startup-preflight.md))。
 - Windows installer は `excubitorctl` と同じアカウント・Limited権限の scheduled task を作る。
   Integrity Level が通常CLIと異なるWindows Service/NSSMはlocal-control ownerとしてサポートしない。
   named pipe は account + `EXCUBITOR_SERVICE_NAME` ごとに分離する。

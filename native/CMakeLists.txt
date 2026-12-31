@@ -7,6 +7,7 @@
 #   excubitorctl              the local-control CLI (same arguments, output and exit codes as the Node CLI)
 #   excubitor_native_core     catalog / config.enc / Vault / child env (stage 2, read side)
 #   ex-native                 `version`, `dump catalog`, `dump env`, `debug yaml`
+#   excubitor_native_preflight  the startup preflight behind `excubitorctl preflight` and GET /api/v1/preflight
 #   excubitor-supervisor      the local-control supervisor, also `breakaway-launch`
 #   excubitor_native_test_*   unit tests (ctest)
 cmake_minimum_required(VERSION 3.25)
@@ -89,6 +90,7 @@ add_library(excubitor_native_core STATIC
   src/vault/vault_doc.cpp
   src/vault/vault.cpp
   src/vault/vault_inject.cpp
+  src/vault/inspect.cpp
   src/catalog/yaml_js.cpp
   src/catalog/zod.cpp
   src/catalog/catalog_schema.cpp
@@ -213,6 +215,25 @@ target_include_directories(excubitor_native_chain PUBLIC "${CMAKE_CURRENT_SOURCE
 target_link_libraries(excubitor_native_chain PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process portus::portus Celeritas::celeritas)
 excubitor_configure_target(excubitor_native_chain)
 
+# Startup preflight (spec/feature/startup-preflight.md): every gap before a start, read only.
+add_library(excubitor_native_preflight STATIC
+  src/preflight/report.cpp
+  src/preflight/service_checks.cpp
+  src/preflight/env_checks.cpp
+  src/preflight/public_settings.cpp
+  src/preflight/port_checks.cpp
+  src/preflight/self_checks.cpp
+  src/preflight/origin_checks.cpp
+  src/preflight/preflight.cpp
+  src/preflight/cli.cpp)
+if(WIN32)
+  target_sources(excubitor_native_preflight PRIVATE src/preflight/platform_win.cpp)
+else()
+  target_sources(excubitor_native_preflight PRIVATE src/preflight/platform_posix.cpp)
+endif()
+target_link_libraries(excubitor_native_preflight PUBLIC excubitor_native_supervisor Lapilli::net portus::portus)
+excubitor_configure_target(excubitor_native_preflight)
+
 add_executable(excubitor-supervisor src/tools/excubitor_supervisor_main.cpp)
 target_link_libraries(excubitor-supervisor PRIVATE excubitor_native_supervisor_main)
 excubitor_configure_target(excubitor-supervisor)
@@ -251,11 +272,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(excubitor-backend PRIVATE src/backend/owner_receiver.cpp)
   target_link_libraries(excubitor-backend PRIVATE OpenSSL::SSL)
 endif()
-target_link_libraries(excubitor-backend PRIVATE excubitor_native_backend excubitor_native_supervisor excubitor_native_chain)
+target_link_libraries(excubitor-backend PRIVATE excubitor_native_preflight excubitor_native_backend excubitor_native_supervisor excubitor_native_chain)
 excubitor_configure_target(excubitor-backend)
 
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
-target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
+target_link_libraries(excubitorctl PRIVATE excubitor_native_preflight excubitor_native_common)
 excubitor_configure_target(excubitorctl)
 
 add_executable(ex-native src/tools/ex_native_main.cpp)
@@ -402,6 +423,8 @@ if(EXCUBITOR_NATIVE_TESTS)
     target_link_libraries(excubitor_native_test_catalog PRIVATE excubitor_native_backend)
   endif()
   excubitor_add_core_test(inject)
+  excubitor_add_core_test(preflight)
+  target_link_libraries(excubitor_native_test_preflight PRIVATE excubitor_native_preflight excubitor_native_backend)
   excubitor_add_core_test(supervisor)
   excubitor_add_core_test(service_control_plan)
   excubitor_add_core_test(cc_launch)
@@ -490,7 +513,7 @@ if(EXCUBITOR_NATIVE_TESTS)
   add_executable(excubitor-backend-fixture src/tools/excubitor_backend_main.cpp)
   target_compile_definitions(excubitor-backend-fixture PRIVATE EXCUBITOR_COLLECTION_FIXTURE=1 EXCUBITOR_OWNER_DENY_PORT=${owner_port})
   target_include_directories(excubitor-backend-fixture PRIVATE tests)
-  target_link_libraries(excubitor-backend-fixture PRIVATE excubitor_native_backend excubitor_native_supervisor)
+  target_link_libraries(excubitor-backend-fixture PRIVATE excubitor_native_preflight excubitor_native_backend excubitor_native_supervisor)
   excubitor_configure_target(excubitor-backend-fixture)
   excubitor_add_core_test(backend_entry)
   target_link_libraries(excubitor_native_test_backend_entry PRIVATE excubitor_native_backend)
