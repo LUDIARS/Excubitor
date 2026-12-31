@@ -98,10 +98,10 @@ describe('buildTopologyEnv', () => {
       svc({ code: 'cernere', port: 8080, provides: { CERNERE_BASE_URL: 'http://${host}:${port}', CERNERE_WS_URL: 'ws://${host}:${port}' } }),
       svc({ code: 'aedilis', port: 17502 }),
     ]);
-    const env = buildTopologyEnv(catalog, parseTopologyHosts('cernere=100.84.227.24'));
-    expect(env['CERNERE_BASE_URL']).toBe('http://100.84.227.24:8080');
-    expect(env['CERNERE_WS_URL']).toBe('ws://100.84.227.24:8080');
-    expect(env['CERNERE_URL']).toBe('http://100.84.227.24:8080');
+    const env = buildTopologyEnv(catalog, parseTopologyHosts('cernere=100.64.0.10'));
+    expect(env['CERNERE_BASE_URL']).toBe('http://100.64.0.10:8080');
+    expect(env['CERNERE_WS_URL']).toBe('ws://100.64.0.10:8080');
+    expect(env['CERNERE_URL']).toBe('http://100.64.0.10:8080');
     expect(env['AEDILIS_URL']).toBe('http://localhost:17502');
   });
 });
@@ -109,7 +109,7 @@ describe('buildTopologyEnv', () => {
 describe('parseTopologyHosts', () => {
   it('parses code=host pairs and ignores blanks', () => {
     expect(parseTopologyHosts(undefined)).toEqual({});
-    expect(parseTopologyHosts(' cernere = 100.84.227.24 , ,actio=macat.local')).toEqual({ cernere: '100.84.227.24', actio: 'macat.local' });
+    expect(parseTopologyHosts(' cernere = 100.64.0.10 , ,actio=macat.local')).toEqual({ cernere: '100.64.0.10', actio: 'macat.local' });
   });
 
   it('rejects malformed items so the operator notices', () => {

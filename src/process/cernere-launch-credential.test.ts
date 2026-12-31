@@ -169,14 +169,14 @@ describe('prepareSpawnEnv', () => {
   });
 
   it('accepts plain http only for loopback and Tailscale (100.64.0.0/10) hosts', () => {
-    expect(normalizeCernereBaseUrl('http://100.84.227.24:8080/')).toBe('http://100.84.227.24:8080');
+    expect(normalizeCernereBaseUrl('http://100.64.0.10:8080/')).toBe('http://100.64.0.10:8080');
     expect(normalizeCernereBaseUrl('http://localhost:8080')).toBe('http://localhost:8080');
     expect(normalizeCernereBaseUrl('https://cr.ai-run-do.com')).toBe('https://cr.ai-run-do.com');
-    for (const url of ['http://100.63.255.1:8080', 'http://100.128.0.1:8080', 'http://192.168.0.9:8080', 'http://100.84.227.24.evil.example']) {
+    for (const url of ['http://100.63.255.1:8080', 'http://100.128.0.1:8080', 'http://192.168.0.9:8080', 'http://100.64.0.10.evil.example']) {
       expect(() => normalizeCernereBaseUrl(url)).toThrow('must use HTTPS');
     }
     expect(isTailscaleAddress('100.64.0.0')).toBe(true);
     expect(isTailscaleAddress('100.127.255.255')).toBe(true);
-    expect(isTailscaleAddress('100.84.227.256')).toBe(false);
+    expect(isTailscaleAddress('100.64.0.256')).toBe(false);
   });
 });
