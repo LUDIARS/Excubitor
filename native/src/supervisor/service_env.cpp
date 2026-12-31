@@ -5,6 +5,7 @@
 #include "common/json_fields.hpp"
 #include "common/local_redis.hpp"
 #include "process/inject.hpp"
+#include "process/public_env.hpp"
 #include "process/topology.hpp"
 #include "secrets/config_paths.hpp"
 #include "secrets/config_store.hpp"
