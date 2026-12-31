@@ -309,6 +309,7 @@ add_library(excubitor_native_features STATIC
   src/backend/hub_routes.cpp
   src/backend/launch_routes.cpp
   src/backend/log_routes.cpp
+  src/backend/memory_routes.cpp
   src/backend/project_view.cpp
   src/backend/service_routes.cpp
   src/backend/system_routes.cpp
@@ -326,6 +327,11 @@ add_library(excubitor_native_features STATIC
   src/log/parquet_compactor.cpp
   src/log/process_log_tail.cpp
   src/log/vestigium.cpp
+  src/memory/machine.cpp
+  src/memory/memory_monitor.cpp
+  src/memory/rules.cpp
+  src/memory/store.cpp
+  src/memory/wsl.cpp
   src/security/browser_allowlist.cpp)
 target_link_libraries(excubitor_native_features PUBLIC excubitor_native_service_env excubitor_native_monitor excubitor_native_backend excubitor_native_supervisor excubitor_native_chain ${CMAKE_DL_LIBS})
 excubitor_configure_target(excubitor_native_features)
@@ -392,7 +398,7 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
       set(group "excubitor_native_backend,excubitor_native_supervisor,excubitor_native_process,excubitor_native_core")
       if(name MATCHES "^(supervisor_runner|supervised_collection|offline_cutover)$")
         string(PREPEND group "excubitor_native_supervisor_main,excubitor_native_service_env,")
-      elseif(name MATCHES "^(api_router|control_routes|full_backend|log|monitor|service_chain_routes)$")
+      elseif(name MATCHES "^(api_router|control_routes|full_backend|log|memory|monitor|service_chain_routes)$")
         string(PREPEND group "excubitor_native_features,excubitor_native_monitor,excubitor_native_service_env,excubitor_native_chain,")
       endif()
       target_link_libraries(excubitor_native_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,${group}>")
@@ -647,7 +653,7 @@ if(EXCUBITOR_NATIVE_TESTS)
     add_dependencies(excubitor_native_test_supervised_collection excubitor-backend-fixture excubitor-backend )
   endif()
   excubitor_add_core_test(backend_relay)
-  foreach(name api_router control_routes full_backend log monitor service_chain_routes)
+  foreach(name api_router control_routes full_backend log memory monitor service_chain_routes)
     excubitor_add_core_test(${name})
     target_link_libraries(excubitor_native_test_${name} PRIVATE excubitor_native_features)
   endforeach()

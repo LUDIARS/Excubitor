@@ -10,6 +10,7 @@
 #include "backend/hub_routes.hpp"
 #include "backend/launch_routes.hpp"
 #include "backend/log_routes.hpp"
+#include "backend/memory_routes.hpp"
 #include "backend/service_routes.hpp"
 #include "backend/system_routes.hpp"
 #include "catalog/root_catalog.hpp"
@@ -23,6 +24,7 @@
 #include "local_control/client.hpp"
 #include "local_control/service_adapter.hpp"
 #include "log/log_service.hpp"
+#include "memory/memory_monitor.hpp"
 #include "monitor/monitor.hpp"
 #include "monitor/periodic.hpp"
 #include "process/breakaway.hpp"
@@ -94,6 +96,7 @@ struct FullBackend::Parts {
     VersionState versions;
     ApiRouter router{router_options(options)};
     monitor::Monitor monitor{monitor_options()};
+    memory::MemoryMonitor memory{memory_options()};
     /** Lines come in all the time: a connection of their own. */
     db::SharedDatabase log_db{options.db_path};
     log::LogService logs{log_options()};
@@ -130,6 +133,7 @@ struct FullBackend::Parts {
                             .now_ms = epoch_ms,
                             .function_metrics_timeout_ms = positive_env(*options.env, "EXCUBITOR_FUNCTION_METRICS_TIMEOUT_MS", 10000),
                             .last_log = [this](const std::string& code) { return last_log_view(logs.bus(), code); }});
+        add_memory_routes(router, catalog, monitor.read_database(), epoch_ms);
         add_log_routes(router, {.logs = &logs,
                                 .database = &log_db,
                                 .now_ms = epoch_ms,
@@ -149,6 +153,23 @@ struct FullBackend::Parts {
 
     [[nodiscard]] std::function<void(int, const std::string&, const Json&)> logger(const char* name) const {
         return [log = options.log, name](int level, const std::string& message, const Json& fields) { log(name, level, message, fields); };
+    }
+
+    memory::MemoryMonitorOptions memory_options() {
+        memory::MemoryMonitorOptions out;
+        out.db_path = options.db_path;
+        out.default_disks = {catalog::ars_root(*options.env, options.root), options.root};
+        out.catalog = [this] { return catalog.get(); };
+        out.processes = [this] { return monitor.processes().fresh(); };
+        out.docker_stats = [this] { return monitor::sample_docker_stats(monitor.docker_endpoint()); };
+        out.metrics = memory::fetch_metrics;
+#ifdef _WIN32
+        out.wsl = memory::run_wsl;
+#endif
+        out.now_ms = epoch_ms;
+        out.new_id = [] { return local_control::random_uuid(); };
+        out.log = options.log;
+        return out;
     }
 
     log::LogServiceOptions log_options() {
@@ -255,6 +276,7 @@ struct FullBackend::Parts {
     void start() {
         version_watch.start();
         monitor.start();
+        memory.start();
         logs.start();
         discovery.start();
     }
@@ -263,6 +285,7 @@ struct FullBackend::Parts {
         if (entrance) entrance->stop();
         discovery.stop();
         logs.stop();
+        memory.stop();
         monitor.stop();
         version_watch.stop();
     }
