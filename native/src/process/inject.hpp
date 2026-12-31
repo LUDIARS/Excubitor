@@ -13,6 +13,8 @@
 
 #include <lapilli/json.hpp>
 
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -37,6 +39,24 @@ struct InjectContext {
     // Only from the supervised, authenticated Concordia path. Never part of a catalog.
     const Json* runtime_env = nullptr;
 };
+
+/** Which names a service must have and where each may come from. Names only, no values but the catalog's own. */
+struct EnvRequirements {
+    /** Required names (duplicates possible); each needs a Vault value unless `fixed` or `ephemeral` has it. */
+    std::vector<std::string> keys;
+    /** The public web settings the catalog's `env` pins; they win over the Vault. */
+    Json fixed = Json::object();
+    /** Handed over per run by Concordia; never read from the Vault. */
+    std::set<std::string> ephemeral;
+    /** Cernere itself: its keys never come from a peer. */
+    bool bootstrap = false;
+};
+
+/**
+ * The one definition of a service's env requirements, shared by resolve_inject_env and the preflight.
+ * `infisical` as for required_env_keys. Throws like resolve_inject_env for a declaration it refuses.
+ */
+EnvRequirements env_requirements(const Json& service, const std::optional<Json>& infisical);
 
 /** Throws std::runtime_error (or a subclass) with the Node message when the service must not start. */
 Json resolve_inject_env(const Json& service, const InjectContext& context);

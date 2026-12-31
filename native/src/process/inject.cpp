@@ -113,6 +113,28 @@ std::string vestigium_logs_dir(const Json& service, const env::Reader& env, cons
     return node_path::resolve(node_path::resolve(cwd, ".."), "logs");
 }
 
+EnvRequirements env_requirements(const Json& service, const std::optional<Json>& infisical) {
+    const std::string code = string_field(service, "code");
+    EnvRequirements needs;
+    needs.keys=required_env_keys(service,infisical);
+    if (const auto static_env = service.find("env"); static_env!=service.end()) {
+        for (const auto& [name,value]:static_env->items()) {
+            if (fixed_web_key(name)) needs.fixed[name]=value;
+            else if (persistent_key(name)) needs.keys.push_back(name);
+        }
+    }
+    const auto policies=service.value("ephemeral_env",Json::object());
+    needs.bootstrap=code=="cernere" || string_field(service,"project_code")=="Cr";
+    if (needs.bootstrap && string_field(service,"runtime")=="native" && needs.keys.empty())
+        throw StartupEnvError("service "+code+" requires a Vault key manifest");
+    for (const auto& name:needs.keys) {
+        if (policies.contains(name) && (fixed_web_key(name) || persistent_key(name)))
+            throw std::runtime_error("invalid ephemeral key policy");
+        if (policies.contains(name) || runtime_env::reserved(name)) needs.ephemeral.insert(name);
+    }
+    return needs;
+}
+
 Json resolve_inject_env(const Json& service, const InjectContext& context) {
     if (context.config == nullptr || context.master_keys == nullptr || context.vault == nullptr) {
         throw std::logic_error("InjectContext is incomplete");
@@ -123,28 +145,11 @@ Json resolve_inject_env(const Json& service, const InjectContext& context) {
 
     auto infisical=context.config->service_infisical(code);
     if (!infisical && service.contains("infisical")) infisical=service.at("infisical");
-    auto keys=required_env_keys(service,infisical);
-    Json fixed=Json::object();
-    if (static_env!=service.end()) {
-        for (const auto& [name,value]:static_env->items()) {
-            if (fixed_web_key(name)) fixed[name]=value;
-            else if (persistent_key(name)) keys.push_back(name);
-        }
-    }
+    const auto needs=env_requirements(service,infisical);
+    const auto& [keys,fixed,ephemeral,bootstrap]=needs;
     const auto policies=service.value("ephemeral_env",Json::object());
-    const bool bootstrap=code=="cernere" || string_field(service,"project_code")=="Cr";
-    if (bootstrap && string_field(service,"runtime")=="native" && keys.empty())
-        throw StartupEnvError("service "+code+" requires a Vault key manifest");
-    std::set<std::string> skip, ephemeral;
+    std::set<std::string> skip=ephemeral;
     for (const auto& [name,value]:fixed.items()) skip.insert(name);
-    for (const auto& name:keys) {
-        if (policies.contains(name) && (fixed_web_key(name) || persistent_key(name)))
-            throw std::runtime_error("invalid ephemeral key policy");
-        if (policies.contains(name) || runtime_env::reserved(name)) {
-            ephemeral.insert(name);
-            skip.insert(name);
-        }
-    }
     Json supplied=Json::object();
     if (context.runtime_env) {
         const std::set<std::string> allowed(keys.begin(),keys.end());

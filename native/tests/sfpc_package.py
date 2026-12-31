@@ -128,6 +128,28 @@ def run(root, binaries, client):
             connection.close()
         return False
 
+    def check_preflight():
+        """The installed CLI and API agree, name the gap and print no value."""
+        before = sorted((str(p), p.stat().st_size) for p in (root / "vault").rglob("*"))
+        connection = HTTPConnection("127.0.0.1", port, timeout=15)
+        connection.request("GET", "/api/v1/preflight?codes=alpha,missing")
+        response = connection.getresponse()
+        api = json.loads(response.read())
+        connection.close()
+        assert response.status == 200 and api["environment"] == "backend"
+        # The supervisor's PATH holds only the package, as does this one.
+        cli = subprocess.run([binaries / "excubitorctl", "preflight", "alpha", "missing", "--json"],
+                             env=env, cwd=root, capture_output=True, timeout=15)
+        local = json.loads(cli.stdout)
+        assert cli.returncode == 1 and local["environment"] == "caller"
+        for report in (api, local):
+            assert report["schema"] == "excubitor.preflight/1" and report["result"] == "fail"
+            failed = {t["code"]: [(c["id"], c["subject"]) for c in t["checks"] if c["status"] == "fail"]
+                      for t in report["targets"]}
+            assert failed["alpha"] == [] and ("env.required", "UNBOUND_KEY") in failed["missing"], failed
+            assert "canary" not in json.dumps(report)
+        assert before == sorted((str(p), p.stat().st_size) for p in (root / "vault").rglob("*"))
+
     caller = subprocess.Popen([client], env=env, cwd=root)
     try:
         wait_for((root / "config.enc").exists, caller)
@@ -149,6 +171,7 @@ def run(root, binaries, client):
                     assert state["state"] == "running"
                     assert Path(f"/proc/{state['pid']}/exe").resolve() == Path("/usr/bin/sleep")
                     check_denials()
+                    check_preflight()
                     (root / "checked").touch()
                     wait_for((root / "check-runtime").exists, caller, seconds=90)
                     check_runtime()

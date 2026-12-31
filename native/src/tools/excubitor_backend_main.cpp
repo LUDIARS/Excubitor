@@ -27,6 +27,7 @@
 #include "backend/browser_guard.hpp"
 #include "backend/service_list.hpp"
 #include "backend/native_local.hpp"
+#include "backend/preflight_route.hpp"
 #include "backend/local_inventory.hpp"
 #include "backend/local_backup.hpp"
 #include "backend/backup_prune.hpp"
@@ -376,7 +377,8 @@ int main(int argc, char** argv) {
             if (!declared) return be::local_error(503,"catalog_unavailable");
             return be::native_control(r,body,actor,*ports,*declared);
         };
-        options.local = [route=std::move(options.local),ports,db_path,root,&inventory
+        auto preflight_busy = std::make_shared<std::atomic<bool>>(false);
+        options.local = [route=std::move(options.local),ports,db_path,root,preflight_busy,&inventory
 #ifdef __linux__
             ,&sweep,safe=args.safe
 #endif
@@ -444,6 +446,10 @@ int main(int argc, char** argv) {
                 return be::local_error(503,"inventory_unavailable");
             }
 #endif
+            if (r.method=="GET" && r.path==be::kPreflightPath)
+                return be::serve_preflight(r,*preflight_busy,[&root](const excubitor::preflight::Request& request) {
+                    return excubitor::preflight::run(request,excubitor::preflight::process_context(root,"backend"));
+                });
             if (r.path=="/mcp" && (r.method=="GET" || r.method=="DELETE")) {
                 if (!r.verified_loopback) return be::local_error(403,"forbidden");
                 const auto result=excubitor::mcp::method_not_allowed();
