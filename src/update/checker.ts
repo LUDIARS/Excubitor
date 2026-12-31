@@ -25,7 +25,7 @@ export interface UpdateStatus {
   dirty: boolean;
   /** behind > 0。 */
   available: boolean;
-  /** 確認できなかった理由 (no_repo / not_git / fetch_failed 等)。 */
+  /** 確認できなかった理由 (no_repo / not_git / fetch_failed / git_failed 等)。 */
   note: string | null;
   fetched: boolean;
 }
@@ -84,6 +84,8 @@ export async function checkUpdate(svc: Service, fetch = false): Promise<UpdateSt
 
   const dirtyRaw = await safeExec('git', [...DIRTY_STATUS_ARGS], repoDir);
   const dirty = dirtyRaw !== null ? dirtyRaw.length > 0 : false;
+  // 答えが無いことを「変更なし」と見分ける。
+  if (dirtyRaw === null && !note) note = 'git_failed';
 
   // origin/<branch> が無い (未 push branch 等) 場合は behind=0 扱い。
   const counts = await safeExec(
@@ -118,11 +120,11 @@ export interface CommitInfo {
 
 /**
  * サービスのリポジトリの最近のコミットを取得する (カード「最近の更新内容」用)。
- * `git log` を機械可読フォーマットで読む。 取得不能 (no_repo 等) は空配列。
+ * `git log` を機械可読フォーマットで読む。 取得不能なら空配列と理由 (no_repo、git_failed 等)。
  */
-export async function recentCommits(svc: Service, limit = 5): Promise<CommitInfo[]> {
+export async function recentCommits(svc: Service, limit = 5): Promise<{ commits: CommitInfo[]; note?: string }> {
   const checkout = resolveCheckoutRoot(repoDirOf(svc));
-  if (checkout.note) return [];
+  if (checkout.note) return { commits: [], note: checkout.note };
   const repoDir = checkout.repoDir;
   // 区切りは制御文字 (US=\x1f 行内, RS=\x1e 行間) でメッセージ内の改行/記号と衝突させない。
   const fmt = '%h\x1f%s\x1f%an\x1f%cI\x1f%cr\x1e';
@@ -131,7 +133,7 @@ export async function recentCommits(svc: Service, limit = 5): Promise<CommitInfo
     ['log', `-n`, String(Math.max(1, Math.min(50, limit))), `--pretty=format:${fmt}`],
     repoDir,
   );
-  if (!out) return [];
+  if (out === null) return { commits: [], note: 'git_failed' };
   const commits: CommitInfo[] = [];
   for (const rec of out.split('\x1e')) {
     const r = rec.replace(/^\s+/, '');
@@ -146,7 +148,7 @@ export async function recentCommits(svc: Service, limit = 5): Promise<CommitInfo
       relative: relative ?? '',
     });
   }
-  return commits;
+  return { commits };
 }
 
 export interface BranchInfo {
@@ -210,7 +212,7 @@ export async function branchStatus(svc: Service): Promise<BranchStatus> {
     ahead: status.ahead,
     behind: status.behind,
     branches,
-    note: status.note,
+    note: localRaw === null || remoteRaw === null ? 'git_failed' : status.note,
   };
 }
 

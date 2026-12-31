@@ -21,37 +21,66 @@ function errorContent(err: unknown) {
   return { content: [{ type: 'text' as const, text: `error: ${(err as Error).message}` }], isError: true };
 }
 
+interface Posted {
+  ok: boolean;
+  data: unknown;
+}
+
+/** POST の答え。 断られたもの (2xx 以外) は isError にする。 */
+function postedContent(posted: Posted) {
+  return posted.ok ? jsonContent(posted.data) : { ...jsonContent(posted.data), isError: true };
+}
+
+const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+
+/** 接続する前に終わった失敗か (undici は理由を cause.code に入れる)。 */
+function neverSent(err: unknown): boolean {
+  const cause = (err as { cause?: { code?: unknown } }).cause;
+  return typeof cause?.code === 'string' && NEVER_SENT.has(cause.code);
+}
+
 /** baseUrl の backend に紐づく McpServer を組み立てる。 */
 export function buildMcpServer(baseUrl: string, options: { terminal?: boolean; awsCompute?: boolean } = {}): McpServer {
+  /** 届かなかったのか、届いたが答えが無いのかを分ける。 後者の POST は、続いているかもしれない。 */
+  function noAnswer(method: 'GET' | 'POST', path: string, err: unknown): Error {
+    if (neverSent(err)) return new Error(`Excubitor backend (${baseUrl}) に接続できません: ${(err as Error).message}`);
+    return new Error(method === 'GET'
+      ? `GET ${path} → 時間内に答えがありません (接続はできています)`
+      : `POST ${path} → 答えを受け取れませんでした。結果は不明で、操作は続いている可能性があります。出し直す前に状態を確かめてください`);
+  }
+
   /** backend に GET して JSON を返す。 失敗は説明的な Error。 */
   async function apiGet<T>(path: string): Promise<T> {
     let res: Response;
     try {
       res = await fetch(`${baseUrl}${path}`);
     } catch (err) {
-      throw new Error(`Excubitor backend (${baseUrl}) に接続できません: ${(err as Error).message}`);
+      throw noAnswer('GET', path, err);
     }
     if (!res.ok) throw new Error(`GET ${path} → ${res.status}`);
     return (await res.json()) as T;
   }
 
-  /** backend に POST して JSON を返す。 4xx/5xx でも本文を返す (操作結果を見せるため)。 */
-  async function apiPost<T>(path: string, body: unknown): Promise<T> {
-    let res: Response;
+  /** backend に POST して JSON を返す。 4xx/5xx でも本文を返し、断られたことは ok で伝える (操作結果を見せるため)。 */
+  async function apiPost(path: string, body: unknown): Promise<Posted> {
+    let ok: boolean;
+    let status: number;
+    let text: string;
     try {
-      res = await fetch(`${baseUrl}${path}`, {
+      const res = await fetch(`${baseUrl}${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-excubitor-actor': 'mcp' },
         body: JSON.stringify(body ?? {}),
       });
+      ({ ok, status } = res);
+      text = await res.text();
     } catch (err) {
-      throw new Error(`Excubitor backend (${baseUrl}) に接続できません: ${(err as Error).message}`);
+      throw noAnswer('POST', path, err);
     }
-    const text = await res.text();
     try {
-      return JSON.parse(text) as T;
+      return { ok, data: JSON.parse(text) as unknown };
     } catch {
-      return { status: res.status, body: text } as T;
+      return { ok, data: { status, body: text } };
     }
   }
 
@@ -192,7 +221,7 @@ export function buildMcpServer(baseUrl: string, options: { terminal?: boolean; a
     },
     async ({ code, action }) => {
       try {
-        return jsonContent(await apiPost(`/api/v1/services/${encodeURIComponent(code)}/control`, { action }));
+        return postedContent(await apiPost(`/api/v1/services/${encodeURIComponent(code)}/control`, { action }));
       } catch (err) {
         return errorContent(err);
       }
@@ -209,7 +238,7 @@ export function buildMcpServer(baseUrl: string, options: { terminal?: boolean; a
     },
     async ({ code, install, restart }) => {
       try {
-        return jsonContent(await apiPost(`/api/v1/services/${encodeURIComponent(code)}/update`, { install, restart }));
+        return postedContent(await apiPost(`/api/v1/services/${encodeURIComponent(code)}/update`, { install, restart }));
       } catch (err) {
         return errorContent(err);
       }
@@ -296,7 +325,7 @@ export function buildMcpServer(baseUrl: string, options: { terminal?: boolean; a
       try {
         const body = { target: target === 'excubitor' ? { kind: 'excubitor' } : { kind: 'service', code: target }, action };
         const path = peer_id ? `/api/v1/peers/${encodeURIComponent(peer_id)}/operations` : '/api/v1/operations';
-        return jsonContent(await apiPost(path, body));
+        return postedContent(await apiPost(path, body));
       } catch (err) {
         return errorContent(err);
       }
@@ -347,12 +376,22 @@ export function buildMcpServer(baseUrl: string, options: { terminal?: boolean; a
           if (!service) {
             return errorContent(new Error('action=add には service が必須'));
           }
-          return jsonContent(await apiPost('/api/v1/cf-tunnel/routes', { tunnel, hostname, service, path }));
+          return postedContent(await apiPost('/api/v1/cf-tunnel/routes', { tunnel, hostname, service, path }));
         }
-        // route → DNS → Access の順。途中で失敗したらそこでエラーを返し、残りは実行しない。
-        const result: Record<string, unknown> = { route: await apiPost('/api/v1/cf-tunnel/routes/remove', { tunnel, hostname, path }) };
-        if (remove_dns) result.dns = await apiPost('/api/v1/cf-tunnel/dns/remove', { tunnel, hostname });
-        if (remove_access) result.access = await apiPost('/api/v1/cf-access/apps/remove', { hostname, service: access_service });
+        // route → DNS → Access の順。断られたらそこで止め、残りは skipped に並べる (経路が残ったまま保護だけを外さない)。
+        const steps: Array<[string, () => Promise<Posted>]> = [
+          ['route', () => apiPost('/api/v1/cf-tunnel/routes/remove', { tunnel, hostname, path })],
+        ];
+        if (remove_dns) steps.push(['dns', () => apiPost('/api/v1/cf-tunnel/dns/remove', { tunnel, hostname })]);
+        if (remove_access) steps.push(['access', () => apiPost('/api/v1/cf-access/apps/remove', { hostname, service: access_service })]);
+        const result: Record<string, unknown> = {};
+        for (const [index, [name, ask]] of steps.entries()) {
+          const posted = await ask();
+          result[name] = posted.data;
+          if (posted.ok) continue;
+          const skipped = steps.slice(index + 1).map(([later]) => later);
+          return postedContent({ ok: false, data: skipped.length > 0 ? { ...result, skipped } : result });
+        }
         return jsonContent(result);
       } catch (err) {
         return errorContent(err);
