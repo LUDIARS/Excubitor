@@ -25,7 +25,7 @@ print(json.dumps({
     'runBranch': {'repository': os.environ['REPOSITORY']}, 'logDir': f'{work}/log',
     'products': [{
         'service': 'claude-cloud', 'operation': 'answer', 'profile': 'cpu', 'executable': f'{kit}/bin/excubitor-session-task', 'cwd': work,
-        'args': ['--dir', f'{work}/task', '--out', '{filesDir}', '--task-file', '{inputFile.task}'],
+        'args': ['--dir', f'{work}/task', '--out', '{filesDir}', '--task-file', '{inputFile.task}', '--item', '{input.item?}', '--previous', '{input.previous?}', '--repository', os.environ['REPOSITORY']],
         'filesDir': f'{work}/files', 'inputDir': f'{work}/input', 'describe': {'claude': 'session'},
     }],
 }))

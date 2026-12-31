@@ -52,7 +52,7 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 | `ccUrl` | ワーカーの居ない所で使う。同じ PC の Cc (`http://`) か、`https://`。道は書かない。`workerEndpoint`・`ccUrl`・`runBranch` のどれか 1 つだけ |
 | `runBranch` | クラウドのセッションの中で使う。`{"repository": "<渡された clone の絶対パス>", "remote": "origin", "reportSec": 60}`。頼みと答えを GitHub の枝で運ぶ (下の「枝で運ぶ道」) |
 | `executable`・`cwd` | 絶対パス。`.cmd` と `.bat` は断る |
-| `args` | `{input.名前}` を入力の値に替える。来た入力は全部使い、書いた名前は全部来ていなければ始めない |
+| `args` | `{input.名前}` を入力の値に替える。`{input.名前?}` は、来なければ空にする。ほかは、来た入力は全部使い、書いた名前は全部来ていなければ始めない |
 | `env`・`passEnv` | 足す値と、ランナーの環境から渡す名前 |
 | `describe` | この場所にできること。登録の `requires` と一字一句同じでなければ、台帳が許しを出さない |
 | `health` | `service` の仕事だけ。`{"url": "http://127.0.0.1:…", "everySec": 15}` |
@@ -110,7 +110,8 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 
 ```json
 { "service": "claude-cloud", "operation": "answer", "profile": "cpu", "executable": "/opt/cc-run/excubitor-session-task",
-  "args": ["--dir", "/tmp/cc-task", "--out", "{filesDir}", "--task-file", "{inputFile.task}"], "cwd": "/tmp", "filesDir": "/tmp/cc-files", "inputDir": "/tmp/cc-input", "describe": { "claude": "session" } }
+  "args": ["--dir", "/tmp/cc-task", "--out", "{filesDir}", "--task-file", "{inputFile.task}",
+            "--item", "{input.item?}", "--previous", "{input.previous?}", "--repository", "/home/user/runs"], "cwd": "/tmp", "filesDir": "/tmp/cc-files", "inputDir": "/tmp/cc-input", "describe": { "claude": "session" } }
 ```
 
 | 順番 | する人 | すること |
@@ -128,6 +129,7 @@ excubitor-session-runner --config <runner.json>      # 注文は標準入力の 
 | 3 | `ok` なのに、渡せる `answer.md` が無い (空、リンク、変わった名前、100 件・50 MB を超えた) |
 | 4 | Claude が `failed` と言った。書いた物は渡す |
 
+- `--item` (何についてか) と `--previous` (前の段の答えの場所。`<リポジトリ> <枝> <コミット>` の 1 行) は省ける。あれば `context.md` に書き、前の答えはセッションの clone (`--repository`) で枝から取り出して `previous/answer.md` に置く。そのコミットがその枝の物でないか、読めなければ、頼みを見せずに終わる (1)。
 - **許しが出るまで、頼みは `task.md` に出ない。** 許しが出なければランナーが終わるので、セッションはそれを見て終わる。
 - **1 つのセッションは 1 件だけ。** フォルダに何かあれば始めない。前の仕事の答えを、次の仕事の答えにしない。
 - 制限時間はランナーが見る。時間が来た時に書きかけの答えは渡さない。

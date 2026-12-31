@@ -22,12 +22,16 @@ struct World {
     fs::path out = lapilli::fs::from_utf8(temp.file("out"));
     std::vector<std::string> logs;
     int waited = 0;
+    std::string item;
+    std::string previous;
+    std::optional<std::string> earlier;
+    std::string asked;
     World() { fs::create_directories(out); }
     void write(const std::string& name, const std::string& text) const { lapilli::fs::write_file(dir / name, text); }
     [[nodiscard]] std::string read(const fs::path& path) const { return lapilli::fs::read_file_or_throw(path, 1u << 20); }
     TaskEnd run(const std::function<void(int)>& session, const std::string& task = "数を足す\n1 と 2\n") {
         lapilli::fs::write_file(lapilli::fs::from_utf8(temp.file("task.txt")), task);
-        return do_session_task({lapilli::fs::to_posix(dir), lapilli::fs::to_posix(out), temp.file("task.txt")}, {[&](std::chrono::milliseconds) { session(++waited); }, [&](const std::string& line) { logs.push_back(line); }});
+        return do_session_task({lapilli::fs::to_posix(dir), lapilli::fs::to_posix(out), temp.file("task.txt"), item, previous}, {[&](std::chrono::milliseconds) { session(++waited); }, [&](const std::string& branch, const std::string& commit) { return asked = branch + "@" + commit, earlier; }, [&](const std::string& line) { logs.push_back(line); }});
     }
 };
 
@@ -115,4 +119,31 @@ LAPILLI_TEST("a mark that is no plain file is not the mark") {
         }
     }) == TaskEnd::answered);
     LAPILLI_CHECK_EQ(world.waited, 2);
+}
+
+LAPILLI_TEST("what it is about and the answer before it are there before the task") {
+    World world;
+    const auto branch = "claude/run-" + std::string(64, 'a') + "-files";
+    const std::string commit(40, 'b');
+    world.item = "PR-7";
+    world.previous = "ludiars/runs " + branch + " " + commit;
+    world.earlier = "前の答え\n";
+    LAPILLI_CHECK(world.run([&](int) {
+        LAPILLI_CHECK_EQ(world.read(world.dir / "context.md"), std::string("対象: PR-7\n前の段の答え: previous/answer.md\n"));
+        LAPILLI_CHECK_EQ(world.read(world.dir / "previous/answer.md"), std::string("前の答え\n"));
+        world.write("answer/answer.md", "x");
+        world.write("done", "ok");
+    }) == TaskEnd::answered);
+    LAPILLI_CHECK_EQ(world.asked, branch + "@" + commit);
+    LAPILLI_CHECK(!fs::exists(world.out / "previous"));
+}
+
+LAPILLI_TEST("without the answer before it the task is not shown") {
+    const auto branch = "claude/run-" + std::string(64, 'a') + "-files";
+    for (const auto& previous : {"ludiars/runs " + branch + " " + std::string(40, 'b'), "ludiars/runs main " + std::string(40, 'b'), "ludiars/runs " + branch + " HEAD", branch + " " + std::string(40, 'b'), std::string("x")}) {
+        World world;
+        world.previous = previous;
+        LAPILLI_CHECK(world.run([](int) { LAPILLI_CHECK(false); }) == TaskEnd::unusable);
+        LAPILLI_CHECK(!fs::exists(world.dir / "task.md"));
+    }
 }

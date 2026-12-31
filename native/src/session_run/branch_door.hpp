@@ -39,6 +39,12 @@ public:
 /** With git, inside the clone that the cloud session was given. Its working tree and its own branches are not touched. */
 std::unique_ptr<BranchWriter> git_branches(const RunBranch& place);
 
+/**
+ * The answer.md of an earlier attempt, out of the branch of files it left. The commit must be of that branch.
+ * Nullopt when it cannot be had; throws nothing.
+ */
+std::optional<std::string> read_answer(const RunBranch& place, const std::string& branch, const std::string& commit);
+
 struct BranchDoorSettings {
     std::chrono::milliseconds look_every{std::chrono::seconds(5)};
     std::chrono::milliseconds claim_answer{std::chrono::seconds(30)};

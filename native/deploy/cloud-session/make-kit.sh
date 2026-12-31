@@ -29,7 +29,7 @@ import hashlib, json, os
 sha = os.environ['SHA']
 operation = {
     'service': 'claude-cloud', 'operation': 'answer', 'kind': 'one-shot', 'profiles': ['cpu'], 'targets': [os.environ['TARGET']],
-    'inputKeys': ['task'], 'textKeys': ['task'], 'requires': {'executableSha256': sha, 'claude': 'session'},
+    'inputKeys': ['task', 'item', 'previous'], 'textKeys': ['task'], 'requires': {'executableSha256': sha, 'claude': 'session'},
     'timeLimitSec': 3600, 'cleanupSec': 60, 'automatic': True, 'effects': [],
     'eligibility': {'repositoryBytes': 10_000_000, 'standardEnvironment': True, 'largeDependencyClone': False, 'heavyWork': True, 'needsLlm': True, 'capture': False},
 }

@@ -90,6 +90,13 @@ public:
         return commit;
     }
 
+    std::optional<std::string> answer(const std::string& branch, const std::string& commit) {
+        const auto kept = kKept + branch;
+        if (!git({"fetch", "--quiet", "--no-tags", "--no-write-fetch-head", place_.remote, "+refs/heads/" + branch + ":" + kept}, {}, kFilesWithin)) return std::nullopt;
+        if (!git({"merge-base", "--is-ancestor", commit, kept})) return std::nullopt;
+        return git({"cat-file", "blob", commit + ":answer.md"});
+    }
+
 private:
     std::optional<std::string> commit_of(const std::string& entries, const std::string& parent, const char* message) {
         const auto tree = git({"mktree"}, entries);
@@ -126,5 +133,7 @@ private:
 } // namespace
 
 std::unique_ptr<BranchWriter> git_branches(const RunBranch& place) { return std::make_unique<GitBranches>(place); }
+
+std::optional<std::string> read_answer(const RunBranch& place, const std::string& branch, const std::string& commit) { return GitBranches(place).answer(branch, commit); }
 
 } // namespace excubitor::session_run

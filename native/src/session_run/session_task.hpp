@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace excubitor::session_run {
@@ -17,6 +18,10 @@ struct SessionTask {
     std::string out;
     /** The file with the task, as the runner made it ({inputFile.task}). */
     std::string task_file;
+    /** What the task is about, one line. May be empty. */
+    std::string item;
+    /** Where the answer of an earlier step is: `<repository> <branch> <commit>`, as the ledger gives it. May be empty. */
+    std::string previous;
 };
 
 enum class TaskEnd {
@@ -32,6 +37,8 @@ enum class TaskEnd {
 
 struct SessionTaskPorts {
     std::function<void(std::chrono::milliseconds)> sleep;
+    /** The answer.md at that branch and commit of the session's own clone. Nullopt when it cannot be had. */
+    std::function<std::optional<std::string>(const std::string& branch, const std::string& commit)> earlier_answer;
     /** For the log; never the task or the answer. */
     std::function<void(const std::string&)> log;
 };

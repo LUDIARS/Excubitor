@@ -52,7 +52,7 @@ struct ProductEntry {
     std::string profile;
     /** Absolute; not a script that a shell would have to read. */
     std::string executable;
-    /** `{input.<name>}` is replaced by the value of that name. */
+    /** `{input.<name>}` is replaced by the value of that name, `{input.<name>?}` by nothing when it was not given. */
     std::vector<std::string> args;
     std::string cwd;
     /** Added to the few names every product gets (product_env). */

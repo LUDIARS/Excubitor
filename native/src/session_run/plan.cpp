@@ -274,10 +274,12 @@ std::vector<std::string> make_arguments(const ProductEntry& product, const Json&
         for (auto open = pattern.find(kOpen); open != std::string::npos; open = pattern.find(kOpen, at)) {
             const auto close = pattern.find('}', open);
             if (close == std::string::npos) break;
-            const auto name = pattern.substr(open + kOpen.size(), close - open - kOpen.size());
+            auto name = pattern.substr(open + kOpen.size(), close - open - kOpen.size());
+            const bool optional = name.ends_with('?');
+            if (optional) name.pop_back();
             const auto value = input.find(name);
-            if (value == input.end()) fail("input." + name.substr(0, 64) + " is needed");
-            const auto text = input_text(*value, name);
+            if (value == input.end() && !optional) fail("input." + name.substr(0, 64) + " is needed");
+            const auto text = value == input.end() ? std::string() : input_text(*value, name);
             made += pattern.substr(at, open - at);
             // At the start of an argument a value could pass for an option of the product.
             if (made.empty() && text.starts_with('-')) fail("input." + name + " must not start with -");

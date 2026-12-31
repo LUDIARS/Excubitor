@@ -6,10 +6,13 @@
 #include <lapilli/fs.hpp>
 #include <lapilli/text.hpp>
 
+#include <algorithm>
 #include <exception>
 #include <filesystem>
 #include <optional>
+#include <string_view>
 #include <system_error>
+#include <utility>
 
 namespace excubitor::session_run {
 
@@ -49,6 +52,40 @@ bool hand_over(const fs::path& answers, const fs::path& out, const std::function
     return answered;
 }
 
+/** `<repository> <branch> <commit>`; the branch is one that a runner made. */
+std::optional<std::pair<std::string, std::string>> place_of(const std::string& previous) {
+    constexpr std::string_view kBranch = "claude/run-";
+    constexpr std::string_view kFiles = "-files";
+    const auto hex = [](std::string_view text) { return std::all_of(text.begin(), text.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }); };
+    const auto first = previous.find(' ');
+    const auto last = previous.rfind(' ');
+    if (first == std::string::npos || first == last) return std::nullopt;
+    auto branch = previous.substr(first + 1, last - first - 1);
+    auto commit = previous.substr(last + 1);
+    const std::string_view name = branch;
+    if (name.size() != kBranch.size() + 64 + kFiles.size() || !name.starts_with(kBranch) || !name.ends_with(kFiles) || !hex(name.substr(kBranch.size(), 64))) return std::nullopt;
+    if (commit.size() != 40 || !hex(commit)) return std::nullopt;
+    return std::pair{std::move(branch), std::move(commit)};
+}
+
+/** What the task is about and the answer before it, next to the task. False when the answer before it cannot be had: without it the work would be another. */
+bool put_context(const SessionTask& task, const fs::path& dir, const SessionTaskPorts& ports) {
+    std::string context;
+    if (!task.item.empty()) context += "対象: " + task.item + "\n";
+    if (!task.previous.empty()) {
+        const auto place = place_of(task.previous);
+        const auto answer = place ? ports.earlier_answer(place->first, place->second) : std::nullopt;
+        if (!answer) {
+            ports.log("the answer of the step before cannot be read");
+            return false;
+        }
+        lapilli::fs::write_file(dir / "previous" / kAnswer, *answer);
+        context += "前の段の答え: previous/answer.md\n";
+    }
+    if (!context.empty()) lapilli::fs::write_file(dir / "context.md", context);
+    return true;
+}
+
 } // namespace
 
 TaskEnd do_session_task(const SessionTask& task, const SessionTaskPorts& ports) {
@@ -61,6 +98,7 @@ TaskEnd do_session_task(const SessionTask& task, const SessionTaskPorts& ports) 
             ports.log("the task's folder is in use");
             return TaskEnd::unusable;
         }
+        if (!put_context(task, dir, ports)) return TaskEnd::unusable;
         fs::create_directory(dir / kAnswers);
         // The session waits for this name, so it must not see half of it.
         lapilli::fs::write_file_atomic(dir / kTask, text);

@@ -228,4 +228,12 @@ LAPILLI_TEST("with git: the clone's own work is left alone, files keep their fol
     LAPILLI_CHECK_EQ(run_git({"-C", dir.file("one"), "status", "--porcelain"}), std::string("?? work.txt\n"));
     LAPILLI_CHECK_EQ(run_git({"-C", dir.file("one"), "branch", "--list"}), std::string());
     LAPILLI_CHECK(!git_branches({dir.file("nowhere"), "origin"})->write(kBranch, "x"));
+    // The answer of an earlier attempt, read by another clone: only what that branch holds.
+    lapilli::fs::write_file(lapilli::fs::from_utf8(dir.file("answer.md")), "the answer\n");
+    const auto answered = git_branches({dir.file("one"), "origin"})->write_files(kBranch + "-answer", {{"answer.md", dir.file("answer.md")}});
+    LAPILLI_CHECK(answered.has_value());
+    LAPILLI_CHECK(read_answer({dir.file("two"), "origin"}, kBranch + "-answer", *answered) == std::optional(std::string("the answer\n")));
+    const auto head = run_git({"-C", remote, "rev-parse", kBranch}).substr(0, 40);
+    LAPILLI_CHECK(!read_answer({dir.file("two"), "origin"}, kBranch + "-answer", head));
+    LAPILLI_CHECK(!read_answer({dir.file("two"), "origin"}, kBranch + "-none", *answered));
 }

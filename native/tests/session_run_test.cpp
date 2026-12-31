@@ -196,6 +196,10 @@ LAPILLI_TEST("the input goes into its places as whole values, and never becomes 
     const auto entry = parse_config(config_json().dump()).products[0];
     LAPILLI_CHECK(make_arguments(entry, Json{{"date", "a b; rm"}, {"frame", 3}}) == (std::vector<std::string>{"--date", "a b; rm", "--out=a/3.png"}));
     LAPILLI_CHECK(make_arguments(entry, Json{{"date", true}, {"frame", "{input.date}"}}).at(2) == "--out=a/{input.date}.png");
+    const auto loose = parse_config(config_json(product_json({{"args", {"--date", "{input.date?}", "x{input.frame?}y"}}})).dump()).products[0];
+    LAPILLI_CHECK(make_arguments(loose, Json::object()) == (std::vector<std::string>{"--date", "", "xy"}));
+    LAPILLI_CHECK(make_arguments(loose, Json{{"date", "a"}, {"frame", 1}}) == (std::vector<std::string>{"--date", "a", "x1y"}));
+    LAPILLI_CHECK(!refusal([&] { (void)make_arguments(loose, Json{{"date", "--help"}}); }).empty());
     for (const auto& input : {Json{{"date", "x"}}, Json{{"date", "x"}, {"frame", 1}, {"more", 1}}, Json{{"date", "--help"}, {"frame", 1}}, Json{{"date", -3}, {"frame", 1}}, Json{{"date", "a\nb"}, {"frame", 1}},
                               Json{{"date", 1.5}, {"frame", 1}}, Json::array()}) {
         LAPILLI_CHECK(!refusal([&] { (void)make_arguments(entry, input); }).empty());
