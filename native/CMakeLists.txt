@@ -77,6 +77,8 @@ target_compile_features(excubitor_native_observation PRIVATE cxx_std_23)
 
 # Stage 2: catalog, config.enc, Vault, child environment (read side; nothing here writes them).
 add_library(excubitor_native_core STATIC
+  src/common/private_file.cpp
+  src/secrets/agent_token.cpp
   src/backend/access_jwt.cpp
   src/common/js_object.cpp
   src/common/node_base64.cpp
@@ -303,6 +305,7 @@ add_library(excubitor_native_features STATIC
   src/backend/build_version.cpp
   src/backend/catalog_state.cpp
   src/backend/chain_routes.cpp
+  src/backend/config_routes.cpp
   src/backend/control_routes.cpp
   src/backend/discovery.cpp
   src/backend/full_backend.cpp
@@ -313,6 +316,7 @@ add_library(excubitor_native_features STATIC
   src/backend/project_view.cpp
   src/backend/service_routes.cpp
   src/backend/system_routes.cpp
+  src/backend/vault_routes.cpp
   src/catalog/editor.cpp
   src/chain/service_launch.cpp
   src/common/shared_library.cpp
@@ -332,6 +336,7 @@ add_library(excubitor_native_features STATIC
   src/memory/rules.cpp
   src/memory/store.cpp
   src/memory/wsl.cpp
+  src/secrets/settings.cpp
   src/security/browser_allowlist.cpp)
 target_link_libraries(excubitor_native_features PUBLIC excubitor_native_service_env excubitor_native_monitor excubitor_native_backend excubitor_native_supervisor excubitor_native_chain ${CMAKE_DL_LIBS})
 excubitor_configure_target(excubitor_native_features)
@@ -398,7 +403,7 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
       set(group "excubitor_native_backend,excubitor_native_supervisor,excubitor_native_process,excubitor_native_core")
       if(name MATCHES "^(supervisor_runner|supervised_collection|offline_cutover)$")
         string(PREPEND group "excubitor_native_supervisor_main,excubitor_native_service_env,")
-      elseif(name MATCHES "^(api_router|control_routes|full_backend|log|memory|monitor|service_chain_routes)$")
+      elseif(name MATCHES "^(api_router|control_routes|full_backend|log|memory|monitor|service_chain_routes|settings|vault_routes)$")
         string(PREPEND group "excubitor_native_features,excubitor_native_monitor,excubitor_native_service_env,excubitor_native_chain,")
       endif()
       target_link_libraries(excubitor_native_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,${group}>")
@@ -653,7 +658,7 @@ if(EXCUBITOR_NATIVE_TESTS)
     add_dependencies(excubitor_native_test_supervised_collection excubitor-backend-fixture excubitor-backend )
   endif()
   excubitor_add_core_test(backend_relay)
-  foreach(name api_router control_routes full_backend log memory monitor service_chain_routes)
+  foreach(name api_router control_routes full_backend log memory monitor service_chain_routes settings vault_routes)
     excubitor_add_core_test(${name})
     target_link_libraries(excubitor_native_test_${name} PRIVATE excubitor_native_features)
   endforeach()

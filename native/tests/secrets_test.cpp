@@ -131,7 +131,7 @@ LAPILLI_TEST("the master key is read from the key store and never created") {
 #endif
     secrets::MasterKeys stored(env);
     LAPILLI_CHECK_EQ(stored.current(), lapilli::crypto::base64_encode(key));
-    LAPILLI_CHECK_EQ(stored.legacy().size(), std::size_t(1));
+    LAPILLI_CHECK_EQ(stored.legacy().size(), std::size_t{1});
 
     FakeEnv override_env({{"EXCUBITOR_MASTER_KEY", "explicit"}});
     secrets::MasterKeys explicit_keys(override_env);

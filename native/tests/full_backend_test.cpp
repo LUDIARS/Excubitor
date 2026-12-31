@@ -148,10 +148,16 @@ LAPILLI_TEST("full backend: routes and the built page answer what the scoped han
     full.stop();
 }
 
-LAPILLI_TEST("full backend: a safe boot shows the services and controls none; otherwise the screens' chains have the ledger") {
-    for (const bool control : {false, true}) {
+LAPILLI_TEST("full backend: a safe boot shows the services and controls none; one place writes the settings") {
+    for (const std::string site : {"safe", "normal", "supervisor-writes"}) {
+        const bool control = site != "safe";
         excubitor::test::TempDir dir;
-        const FakeEnv env({{"HOME", dir.str()}, {"EXCUBITOR_BUILD_NUMBER", "5"}, {"EXCUBITOR_CONFIG_PATH", dir.file("config.enc")}});
+        const FakeEnv env({{"HOME", dir.str()},
+                           {"APPDATA", dir.str()},
+                           {"EXCUBITOR_BUILD_NUMBER", "5"},
+                           {"EXCUBITOR_CONFIG_PATH", dir.file("config.enc")},
+                           {"EXCUBITOR_VAULT_DIR", dir.file("vault")},
+                           {"EXCUBITOR_SETTINGS", site == "supervisor-writes" ? "1" : "0"}});
         be::FullBackendOptions features;
         features.root = dir.str();
         features.db_path = dir.file("excubitor.sqlite");
@@ -182,6 +188,12 @@ LAPILLI_TEST("full backend: a safe boot shows the services and controls none; ot
             LAPILLI_CHECK(refused.status == 502 && !has(refused.body, "\"ok\":true") && has(refused.body, "service control is off"));
             LAPILLI_CHECK_EQ(call("POST", "/api/v1/excubitor/control", R"({"action":"restart"})").status, 503);
         }
+        // One place writes the Vault and the settings: these pages, or with EXCUBITOR_SETTINGS=1 the supervisor.
+        const int pages = site == "normal" ? 200 : 501;
+        LAPILLI_CHECK_EQ(call("PUT", "/api/v1/vault/entries/A", R"({"value":"x"})").status, pages);
+        LAPILLI_CHECK_EQ(call("GET", "/api/v1/config").status, pages);
+        LAPILLI_CHECK_EQ(call("POST", "/api/v1/secrets/resolve", "{}").status, pages == 200 ? 401 : 501);
+        LAPILLI_CHECK_EQ(std::filesystem::exists(dir.file("vault/vault.json")), pages == 200);
         full.stop();
     }
 }

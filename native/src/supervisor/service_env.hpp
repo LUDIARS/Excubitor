@@ -34,12 +34,17 @@ public:
     void set_peer_fetch(PeerFetch fetch) { peer_fetch_ = std::move(fetch); }
     /** resolveInjectEnv(service), with the values that came with one request, if any. Throws when the service must not start. */
     [[nodiscard]] Json resolve(const Json& service, const Json* runtime = nullptr) const;
+    /** resolveVaultEnv(service): only what the Vault gives it. Throws likewise. */
+    [[nodiscard]] Json vault_values(const Json& service) const;
     /** resolveServiceInfisical: config.enc's service map entry, else the catalog's own. */
     [[nodiscard]] std::optional<Json> infisical(const Json& service) const;
     /** What every service gets from the catalog itself: the global values and the topology's. */
     [[nodiscard]] Json provided() const;
 
 private:
+    /** Asks with `keys`, which outlives it. */
+    [[nodiscard]] vault::PeerSource peer_source(secrets::MasterKeys& keys) const;
+
     const env::Reader& env_;
     std::string root_dir_;
     Log log_;

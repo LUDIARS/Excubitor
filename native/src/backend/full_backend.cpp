@@ -5,6 +5,7 @@
 #include "backend/build_version.hpp"
 #include "backend/catalog_state.hpp"
 #include "backend/chain_routes.hpp"
+#include "backend/config_routes.hpp"
 #include "backend/control_routes.hpp"
 #include "backend/discovery.hpp"
 #include "backend/hub_routes.hpp"
@@ -13,6 +14,7 @@
 #include "backend/memory_routes.hpp"
 #include "backend/service_routes.hpp"
 #include "backend/system_routes.hpp"
+#include "backend/vault_routes.hpp"
 #include "catalog/root_catalog.hpp"
 #include "catalog/roots.hpp"
 #include "chain/service_entrance.hpp"
@@ -29,8 +31,11 @@
 #include "monitor/periodic.hpp"
 #include "process/breakaway.hpp"
 #include "process/process_log.hpp"
+#include "secrets/agent_token.hpp"
+#include "secrets/config_paths.hpp"
 #include "secrets/config_store.hpp"
 #include "secrets/master_key.hpp"
+#include "secrets/settings.hpp"
 #include "supervisor/catalog_runtime.hpp"
 #include "supervisor/service_env.hpp"
 #include "supervisor/vault_peer.hpp"
@@ -70,6 +75,9 @@ std::optional<daily::DiscordConfig> read_discord_config(const env::Reader& env) 
     }
 }
 
+/** The settings page and the Vault page write here; with EXCUBITOR_SETTINGS=1 only the supervisor does (/ui/vault). Never both. */
+bool edits_settings(const FullBackendOptions& options) { return options.control && options.env->get("EXCUBITOR_SETTINGS") != "1"; }
+
 /** The supervisor; where this backend may not control services, only what asks how they are reaches it. */
 local_control::Requester requester(bool control) {
     if (control) return {};
@@ -104,6 +112,8 @@ struct FullBackend::Parts {
     /** What changes services has a connection of its own, so a long write never holds the reading routes. */
     db::SharedDatabase control_db{options.db_path};
     local_control::ServiceAdapter control{requester(options.control)};
+    secrets::Settings settings{*options.env, logger("excubitor.secrets")};
+    vault::SharedVault vault{secrets::vault_dir(*options.env)};
     /** The chains of the screens and of the other services: all or none (options.control). */
     chain::HttpChains screens;
     std::unique_ptr<chain::ServiceEntrance> entrance = make_entrance();
@@ -148,6 +158,7 @@ struct FullBackend::Parts {
         add_control_routes(router, {&catalog, &control, &control_db, [this] { monitor.sync_docker_soon(); }, logger("excubitor.control"),
                                     entrance ? &screens : nullptr, entrance ? &entrance->lifecycle() : nullptr});
         add_launch_routes(router, launch_deps());
+        if (edits_settings(options)) add_settings();
         add_discovery_routes(router, discovery);
     }
 
@@ -204,6 +215,37 @@ struct FullBackend::Parts {
         return std::make_unique<chain::ServiceEntrance>(control_db, std::move(entry));
     }
 
+    void reload_catalog(const std::string& reason) {
+        use_catalog(catalog::load_root_catalog(*options.env, options.root).catalog);
+        log(30, "catalog reloaded", Json{{"reason", reason}});
+    }
+
+    void add_settings() {
+        secrets::ensure_master_key(*options.env);
+        settings.migrate_legacy();
+        add_config_routes(router, {.settings = &settings,
+                                   .reload_catalog = [this](const std::string& reason) { reload_catalog(reason); },
+                                   .send_discord = [](const std::string& url, const std::string& content) {
+                                       daily::send_discord_webhook(url, content, [](const auto& request) { return lapilli::http::fetch(request); });
+                                   }});
+        VaultRoutesDeps deps;
+        deps.vault = &vault;
+        deps.resolve = [this](const std::string& code) {
+            const auto known = catalog.get();
+            const Json* service = find_service(*known, code);
+            return service_env.vault_values(service == nullptr ? Json{{"code", code}} : *service);
+        };
+        deps.peer_exists = [this](const std::string& id) {
+            return control_db.with([&id](db::Database& db) { return !db.all("SELECT id FROM remote_peers WHERE id = ?1", {id}).empty(); });
+        };
+        deps.master_secret = [this] { return secrets::MasterKeys(*options.env).current(); };
+        const std::string agent_token = secrets::load_or_create_agent_token(*options.env, logger("excubitor.secrets.agent"));
+        if (options.env->get("EXCUBITOR_SECRET_AGENT_LEGACY_TOKEN").value_or("") != "reject") deps.legacy_token = agent_token;
+        deps.now_ms = epoch_ms;
+        deps.log = options.log;
+        add_vault_routes(router, deps);
+    }
+
     LaunchRoutesDeps launch_deps() {
         LaunchRoutesDeps out;
         out.catalog = &catalog;
@@ -218,10 +260,7 @@ struct FullBackend::Parts {
             context.ars_root = catalog::ars_root(*options.env, options.root);
             return context;
         };
-        out.reload_catalog = [this](const std::string& reason) {
-            use_catalog(catalog::load_root_catalog(*options.env, options.root).catalog);
-            log(30, "catalog reloaded", Json{{"reason", reason}});
-        };
+        out.reload_catalog = [this](const std::string& reason) { reload_catalog(reason); };
         out.now_ms = epoch_ms;
         out.log = logger("excubitor.launch");
         out.chains = entrance ? &screens : nullptr;

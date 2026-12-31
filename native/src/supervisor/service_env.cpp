@@ -50,11 +50,7 @@ Json ServiceEnv::resolve(const Json& service, const Json* runtime) const {
     context.master_keys = &keys;
     context.vault = &shared;
     context.warnings = &warnings;
-    vault::PeerSource source;
-    source.fetch = [&](const std::string& id, const std::string& code) { return peer_fetch_(keys, id, code); };
-    source.notice = [this](const char* event, const std::string& code, std::int64_t fetched) {
-        log_(40, event, Json{{"code", code}, {"fetched_at", fetched}});
-    };
+    const vault::PeerSource source = peer_source(keys);
     if (peer_fetch_) context.peer_source = &source;
     context.runtime_env = runtime;
     Json configured = service;
@@ -64,6 +60,23 @@ Json ServiceEnv::resolve(const Json& service, const Json* runtime) const {
     Json resolved = process::resolve_inject_env(configured, context);
     for (const auto& warning : warnings) log_(40, warning, Json::object());
     return resolved;
+}
+
+vault::PeerSource ServiceEnv::peer_source(secrets::MasterKeys& keys) const {
+    vault::PeerSource source;
+    source.fetch = [this, &keys](const std::string& id, const std::string& code) { return peer_fetch_(keys, id, code); };
+    source.notice = [this](const char* event, const std::string& code, std::int64_t fetched) {
+        log_(40, event, Json{{"code", code}, {"fetched_at", fetched}});
+    };
+    return source;
+}
+
+Json ServiceEnv::vault_values(const Json& service) const {
+    secrets::MasterKeys keys(env_);
+    vault::Vault shared(secrets::vault_dir(env_));
+    const vault::PeerSource source = peer_source(keys);
+    return vault::resolve_vault_env(fields::text_or_empty(service, "code"), shared, peer_fetch_ ? &source : nullptr,
+                                    fields::boolean(service, "vault_cache_fallback").value_or(true));
 }
 
 Json ServiceEnv::provided() const {
