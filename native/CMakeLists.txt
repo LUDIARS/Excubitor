@@ -218,6 +218,7 @@ excubitor_configure_target(excubitor_native_chain)
 # Startup preflight (spec/feature/startup-preflight.md): every gap before a start, read only.
 add_library(excubitor_native_preflight STATIC
   src/preflight/report.cpp
+  src/preflight/launch_arguments.cpp
   src/preflight/service_checks.cpp
   src/preflight/env_checks.cpp
   src/preflight/public_settings.cpp
