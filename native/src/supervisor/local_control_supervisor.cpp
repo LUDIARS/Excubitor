@@ -1,5 +1,6 @@
 // Domain: local-control
 #include "supervisor/settings.hpp"
+#include "supervisor/private_override.hpp"
 #include "supervisor/local_keys.hpp"
 #include "common/json_fields.hpp"
 #include "process/port_rules.hpp"
@@ -441,6 +442,17 @@ struct LocalControlSupervisor::Impl {
                 secrets::ConfigStore config(env,keys);
                 vault::Vault shared(secrets::vault_dir(env));
                 std::unique_ptr<TargetQueue::Turn> turn;
+                if (request.parameters.at("op")==settings::private_action) {
+                    auto reply=settings::replace_private(request,env,*database,config,shared,
+                        [&]{return catalog->service(request.code).value();},[&]{return start_env.provided();},[&]{
+                            if (!turn) turn=dispatcher->operations().try_turn(request.target_key());
+                            const auto live=backend->status();
+                            settings::require(turn && !owner && schedule_ready.load() && !dispatcher->closing() &&
+                                !daily_active() && !safe_mode() && live.at("state")=="running" &&
+                                live.at("desired_state")=="running" && live.at("pid")==status.at("pid"));
+                        });
+                    return {completed_response(request.operation_id,reply),{}};
+                }
                 auto check_stopped=[&] {
                     if (!turn) turn=dispatcher->operations().try_turn("service:concordia");
                     const auto live=backend->status();
