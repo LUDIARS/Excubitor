@@ -33,6 +33,9 @@ Json apply_update(const Json& service, const std::string& actor, const ApplyOpti
 /** The same for a caller that has seen to that. */
 Json run_update(const Json& service, const std::string& actor, const ApplyOptions& options, const ApplyDeps& deps, Progress& progress);
 
+/** False for what is never brought up to date from its checkout here: signed artifacts and Excubitor's own parts. */
+bool is_checkout_target(const std::string& code);
+
 /** What it keeps the other operations from. */
 Occupancy occupancy_of(const Json& service);
 

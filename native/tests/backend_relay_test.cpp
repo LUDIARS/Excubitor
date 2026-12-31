@@ -111,6 +111,29 @@ LAPILLI_TEST("relay: only scoped local dispatch receives request data") {
     LAPILLI_CHECK(response.starts_with("HTTP/1.1 201"));
 }
 
+LAPILLI_TEST("relay: this machine's own screen may ask for an operation where one is answered; another site's page and a peer may not") {
+    auto options = local_only();
+    int asked = 0;
+    options.routes = [&asked](const be::HttpRequest&) -> std::optional<be::LocalResponse> {
+        ++asked;
+        return be::LocalResponse{202, "application/json", "{}"};
+    };
+    options.routes_take = [](const std::string& method, const std::string&) { return method == "POST"; };
+    Relay relay(options);
+    const auto send = [&](const std::string& path, const std::string& headers = "") {
+        return raw_exchange(relay.port, "POST " + path + " HTTP/1.1\r\nHost: localhost:" + std::to_string(relay.port) + "\r\nContent-Type: application/json\r\n" + headers +
+                                            "Content-Length: 2\r\nConnection: close\r\n\r\n{}");
+    };
+    LAPILLI_CHECK(send("/api/v1/operations").starts_with("HTTP/1.1 202"));
+    LAPILLI_CHECK(send("/api/v1/peers/p1/operations").starts_with("HTTP/1.1 202"));
+    LAPILLI_CHECK_EQ(asked, 2);
+    LAPILLI_CHECK(send("/api/v1/operations", "Origin: https://evil.example\r\n").starts_with("HTTP/1.1 403"));
+    LAPILLI_CHECK(send("/api/v1/operations", "Sec-Fetch-Site: cross-site\r\n").starts_with("HTTP/1.1 403"));
+    LAPILLI_CHECK(send("/api/v1/operations", "X-Forwarded-For: 192.0.2.1\r\n").starts_with("HTTP/1.1 403"));
+    LAPILLI_CHECK(send("/api/v1/federation/operations").starts_with("HTTP/1.1 403"));
+    LAPILLI_CHECK_EQ(asked, 2);
+}
+
 LAPILLI_TEST("relay: reject forwarded operations and credential stripping before dispatch") {
     Relay relay(local_only());
     auto send = [&](std::string request) {

@@ -51,6 +51,8 @@ public:
     [[nodiscard]] std::optional<StepResult> sync_submodules(const std::string& repo_dir) const;
     /** No package-manager step on the native-only build. */
     [[nodiscard]] std::optional<StepResult> install(const std::string& dir, bool prefer_offline = false, const std::string& prefix = {}) const;
+    /** A Node.js service whose packages would have to be installed too: this build does not, so its update is refused before anything changes. */
+    [[nodiscard]] static std::optional<StepResult> packages_needed(const Json& service, const std::string& work_dir);
     /** Only an explicit build command from the trusted catalog. */
     [[nodiscard]] std::optional<StepResult> build(const Json& service, const std::string& repo_dir, bool automatic) const;
 private:

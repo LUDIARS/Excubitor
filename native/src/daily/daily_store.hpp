@@ -51,6 +51,9 @@ public:
     std::optional<Json> active_run();
     void save_run(const Json& run);
     bool retry_recovery(const std::string& id);
+    /** beginManualUpdate: false while a daily run is going; it holds the daily update off until end_manual_update. */
+    bool begin_manual_update(const std::string& id);
+    void end_manual_update(const std::string& id);
     /** beginDailyRun; nullopt when another update holds the slot or the day already ran. */
     std::optional<Json> begin_run(const std::string& day, const std::string& id, const std::string& started_at);
     /** clearInterruptedManualUpdates (supervisor boot only). */

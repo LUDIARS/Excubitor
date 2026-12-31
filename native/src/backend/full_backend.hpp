@@ -61,8 +61,11 @@ public:
     /** The catalog as it was just read; the parts follow it. */
     void use_catalog(lapilli::Json catalog);
     void start();
-    /** Ends the threads. Requests may still come in while it runs. */
-    void stop();
+    /**
+     * Ends the threads. Requests may still come in while it runs. False: an operation (a build, say) is still at work, and
+     * the process should end without waiting for it.
+     */
+    bool stop();
 
     /** A route's answer or a file of the built page; nullopt when there is neither. */
     [[nodiscard]] std::optional<LocalResponse> answer(const HttpRequest& request) const;

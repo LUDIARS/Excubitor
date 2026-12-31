@@ -38,6 +38,8 @@ struct EntranceOptions {
     HttpChains* screens = nullptr;
     /** Operations beside service.start, service.restart and service.stop. */
     std::vector<portus::ChainOperation> more_operations;
+    /** ServiceChainsDeps::goes_on: which chains the last process left are gone on with. */
+    std::function<bool(const portus::ChainRecord&)> goes_on = [](const portus::ChainRecord&) { return false; };
     /** After each operation on a service. */
     std::function<void()> done = [] {};
 };
@@ -59,6 +61,7 @@ public:
             screens->send(frame);
         };
         deps.release = [this](const portus::ChainDestination& to) { carriage_.release(to); };
+        deps.goes_on = std::move(options.goes_on);
         deps.stop_units = [](const portus::ChainKey&, const std::vector<std::string>&) {};
         deps.now_ms = now_ms;
         deps.log = log;
@@ -113,6 +116,8 @@ public:
     [[nodiscard]] std::string revision() const { return node_->revision(); }
     [[nodiscard]] ServiceChains& chains() { return *chains_; }
     [[nodiscard]] ServiceLifecycle& lifecycle() { return *lifecycle_; }
+    /** The connections to other services; without a link in the options, a call on it fails. */
+    [[nodiscard]] ServiceNode& node() { return *node_; }
 
 private:
     chain::ChainLedger ledger_;

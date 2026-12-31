@@ -14,6 +14,7 @@
 #include "backend/log_routes.hpp"
 #include "backend/memory_routes.hpp"
 #include "backend/service_routes.hpp"
+#include "backend/site_operations_part.hpp"
 #include "backend/system_routes.hpp"
 #include "backend/vault_routes.hpp"
 #include "catalog/root_catalog.hpp"
@@ -46,8 +47,10 @@
 #include "supervisor/service_env.hpp"
 #include "supervisor/vault_peer.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <iterator>
 #include <utility>
 
 namespace excubitor::backend {
@@ -105,6 +108,8 @@ struct FullBackend::Parts {
     std::string pages = node_path::join(options.root, "frontend/dist");
     /** The settings, the Vault and the peers are changed here. */
     bool edits_settings = options.control && options.edits_settings;
+    /** What the checkout holds as this process starts. */
+    const process::GitHead head = process::read_head(process::locate_git_checkout(options.root), options.root);
     CatalogState catalog;
     VersionState versions;
     ApiRouter router{router_options(options)};
@@ -130,6 +135,8 @@ struct FullBackend::Parts {
     federation::MeshService mesh{mesh_options()};
     /** Made by start(), when the catalog (its default port) is known; nothing asks for it earlier. */
     std::unique_ptr<federation::MeshListener> mesh_listener;
+    /** Only where services are controlled. */
+    std::unique_ptr<SiteOperationsPart> operations;
     Discovery discovery{{&catalog, catalog::ars_root(*options.env, options.root), epoch_ms,
                          positive_env(*options.env, "EXCUBITOR_DISCOVERY_CACHE_MS", 30000), logger("excubitor.discovery")}};
     /** publishExcubitorRuntimeVersion: what this process runs is read once; the checkout on disk may move on. */
@@ -173,6 +180,7 @@ struct FullBackend::Parts {
         add_launch_routes(router, launch_deps());
         if (edits_settings) add_settings();
         add_mesh();
+        if (entrance) add_operations();
         add_discovery_routes(router, discovery);
     }
 
@@ -225,6 +233,8 @@ struct FullBackend::Parts {
         entry.request = local_control::request_service_units;
         entry.screens = &screens;
         entry.more_operations = chain::launch_operations();
+        std::ranges::move(SiteOperationsPart::chain_operations(), std::back_inserter(entry.more_operations));
+        entry.goes_on = [this](const portus::ChainRecord& chain) { return SiteOperationsPart::goes_on(control_db, chain); };
         entry.done = [this] { monitor.sync_docker_soon(); };
         return std::make_unique<chain::ServiceEntrance>(control_db, std::move(entry));
     }
@@ -266,12 +276,14 @@ struct FullBackend::Parts {
         out.catalog = &catalog;
         out.vault = &vault;
         out.self.node = federation::local_node_name(*options.env);
-        const auto head = process::read_head(process::locate_git_checkout(options.root), options.root);
         out.self.git_branch = head.branch;
         out.self.git_hash = head.hash;
         out.self.started_at = epoch_ms();
         // No Node.js here; a site that still shows the version gets a word it knows.
         out.self.platform = federation::platform_info(secrets::host_name(), "unknown");
+        out.operations = [this](const federation::Caller& caller, const HttpRequest& request) {
+            return operations ? operations->answer_peer(caller, request) : std::nullopt;
+        };
         out.version = [this] {
             const Json running = versions.runtime();
             return running.is_string() ? running.get<std::string>() : std::string("unknown");
@@ -302,6 +314,21 @@ struct FullBackend::Parts {
         out.body_bytes = federation::MeshService::max_body();
         out.log = logger("excubitor.federation.listener");
         return out;
+    }
+
+    void add_operations() {
+        operations = std::make_unique<SiteOperationsPart>(SiteOperationsPartDeps{.root = options.root,
+                                                                                .db_path = options.db_path,
+                                                                                .env = options.env,
+                                                                                .catalog = &catalog,
+                                                                                .control = &control,
+                                                                                .mesh_node = &mesh_node,
+                                                                                .mesh = &mesh,
+                                                                                .entrance = entrance.get(),
+                                                                                .screens = &screens,
+                                                                                .boot_hash = head.hash,
+                                                                                .log = options.log});
+        operations->add_routes(router);
     }
 
     void add_mesh() {
@@ -403,30 +430,33 @@ struct FullBackend::Parts {
         // The other sites are let in where EXCUBITOR_FEDERATION_LISTEN names an address, and never by a safe boot.
         if (options.control) mesh_listener = std::make_unique<federation::MeshListener>(listener_options());
         mesh.start();
+        if (operations) operations->start();
         if (mesh_listener) mesh_listener->start();
     }
 
-    void stop() {
-        if (entrance) entrance->stop();
+    bool stop() {
         if (mesh_listener) mesh_listener->stop();
+        const bool ended = !operations || operations->stop(std::chrono::seconds(3));
+        if (entrance) entrance->stop();
         mesh.stop();
         discovery.stop();
         logs.stop();
         memory.stop();
         monitor.stop();
         version_watch.stop();
+        return ended;
     }
 };
 
 FullBackend::FullBackend(FullBackendOptions options) : parts_(std::make_unique<Parts>(std::move(options))) {}
 
-FullBackend::~FullBackend() { stop(); }
+FullBackend::~FullBackend() { (void)stop(); }
 
 void FullBackend::use_catalog(Json catalog) { parts_->use_catalog(std::move(catalog)); }
 
 void FullBackend::start() { parts_->start(); }
 
-void FullBackend::stop() { parts_->stop(); }
+bool FullBackend::stop() { return parts_->stop(); }
 
 std::optional<LocalResponse> FullBackend::answer(const HttpRequest& request) const {
     auto answer = parts_->router.handle(request);

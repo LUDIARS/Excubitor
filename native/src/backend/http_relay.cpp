@@ -402,9 +402,11 @@ struct RelayServer::Impl : std::enable_shared_from_this<RelayServer::Impl> {
         const bool service_post = request.method()==http::verb::post &&
             ((path.starts_with("/api/v1/services/") && path.ends_with("/control")) ||
              path.starts_with("/ui/service/"));
+        // What this machine's own screen asks for is another matter: `routes` answers it, behind the browser boundary below.
+        const bool own_request = path=="/api/v1/operations" || (path.starts_with("/api/v1/peers/") && path.ends_with("/operations"));
+        const bool answered_here = options.routes && options.routes_take && options.routes_take("POST", path);
         if (request.method()==http::verb::post &&
-            (path=="/api/v1/federation/operations" || path=="/api/v1/operations" ||
-             (path.starts_with("/api/v1/peers/") && path.ends_with("/operations")))) {
+            (path=="/api/v1/federation/operations" || (own_request && !answered_here))) {
             write_simple(connection.stream,403,"application/json",R"({"error":"denied"})",request.version(),false,false);
             return false;
         }
