@@ -125,7 +125,6 @@ const mocks = vi.hoisted(() => ({
       : undefined,
   })),
   runAutostart: vi.fn(async () => undefined),
-  attachProcessBridge: vi.fn(),
   startFileTail: vi.fn(() => ({ refresh: vi.fn(), stop: vi.fn() })),
   startProcessLogTail: vi.fn(async () => ({ refresh: vi.fn(async () => undefined), stop: vi.fn(async () => undefined) })),
   startErrorDetector: vi.fn(async () => ({ stop: vi.fn() })),
@@ -334,7 +333,6 @@ vi.mock('./process/inject.js', () => ({
   resolveInjectEnv: mocks.resolveInjectEnv,
 }));
 
-vi.mock('./log/process-bridge.js', () => ({ attachProcessBridge: mocks.attachProcessBridge }));
 vi.mock('./log/file-tail.js', () => ({ startFileTail: mocks.startFileTail }));
 vi.mock('./log/process-log-tail.js', () => ({ startProcessLogTail: mocks.startProcessLogTail }));
 vi.mock('./log/error-detector.js', () => ({
