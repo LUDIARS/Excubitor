@@ -365,6 +365,34 @@ LAPILLI_TEST("launch_entry: an option's value is never taken for the file") {
     for (const auto& item : cases) LAPILLI_CHECK(preflight::launch_entry(item.program, item.args) == item.expected);
 }
 
+LAPILLI_TEST("a public setting in the catalog satisfies its requirement, a secret name there does not") {
+    World world;
+    world.repository("Web", "  - {code: web, name: W, runtime: node, cwd: '${ARS_ROOT}/Web', command: node main.js, "
+                            "env: {SAMPLE_HOST: 127.0.0.1, SAMPLE_API_KEY: static, SAMPLE_DATABASE_URL: 'postgres://db.example.test/a'}, "
+                            "required_env: [SAMPLE_HOST, SAMPLE_API_KEY, SAMPLE_DATABASE_URL]}\n");
+    world.dir.write("Web/main.js", "");
+    const auto report = world.check({"web"});
+    LAPILLI_CHECK_EQ(states(target(report, "web"), "env.required", "SAMPLE_HOST"), std::string("ok"));
+    LAPILLI_CHECK_EQ(failures(target(report, "web")), std::string("env.required|SAMPLE_API_KEY;env.required|SAMPLE_DATABASE_URL;"));
+}
+
+LAPILLI_TEST("the global env and the topology satisfy a requirement as they do at a start") {
+    World world;
+    world.dir.write("Excubitor/excubitor.config.yaml", "global: {env: {SAMPLE_ALLOWED_HOSTS: .example.test}}\n");
+    world.repository("Web", "  - {code: api, name: A, runtime: node, cwd: '${ARS_ROOT}/Web', command: node main.js, port: 45020, "
+                            "provides: {SAMPLE_BASE_URL: 'http://${host}:${port}'}}\n"
+                            "  - {code: web, name: W, runtime: node, cwd: '${ARS_ROOT}/Web', command: node main.js, "
+                            "env: {SAMPLE_PUBLIC_URL: 'https://user:pass@web.example.test'}, "
+                            "required_env: [SAMPLE_ALLOWED_HOSTS, SAMPLE_BASE_URL, API_URL, SAMPLE_PUBLIC_URL, OTHER_URL]}\n");
+    world.dir.write("Web/main.js", "");
+    const auto report = world.check({"web"});
+    for (const char* name : {"SAMPLE_ALLOWED_HOSTS", "SAMPLE_BASE_URL", "API_URL"}) {
+        LAPILLI_CHECK_EQ(states(target(report, "web"), "env.required", name), std::string("ok"));
+    }
+    LAPILLI_CHECK_EQ(failures(target(report, "web")), std::string("env.required|SAMPLE_PUBLIC_URL;env.required|OTHER_URL;"));
+    LAPILLI_CHECK(lapilli::json::stringify(to_json(report)).find("user:pass") == std::string::npos);
+}
+
 LAPILLI_TEST("Excubitor itself: broken stores and settings are named without stopping at the first") {
     World world;
     world.dir.write("Excubitor/data/local-control-state.json", "{broken");

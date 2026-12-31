@@ -1,10 +1,12 @@
 // Domain: local-control
+// Thread-safety: thread-safe (Delivery locks its map; handle() runs one request at a time)
 #pragma once
 #ifdef __linux__
 #include "supervisor/request.hpp"
 #include "supervisor/concordia_policy.hpp"
 #include "secrets/config_store.hpp"
 #include "vault/settings.hpp"
+#include "process/public_env.hpp"
 #include "process/startup_env.hpp"
 #include "process/port_rules.hpp"
 #include "common/runtime_env.hpp"
@@ -96,7 +98,7 @@ inline Json applied(const Json& service,secrets::ConfigStore& config,vault::Vaul
 inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Vault& shared,db::Database& db,
                    const std::function<std::optional<Json>(const std::string&)>& lookup,bool backend,
                    const std::function<std::optional<long long>(const std::string&)>& current,bool restricted,Delivery& delivery,
-                   const std::function<void()>& check_stopped,const env::Reader& environment) {
+                   const std::function<void()>& check_stopped,const env::Reader& environment,const Json& provided) {
     static std::mutex mutex;
     const std::lock_guard lock(mutex);
     std::string actor="unknown",target="unknown",operation="denied",key,site;
@@ -207,6 +209,9 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
         auto writable=[&](const std::string& name){return !(code=="concordia" && name=="CONCORDIA_MODE") && required(name) && runtime_env::injectable(name) &&
             !temporary(name) && type(name).empty() && has(policy.at("secrets"),name) && name!="CERNERE_TRUSTED_PROXIES";};
         auto declared=[&](const std::string& name){return required(name) || defaults.contains(name);};
+        // The start takes these while nothing is bound in the Vault.
+        auto supplied=[&](const Json& state,const std::string& name){return state.at("bound")==false &&
+            process::public_value(service,provided,name).state==process::PublicValue::State::usable;};
         auto result=vault::with_settings(shared,code,[&](vault::SettingsView& view)->Json {
             require(now()<date(claims,"exp") && lookup(code)==service);
             if (op=="mcp-status") {
@@ -220,6 +225,7 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
                         if (!view.public_values.contains(name) && !defaults.contains(name)) missing.push_back(name);
                     } else {
                         const auto state=view.metadata(name);
+                        if (supplied(state,name)) continue;
                         if (state.at("effective").is_null()) unresolved.push_back(name);
                         else if (state.at("effective")==false) missing.push_back(name);
                     }
@@ -265,6 +271,10 @@ inline Json handle(const Request& request,secrets::ConfigStore& config,vault::Va
                             !type(name).empty() && has(actions.value("set-public",Json::array()),name);
                     } else {
                         field.update(view.metadata(name));
+                        if (supplied(field,name)) {
+                            field["effective"]=true;
+                            field["source"]="catalog";
+                        }
                         if (runtime_env::authority(name) || (code=="concordia" && name=="CONCORDIA_MODE")) field["type"]="authority";
                         field["editable"]=field.at("editable")==true && writable(name) &&
                             has(actions.value("set-secret",Json::array()),name);
