@@ -376,6 +376,20 @@ LAPILLI_TEST("a public setting in the catalog satisfies its requirement, a secre
     LAPILLI_CHECK_EQ(failures(target(report, "web")), std::string("env.required|SAMPLE_API_KEY;env.required|SAMPLE_DATABASE_URL;"));
 }
 
+LAPILLI_TEST("places and time limits in the catalog satisfy their requirement, Windows paths included") {
+    World world;
+    world.repository("Web", "  - {code: web, name: W, runtime: node, cwd: '${ARS_ROOT}/Web', command: node main.js, "
+                            "env: {SAMPLE_DATA_DIR: 'C:\\Sample Data\\web', SAMPLE_REVIEW_ROOT: '${ARS_ROOT}/Web', "
+                            "SAMPLE_CHILD_FILE: '${SAMPLE}/child.mjs', SAMPLE_TIMEOUT_MS: '30000', SAMPLE_TOKEN_FILE: '/a/b'}, "
+                            "required_env: [SAMPLE_DATA_DIR, SAMPLE_REVIEW_ROOT, SAMPLE_CHILD_FILE, SAMPLE_TIMEOUT_MS, SAMPLE_TOKEN_FILE]}\n");
+    world.dir.write("Web/main.js", "");
+    const auto report = world.check({"web"});
+    for (const char* name : {"SAMPLE_DATA_DIR", "SAMPLE_REVIEW_ROOT", "SAMPLE_TIMEOUT_MS"}) {
+        LAPILLI_CHECK_EQ(states(target(report, "web"), "env.required", name), std::string("ok"));
+    }
+    LAPILLI_CHECK_EQ(failures(target(report, "web")), std::string("env.required|SAMPLE_CHILD_FILE;env.required|SAMPLE_TOKEN_FILE;"));
+}
+
 LAPILLI_TEST("the global env and the topology satisfy a requirement as they do at a start") {
     World world;
     world.dir.write("Excubitor/excubitor.config.yaml", "global: {env: {SAMPLE_ALLOWED_HOSTS: .example.test}}\n");
