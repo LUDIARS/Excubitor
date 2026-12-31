@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "remote_mcp/app.hpp"
 
 #include "backend/access_jwt.hpp"

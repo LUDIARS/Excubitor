@@ -1,3 +1,4 @@
+// Domain: service-startup
 // The rules that decide which listener may stand for a service (pure):
 //   - container_forwarder.ts  container port forwarders (OrbStack, Docker Desktop, ...) are never a service
 //   - tailscale-serve.ts       tailscaled's forwarding listeners on Tailscale addresses, for services

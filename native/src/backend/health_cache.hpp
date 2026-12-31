@@ -1,3 +1,4 @@
+// Domain: http-api
 // Native liveness is independent of the child. Only the background poll changes readiness.
 #pragma once
 

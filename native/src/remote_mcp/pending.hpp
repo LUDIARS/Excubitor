@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // What the remote MCP server remembers between two requests, in memory only: how often each kind was asked for, the confirmations
 // of a stop or restart, the consent pages waiting for their answer (rate-limit.ts, confirm-tokens.ts, consent-requests.ts). Thread safe.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "supervisor/catalog_runtime.hpp"
 
 #include <utility>

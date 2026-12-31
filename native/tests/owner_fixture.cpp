@@ -1,3 +1,4 @@
+// Domain: test-environment
 #include "backend/observation_owner.hpp"
 
 int main(int argc, char** argv) {

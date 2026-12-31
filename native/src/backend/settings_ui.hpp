@@ -1,3 +1,4 @@
+// Domain: http-api
 #pragma once
 #include "backend/web_ui.hpp"
 #include "local_control/settings.hpp"

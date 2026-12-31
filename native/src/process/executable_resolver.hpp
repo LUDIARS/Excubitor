@@ -1,3 +1,4 @@
+// Domain: service-startup
 // executable-resolver.ts (design.md §17.4.2): resolve the first word of a service command to an
 // executable, deciding whether cmd.exe has to sit in between. Only .cmd / .bat entries need it;
 // npm / npx shims are replaced by node.exe + the bundled CLI so the returned pid is the real

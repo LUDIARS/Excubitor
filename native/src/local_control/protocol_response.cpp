@@ -1,3 +1,4 @@
+// Domain: local-control
 // canonical_response(): LocalControlResponseSchema.parse() — validation of every field the
 // schema declares, strict objects, and the output rebuilt in schema key order with defaults.
 #include "local_control/protocol.hpp"

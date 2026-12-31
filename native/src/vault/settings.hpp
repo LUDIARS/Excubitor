@@ -1,3 +1,4 @@
+// Domain: secrets
 #pragma once
 #include "vault/vault.hpp"
 #include <functional>

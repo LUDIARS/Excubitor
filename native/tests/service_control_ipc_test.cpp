@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "backend/service_control_ipc.hpp"
 #include "support/test_support.hpp"
 #include <lapilli/test/check.hpp>

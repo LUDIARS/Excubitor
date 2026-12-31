@@ -1,3 +1,4 @@
+// Domain: service-startup
 #include "process/registry.hpp"
 
 namespace excubitor::process {

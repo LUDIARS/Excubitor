@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "secrets/config_paths.hpp"
 
 #include "common/node_path.hpp"

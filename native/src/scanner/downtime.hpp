@@ -1,3 +1,4 @@
+// Domain: scanner
 // scanner/downtime.ts. Run only on the background reader, never on a health request.
 #pragma once
 #include "db/sqlite.hpp"

@@ -1,3 +1,4 @@
+// Domain: env-management-and-injection
 // Topology env (src/process/topology.ts): <CODE>_PORT / <CODE>_URL for every service with a
 // port, then each service's `provides` (${port} / ${host} expanded) on top. Hosts default to
 // localhost; EXCUBITOR_TOPOLOGY_HOSTS (code=host,...) overrides them per site.

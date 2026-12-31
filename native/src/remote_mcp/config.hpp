@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // The `remote_mcp:` section of excubitor.config.yaml and the environment of the remote MCP server (src/remote-mcp/config.ts).
 // Anything missing or malformed stops the start.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: local-control
 // local-control IPC v1 messages (src/local-control/protocol.ts).
 //
 // The Node client sends `LocalControlRequestSchema.parse(...)` and prints

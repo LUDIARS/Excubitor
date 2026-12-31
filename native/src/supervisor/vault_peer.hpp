@@ -1,3 +1,4 @@
+// Domain: local-control
 #pragma once
 #include "db/sqlite.hpp"
 #include "secrets/master_key.hpp"

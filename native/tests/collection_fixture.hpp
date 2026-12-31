@@ -1,3 +1,4 @@
+// Domain: test-environment
 // Only included in excubitor-backend-fixture. HostCollector verifies the SQLite
 // fixture marker and path before any sample can be written.
 #pragma once

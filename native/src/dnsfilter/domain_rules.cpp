@@ -1,3 +1,4 @@
+// Domain: dns-filter
 #include "dnsfilter/domain_rules.hpp"
 #include <stdexcept>
 

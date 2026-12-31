@@ -1,3 +1,4 @@
+// Domain: local-control
 // LocalControlSupervisor (src/local-control/supervisor.ts) put together from the stage-3 parts:
 //   start(): bind the IPC endpoint (the single-writer lock) -> resume restarts -> open the DB (the
 //            supervisor's tables) -> the state file -> data/supervisor-version.json -> recover the

@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // The tools the remote MCP server offers (src/remote-mcp/tools.ts, service-view.ts, downstream.ts, audit-log.ts). Each call goes: scope, rate limit, allow
 // list, for a restart the confirmation, then Excubitor or Concordia on this machine, then the audit log. The caller's token goes nowhere.
 //

@@ -1,3 +1,4 @@
+// Domain: test-environment
 // Single-use GitHub-hosted Windows Server smoke. No credential or external endpoint.
 #include "common/env.hpp"
 #include "backend/test_process.hpp"

@@ -1,3 +1,4 @@
+// Domain: local-control
 // A plain HTTP/1.1 GET to 127.0.0.1 for the supervisor's own probes of the Excubitor backend
 // (`/health`), standing in for Node's fetch(url, { signal: AbortSignal.timeout(...) }). Loopback
 // only, no TLS, no redirects; the whole exchange has one deadline and the body a size cap. The

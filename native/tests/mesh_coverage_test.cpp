@@ -1,3 +1,4 @@
+// Domain: federation
 #include "federation/mesh_coverage.hpp"
 #include <lapilli/test/check.hpp>
 #include <fstream>

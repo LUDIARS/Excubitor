@@ -1,3 +1,4 @@
+// Domain: catalog
 #include "catalog/root_catalog.hpp"
 
 #include "catalog/roots.hpp"

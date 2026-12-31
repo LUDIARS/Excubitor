@@ -1,3 +1,4 @@
+// Domain: local-control
 // excubitorctl (src/local-control/cli.ts):
 //   excubitorctl service <code> <start|stop|restart|status|kill-port|claude-port-fix> [--port=<n>] [--json]
 //   excubitorctl excubitor <start|stop|restart|status> [--json]

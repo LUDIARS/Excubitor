@@ -1,3 +1,4 @@
+// Domain: service-startup
 // Leaving the supervisor's Job Object on Windows (breakaway-spawn.ts / breakaway-launcher.ts,
 // design.md §17). The supervisor runs inside the Scheduled Task's job; a service started as its
 // child would share that job and die with it. WMI (Win32_Process.Create) creates the process under

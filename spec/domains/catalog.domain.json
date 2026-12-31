@@ -5,25 +5,13 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/catalog/"
+      "pathPattern": "^(?:native/)?src/catalog/"
     },
     {
-      "pathPattern": "(^|/)catalog/"
+      "pathPattern": "^catalog/"
     },
     {
-      "namePattern": "[Cc]atalog"
-    },
-    {
-      "namePattern": "loadServices"
-    },
-    {
-      "namePattern": "mergeFragments"
-    },
-    {
-      "namePattern": "serviceTier"
-    },
-    {
-      "namePattern": "ServiceSchema"
+      "pathPattern": "^native/tests/catalog_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"catalog\" domain: Aggregates service definitions owned by each repository (excubitor.catalog.yaml), reads Excubitor-only runtime policy (excubitor.config.yaml), syncs to the DB, watches files, and resolves tier/env for each service.",

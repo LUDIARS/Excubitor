@@ -1,3 +1,4 @@
+// Domain: scanner
 #include "scanner/health_pass.hpp"
 #include <lapilli/test/check.hpp>
 using namespace excubitor::scanner;

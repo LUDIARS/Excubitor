@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // The error code names Node puts in socket error messages ("connect ENOENT <path>").
 #pragma once
 

@@ -1,3 +1,4 @@
+// Domain: http-api
 #pragma once
 
 #include <lapilli/json.hpp>

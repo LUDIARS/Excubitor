@@ -1,3 +1,4 @@
+// Domain: secrets
 // Vault reading against the fixtures sealed by the Node Vault code (make-crypto-fixtures.ts).
 #include "support/test_support.hpp"
 #include "vault/vault.hpp"

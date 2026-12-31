@@ -1,3 +1,4 @@
+// Domain: local-control
 // Expected strings recorded from src/local-control/protocol.ts (zod 3.25, Node v22).
 #include "lapilli/test/check.hpp"
 #include "local_control/protocol.hpp"

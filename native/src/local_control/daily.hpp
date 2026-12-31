@@ -1,3 +1,4 @@
+// Domain: local-control
 #pragma once
 #include "local_control/client.hpp"
 #include "local_control/endpoint.hpp"

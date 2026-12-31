@@ -1,3 +1,4 @@
+// Domain: http-api
 #pragma once
 #include "backend/browser_guard.hpp"
 #include "common/js_object.hpp"

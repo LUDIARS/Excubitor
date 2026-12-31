@@ -1,3 +1,4 @@
+// Domain: http-api
 #pragma once
 #include "backend/browser_guard.hpp"
 #include "backend/native_local.hpp"

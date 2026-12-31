@@ -5,19 +5,19 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/mcp/"
+      "pathPattern": "^(?:native/)?src/(?:mcp|remote[-_]mcp)/"
     },
     {
-      "namePattern": "[Mm]cp"
+      "pathPattern": "^native/src/tools/excubitor_remote_mcp_main\\.cpp$"
     },
     {
-      "namePattern": "mcpServer"
+      "pathPattern": "^native/tests/(?:mcp|remote_mcp)_test\\.cpp$"
     },
     {
-      "namePattern": "stdio"
+      "pathPattern": "^native/tests/parity/(?:remote-)?mcp-parity\\.mjs$"
     },
     {
-      "pathPattern": "(^|/)src/mcp/[^/]+$"
+      "pathPattern": "^scripts/native/make-(?:remote-)?mcp-fixtures\\.ts$"
     }
   ],
   "cardTemplate": "Summarise the \"mcp-server\" domain: Stdio MCP server exposing the running backend's logs/liveness/ports/memory plus control/update/branch/federation operations.",

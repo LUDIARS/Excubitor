@@ -1,3 +1,4 @@
+// Domain: http-api
 // Read projections for isolated integration. No routes or access decisions here.
 // Callers must enforce the existing access boundary and supply trusted target keys.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: secrets
 // Per-service secret-agent tokens (src/secrets/service-agent-token.ts):
 //   exsa1.<code>.<base64url(HMAC-SHA256(HMAC-SHA256(master secret, label), code))>
 #pragma once

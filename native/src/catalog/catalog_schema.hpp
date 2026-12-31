@@ -1,3 +1,4 @@
+// Domain: catalog
 // ServiceSchema and CatalogSchema of src/catalog/loader.ts (and AndroidAppSchema of
 // src/android/config.ts), field for field and in the same order: the order is the output order.
 // When a field changes on the Node side, change it here in the same PR.

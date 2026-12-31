@@ -1,3 +1,4 @@
+// Domain: catalog
 #include "catalog/catalog_schema.hpp"
 
 namespace excubitor::catalog {

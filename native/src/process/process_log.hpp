@@ -1,3 +1,4 @@
+// Domain: service-startup
 // The service process logs (log/process-file.ts) and the start records written into them
 // (log/lifecycle-log.ts):
 //   - <dir>/<code>.out.log and <code>.err.log, dir = EXCUBITOR_PROCESS_LOG_DIR or data/process-logs

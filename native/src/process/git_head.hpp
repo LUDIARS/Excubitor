@@ -1,3 +1,4 @@
+// Domain: service-startup
 // The commit a checkout is on, read from `.git` without a child process (src/scanner/git-fs.ts):
 // a normal .git directory or a `gitdir:` file (worktree / submodule) with its commondir, loose
 // refs and packed-refs, and a detached HEAD. When `.git` cannot be read that way, the Node version

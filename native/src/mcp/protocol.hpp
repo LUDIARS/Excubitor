@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // The Model Context Protocol server as the MCP SDK answers for Node: JSON-RPC 2.0 with initialize, ping, tools/list and
 // tools/call. It keeps nothing between messages.
 #pragma once

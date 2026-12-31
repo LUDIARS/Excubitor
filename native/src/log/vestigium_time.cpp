@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/vestigium_time.hpp"
 #ifdef __linux__
 #include <lapilli/json.hpp>

@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 // Synthetic or caller-supplied snapshots only. No process inspection or background work.
 #pragma once
 

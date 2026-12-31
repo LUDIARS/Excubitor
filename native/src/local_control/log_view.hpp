@@ -1,3 +1,4 @@
+// Domain: local-control
 #pragma once
 #include "local_control/daily.hpp"
 #include "log/observation.hpp"

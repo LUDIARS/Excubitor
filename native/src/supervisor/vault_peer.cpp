@@ -1,3 +1,4 @@
+// Domain: local-control
 // Outbound cr-v1 only. No caller-selected endpoint, grant or alternate auth mode.
 #include "supervisor/vault_peer.hpp"
 #ifdef __linux__

@@ -1,3 +1,4 @@
+// Domain: test-environment
 // Isolated native service. It binds loopback, reports the version supplied by Ex,
 // and can be told to return bad health by a file in this release directory.
 #include <arpa/inet.h>

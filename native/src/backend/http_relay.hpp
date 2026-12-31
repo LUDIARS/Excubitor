@@ -1,3 +1,4 @@
+// Domain: http-api
 // Local HTTP server. No forwarding destination.
 #pragma once
 

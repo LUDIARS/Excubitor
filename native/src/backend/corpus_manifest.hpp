@@ -1,3 +1,4 @@
+// Domain: http-api
 // Public discovery contract from src/hub/router.ts. Action descriptors are data only.
 #pragma once
 #include <lapilli/json.hpp>

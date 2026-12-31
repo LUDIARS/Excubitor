@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "mcp/readonly.hpp"
 #include "supervisor/loopback_http.hpp"
 #include <cmath>

@@ -5,22 +5,10 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/log/"
+      "pathPattern": "^(?:native/)?src/log/"
     },
     {
-      "namePattern": "[Ll]og"
-    },
-    {
-      "namePattern": "tail"
-    },
-    {
-      "namePattern": "errorDetector"
-    },
-    {
-      "namePattern": "logBus"
-    },
-    {
-      "namePattern": "SSE"
+      "pathPattern": "^native/tests/log_test\\.cpp$"
     }
   ],
   "cardTemplate": "Summarise the \"logging\" domain: Docker/file/process log tailing into a log bus, error detection against rules, and SSE fan-out for single and cross-service log streams.",

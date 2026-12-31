@@ -1,3 +1,4 @@
+// Domain: local-control
 // build_request(): LocalControlRequestSchema.parse() for the requests the CLI builds.
 #include "local_control/protocol.hpp"
 

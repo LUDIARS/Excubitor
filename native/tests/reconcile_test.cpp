@@ -1,3 +1,4 @@
+// Domain: service-startup
 // Stage 3b: adoptDeclaredPortOwners (transcribed from src/process/reconcile-port-adoption.test.ts),
 // the port rules (container-forwarder.test.ts, tailscale-serve, catalog/ports.ts), the
 // registry's validate, and the service_instances SQL against an in-memory database.
