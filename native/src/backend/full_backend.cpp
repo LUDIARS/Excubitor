@@ -9,6 +9,7 @@
 #include "backend/discovery.hpp"
 #include "backend/hub_routes.hpp"
 #include "backend/launch_routes.hpp"
+#include "backend/log_routes.hpp"
 #include "backend/service_routes.hpp"
 #include "backend/system_routes.hpp"
 #include "catalog/root_catalog.hpp"
@@ -21,8 +22,11 @@
 #include "db/shared_database.hpp"
 #include "local_control/client.hpp"
 #include "local_control/service_adapter.hpp"
+#include "log/log_service.hpp"
 #include "monitor/monitor.hpp"
 #include "monitor/periodic.hpp"
+#include "process/breakaway.hpp"
+#include "process/process_log.hpp"
 #include "secrets/config_store.hpp"
 #include "secrets/master_key.hpp"
 #include "supervisor/catalog_runtime.hpp"
@@ -90,6 +94,9 @@ struct FullBackend::Parts {
     VersionState versions;
     ApiRouter router{router_options(options)};
     monitor::Monitor monitor{monitor_options()};
+    /** Lines come in all the time: a connection of their own. */
+    db::SharedDatabase log_db{options.db_path};
+    log::LogService logs{log_options()};
     supervisor::ServiceEnv service_env{*options.env, options.root, logger("excubitor.launch")};
     /** What changes services has a connection of its own, so a long write never holds the reading routes. */
     db::SharedDatabase control_db{options.db_path};
@@ -110,6 +117,7 @@ struct FullBackend::Parts {
     explicit Parts(FullBackendOptions given) : options(std::move(given)) {
         catalog.on_change([this](const CatalogPtr& next) {
             monitor.use_catalog(*next);
+            logs.use_catalog(*next);
             service_env.use_catalog(*next);
         });
         service_env.set_peer_fetch([this](secrets::MasterKeys& keys, const std::string& id, const std::string& code) {
@@ -121,7 +129,13 @@ struct FullBackend::Parts {
                            {.hostname = secrets::host_name(),
                             .now_ms = epoch_ms,
                             .function_metrics_timeout_ms = positive_env(*options.env, "EXCUBITOR_FUNCTION_METRICS_TIMEOUT_MS", 10000),
-                            .last_log = {}});
+                            .last_log = [this](const std::string& code) { return last_log_view(logs.bus(), code); }});
+        add_log_routes(router, {.logs = &logs,
+                                .database = &log_db,
+                                .now_ms = epoch_ms,
+                                .new_id = [] { return local_control::random_uuid(); },
+                                .llm_cache_ms = positive_env(*options.env, "EXCUBITOR_RECENT_LOG_CACHE_MS", 5000),
+                                .log = logger("excubitor.log-query")});
         add_hub_routes(router, monitor.read_database(), [this] {
             const Json running = versions.runtime();
             return running.is_string() ? running.get<std::string>() : std::string();
@@ -135,6 +149,24 @@ struct FullBackend::Parts {
 
     [[nodiscard]] std::function<void(int, const std::string&, const Json&)> logger(const char* name) const {
         return [log = options.log, name](int level, const std::string& message, const Json& fields) { log(name, level, message, fields); };
+    }
+
+    log::LogServiceOptions log_options() {
+        log::LogServiceOptions out;
+        out.env = options.env;
+        out.root = options.root;
+        out.executable_dir = node_path::dirname(process::current_executable_path());
+        process::ProcessLogConfig lines;
+        lines.dir_env = options.env->get("EXCUBITOR_PROCESS_LOG_DIR");
+        lines.cwd = options.root;
+        out.process_log_dir = process::process_log_dir(lines);
+        out.database = &log_db;
+        out.catalog = [this] { return catalog.get(); };
+        out.now_ms = epoch_ms;
+        out.new_id = [] { return local_control::random_uuid(); };
+        out.log = options.log;
+        out.safe_mode = options.boot.log_safe;
+        return out;
     }
 
     std::unique_ptr<chain::ServiceEntrance> make_entrance() {
@@ -223,12 +255,14 @@ struct FullBackend::Parts {
     void start() {
         version_watch.start();
         monitor.start();
+        logs.start();
         discovery.start();
     }
 
     void stop() {
         if (entrance) entrance->stop();
         discovery.stop();
+        logs.stop();
         monitor.stop();
         version_watch.stop();
     }
