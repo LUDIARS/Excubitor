@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // The HTTP side of the remote MCP server, on lapilli::http::Server (its own loopback listener, apart from the backend's
 // 17332 relay). POST /mcp is the Streamable HTTP transport without sessions (src/mcp/http.ts): each request is a whole
 // exchange, answered as one event stream; GET and DELETE have nothing to answer (405).

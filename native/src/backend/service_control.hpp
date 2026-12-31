@@ -1,3 +1,4 @@
+// Domain: http-api
 // Stage 5c: pure translation for the existing POST /api/v1/services/:code/control route.
 // No HTTP registration, IPC transport, service activation or process management here.
 #pragma once

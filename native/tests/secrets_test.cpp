@@ -1,3 +1,4 @@
+// Domain: secrets
 // config.enc, master key, domain root and exsa1 tokens. The fixtures were written by the Node
 // code (scripts/native/make-crypto-fixtures.ts); other expected values were recorded from Node v22.
 #include "secrets/cipher.hpp"

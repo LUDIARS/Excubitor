@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 #pragma once
 #include <lapilli/json.hpp>
 #include <string_view>

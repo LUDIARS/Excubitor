@@ -1,21 +1,12 @@
 {
   "name": "performance-monitoring",
-  "description": "Runtime health, port conflict, memory, CPU, WSL, docker, and liveness monitoring.",
+  "description": "The Docker Engine API client (container list and stats without a child process) that the watching loops read. In C++ it is part of the scanner domain (native/src/monitor). Health, ports and sampling belong to scanner and resource-monitoring.",
   "presetRules": [],
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/docker/"
-    },
-    {
-      "pathPattern": "(^|/)src/memory/(collector|loop|leak|cpu-alert|cpu-rate|process-sampler|host-sampler|wsl-sampler|units|router)\\.ts$"
-    },
-    {
-      "pathPattern": "(^|/)src/scanner/(git|health|health-state|host|host-process|loop|ports|ports-router|sync)\\.ts$"
-    },
-    {
-      "pathPattern": "(^|/)frontend/src/pages/(Monitor|Memory)\\.tsx$"
+      "pathPattern": "^src/docker/"
     }
   ],
-  "cardTemplate": "Summarise the performance-monitoring domain: collection loops, health scanners, port reports, leak detection, and alert generation."
+  "cardTemplate": "Summarise the performance-monitoring domain: the Docker Engine endpoint, the container and stats calls, and how failures are reported to the watching loops."
 }

@@ -1,3 +1,4 @@
+// Domain: mcp-server
 // What a remote caller may do (policy.ts, scopes.ts): the scopes of a connection and the allow list of the config. What is not written is
 // refused; Excubitor itself (excubitor*) and cloudflared are refused whatever is written.
 #pragma once

@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "vault/status_metadata.hpp"
 #include <lapilli/test/check.hpp>
 using namespace excubitor::vault;

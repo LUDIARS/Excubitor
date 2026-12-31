@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #include "mcp/readonly.hpp"
 #include <lapilli/test/check.hpp>
 using namespace excubitor::mcp;

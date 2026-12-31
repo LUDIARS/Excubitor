@@ -1,3 +1,4 @@
+// Domain: secrets
 // Read side of src/vault/vault.ts: the values bound to a service (shared Vault plus at most one
 // project Vault), the site overrides and the source peer. Values are opened with the DEK in
 // vault.key(.dpapi); a project document authenticates its values with

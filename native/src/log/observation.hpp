@@ -1,3 +1,4 @@
+// Domain: logging
 // Isolated observer for one logical stream. File IO, clock and durable storage belong to the caller.
 #pragma once
 #include <cstdint>

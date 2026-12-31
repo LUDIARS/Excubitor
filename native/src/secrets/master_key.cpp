@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "secrets/master_key.hpp"
 
 #include "secrets/config_paths.hpp"

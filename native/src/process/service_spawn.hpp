@@ -1,3 +1,4 @@
+// Domain: service-startup
 // Starting the service process itself (hidden-console-spawn.ts, and the POSIX child spawn of
 // manager.ts):
 //   Windows: CreateProcessW with CREATE_NO_WINDOW, so the service owns a console without a window

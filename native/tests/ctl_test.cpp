@@ -1,3 +1,4 @@
+// Domain: local-control
 // run_excubitorctl() with injected dependencies (mirrors src/local-control/cli.test.ts).
 #include "lapilli/test/check.hpp"
 #include "local_control/ctl.hpp"

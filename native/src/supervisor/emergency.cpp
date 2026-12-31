@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "supervisor/emergency.hpp"
 
 #include "common/env.hpp"

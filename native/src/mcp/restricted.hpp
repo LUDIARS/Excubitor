@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #pragma once
 #include "backend/settings_ui.hpp"
 #include "common/health_proof.hpp"

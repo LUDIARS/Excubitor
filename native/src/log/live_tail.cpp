@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/live_tail.hpp"
 #include "log/vestigium_time.hpp"
 #ifdef __linux__

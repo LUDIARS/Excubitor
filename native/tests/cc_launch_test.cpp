@@ -1,3 +1,4 @@
+// Domain: federation
 #include "support/cc_fixture.hpp"
 #include "support/test_support.hpp"
 #include <lapilli/test/check.hpp>

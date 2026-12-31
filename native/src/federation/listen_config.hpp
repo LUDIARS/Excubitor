@@ -1,3 +1,4 @@
+// Domain: federation
 #pragma once
 #include <optional>
 #include <string>

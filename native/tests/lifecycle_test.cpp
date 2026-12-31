@@ -1,3 +1,4 @@
+// Domain: service-startup
 // Stage 3c-2c: the lifecycle of a spawned service. The breakaway start (adopted once its creation
 // time is confirmed, the instance rows, the start records), its failures, the reservation rules,
 // a start superseded by a stop, the child start with its exit, the restart policy (backoff,

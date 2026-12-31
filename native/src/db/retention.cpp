@@ -1,3 +1,4 @@
+// Domain: persistence
 #include "db/retention.hpp"
 
 #include <algorithm>

@@ -1,3 +1,4 @@
+// Domain: edge-access
 #include "backend/offline_reads.hpp"
 #include <lapilli/test/check.hpp>
 using namespace excubitor::offline;

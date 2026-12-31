@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/observation.hpp"
 #include <lapilli/json.hpp>
 #include <lapilli/text.hpp>

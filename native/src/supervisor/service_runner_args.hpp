@@ -1,3 +1,4 @@
+// Domain: local-control
 // configureServiceRunnerEnvironment (src/service-runner-args.ts): the supervisor's own arguments.
 // Only --service-name=<A-Z a-z 0-9 _ . -> and --port=<1..65535> are accepted, each at most once;
 // a configured EXCUBITOR_SERVICE_NAME is checked too. The durable supervisor always runs in

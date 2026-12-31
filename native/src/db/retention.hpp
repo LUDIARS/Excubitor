@@ -1,3 +1,4 @@
+// Domain: persistence
 // The liveness_history pruning (src/db/retention.ts). Log retention belongs to the parquet compactor.
 #pragma once
 #include "db/sqlite.hpp"

@@ -1,3 +1,4 @@
+// Domain: service-startup
 #include "common/runtime_env.hpp"
 #include "common/local_redis.hpp"
 #include "process/lifecycle.hpp"

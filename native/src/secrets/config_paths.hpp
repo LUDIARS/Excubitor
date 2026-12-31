@@ -1,3 +1,4 @@
+// Domain: secrets
 // Where the Node version keeps its per-user files (src/secrets/config-dir.ts, config-store.ts
 // configPath, master-key.ts masterKeyDir, vault/vault-store.ts vaultDir). The same variables with
 // the same precedence; `??` keeps an empty-but-set variable, `||` and trim() are copied where Node

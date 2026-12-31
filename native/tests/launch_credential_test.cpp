@@ -1,3 +1,4 @@
+// Domain: secrets
 // Stage 3c-2c: prepareSpawnEnv (process/cernere-launch-credential.ts). The Cernere base URL
 // rules, the request body, the retries (429 / 5xx and network errors with the same launch id),
 // the strict response check, and the child env (issuer variables removed, the three set).

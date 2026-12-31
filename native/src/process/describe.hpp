@@ -1,3 +1,4 @@
+// Domain: service-startup
 // describeProcess (reconcile.ts): a pid's executable name and command line, as the process
 // listing (memory/process-sampler.ts listProcesses) reports them. Windows reads the name from the
 // process snapshot (Win32_Process.Name) and the command line with NtQueryInformationProcess

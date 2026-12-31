@@ -1,3 +1,4 @@
+// Domain: persistence
 // A small RAII wrapper over the SQLite C API: one connection, prepared statements with
 // positional parameters (?1, ?2 ...), rows as variants. The Node version reaches the same file
 // (data/excubitor.sqlite) through better-sqlite3, whose default busy timeout (5 s) is kept.

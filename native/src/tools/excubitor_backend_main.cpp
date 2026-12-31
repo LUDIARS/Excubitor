@@ -1,3 +1,4 @@
+// Domain: http-api
 // Supervisor-owned native backend and isolated read-only diagnostics.
 #ifdef EXCUBITOR_SUPERVISED_HANDOVER_TEST
 #include "backend/supervised_handover.hpp"

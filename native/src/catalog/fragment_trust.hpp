@@ -1,3 +1,4 @@
+// Domain: catalog
 // The repository trust policy for service-owned catalogs (src/catalog/fragment-trust.ts): a
 // fragment counts only when its repository is on EXCUBITOR_TRUSTED_FRAGMENT_REPOS (name or path)
 // or its `origin` remote is on github.com/LUDIARS. Only the origin URL is read from git config.

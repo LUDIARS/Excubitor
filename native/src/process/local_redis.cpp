@@ -1,3 +1,4 @@
+// Domain: service-startup
 #include "common/local_redis.hpp"
 #include <stdexcept>
 #ifdef __linux__

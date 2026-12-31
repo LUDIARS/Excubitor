@@ -1,3 +1,4 @@
+// Domain: catalog
 // loadCatalog() (src/catalog/loader.ts) and readRuntimeConfig() (runtime-config.ts):
 //   - each fragment service is validated on its own; invalid and untrusted ones are dropped
 //   - a code claimed by two fragments is dropped entirely (fail closed)

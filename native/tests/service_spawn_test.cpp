@@ -1,3 +1,4 @@
+// Domain: service-startup
 // Stage 3c-2b: starting a service process. Windows argument quoting and the CreateProcessW command
 // line, a real spawn into the log files (output, environment, shell and direct forms, failure),
 // the launch spec and result files, spawn_outside_job with a fake WMI, the identity wait, and on

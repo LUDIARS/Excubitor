@@ -1,3 +1,4 @@
+// Domain: http-api
 #include "backend/host_collector.hpp"
 #include "db/sqlite.hpp"
 #include <lapilli/fs.hpp>

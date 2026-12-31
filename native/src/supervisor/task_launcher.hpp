@@ -1,3 +1,4 @@
+// Domain: local-control
 #pragma once
 #include "supervisor/service_runner_args.hpp"
 #include <string_view>

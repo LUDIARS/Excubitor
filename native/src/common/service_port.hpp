@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 #pragma once
 #include <charconv>
 #include <optional>

@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "supervisor/settings.hpp"
 #include "supervisor/local_keys.hpp"
 #include "common/json_fields.hpp"

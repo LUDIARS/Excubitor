@@ -1,3 +1,4 @@
+// Domain: http-api
 #pragma once
 #include <chrono>
 #include "scanner/health_pass.hpp"

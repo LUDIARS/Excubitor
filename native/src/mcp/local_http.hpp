@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #pragma once
 #include "backend/browser_guard.hpp"
 #include "mcp/readonly.hpp"

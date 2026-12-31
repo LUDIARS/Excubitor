@@ -1,3 +1,4 @@
+// Domain: logging
 #pragma once
 #include "log/observation.hpp"
 #include <chrono>

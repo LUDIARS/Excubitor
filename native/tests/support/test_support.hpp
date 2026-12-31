@@ -1,3 +1,4 @@
+// Domain: test-environment
 // Shared helpers for the stage-2 tests: a fake environment, a scratch directory that removes
 // itself, and the path of the checked-in fixtures (native/tests/fixtures).
 #pragma once

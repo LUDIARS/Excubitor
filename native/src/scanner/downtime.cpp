@@ -1,3 +1,4 @@
+// Domain: scanner
 #include "scanner/downtime.hpp"
 #include <lapilli/text.hpp>
 #include <algorithm>

@@ -1,3 +1,4 @@
+// Domain: http-api
 // Native subprocess helper for isolated C++ tests.
 #pragma once
 

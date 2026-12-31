@@ -5,28 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)frontend/"
-    },
-    {
-      "namePattern": "[Pp]age"
-    },
-    {
-      "namePattern": "[Cc]omponent"
-    },
-    {
-      "namePattern": "allowedHosts"
-    },
-    {
-      "namePattern": "backendUrl"
-    },
-    {
-      "pathPattern": "(^|/)frontend/src/pages/[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)frontend/src/components/[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)frontend/src/overview/SecurityReport\\.tsx$"
+      "pathPattern": "^frontend/(?!dmz/|public/viewer/|src/viewer/|vite\\.dmz\\.config\\.ts$)"
     }
   ],
   "cardTemplate": "Summarise the \"frontend-ui\" domain: Vite + React Monitor / Catalog / Errors web UI served from the backend, plus the operator-edited config.ts.",

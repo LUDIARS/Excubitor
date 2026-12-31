@@ -1,3 +1,4 @@
+// Domain: catalog
 #include "common/local_redis.hpp"
 #include "catalog/loader.hpp"
 #include "common/service_port.hpp"
