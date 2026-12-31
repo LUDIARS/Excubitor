@@ -556,7 +556,7 @@ Actio (catalog `actio`、loopback):
 | 本人確認 | `/oauth/authorize` の Cloudflare Access JWT と email 許可リスト。検証は main の `backend/access_jwt` を使う。email の claim が無い (service token の sub だけの) assertion は通さない |
 | ツール | 読み取り (一覧・状態・概要・最近の異常)、再起動は確認 token の 2 段階。停止と設定変更は出さない (要件 2)。Concordia の起動は spawn templates が空なら出さない |
 | 下流 | backend の loopback API (`EXCUBITOR_URL`) の `/api/v1/services`・`/api/v1/overview`・`/api/v1/error-tasks`・`/api/v1/services/:code/control`。actor は `remote-mcp:<email>` |
-| 拒否 | Excubitor 自身と cloudflared は許可リストに何を書いても拒否 (§6.1)。main の backend は `runtime: native` でないサービスの操作に 501 を返す |
+| 拒否 | Excubitor 自身と cloudflared は許可リストに何を書いても拒否 (§6.1)。全部の口を持つ本体 (main の既定) では、`runtime: node` などのサービスも監督役が起動し直す (2027-01-01 のクラウドでの通し: node の無い所では 502 と `spawn node` の失敗)。501 `runtime_not_migrated` は、操作の口が分離の口 (`native_local`) だけの構成で返る |
 | 制限モード | `EXCUBITOR_RESTRICTED` (0 以外) では起動を拒否する。制限モードは操作 API を拒否するので、窓口を並べても Duet は拒否しか受けない。制限モードと窓口を両立させる経路は未決 |
 | 停止・失効 | `excubitor-remote-mcp status|disable|enable|revoke-all` (同じ PC で、再起動なしに効く) |
 
@@ -566,5 +566,89 @@ Actio (catalog `actio`、loopback):
   前段 (トンネルや CDN) のアイドル切断はそれより長くする。
 - 設定の検査は zod の形の検査の後に同じ規則 (https・URL・email・サービス名) を手で確かめる (main の zod に refine が無いため)。
 
-まだ無いもの: catalog の `excubitor-remote-mcp` を C++ の実行ファイルへ切り替えること (catalog は全拠点で共有するので、
-Node 版の拠点との兼ね合いを決めてから)、公開の入口、Duet への登録、制限モードとの両立。
+catalog の `excubitor-remote-mcp` は C++ の実行ファイル (`stage/bin/excubitor-remote-mcp`) を指す (2027-01-01 の枝)。
+catalog は全拠点で共有するので、Node 版の Excubitor の拠点 (本社 PC) はこの項目を起動できなくなる。もともと
+`autostart: false` で、本社 PC には `dist/remote-mcp/main.js` が無いので、今も起動できない。配布物 (install) にも
+`excubitor-remote-mcp` を入れた。
+
+Linux の本体は listen の確かめに `/usr/bin/ss` (iproute2) を使う。無い機械では一覧の準備が終わらず、`/health` の
+`native_ready` が false のままになる (2027-01-01 のクラウドで見つけた。窓口の通しは、入れてから通った)。
+
+まだ無いもの: 公開の入口 (§17)、Duet への登録、制限モードとの両立。
+
+## 17. AWS の入口: CloudFront と Cernere (2027-01-01) {#SPEC-EX-REMOTE-MCP-DUET-CERNERE}
+
+K.M. の決定 (2027-01-01):「CloudFront と Cr」。Concordia の AWS 版 (12/30 に入口 CloudFront・認証 Cr と決定、
+Concordia の `spec/feature/worker-gate.md`) とそろえる。
+
+### 17.1 本人確認を Cernere で
+
+Duet との OAuth の形は変えない (§12・§16 の AS 兼 RS、client 1 件、PKCE S256)。変わるのは、同意画面を開ける人の確かめ方だけ。
+
+```
+Duet ──GET /oauth/authorize──▶ 窓口 ──302──▶ Cernere /oidc/authorize (state・nonce・PKCE、client は窓口)
+          (このブラウザに __Host-exrm_login)      │ パスキーでログイン、Cernere の同意画面
+                                                  ▼
+窓口 /oauth/cernere/callback?code&state ◀──302──┘
+   │ POST /oidc/token (client_secret_basic、code_verifier) ── backchannel_url があれば同じ機械の中で
+   │ id_token (RS256) を確かめる: 署名 (JWKS)・iss・aud が自分だけ・exp・iat が 10 分以内・nonce
+   │ sub が allowed_subjects にある (または allowed_emails にあり email_verified が true)
+   ▼
+窓口の同意画面 ──許可──▶ Duet へ code (今までどおり)
+```
+
+- 使う Cernere の口は C++ 版の標準の OIDC (`/oidc/authorize`・`/oidc/token`・`/.well-known/jwks.json`)。
+  discovery は読まない: C++ 版の Cernere は全部の口を issuer + 決まったパスに置く (Cernere の `app/oidc_scopes.cpp`)。
+- 同意画面の答え (POST) は、Cernere から戻ったブラウザの cookie が要る。Access のように毎回の署名が無いので、
+  ログインの往復と同意画面を、同じブラウザに結び付けて確かめる。cookie は `__Host-`・Secure・HttpOnly・SameSite=Lax・10 分、
+  許可のあとで消す。state は 1 回限りで、別のブラウザが使った state は本人も使えない。
+- 許されていない人には、Cernere の利用者 ID (sub) を画面に出す。持ち主が自分の ID を読んで設定に書くため。監査記録にも残す。
+- 窓口が Duet に出す token の subject は `cr:<sub>` (メールで通したときはメール)。actor は `remote-mcp:cr:<sub>`。
+
+設定 (`excubitor.config.yaml` の `remote_mcp:`):
+
+```yaml
+remote_mcp:
+  identity: cernere              # 既定は access (Cloudflare Access、本社の Tunnel 用に残す)
+  cernere:
+    issuer: https://<Cernere の公開の名前>     # Cernere の CERNERE_OIDC_ISSUER と同じ
+    client_id: <Cernere に登録した client>
+    allowed_subjects: [<K.M. さんの Cernere の利用者 ID>]
+    backchannel_url: http://127.0.0.1:<Cernere の port>   # 同じ機械なら。無ければ issuer へ公開の番地だけで出る
+  control_timeout_sec: 55        # CloudFront の応答待ち (§17.2) より短く
+```
+
+秘密は `EXCUBITOR_REMOTE_MCP_CERNERE_CLIENT_SECRET` (Vault) だけ。Cernere 側の client は、redirect_uri
+`https://<窓口の公開の名前>/oauth/cernere/callback`、scope `openid email`、`client_secret_basic` で登録する
+(Cernere の管理の口。動的登録は MCP 用の client だけなので使えない)。
+
+Cloudflare Access の部品は消さない。`identity: access` (既定) のときだけ使い、`cernere` のときは
+`cf-access-jwt-assertion` を読まず、Access の設定も要らない。前段の nginx はこの見出しを落とす。
+
+前提の課題: ログインはブラウザが Cernere の公開の名前 (`/oidc/authorize` と Cernere の画面の `/oidc/consent`) に届くことが要る。
+2026-12-31 の確認では、AWS の Cernere は本体が 200、公開の番地と画面が 503。これが直るまで、この入口ではログインできない。
+
+### 17.2 CloudFront の構成
+
+Concordia の worker-gate と同じ形: CloudFront → 同じ機械の nginx (443、TLS) → 窓口 (127.0.0.1)。nginx のひな形は
+`native/deploy/remote-mcp-entrance.conf.in`。Concordia と同じ nginx に server を 1 つ足す。
+
+| 項目 | 内容 |
+|---|---|
+| 公開するパス | `/mcp` (POST)、`/oauth/token`・`/oauth/revoke` (POST)、`/.well-known/oauth-authorization-server`・`/.well-known/oauth-protected-resource[/mcp]` (GET)、`/oauth/authorize` (GET・POST)、`/oauth/cernere/callback` (GET)。ほかは nginx が 404。`/health` は出さない |
+| キャッシュ | どのパスもしない。CloudFront は管理ポリシーの CachingDisabled。窓口も全部の応答に `cache-control: no-store` |
+| 転送する見出し | origin request policy は AllViewerExceptHostHeader 相当で、`authorization`・`content-type`・`accept`・`cookie`・`mcp-protocol-version`・`mcp-session-id` とクエリ全部を渡す。Host は nginx が公開の名前に固定する。`X-Forwarded-*`・`Forwarded`・`X-Real-IP`・`Cf-Access-Jwt-Assertion` は nginx が落とす (窓口は読まない) |
+| 直の接続を断る | ① セキュリティグループで 443 を CloudFront の managed prefix list (`com.amazonaws.global.cloudfront.origin-facing`) だけに開ける。② CloudFront の origin custom header に合言葉 (`X-Origin-Verify`、64 文字) を付け、nginx が無いものを 403。③ 窓口は loopback だけで待つ。別案として CloudFront VPC origin (公開の口を開けない) もある |
+| 機械の口 | 外から開けるのは 443 だけ (上の prefix list)。窓口の port・17332 は開けない |
+| 証明書 | CloudFront 側は ACM (us-east-1、無料)。CloudFront → nginx も HTTPS で、nginx に公開の名前の証明書 (Let's Encrypt など)。origin protocol policy は HTTPS only |
+| 応答の待ち時間 | 窓口は event stream を 1 回で返す (§16)。CloudFront の origin response timeout は既定 30 秒、設定で 60 秒まで (それ以上はクォータの申請)。60 秒にして、`control_timeout_sec` を 55、nginx の `proxy_read_timeout` を 65 にする。それより長い再起動は「結果が分からない」と返り、状態を見直す |
+| Anthropic からだけに絞る | Duet の呼び出し (`/mcp`・`/oauth/token`・`/oauth/revoke`・`/.well-known/*`) は Anthropic の公開する送信元 (`160.79.104.0/21`、`153.61.208.0/20`) から来る。AWS WAF の IP セットでこれらのパスだけ絞れる。`/oauth/authorize` と callback は持ち主のブラウザから来るので絞らない。送信元は全利用者で共通なので、絞っても認証の代わりにはならない |
+| 費用の見込み | CloudFront は無料枠 (月 1 TB・1,000 万要求) の中に収まる量。ACM は無料。WAF を使うなら Web ACL 月 $5 + ルール 1 つ月 $1 + 要求 100 万あたり $0.60 で、月 $6〜7 ほど。nginx は Concordia と共有なら増えない。どの数字も今回は料金表で確かめていない |
+
+### 17.3 確かめたこと (2027-01-01、クラウドの Linux)
+
+- `native/tests/remote_mcp_cernere_test.cpp`: 偽の Cernere で、本人・別の人・期限切れ・署名違い・nonce 違い・aud 違い・iss 違い・
+  別のブラウザ・state の使い回し・期限切れの state・Cernere でのログイン中止・設定の誤り。
+- `native/tests/remote_mcp_cernere_e2e.py`: 本物の `excubitor-remote-mcp` のプロセスと loopback の偽の Cernere で同じ確かめと、
+  Duet の token と MCP の `tools/list` まで。Cernere のパスキーと画面の部分は飛ばした。
+- 本物の Cernere (C++ 版) とも、CloudFront・nginx とも、まだつないでいない。

@@ -48,5 +48,6 @@ std::optional<T> OnceStore<T>::take(const std::string& name) {
 
 template class OnceStore<Confirmed>;
 template class OnceStore<Consent>;
+template class OnceStore<LoginAttempt>;
 
 } // namespace excubitor::remote_mcp

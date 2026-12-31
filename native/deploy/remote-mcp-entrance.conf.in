@@ -1,0 +1,72 @@
+# The Duet entrance behind CloudFront: TLS from CloudFront here, then excubitor-remote-mcp on 127.0.0.1.
+# Explained in spec/feature/remote-mcp-duet.md §17 (the same shape as Concordia's native/deploy/worker-entrance.conf.in).
+# Include it inside http { } (conf.d). Values to fill in:
+#   @LISTEN@   443                          @NAME@     the public name of the remote MCP
+#   @PORT@     EXCUBITOR_REMOTE_MCP_PORT    @CERT@ @KEY@  the certificate (with intermediates) and key of @NAME@
+#   @SECRET@   the file of the secret header CloudFront adds: one line `"value" 1;`, readable by root only; two lines while it is replaced
+#   @LOG@      the access log             @ACME@     the folder of the certificate renewal checks
+# Neither headers nor bodies are logged, and bodies never go to a temporary file.
+
+map_hash_bucket_size 128;	# room for a 64-character secret; nginx does not start with the default
+map $http_x_origin_verify $remote_mcp_from_front {
+	default 0;
+	include @SECRET@;
+}
+log_format remote_mcp_entrance '$time_iso8601 $status $request_method $uri $request_time $upstream_status';
+
+server {
+	listen @LISTEN@ ssl;
+	server_name @NAME@;
+	server_tokens off;
+	ssl_certificate @CERT@;
+	ssl_certificate_key @KEY@;
+	ssl_protocols TLSv1.2 TLSv1.3;
+	access_log @LOG@ remote_mcp_entrance;
+
+	client_header_timeout 10s;
+	client_body_timeout 10s;
+	client_max_body_size 1m;
+	client_body_buffer_size 1m;
+	proxy_max_temp_file_size 0;
+	proxy_buffering off;
+	proxy_connect_timeout 5s;
+	# Longer than remote_mcp.control_timeout_sec, shorter than CloudFront's response timeout.
+	proxy_read_timeout 65s;
+
+	# Only what came through CloudFront: anything reaching this port directly is refused before the server sees it.
+	if ($remote_mcp_from_front = 0) {
+		return 403;
+	}
+
+	# The server reads none of these; they are dropped so nothing behind can believe them.
+	proxy_set_header Host @NAME@;
+	proxy_set_header X-Origin-Verify "";
+	proxy_set_header X-Forwarded-For "";
+	proxy_set_header X-Forwarded-Host "";
+	proxy_set_header X-Forwarded-Proto "";
+	proxy_set_header X-Real-IP "";
+	proxy_set_header Forwarded "";
+	proxy_set_header Cf-Access-Jwt-Assertion "";
+	proxy_hide_header Server;
+
+	# Duet (claude.ai's servers): the MCP and the OAuth endpoints.
+	location = /mcp {
+		limit_except POST { deny all; }
+		proxy_pass http://127.0.0.1:@PORT@;
+	}
+	location = /oauth/token { limit_except POST { deny all; } proxy_pass http://127.0.0.1:@PORT@; }
+	location = /oauth/revoke { limit_except POST { deny all; } proxy_pass http://127.0.0.1:@PORT@; }
+	location = /.well-known/oauth-authorization-server { limit_except GET { deny all; } proxy_pass http://127.0.0.1:@PORT@; }
+	location = /.well-known/oauth-protected-resource { limit_except GET { deny all; } proxy_pass http://127.0.0.1:@PORT@; }
+	location = /.well-known/oauth-protected-resource/mcp { limit_except GET { deny all; } proxy_pass http://127.0.0.1:@PORT@; }
+	# The owner's browser: the consent page (GET and its POST) and the way back from Cernere.
+	location = /oauth/authorize { limit_except GET POST { deny all; } proxy_pass http://127.0.0.1:@PORT@; }
+	location = /oauth/cernere/callback { limit_except GET { deny all; } proxy_pass http://127.0.0.1:@PORT@; }
+
+	location ^~ /.well-known/acme-challenge/ {
+		root @ACME@;
+	}
+	location / {
+		return 404;
+	}
+}

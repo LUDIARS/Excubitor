@@ -266,7 +266,7 @@ const char* access_reason(backend::AccessError error) {
 
 } // namespace
 
-IdentityCheck access_identity(const Config& config) {
+IdentityCheck access_identity(const Config& config, AccessKeysFetch fetch) {
     Json named = Json::object();
     named["teamDomain"] = config.access_team_domain;
     named["audience"] = config.access_audience;
@@ -274,7 +274,8 @@ IdentityCheck access_identity(const Config& config) {
     if (!issuer) throw std::runtime_error("remote_mcp.access must be a <team>.cloudflareaccess.com domain and a 64-hex audience tag");
     std::vector<std::string> allowed;
     for (const std::string& email : config.allowed_emails) allowed.push_back(lapilli::text::ascii_lower(email));
-    auto keys = backend::cached_access_keys(*issuer, [base = *issuer] { return fetch_access_keys(base); });
+    if (!fetch) fetch = fetch_access_keys;
+    auto keys = backend::cached_access_keys(*issuer, [base = *issuer, fetch = std::move(fetch)] { return fetch(base); });
     return [named = std::move(named), keys = std::move(keys), allowed = std::move(allowed)](const std::optional<std::string>& jwt) {
         if (!jwt || jwt->empty()) return Identity{std::nullopt, "access_jwt_missing"};
         const auto checked = backend::verify_access(*jwt, named, keys);
@@ -290,7 +291,9 @@ IdentityCheck access_identity(const Config& config) {
 
 App::App(AppDeps deps)
     : deps_(std::move(deps)), limiter_(deps_.config.rate_limits, deps_.now_ms), confirms_("cfm_", 16, kConfirmTtlMs, 64, deps_.now_ms),
-      consents_("consent_", 24, kConsentTtlMs, 32, deps_.now_ms), started_at_(deps_.now_ms()) {}
+      consents_("consent_", 24, kConsentTtlMs, 32, deps_.now_ms), logins_("crst_", 24, kConsentTtlMs, 32, deps_.now_ms), started_at_(deps_.now_ms()) {
+    if (deps_.config.identity == IdentitySource::cernere && !deps_.cernere) throw std::runtime_error("identity cernere without a Cernere login");
+}
 
 void App::audit(const char* event, const std::optional<std::string>& subject, const char* outcome, const std::string& reason) const {
     Json line = Json::object();
@@ -316,6 +319,7 @@ LocalResponse App::answer(const LocalRequest& request) {
     if (is("GET", kServerPath)) return json_response(server_metadata(deps_.config));
     if (is("GET", kAuthorizePath)) return authorize(request);
     if (is("POST", kAuthorizePath)) return consent(request);
+    if (is("GET", kCernereCallbackPath) && deps_.config.identity == IdentitySource::cernere) return cernere_callback(request);
     if (is("POST", "/oauth/token")) return token(request);
     if (is("POST", "/oauth/revoke")) return revoke(request);
     if (is("POST", "/mcp")) return mcp(request);
@@ -325,9 +329,81 @@ LocalResponse App::answer(const LocalRequest& request) {
     return json_response(body, 404);
 }
 
+namespace {
+
+std::string login_cookie(const std::string& value, int max_age) {
+    return std::string(kCernereCookie) + "=" + value + "; Path=/; Max-Age=" + std::to_string(max_age) + "; Secure; HttpOnly; SameSite=Lax";
+}
+
+} // namespace
+
+LocalResponse App::start_cernere(const LocalRequest& request) {
+    const QueryList query = lapilli::url::parse_query(request.query);
+    const auto read = read_authorize(deps_.config, query);
+    if (const auto* refusal = std::get_if<Refusal>(&read)) {
+        audit("oauth.authorize", std::nullopt, "denied", refusal->page.empty() ? refusal->error : refusal->page);
+        if (!refusal->page.empty()) return error_page(400, refusal->page);
+        return error_redirect(value_of(query, "redirect_uri"), lapilli::url::query_get(query, "state"), refusal->error, refusal->description);
+    }
+    LoginAttempt attempt{std::get<AuthorizeRequest>(read), random_token("", 24), random_token("", 32), random_token("brw_", 24)};
+    const std::string browser = attempt.browser;
+    const std::string nonce = attempt.nonce;
+    const std::string verifier = attempt.verifier;
+    const std::string state = logins_.put(std::move(attempt));
+    audit("oauth.authorize", std::nullopt, "login_at_cernere");
+    LocalResponse out;
+    out.status = 302;
+    out.content_type = "text/plain; charset=UTF-8";
+    out.headers = {{"location", deps_.cernere->authorize_url(state, nonce, verifier)},
+                   {"set-cookie", login_cookie(browser, static_cast<int>(kConsentTtlMs / 1000))},
+                   {"cache-control", "no-store"},
+                   {"referrer-policy", "no-referrer"}};
+    return out;
+}
+
+LocalResponse App::cernere_callback(const LocalRequest& request) {
+    if (deps_.store->disabled()) return error_page(503, "リモート MCP は停止中です。");
+    if (!limiter_.take("oauth")) return error_page(429, "しばらく待ってから試してください。");
+    const QueryList query = lapilli::url::parse_query(request.query);
+    const auto attempt = logins_.take(value_of(query, "state"));
+    if (!attempt) {
+        audit("oauth.cernere", std::nullopt, "denied", "state_unknown");
+        return error_page(400, "ログインの要求が見つからないか、期限が切れています。Claude から接続をやり直してください。");
+    }
+    const std::string browser = cookie_value(request.header("cookie"), kCernereCookie);
+    if (browser.empty() || !same_secret(browser, attempt->browser)) {
+        // The code came back to another browser than the one sent to log in: someone else's login, not to be used here.
+        audit("oauth.cernere", std::nullopt, "denied", "browser_mismatch");
+        return error_page(400, "ログインを始めたブラウザと違います。Claude から接続をやり直してください。");
+    }
+    const AuthorizeRequest& asked = attempt->request;
+    if (lapilli::url::query_get(query, "error")) {
+        audit("oauth.cernere", std::nullopt, "denied", "cernere_" + value_of(query, "error"));
+        return error_redirect(asked.redirect_uri, asked.state, "access_denied", "the login at Cernere did not finish");
+    }
+    const CernereIdentity who = deps_.cernere->finish(value_of(query, "code"), *attempt);
+    if (!who.subject) {
+        Json line = Json::object();
+        line["event"] = "oauth.cernere";
+        line["outcome"] = "denied";
+        line["reason"] = who.reason;
+        if (!who.seen_subject.empty()) line["cernere_sub"] = who.seen_subject;
+        deps_.audit(line);
+        if (!who.seen_subject.empty()) {
+            return html(403, page("Excubitor", "<h1>許可できません</h1><p>この Cernere の利用者は、Excubitor の操作を許されていません。</p>"
+                                                "<p>利用者 ID: <code>" + escaped(who.seen_subject) + "</code></p>"));
+        }
+        return error_page(403, "Cernere での本人確認を確かめられませんでした。");
+    }
+    audit("oauth.cernere", who.subject, "ok");
+    const std::string id = consents_.put({*who.subject, asked, attempt->browser});
+    return html(200, consent_page(id, *who.subject, asked));
+}
+
 LocalResponse App::authorize(const LocalRequest& request) {
     if (deps_.store->disabled()) return error_page(503, "リモート MCP は停止中です。");
     if (!limiter_.take("oauth")) return error_page(429, "しばらく待ってから試してください。");
+    if (deps_.config.identity == IdentitySource::cernere) return start_cernere(request);
     const Identity who = deps_.identity(request.header(kAccessHeader));
     if (!who.email) {
         audit("oauth.authorize", std::nullopt, "denied", who.reason);
@@ -347,33 +423,49 @@ LocalResponse App::authorize(const LocalRequest& request) {
 
 LocalResponse App::consent(const LocalRequest& request) {
     if (deps_.store->disabled()) return error_page(503, "リモート MCP は停止中です。");
-    const Identity who = deps_.identity(request.header(kAccessHeader));
-    if (!who.email) {
-        audit("oauth.consent", std::nullopt, "denied", who.reason);
-        return error_page(403, "本人確認 (Cloudflare Access) を通っていません。");
+    const bool cernere = deps_.config.identity == IdentitySource::cernere;
+    std::optional<std::string> subject;
+    if (!cernere) {
+        const Identity who = deps_.identity(request.header(kAccessHeader));
+        if (!who.email) {
+            audit("oauth.consent", std::nullopt, "denied", who.reason);
+            return error_page(403, "本人確認 (Cloudflare Access) を通っていません。");
+        }
+        subject = who.email;
     }
     const QueryList form = lapilli::url::parse_query("?" + request.body);
     const auto shown = consents_.take(value_of(form, "request_id"));
-    if (!shown || shown->email != *who.email) {
-        audit("oauth.consent", who.email, "denied", "consent_request_unknown");
+    if (!shown || (subject && shown->email != *subject)) {
+        audit("oauth.consent", subject, "denied", "consent_request_unknown");
         return error_page(400, "同意の要求が見つからないか、期限が切れています。最初からやり直してください。");
+    }
+    if (cernere) {
+        // Cernere signs no request here: the answer must come from the browser that logged in and was shown this page.
+        const std::string browser = cookie_value(request.header("cookie"), kCernereCookie);
+        if (shown->browser.empty() || browser.empty() || !same_secret(browser, shown->browser)) {
+            audit("oauth.consent", shown->email, "denied", "browser_mismatch");
+            return error_page(403, "ログインしたブラウザからの答えではありません。最初からやり直してください。");
+        }
+        subject = shown->email;
     }
     const AuthorizeRequest& asked = shown->request;
     if (value_of(form, "decision") != "approve") {
-        audit("oauth.consent", who.email, "denied", "user_denied");
+        audit("oauth.consent", subject, "denied", "user_denied");
         return error_redirect(asked.redirect_uri, asked.state, "access_denied", "the user denied the request");
     }
-    const std::string code = deps_.store->issue_code({asked.client_id, asked.redirect_uri, asked.code_challenge, asked.scopes, *who.email, asked.resource});
+    const std::string code = deps_.store->issue_code({asked.client_id, asked.redirect_uri, asked.code_challenge, asked.scopes, *subject, asked.resource});
     Json line = Json::object();
     line["event"] = "oauth.consent";
-    line["subject"] = *who.email;
+    line["subject"] = *subject;
     line["outcome"] = "ok";
     line["scopes"] = list_of(asked.scopes);
     deps_.audit(line);
     QueryList more = {{"code", code}};
     if (asked.state) more.emplace_back("state", *asked.state);
     more.emplace_back("iss", deps_.config.public_base_url);
-    return redirect(asked.redirect_uri, more);
+    LocalResponse out = redirect(asked.redirect_uri, more);
+    if (deps_.config.identity == IdentitySource::cernere) out.headers.emplace_back("set-cookie", login_cookie("", 0));
+    return out;
 }
 
 LocalResponse App::token(const LocalRequest& request) {
