@@ -17,9 +17,6 @@
       "pathPattern": "(^|/)frontend/src/components/LogsDrawer\\.tsx$"
     },
     {
-      "pathPattern": "(^|/)shared/logger\\.ts$"
-    },
-    {
       "pathPattern": "(^|/)src/notify/[^/]+$"
     }
   ],
