@@ -1,0 +1,84 @@
+name: Windows native package
+
+on:
+  push:
+    branches: [publish/windows-hq-aceb0f93]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.repository == 'LUDIARS/Excubitor'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      SOURCE_SHA: aceb0f933e7d83472a212e2c7bfb95737e7334d3
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          submodules: true
+          persist-credentials: false
+      - name: Fixed source and OpenSSL
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -ne $env:SOURCE_SHA) { throw 'Wrong source' }
+          if ((git -C lib/lapilli rev-parse HEAD) -ne 'ddb3a35b009984e492e29c0a25997b68fbae0d78') { throw 'Wrong Lapilli' }
+          choco install openssl --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw 'OpenSSL install' }
+          $ssl = @('C:\Program Files\OpenSSL-Win64','C:\Program Files\OpenSSL') | Where-Object { Test-Path "$_\include\openssl\ssl.h" } | Select-Object -First 1
+          if (!$ssl) { throw 'OpenSSL headers not found' }
+          "OPENSSL_ROOT_DIR=$ssl" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$ssl\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Build and test exact native tree
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cmake -S native -B build-native -A x64
+          if ($LASTEXITCODE -ne 0) { throw 'Configure' }
+          cmake --build build-native --config Release --parallel 3
+          if ($LASTEXITCODE -ne 0) { throw 'Build' }
+          ctest --test-dir build-native -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw 'CTest' }
+      - name: Package tested Windows native binaries
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = New-Item -ItemType Directory -Path stage/bin -Force
+          $pub = New-Item -ItemType Directory -Path publish -Force
+          foreach ($name in 'excubitor-supervisor','excubitor-backend','excubitorctl','excubitor-hidden-launcher','ex-native') {
+            Copy-Item -LiteralPath "build-native/Release/$name.exe" -Destination $bin.FullName
+          }
+          $lorica = @(Get-ChildItem build-native -Recurse -File -Filter lorica_contracts.dll | Where-Object { $_.FullName -match '[\\/]Release[\\/]' })
+          if ($lorica.Count -lt 1) { throw 'Lorica runtime not found' }
+          if (@($lorica | Get-FileHash | Select-Object -ExpandProperty Hash -Unique).Count -ne 1) { throw 'Lorica runtime mismatch' }
+          Copy-Item -LiteralPath $lorica[0].FullName -Destination $bin.FullName
+          $ssl = @(Get-ChildItem "$env:OPENSSL_ROOT_DIR/bin" -File | Where-Object { $_.Name -match '^lib(ssl|crypto)-[34]-x64\.dll$' })
+          if ($ssl.Count -ne 2) { throw 'OpenSSL runtime missing' }
+          $ssl | Copy-Item -Destination $bin.FullName
+          $opensslVersion = (& "$env:OPENSSL_ROOT_DIR/bin/openssl.exe" version).Split(' ')[1]
+          if ($opensslVersion -notmatch '^[34]\.\d+\.\d+$') { throw 'Unexpected OpenSSL version' }
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/openssl/openssl/openssl-$opensslVersion/LICENSE.txt" -OutFile stage/OpenSSL-LICENSE.txt
+          if (!(Select-String -Path stage/OpenSSL-LICENSE.txt -Pattern 'Apache License' -Quiet)) { throw 'OpenSSL license' }
+          "source=$env:SOURCE_SHA workflow=$env:GITHUB_SHA run=$env:GITHUB_RUN_ID","Windows Server 2022 x64 Release","OpenSSL $opensslVersion","CTest passed" | Set-Content publish/manifest.txt
+          Get-ChildItem stage -Recurse -File | ForEach-Object {
+            $relative = [IO.Path]::GetRelativePath((Resolve-Path stage).Path,$_.FullName).Replace('\','/')
+            "$((Get-FileHash $_.FullName).Hash.ToLower())  $relative"
+          } | Set-Content stage/SHA256SUMS
+          $name = "Excubitor-windows-x64-$env:SOURCE_SHA.zip"
+          Compress-Archive -Path stage/* -DestinationPath "publish/$name"
+          Expand-Archive -Path "publish/$name" -DestinationPath unpacked
+          foreach ($line in Get-Content stage/SHA256SUMS) {
+            $sha,$file = $line -split '  '
+            if ((Get-FileHash "unpacked/$file").Hash -ne $sha) { throw 'Archive mismatch' }
+          }
+          @(foreach ($file in $name,'manifest.txt') { "$((Get-FileHash "publish/$file").Hash.ToLower())  $file" }) | Set-Content publish/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Excubitor-windows-x64-aceb0f93
+          path: publish/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
