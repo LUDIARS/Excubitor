@@ -41,8 +41,9 @@ import { requestLocalControl } from './local-control/client.js';
 import { startFileTail, type FileTailHandle } from './log/file-tail.js';
 import { startErrorDetector, setCatalogProvider } from './log/error-detector.js';
 import { seedDefaultRules } from './auto_fix/seed.js';
-import { CheckoutDirtyError, runAutoFix } from './auto_fix/runner.js';
+import { CheckoutDirtyError, endInterruptedRuns, runAutoFix } from './auto_fix/runner.js';
 import { runInvestigation } from './auto_fix/investigate.js';
+import { startSnoozeLoop } from './log/snooze.js';
 import { startConcordiaDispatchLoop } from './auto_fix/concordia-dispatch-loop.js';
 import { buildReviewsRouter } from './reviews/router.js';
 import { buildHubRouter } from './hub/router.js';
@@ -587,6 +588,8 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     { upserted: sync.upserted, deactivated: sync.deactivated, total: currentCatalog.services.length },
     'catalog synced',
   );
+  const interruptedRuns = endInterruptedRuns();
+  if (interruptedRuns > 0) logger.warn({ count: interruptedRuns }, 'auto-fix runs left by an earlier process were ended');
 
   // catalog から topology env (URL/port) を構築。 spawn 時に全サービスへ注入する。
   setTopologyFromCatalog(currentCatalog);
@@ -613,6 +616,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
   const errorDetectorHandle = logSafeMode
     ? { stop: logSafeModeNoop }
     : await startErrorDetector();
+  const snoozeHandle = startSnoozeLoop();
   const dispatchHandle = startConcordiaDispatchLoop(() => currentCatalog!);
   // 死活確認 (短周期) と棚卸し (長周期) の 2 本。 catalog は live 参照で reload に追随させる。
   const scannerHandle = startScannerLoop(() => currentCatalog!);
@@ -1187,16 +1191,18 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
     const actor = c.req.header('x-excubitor-actor') ?? 'anonymous';
     const targetState = body.state ?? null;
     const snoozeMs = body.snooze_until ? new Date(body.snooze_until).getTime() : null;
-    db().run(drizzleSql`
+    // Putting a task off anew without a time does not fall back on an earlier one, which may have passed.
+    const { changes } = db().run(drizzleSql`
       UPDATE error_tasks
       SET state = COALESCE(${targetState}, state),
           note = COALESCE(${body.note ?? null}, note),
-          snooze_until = COALESCE(${snoozeMs}, snooze_until),
+          snooze_until = CASE WHEN ${targetState} = 'snoozed' THEN ${snoozeMs} ELSE COALESCE(${snoozeMs}, snooze_until) END,
           triaged_by = ${actor},
           triaged_at = ${Date.now()},
           updated_at = ${Date.now()}
       WHERE id = ${id}
     `);
+    if (changes === 0) return c.json({ error: 'not_found' }, 404);
     return c.json({ ok: true });
   });
 
@@ -1434,6 +1440,7 @@ export async function bootObservability(options: BootObservabilityOptions = {}):
       try { fragmentWatcherHandle?.stop?.(); } catch { /* noop */ }
       try { scannerHandle?.stop?.(); } catch { /* noop */ }
       try { dispatchHandle.stop(); } catch { /* best-effort shutdown */ }
+      snoozeHandle.stop();
       try { errorDetectorHandle.stop(); } catch { /* best-effort shutdown */ }
       try { memoryHandle?.stop?.(); } catch { /* noop */ }
       try { netwatchHandle.stop(); } catch { /* best-effort shutdown */ }

@@ -29,6 +29,7 @@ function manifestPathOf(name: string): string | null {
 
 export function buildReleaseRouter(getCatalog: () => Catalog | null): Hono {
   const app = new Hono();
+  let building = false;
 
   app.get('/api/v1/releases', (c) => {
     const manifests = listReleaseManifests().map((m) => {
@@ -86,11 +87,16 @@ export function buildReleaseRouter(getCatalog: () => Catalog | null): Hono {
     const parsed = BuildBodySchema.safeParse(body);
     if (!parsed.success) return c.json({ error: 'invalid_body', detail: parsed.error.flatten() }, 400);
 
+    // Two builds would clear each other's bundle directory and build in the same checkouts.
+    if (building) return c.json({ error: 'build_in_progress' }, 409);
+    building = true;
     try {
       const result = await buildRelease(manifest, { catalog: getCatalog(), ...parsed.data });
       return c.json(result, result.ok ? 200 : 500);
     } catch (err) {
       return c.json({ error: 'build_failed', message: (err as Error).message }, 500);
+    } finally {
+      building = false;
     }
   });
 

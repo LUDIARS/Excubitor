@@ -12,6 +12,8 @@
  *
  * Every command calls the running Excubitor (loopback), which owns Vault.
  */
+import { request } from 'node:http';
+
 function option(argv: string[], name: string): string | undefined {
   const index = argv.indexOf(`--${name}`);
   return index >= 0 ? argv[index + 1] : undefined;
@@ -19,13 +21,28 @@ function option(argv: string[], name: string): string | undefined {
 
 async function callExcubitor(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
   const port = process.env.EXCUBITOR_PORT ?? '17332';
-  const response = await fetch(`http://127.0.0.1:${port}/api/v1/pg-backup${path}`, {
-    method,
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+  // A restore or a drill answers when it has ended, which can take far longer than the five minutes fetch waits.
+  const { status, text } = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const call = request(`http://127.0.0.1:${port}/api/v1/pg-backup${path}`, {
+      method,
+      headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    }, (response) => {
+      let received = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk: string) => { received += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode ?? 0, text: received }));
+      response.on('error', reject);
+    });
+    call.on('error', reject);
+    call.end(body === undefined ? undefined : JSON.stringify(body));
   });
-  const result = await response.json().catch(() => ({})) as { message?: string; error?: string };
-  if (!response.ok) throw new Error(result.message ?? result.error ?? `HTTP ${response.status}`);
+  let result: { message?: string; error?: string } = {};
+  try {
+    result = JSON.parse(text) as typeof result;
+  } catch {
+    // No JSON: the status says enough.
+  }
+  if (status < 200 || status > 299) throw new Error(result.message ?? result.error ?? `HTTP ${status}`);
   return result;
 }
 
@@ -71,5 +88,3 @@ main(process.argv.slice(2)).catch((error: unknown) => {
   console.error(`[pg-backup] ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 });
-
-export {};

@@ -39,15 +39,20 @@ async function call<T>(
   payload?: unknown,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxResponseBytes?: number,
+  /** timeoutMs に、Cernere から許可をもらう時間 (最長 5 秒) も含める。 */
+  grantInTimeout = false,
 ): Promise<PeerCallResult<T>> {
   const body = typeof payload === 'string' ? payload : payload !== undefined ? JSON.stringify(payload) : '';
   try {
+    const started = Date.now();
+    const headers = await meshRequestHeaders(peer, method, path, body, action, resource);
+    const spent = grantInTimeout ? Math.max(0, Date.now() - started) : 0;
     const res = await fetch(`${peer.base_url}${path}`, {
       method,
-      headers: await meshRequestHeaders(peer, method, path, body, action, resource),
+      headers,
       redirect: 'error',
       body: body || undefined,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(Math.max(1, timeoutMs - spent)),
     });
     const text = maxResponseBytes === undefined ? await res.text() : (await readBoundedResponse(res, maxResponseBytes)).toString('utf8');
     let data: T | null = null;
@@ -108,9 +113,13 @@ export function requestReauthorization(peer: RemotePeer, scope: ReauthorizationS
   return call<unknown>(peer, 'POST', REAUTHORIZE_PATH, 'monitor', 'node:self', reauthorizationRequest(scope), 15_000);
 }
 
+/** 値を待つ側 (Actio、Ostiarius) は 10 秒で諦める。控えの値がその前に届くようにする。 */
+const VAULT_TIMEOUT_MS = 8_000;
+
 /** 本社 (Vault の取得元) からサービスの Vault 値を受け取る。応答は未検証 (vault-inject.ts で検証)。 */
 export function fetchVaultEnv(peer: RemotePeer, service: string): Promise<PeerCallResult<unknown>> {
-  return call<unknown>(peer, 'POST', '/api/v1/federation/vault/env', 'vault', `service:${service}`, { service }, 10_000);
+  return call<unknown>(peer, 'POST', '/api/v1/federation/vault/env', 'vault', `service:${service}`, { service },
+    VAULT_TIMEOUT_MS, undefined, true);
 }
 
 /** ピアに出した依頼の状態 (手順つき) を取得。 */

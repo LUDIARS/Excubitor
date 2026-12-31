@@ -87,6 +87,8 @@ export default function Federation() {
     try {
       await testPeer(id);
       await reload();
+    } catch (e: unknown) {
+      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -97,6 +99,8 @@ export default function Federation() {
     try {
       await deletePeer(id);
       await reload();
+    } catch (e: unknown) {
+      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -107,6 +111,8 @@ export default function Federation() {
     try {
       await updatePeer(p.id, { enabled: !p.enabled });
       await reload();
+    } catch (e: unknown) {
+      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -209,7 +215,7 @@ function SelfNodePanel({ self }: { self: SelfNode | null }) {
   const [copied, setCopied] = useState(false);
 
   if (!self) return null;
-  const command = self.token_command ?? 'npm run agent-token -- mesh';
+  const command = self.token_command ?? 'ex-native agent-token mesh';
 
   const onCopy = async () => {
     try {

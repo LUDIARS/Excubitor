@@ -1,5 +1,6 @@
 /** @implements SPEC-EX-DAILY-SITE-DEPLOY */
 import { useEffect, useState } from 'react';
+import { EMPTY_JSON_BODY } from '../lib/json-request';
 
 interface Settings { enabled: boolean; time: string; timezone: string }
 interface Run {
@@ -38,7 +39,7 @@ export default function DailyUpdateCard() {
   const recover = async (id: string) => {
     setBusy(true); setError('');
     try {
-      const res = await fetch(`/api/v1/daily-update/runs/${encodeURIComponent(id)}/recover`, { method: 'POST' });
+      const res = await fetch(`/api/v1/daily-update/runs/${encodeURIComponent(id)}/recover`, { method: 'POST', ...EMPTY_JSON_BODY });
       if (!res.ok) throw new Error('復旧を開始できません。他の操作が完了してから再試行してください。');
       setRuns((current) => current.map((run) => run.id === id ? { ...run, status: 'running' } : run));
     } catch (err) { setError((err as Error).message); }

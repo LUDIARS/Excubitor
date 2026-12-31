@@ -12,9 +12,9 @@ vi.mock('../shared/logger.js', () => ({
   createNamedLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }));
 
-import { CheckoutDirtyError, runAutoFix } from './runner.js';
+import { CheckoutDirtyError, endInterruptedRuns, runAutoFix } from './runner.js';
 
-describe('auto-fix and the checkout it works in', () => {
+describe('auto-fix runs and the checkout they work in', () => {
   let checkout: string;
 
   beforeEach(() => {
@@ -46,5 +46,19 @@ describe('auto-fix and the checkout it works in', () => {
     await expect(run()).rejects.toBeInstanceOf(CheckoutDirtyError);
     expect(db().all(sql`SELECT id FROM auto_fix_runs`)).toEqual([]);
     expect(execFileSync('git', ['status', '--porcelain'], { cwd: checkout }).toString()).toBe('?? mine.txt\n');
+  });
+
+  it('ends what an earlier process left under way and leaves the rest', () => {
+    for (const state of ['running', 'fixed', 'verifying', 'succeeded']) {
+      db().run(sql`
+        INSERT INTO auto_fix_runs (id, error_task_id, service_code, agent, state, action_type, triggered_by, started_at)
+        VALUES (${state}, 't1', 'web', 'claude-code', ${state}, 'fix', 'manual', 1)
+      `);
+    }
+    db().run(sql`UPDATE error_tasks SET auto_fix_state = 'running', auto_fix_run_id = 'verifying' WHERE id = 't1'`);
+    expect(endInterruptedRuns()).toBe(3);
+    expect(db().all(sql`SELECT id FROM auto_fix_runs WHERE state = 'succeeded'`)).toEqual([{ id: 'succeeded' }]);
+    expect(db().all(sql`SELECT auto_fix_state FROM error_tasks`)).toEqual([{ auto_fix_state: 'failed' }]);
+    expect(endInterruptedRuns()).toBe(0);
   });
 });

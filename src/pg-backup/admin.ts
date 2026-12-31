@@ -20,7 +20,7 @@ import { PG_BACKUP_CODE, pgBackupPaths, type PgBackupPaths } from './paths.js';
 import { checkRetention, findBackupDatabase, BACKUP_DATABASES, type RetentionCheck } from './policy.js';
 import { listRecords, loadRecord, publishBlockers, saveRecord, type RestoreRecord } from './records.js';
 import { asAdmin, dropDatabase, restoreGeneration, type CountComparison, type RestoreContext } from './restore.js';
-import { connect as realConnect, type Connect } from './sql.js';
+import { connect as realConnect, type Connect, type SqlClient } from './sql.js';
 import { runPgRestore, type RunPgRestore } from './tools.js';
 
 export interface PgBackupAdminDeps {
@@ -297,14 +297,25 @@ export class PgBackupAdmin {
     const database = findBackupDatabase(record.database);
     const access = DATABASES.find((item) => item.name === database.name);
     const context = await this.context();
+    const exists = async (client: SqlClient, name: string) =>
+      (await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [name])).length > 0;
+    const grant = async (client: SqlClient, oldName: string | null) => {
+      if (oldName) await client.query(`REVOKE CONNECT, TEMPORARY ON DATABASE ${ident(oldName)} FROM PUBLIC`);
+      for (const statement of access ? databaseAccessStatements(access) : []) await client.query(statement.replace(/;$/, ''));
+      return oldName;
+    };
     const replaced = await asAdmin(context, 'postgres', async (client) => {
+      // An earlier publish ended between the swap and its record: the rest of it is done, whoever is connected by now.
+      if (record.swapStartedAt && !(await exists(client, record.id)) && await exists(client, database.name)) {
+        return grant(client, record.replaced ?? null);
+      }
       const busy = await client.query<{ datname: string }>(
         'SELECT DISTINCT datname FROM pg_stat_activity WHERE datname = ANY($1::text[]) AND pid <> pg_backend_pid()',
         [`{${database.name},${record.id}}`],
       );
       if (busy.length) throw new Error(`stop the service first: ${busy.map((row) => row.datname).join(', ')} still has connections`);
-      const existing = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [database.name]);
-      const oldName = existing.length ? restoredDatabaseName(database.name, 'replaced', this.now()) : null;
+      const oldName = await exists(client, database.name) ? restoredDatabaseName(database.name, 'replaced', this.now()) : null;
+      await saveRecord(this.paths.restoresDir, { ...record, swapStartedAt: this.now().toISOString(), replaced: oldName });
       await client.query('BEGIN');
       try {
         if (oldName) await client.query(`ALTER DATABASE ${ident(database.name)} RENAME TO ${ident(oldName)}`);
@@ -314,9 +325,7 @@ export class PgBackupAdmin {
         await client.query('ROLLBACK').catch(() => {});
         throw error;
       }
-      if (oldName) await client.query(`REVOKE CONNECT, TEMPORARY ON DATABASE ${ident(oldName)} FROM PUBLIC`);
-      for (const statement of access ? databaseAccessStatements(access) : []) await client.query(statement.replace(/;$/, ''));
-      return oldName;
+      return grant(client, oldName);
     });
     await saveRecord(this.paths.restoresDir, { ...record, state: 'published', publishedAt: this.now().toISOString(), replaced });
     return { database: database.name, replaced, restart: [database.service] };
@@ -327,6 +336,10 @@ export class PgBackupAdmin {
     const record = await loadRecord(this.paths.restoresDir, id);
     const context = await this.context();
     if (record.state === 'restored') {
+      const names = record.swapStartedAt
+        ? await asAdmin(context, 'postgres', (client) => client.query('SELECT 1 FROM pg_database WHERE datname = $1', [record.id]))
+        : null;
+      if (names?.length === 0) throw new Error('the publish of this restore was interrupted; run publish again first');
       await dropDatabase(context, record.id);
       await saveRecord(this.paths.restoresDir, { ...record, state: 'discarded', discardedAt: this.now().toISOString() });
       return { dropped: record.id };

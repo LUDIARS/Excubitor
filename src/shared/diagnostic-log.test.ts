@@ -38,7 +38,7 @@ describe('writeDiagnostic', () => {
     }
     const written = lines();
     expect(written).toHaveLength(1);
-    expect(written[0].event).toBe('uncaughtException');
+    expect(written[0]!.event).toBe('uncaughtException');
   });
 
   it('別事象は抑制せず即座に書く', () => {
@@ -65,7 +65,7 @@ describe('writeDiagnostic', () => {
 
     const written = lines();
     expect(written).toHaveLength(2);
-    expect(written[0].suppressed_repeats).toBeUndefined();
+    expect(written[0]!.suppressed_repeats).toBeUndefined();
   });
 
   it('出力先ディレクトリが無ければ作る', () => {
