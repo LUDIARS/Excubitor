@@ -59,7 +59,7 @@ status: draft
 | `dependency` | `depends_on` の相手が catalog にあり、無効でなく、動いているか、起動できる | 下の表 |
 
 必須の環境変数の数え方と取得元は、起動時と同じ関数 (`process::env_requirements`) を使い、別に定義しない
-([起動時の設定](runtime-env.md))。catalog の `env` に書いた値は、公開設定の名前を除いて必須を満たさない。
+([起動時の設定](runtime-env.md))。catalog の `env` に書いた値と Excubitor が渡す値は、公開と認める名前と形のときだけ必須を満たす。
 
 ### port
 

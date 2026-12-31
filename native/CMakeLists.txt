@@ -103,6 +103,7 @@ add_library(excubitor_native_core STATIC
   src/process/git_head.cpp
   src/process/service_version.cpp
   src/process/startup_env.cpp
+  src/process/public_env.cpp
   src/process/inject.cpp
   src/dump/dump.cpp)
 target_include_directories(excubitor_native_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")

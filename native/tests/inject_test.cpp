@@ -1,7 +1,9 @@
 // Topology and the child environment: sources, priority and variable order.
 #include "process/inject.hpp"
+#include "process/public_env.hpp"
 #include "process/service_version.hpp"
 #include "process/topology.hpp"
+#include "secrets/cipher.hpp"
 #include "secrets/service_agent_token.hpp"
 #include "support/test_support.hpp"
 
@@ -14,6 +16,8 @@ using excubitor::test::TempDir;
 using Json = lapilli::Json;
 
 namespace {
+
+using State = process::PublicValue::State;
 
 Json expected() { return lapilli::json::parse(test::fixture("crypto/expected.json")); }
 
@@ -165,7 +169,7 @@ LAPILLI_TEST("service version falls back to the git hash") {
     LAPILLI_CHECK(!process::normalized_version_component(Json(3)).has_value());
 }
 
-LAPILLI_TEST("Cc values replace only required keys, blanks fall back, static and reserved values never qualify") {
+LAPILLI_TEST("Cc values replace only required keys, blanks fall back, undeclared and reserved values never qualify") {
     Fixture f;
     Json service={{"code","demo"},{"required_env",{"API_TOKEN","UNICODE_VALUE"}},
                   {"env",{{"RELAY_TOKEN","ignored"}}}};
@@ -177,12 +181,14 @@ LAPILLI_TEST("Cc values replace only required keys, blanks fall back, static and
     runtime["UNKNOWN"]="private";
     LAPILLI_CHECK_THROWS_AS(process::resolve_inject_env(service,f.context),std::runtime_error);
     f.context.runtime_env=nullptr;
-    service["required_env"]={"GLOBAL","RELAY_TOKEN"};
+    // API_TOKEN comes from the topology too, but its name keeps it with the Vault.
+    service["code"]="plain";
+    service["required_env"]={"GLOBAL","ABSENT","API_TOKEN","RELAY_TOKEN"};
     try {
         process::resolve_inject_env(service,f.context);
         LAPILLI_CHECK(false);
     } catch (const std::runtime_error& e) {
-        LAPILLI_CHECK_EQ(std::string(e.what()),std::string("service demo missing required env: GLOBAL, RELAY_TOKEN"));
+        LAPILLI_CHECK_EQ(std::string(e.what()),std::string("service plain missing required env: ABSENT, API_TOKEN, RELAY_TOKEN"));
     }
 }
 
@@ -199,4 +205,122 @@ LAPILLI_TEST("runtimeEnv cannot change owner, access, route or display policy ev
             LAPILLI_CHECK_EQ(std::string(error.what()),std::string("runtime injection denied"));
         }
     }
+}
+
+LAPILLI_TEST("public setting names: addresses and environments only, never what may hold a credential") {
+    for (const char* name : {"SAMPLE_HOST", "SAMPLE_API_PORT", "SAMPLE_ENV", "SAMPLE_PUBLIC_URL", "SAMPLE_FRONTEND_URL", "SAMPLE_API_URL"}) {
+        LAPILLI_CHECK(process::is_public_setting_name(name));
+    }
+    for (const char* name :
+         {"DATABASE_URL", "SAMPLE_DATABASE_URL", "REDIS_URL", "SAMPLE_REDIS_URL", "SAMPLE_WEBHOOK_URL", "SAMPLE_DSN_URL", "JWT_SECRET", "SAMPLE_PRIVATE_KEY",
+          "SAMPLE_SECRET_KEY", "SAMPLE_SERVICE_LINK_KEY", "SAMPLE_SESSION_KEY", "SAMPLE_RECOVERY_CODE_KEY", "WEBAUTHN_RP_ID",
+          "WEBAUTHN_ORIGINS", "SAMPLE_TOKEN", "SAMPLE_API_KEY", "SAMPLE_PASSWORD", "SAMPLE_TOKEN_HOST", "SAMPLE_SECRET_PORT",
+          "SAMPLE_KEY_ENV", "SAMPLE_PASSWORD_HOST", "SAMPLE_WEBHOOK_PUBLIC_URL", "SAMPLE_SESSION_HOST", "SAMPLE_CREDENTIAL_HOST",
+          "RELAY_TOKEN", "SAMPLE_OWNER_IDS", "CONCORDIA_ACCESS_ROLE", "CONCORDIA_MODE", "EXCUBITOR_HOST", "NODE_SAMPLE_ENV",
+          "LD_SAMPLE_HOST", "_HOST", "sample_host", "SAMPLE_HOSTS", "SAMPLE HOST"}) {
+        LAPILLI_CHECK(!process::is_public_setting_name(name));
+    }
+}
+
+LAPILLI_TEST("public_value: a catalog value must have the form the name promises") {
+    const auto value_of = [](const std::string& name, const Json& value) -> std::optional<std::string> {
+        const auto found = process::public_value({{"code", "x"}, {"env", {{name, value}}}}, Json::object(), name);
+        LAPILLI_CHECK(found.state == State::usable || found.value.empty());
+        return found.state == State::usable ? std::optional<std::string>(found.value) : std::nullopt;
+    };
+    for (const char* host : {"127.0.0.1", "[::1]", "0.0.0.0", "web.example.test"}) LAPILLI_CHECK(value_of("SAMPLE_HOST", host) == host);
+    for (const char* host : {"", " ", "user:pass@web.example.test", "web/path", "a b"}) LAPILLI_CHECK(!value_of("SAMPLE_HOST", host));
+    LAPILLI_CHECK(value_of("SAMPLE_PORT", "8080") == "8080");
+    for (const char* port : {"", "0", "65536", "80a", "-1"}) LAPILLI_CHECK(!value_of("SAMPLE_PORT", port));
+    LAPILLI_CHECK(value_of("SAMPLE_PUBLIC_URL", "https://web.example.test/app") == "https://web.example.test/app");
+    for (const char* url : {"https://user:pass@web.example.test", "https://web.example.test/?token=a", "https://web.example.test/#a",
+                            "postgres://db.example.test/a", "web.example.test"}) {
+        LAPILLI_CHECK(!value_of("SAMPLE_PUBLIC_URL", url));
+    }
+    // Any other address must be a bare origin: what a path could carry stays with the Vault.
+    LAPILLI_CHECK(value_of("SAMPLE_API_URL", "http://127.0.0.1:8080") == "http://127.0.0.1:8080");
+    for (const char* url : {"https://hooks.example.test/services/a/b", "https://user@web.example.test", "mqtt://web.example.test",
+                            "https://web.example.test?key=a"}) {
+        LAPILLI_CHECK(!value_of("SAMPLE_API_URL", url));
+    }
+    LAPILLI_CHECK(value_of("SAMPLE_ENV", "production") == "production");
+    LAPILLI_CHECK(!value_of("SAMPLE_ENV", std::string(33, 'a')));
+    LAPILLI_CHECK(!value_of("SAMPLE_PORT", 8080));
+}
+
+LAPILLI_TEST("a public name is satisfied by the catalog; a secret one still needs the Vault") {
+    Fixture f;
+    Json service={{"code","plain"},{"required_env",{"SAMPLE_HOST","SAMPLE_PORT"}},
+                  {"env",{{"SAMPLE_HOST","127.0.0.1"},{"SAMPLE_PORT","8080"},{"SAMPLE_DATABASE_URL","postgres://db.example.test/a"},
+                          {"SAMPLE_API_KEY","static"},{"SAMPLE_BASE_URL","https://web.example.test/a"}}}};
+    const auto env=process::resolve_inject_env(service,f.context);
+    LAPILLI_CHECK(env.at("SAMPLE_HOST")=="127.0.0.1" && env.at("SAMPLE_PORT")=="8080");
+    const auto refusal=[&]() -> std::string {
+        try {
+            process::resolve_inject_env(service,f.context);
+        } catch (const std::runtime_error& error) {
+            return error.what();
+        }
+        return "started";
+    };
+    service["required_env"]={"SAMPLE_HOST","SAMPLE_DATABASE_URL","SAMPLE_API_KEY","SAMPLE_BASE_URL"};
+    LAPILLI_CHECK_EQ(refusal(),std::string("service plain missing required env: SAMPLE_DATABASE_URL, SAMPLE_API_KEY, SAMPLE_BASE_URL"));
+    service["required_env"]={"SAMPLE_HOST"};
+    service["env"]["SAMPLE_HOST"]="user:pass@web.example.test";
+    LAPILLI_CHECK_EQ(refusal(),std::string("service plain missing required env: SAMPLE_HOST"));
+    service["env"]["SAMPLE_HOST"]="127.0.0.1";
+    // The service's own word wins over the name.
+    service["requires_secret"]=Json::array({{{"service","x"},{"keys",{"SAMPLE_HOST"}}}});
+    LAPILLI_CHECK_EQ(refusal(),std::string("service plain missing required Vault bindings or values: SAMPLE_HOST"));
+}
+
+LAPILLI_TEST("a public name keeps its order: Concordia, then the Vault, then the catalog") {
+    Fixture f;
+    const std::string iv(12,'i');
+    std::string tag;
+    const auto dek=*lapilli::crypto::from_hex(expected()["dek_hex"].get<std::string>());
+    const auto sealed=secrets::aes_256_gcm_seal(dek,iv,"SAMPLE_HOST","vault.example.test",tag);
+    auto document=lapilli::json::parse(test::fixture("crypto/vault.json"));
+    document["entries"]["SAMPLE_HOST"]={{"sealed",{{"iv",lapilli::crypto::base64_encode(iv)},{"tag",lapilli::crypto::base64_encode(tag)},
+                                                  {"ct",lapilli::crypto::base64_encode(sealed)}}},{"updated_at",1},{"visibility","secret"}};
+    document["bindings"]["plain"]={"SAMPLE_HOST"};
+    f.dir.write("vault/vault.json",lapilli::json::stringify(document));
+    const Json service={{"code","plain"},{"required_env",{"SAMPLE_HOST"}},{"env",{{"SAMPLE_HOST","catalog.example.test"}}}};
+    LAPILLI_CHECK(process::resolve_inject_env(service,f.context).at("SAMPLE_HOST")=="vault.example.test");
+    Json runtime={{"SAMPLE_HOST","run.example.test"}};
+    f.context.runtime_env=&runtime;
+    LAPILLI_CHECK(process::resolve_inject_env(service,f.context).at("SAMPLE_HOST")=="run.example.test");
+    f.context.runtime_env=nullptr;
+    // Bound without a value stays a refusal: the catalog does not hide it.
+    document["entries"].erase("SAMPLE_HOST");
+    f.dir.write("vault/vault.json",lapilli::json::stringify(document));
+    LAPILLI_CHECK_THROWS_AS(process::resolve_inject_env(service,f.context),std::runtime_error);
+}
+
+LAPILLI_TEST("what Excubitor hands every service satisfies a requirement, and it is what the child receives") {
+    Fixture f;
+    f.context.global_env={{"SAMPLE_ALLOWED_HOSTS",".example.test"},{"SAMPLE_BLANK"," "},{"SAMPLE_API_KEY","global"}};
+    f.context.topology={{"SAMPLE_URL","http://localhost:4000"},{"SAMPLE_BASE_URL","http://localhost:4000/api"},
+                        {"SAMPLE_BROKEN_URL","http://user:pass@localhost:4000"},{"SAMPLE_TOKEN","topology"}};
+    Json service={{"code","plain"},{"required_env",{"SAMPLE_ALLOWED_HOSTS","SAMPLE_URL","SAMPLE_BASE_URL"}}};
+    const auto env=process::resolve_inject_env(service,f.context);
+    for (const auto& name:service["required_env"]) {
+        const auto& source=f.context.global_env.contains(name.get<std::string>())?f.context.global_env:f.context.topology;
+        LAPILLI_CHECK(env.at(name.get<std::string>())==source.at(name.get<std::string>()));
+    }
+    const auto refused=[&](const char* name) {
+        service["required_env"]=Json::array({name});
+        try {
+            process::resolve_inject_env(service,f.context);
+        } catch (const std::runtime_error& error) {
+            return std::string(error.what())==std::string("service plain missing required env: ")+name;
+        }
+        return false;
+    };
+    for (const char* name:{"SAMPLE_BLANK","SAMPLE_API_KEY","SAMPLE_BROKEN_URL","SAMPLE_TOKEN","SAMPLE_ABSENT"}) LAPILLI_CHECK(refused(name));
+    // The child gets the catalog's own value, so that one is judged, not the topology's behind it.
+    service["env"]={{"SAMPLE_URL","https://user:pass@web.example.test"}};
+    LAPILLI_CHECK(refused("SAMPLE_URL"));
+    service["env"]={{"SAMPLE_BASE_URL",""}};
+    LAPILLI_CHECK(refused("SAMPLE_BASE_URL"));
 }
