@@ -50,6 +50,7 @@ endfunction()
 add_library(excubitor_native_common STATIC
   src/common/env.cpp
   src/common/errno_name.cpp
+  src/common/file_digest.cpp
   src/local_control/endpoint.cpp
   src/local_control/framer.cpp
   src/local_control/protocol_request.cpp
@@ -257,6 +258,29 @@ excubitor_configure_target(excubitor-backend)
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
 target_link_libraries(excubitorctl PRIVATE excubitor_native_common)
 excubitor_configure_target(excubitorctl)
+
+# One attempt of Concordia's session-run ledger: claim, run a listed product, clean up, tell the result (spec/feature/session-runner.md).
+add_library(excubitor_native_session_run STATIC
+  src/session_run/branch_door.cpp
+  src/session_run/branch_git.cpp
+  src/session_run/cc_client.cpp
+  src/session_run/plan.cpp
+  src/session_run/product_posix.cpp
+  src/session_run/product_windows.cpp
+  src/session_run/runner.cpp
+  src/session_run/session_task.cpp)
+target_include_directories(excubitor_native_session_run PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_session_run PUBLIC excubitor_native_common excubitor_native_core Lapilli::net)
+excubitor_configure_target(excubitor_native_session_run)
+
+add_executable(excubitor-session-runner src/tools/excubitor_session_runner_main.cpp)
+target_link_libraries(excubitor-session-runner PRIVATE excubitor_native_session_run)
+excubitor_configure_target(excubitor-session-runner)
+
+# A product for it: the session's own Claude does the work, over a folder.
+add_executable(excubitor-session-task src/tools/excubitor_session_task_main.cpp)
+target_link_libraries(excubitor-session-task PRIVATE excubitor_native_session_run)
+excubitor_configure_target(excubitor-session-task)
 
 add_executable(ex-native src/tools/ex_native_main.cpp)
 target_link_libraries(ex-native PRIVATE excubitor_native_core excubitor_native_process excubitor_sqlite)
@@ -534,6 +558,12 @@ if(EXCUBITOR_NATIVE_TESTS)
   excubitor_add_core_test(backend_relay)
   excubitor_add_core_test(backend_db)
   target_link_libraries(excubitor_native_test_backend_db PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(session_run)
+  target_link_libraries(excubitor_native_test_session_run PRIVATE excubitor_native_session_run excubitor_native_supervisor)
+  excubitor_add_core_test(session_run_branch)
+  target_link_libraries(excubitor_native_test_session_run_branch PRIVATE excubitor_native_session_run)
+  excubitor_add_core_test(session_task)
+  target_link_libraries(excubitor_native_test_session_task PRIVATE excubitor_native_session_run)
   excubitor_add_core_test(catalog_watch)
   target_link_libraries(excubitor_native_test_catalog_watch PRIVATE excubitor_native_backend)
   target_link_libraries(excubitor_native_test_backend_relay PRIVATE excubitor_native_backend excubitor_native_supervisor)
