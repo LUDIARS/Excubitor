@@ -7,6 +7,7 @@
 
 #include "vault/vault_doc.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -19,6 +20,34 @@ struct ServiceVaultEnv {
     Json env = Json::object();
     /** Bound names without a stored value. */
     std::vector<std::string> missing;
+};
+
+/** What a bound name would give a start. Never carries a value. */
+enum class BoundState : std::uint8_t {
+    usable,
+    /** Stored, but empty, blank or holding a NUL: it does not satisfy a required name. */
+    blank,
+    unregistered,
+    undecryptable,
+    /** Stored, but the Vault key could not be read. */
+    locked,
+};
+
+struct BoundName {
+    std::string name;
+    BoundState state = BoundState::unregistered;
+    /** "shared", "project" or "override". */
+    std::string source;
+};
+
+struct BindingInspection {
+    /** The local bindings when there are any, else the site overrides, in binding order. */
+    std::vector<BoundName> names;
+    /** Bound here (shared or project), so a start never asks the source peer. */
+    bool local = false;
+    bool has_peer = false;
+    /** Bound to more than one project Vault; a start refuses that. */
+    bool ambiguous = false;
 };
 
 /** Loads the DEK once and shares it with the project Vaults. Never creates a key. */
@@ -51,6 +80,12 @@ public:
     /** overrideEnvFor(code). */
     std::optional<ServiceVaultEnv> override_env_for(const std::string& code, const std::set<std::string>& skip = {});
     std::optional<std::string> source_peer_id();
+    /**
+     * The state of every name bound to `code`, resolved as env_for / override_env_for resolve them.
+     * Read-only: no lock, no peer, no cache write; an opened value is wiped at once.
+     * Throws VaultDocError / std::runtime_error when a Vault document cannot be read.
+     */
+    BindingInspection inspect(const std::string& code) const;
     /** Authenticate the stored entries and peer caches without returning values. */
     void verify_encryption() const;
 

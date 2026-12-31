@@ -5,6 +5,7 @@
 #endif
 // excubitorctl: the C++ build of the local-control CLI (see local_control/ctl.hpp).
 #include "local_control/ctl.hpp"
+#include "preflight/cli.hpp"
 
 #include <cstdio>
 #include <string>
@@ -57,7 +58,9 @@ int run(const std::vector<std::string>& args) {
     _setmode(_fileno(stderr), _O_BINARY);
 #endif
     const auto result =
-        excubitor::local_control::run_excubitorctl(args, excubitor::local_control::default_ctl_dependencies());
+        !args.empty() && args[0]=="preflight"
+            ? excubitor::preflight::run_cli({args.begin()+1,args.end()})
+            : excubitor::local_control::run_excubitorctl(args, excubitor::local_control::default_ctl_dependencies());
     write_all(stdout, result.out);
     write_all(stderr, result.err);
     return result.exit_code;

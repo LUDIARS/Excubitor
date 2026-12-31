@@ -1,0 +1,22 @@
+{
+  "name": "startup-preflight",
+  "description": "Read-only check of everything a service or Excubitor itself needs before a start: declaration, places, artifacts, environment, Vault bindings, ports, dependencies and adopted public routes, reported all at once.",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    {
+      "pathPattern": "(^|/)native/src/preflight/"
+    },
+    {
+      "pathPattern": "(^|/)native/src/backend/preflight_route"
+    },
+    {
+      "pathPattern": "(^|/)native/tests/preflight_"
+    }
+  ],
+  "cardTemplate": "Summarise the \"startup-preflight\" domain: read-only check of everything a start needs, reported all at once.",
+  "specRefs": [
+    "preflight.run (excubitorctl preflight, GET /api/v1/preflight)"
+  ],
+  "rationale": "native/src/preflight reuses the start's own definitions (env_requirements, plan_launch, managed ports) and changes nothing, so it stays apart from the lifecycle owner (local-control)."
+}
