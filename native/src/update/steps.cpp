@@ -108,6 +108,11 @@ std::optional<StepResult> UpdateSteps::install(const std::string& dir, bool pref
     return std::nullopt;
 }
 
+std::optional<StepResult> UpdateSteps::packages_needed(const Json& service, const std::string& work_dir) {
+    if (fields::text_or_empty(service, "runtime") != "node" || !exists(node_path::join(work_dir, "package.json"))) return std::nullopt;
+    return StepResult{"install", false, "Node.js の部品の入れ直しが要るサービスです。この版の Excubitor は部品を入れないので、更新を始めませんでした (毎日の自動更新は入れます)"};
+}
+
 std::optional<StepResult> UpdateSteps::build(const Json& service, const std::string& repo_dir, bool automatic) const {
     const std::string dir = fields::text(service, "cwd").value_or(repo_dir);
     const std::string command = fields::text_or_empty(service, "build_command");

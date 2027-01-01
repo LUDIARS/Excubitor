@@ -23,7 +23,9 @@
 #include "daily/daily_runtime.hpp"
 #include "daily/daily_scheduler.hpp"
 #include "daily/daily_store.hpp"
+#include "db/shared_database.hpp"
 #include "db/excubitor_schema.hpp"
+#include "federation/mesh_node.hpp"
 #include "local_control/client.hpp"
 #include "local_control/endpoint.hpp"
 #include "local_control/daily.hpp"
@@ -151,6 +153,9 @@ struct LocalControlSupervisor::Impl {
     std::unique_ptr<Dispatcher> dispatcher;
     std::unique_ptr<Server> server;
     std::unique_ptr<AdoptedProcessReaper> reaper;
+    /** The other sites, with a connection of their own: a start may wait for one of them. */
+    std::unique_ptr<db::SharedDatabase> mesh_database;
+    std::unique_ptr<federation::MeshNode> mesh;
     std::unique_ptr<daily::DailyStore> daily_store;
     std::unique_ptr<daily::DailyScheduler> scheduler;
     std::atomic<bool> schedule_ready{false};
@@ -162,9 +167,11 @@ struct LocalControlSupervisor::Impl {
     explicit Impl(LocalControlSupervisorOptions value)
         : options(std::move(value)), env(options.env != nullptr ? *options.env : env::process_reader()),
           start_env(env, options.root_dir, [this](int level, const std::string& message, const Json& fields) { log(level, message, fields); }) {
-        start_env.set_peer_fetch([this](secrets::MasterKeys& keys, const std::string& id, const std::string& code) {
-            return fetch_peer_env(*database, env, keys, id, code);
-        });
+        start_env.set_peers(
+            [this](secrets::MasterKeys& keys, const std::string& id, const std::string& code) { return fetch_peer_env(*database, env, keys, id, code); },
+            [this](vault::SharedVault& own, const std::string& code, bool cache_allowed, const std::string& id) {
+                return mesh->vault_source()(own, code, cache_allowed, id);
+            });
         if (!options.now) options.now = process::iso_now;
         if (options.endpoint.empty()) options.endpoint = local_control::endpoint(env, env::current_uid());
         if (!options.fetch) options.fetch = [](const lapilli::http::ClientRequest& request) { return lapilli::http::fetch(request); };
@@ -767,6 +774,11 @@ struct LocalControlSupervisor::Impl {
 #ifdef __linux__
         if (!options.backend && !safe_mode()) local_keys::prepare(env,*database);
 #endif
+        mesh_database = std::make_unique<db::SharedDatabase>(path);
+        const auto write = [this](const std::string& logger, int level, const std::string& message, const Json& fields) {
+            if (options.log != nullptr) options.log->write(level, logger, fields, message);
+        };
+        mesh = std::make_unique<federation::MeshNode>(env, *mesh_database, write, options.fetch ? options.fetch : lapilli::http::fetch);
         daily_store = std::make_unique<daily::DailyStore>(*database);
         daily_store->clear_manual_updates();
     }
@@ -856,6 +868,8 @@ struct LocalControlSupervisor::Impl {
         backend.reset();
         dispatcher.reset();
         daily_store.reset();
+        mesh.reset();
+        mesh_database.reset();
         database.reset();
     }
 };

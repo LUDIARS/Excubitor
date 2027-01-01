@@ -220,6 +220,21 @@ bool DailyStore::retry_recovery(const std::string& id) {
     }
 }
 
+bool DailyStore::begin_manual_update(const std::string& id) {
+    database_.exec("BEGIN IMMEDIATE");
+    try {
+        const bool available = database_.all("SELECT 1 FROM daily_update_runs WHERE status='running' LIMIT 1").empty();
+        if (available) database_.run("INSERT INTO daily_manual_updates(id) VALUES(?)", {id});
+        database_.exec("COMMIT");
+        return available;
+    } catch (...) {
+        try { database_.exec("ROLLBACK"); } catch (...) {}
+        throw;
+    }
+}
+
+void DailyStore::end_manual_update(const std::string& id) { database_.run("DELETE FROM daily_manual_updates WHERE id=?", {id}); }
+
 void DailyStore::clear_manual_updates() { database_.run("DELETE FROM daily_manual_updates"); }
 
 } // namespace excubitor::daily

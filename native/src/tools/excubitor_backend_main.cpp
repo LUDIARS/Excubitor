@@ -73,6 +73,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <condition_variable>
 #include <cstdio>
 #include <filesystem>
@@ -867,10 +868,14 @@ int main(int argc, char** argv) {
         }
 #ifndef EXCUBITOR_COLLECTION_FIXTURE
         entrance.reset();
-        if (full) full->stop();
+        const bool operations_ended = !full || full->stop();
 #endif
         retention.stop();
         relay.stop();
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+        // A build may go on for half an hour: this process ends without it, and the next one says it was interrupted.
+        if (!operations_ended) std::_Exit(0);
+#endif
         return 0;
     }
 

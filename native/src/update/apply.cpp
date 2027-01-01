@@ -27,6 +27,9 @@ std::vector<StepResult> run_steps(const Json& service, const std::string& actor,
     }
     progress.result("branch", check.ready->branch);
     progress.result("gitHash", fields::or_null(process::read_head_hash(check.ready->repo_dir)));
+    if (options.install) {
+        if (!add(UpdateSteps::packages_needed(service, check.ready->work_dir))) return steps;
+    }
     for (auto& step : deps.steps->fast_forward(check.ready->repo_dir, check.ready->branch, progress)) {
         if (!add(std::move(step))) return steps;
     }
@@ -64,6 +67,10 @@ std::optional<std::string> current_state(db::Database& database, const std::stri
     return rows.empty() ? std::nullopt : db::as_text(rows[0][0]);
 }
 
+bool is_checkout_target(const std::string& code) {
+    return !code.empty() && code != "concordia" && code != "excubitor" && code != "redis-local";
+}
+
 Occupancy occupancy_of(const Json& service) {
     Occupancy out{{"service:" + fields::text_or_empty(service, "code")}, false};
     const auto dir = repo_dir_of(service);
@@ -87,21 +94,12 @@ Json apply_update(const Json& service, const std::string& actor, const ApplyOpti
     const auto refused = [&](const char* detail) {
         return Json{{"code", fields::text_or_empty(service, "code")}, {"ok", false}, {"steps", steps_json({{"busy", false, detail}})}};
     };
-    const auto code = fields::text_or_empty(service, "code");
-    if (code.empty() || code == "concordia" || code == "excubitor" || code == "redis-local")
+    if (!is_checkout_target(fields::text_or_empty(service, "code")))
         return refused("Not a checkout update target");
     const auto place = deps.slots->take(occupancy_of(service));
     if (!place) return refused("Another operation is under way on this service or its checkout");
     const auto store = [&](const auto& work) { return deps.database->with([&](db::Database& db) { return work(db); }); };
-    if (!store([&](db::Database& db) {
-        db.exec("BEGIN IMMEDIATE");
-        try {
-            const bool available = db.all("SELECT 1 FROM daily_update_runs WHERE status='running' LIMIT 1").empty();
-            if (available) db.run("INSERT INTO daily_manual_updates(id) VALUES(?)", {id});
-            db.exec("COMMIT");
-            return available;
-        } catch (...) { db.exec("ROLLBACK"); throw; }
-    })) return refused("Daily update is active");
+    if (!store([&](db::Database& db) { return daily::DailyStore(db).begin_manual_update(id); })) return refused("Daily update is active");
     struct Slot {
         std::function<void()> release;
         ~Slot() {
@@ -111,7 +109,7 @@ Json apply_update(const Json& service, const std::string& actor, const ApplyOpti
                 // The supervisor clears a slot left behind at its next boot.
             }
         }
-    } slot{[&] { store([&](db::Database& db) { db.run("DELETE FROM daily_manual_updates WHERE id=?", {id}); return true; }); }};
+    } slot{[&] { store([&](db::Database& db) { daily::DailyStore(db).end_manual_update(id); return true; }); }};
     return run_update(service, actor, options, deps, Progress::none());
 }
 
