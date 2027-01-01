@@ -69,6 +69,14 @@ vault::PeerSource ServiceEnv::peer_source(secrets::MasterKeys& keys) const {
     source.notice = [this](const char* event, const std::string& code, std::int64_t fetched) {
         log_(40, event, Json{{"code", code}, {"fetched_at", fetched}});
     };
+#ifndef __linux__
+    if (peer_source_) {
+        source.elsewhere = [this](const std::string& id, const std::string& code, bool fallback) {
+            vault::SharedVault own(secrets::vault_dir(env_));
+            return peer_source_(own, code, fallback, id).env;
+        };
+    }
+#endif
     return source;
 }
 

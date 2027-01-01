@@ -31,6 +31,9 @@ struct Fixture {
             source.fetch = [](const std::string& peer, const std::string& code) {
                 return vault::PeerReply{vault::Verdict::approved, Json{{"env", {{"A", code + ", from " + peer}}}}};
             };
+#ifndef __linux__
+            source.elsewhere = [](const std::string& peer, const std::string& code, bool) { return Json{{"A", code + ", from " + peer}}; };
+#endif
             source.notice = [](const char*, const std::string&, std::int64_t) {};
             vault::Vault own(dir.file("vault"));
             return vault::resolve_vault_env(service, own, &source);
@@ -208,10 +211,8 @@ LAPILLI_TEST("the secret-agent gives a service its own values only") {
     // On a site PC the head office is asked for a service that has no values here.
     LAPILLI_CHECK_EQ(test.call("PUT", "/api/v1/vault/source", Json{{"peer_id", "head-office"}}), kDone);
     LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token).substr(0, 3), std::string("502"));
-#ifdef __linux__  // the head office is asked by the Linux version only, so far
     LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "other"}}, "shared-token"),
                      std::string(R"(200 {"secrets":{"A":"other, from head-office"},"project_id":null,"environment":null,"source":"vault"})"));
-#endif
     LAPILLI_CHECK_EQ(test.call("PUT", "/api/v1/vault/source", Json{{"peer_id", nullptr}}), kDone);
     LAPILLI_CHECK_EQ(test.resolve(Json{{"service", "demo"}}, token).substr(0, 3), std::string("502"));
 }

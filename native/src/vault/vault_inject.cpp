@@ -408,6 +408,15 @@ Json resolve_vault_env(const std::string& code, Vault& vault,const PeerSource* s
     if (code=="cernere") return Json::object(); // Never depend on a peer for Cr bootstrap keys.
     const auto id=vault.source_peer_id();
     if (!id) return Json::object();
+    if (source && source->elsewhere && !id->empty()) {
+        const Json given = source->elsewhere(*id, code, fallback);
+        Json env = Json::object();
+        for (const auto& [name, value] : given.items()) {
+            // As with this site's own values: a credential made for each start is never one of them.
+            if (!skip.contains(name) && !ephemeral.contains(name) && !runtime_env::reserved(name)) env[name] = value;
+        }
+        return env;
+    }
 #ifdef __linux__
     if (source && source->fetch && source->notice && !id->empty()) {
         try { return PeerCache(vault,code,*id).resolve(*source,*id,fallback,skip,ephemeral); }
@@ -417,8 +426,6 @@ Json resolve_vault_env(const std::string& code, Vault& vault,const PeerSource* s
         } catch (...) {}
         throw std::runtime_error("vault_authorization_unavailable");
     }
-#else
-    (void)source; (void)fallback; (void)ephemeral;
 #endif
     throw std::runtime_error("vault_source_not_authorized");
 }

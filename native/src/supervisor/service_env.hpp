@@ -19,7 +19,7 @@ namespace excubitor::supervisor {
 
 using lapilli::Json;
 
-/** Thread-safety: thread-safe, except set_peer_fetch() (once, before the first resolve()). Reentrancy: the log and the fetch are called without the lock held. */
+/** Thread-safety: thread-safe, except set_peers() (once, before the first resolve()). Reentrancy: the log and the fetch are called without the lock held. */
 class ServiceEnv {
 public:
     using Log = std::function<void(int level, const std::string& message, const Json& fields)>;
@@ -30,8 +30,11 @@ public:
 
     /** setGlobalEnv and setTopologyFromCatalog. */
     void use_catalog(const Json& catalog);
-    /** How values bound at another site are asked for; without one they count as unreachable. */
-    void set_peer_fetch(PeerFetch fetch) { peer_fetch_ = std::move(fetch); }
+    /** How values bound at another site are asked for: `fetch` on Linux, `source` elsewhere. Without them they count as unreachable. */
+    void set_peers(PeerFetch fetch, vault::VaultSource source) {
+        peer_fetch_ = std::move(fetch);
+        peer_source_ = std::move(source);
+    }
     /** resolveInjectEnv(service), with the values that came with one request, if any. Throws when the service must not start. */
     [[nodiscard]] Json resolve(const Json& service, const Json* runtime = nullptr) const;
     /** resolveVaultEnv(service): only what the Vault gives it. Throws likewise. */
@@ -49,6 +52,7 @@ private:
     std::string root_dir_;
     Log log_;
     PeerFetch peer_fetch_;
+    vault::VaultSource peer_source_;
     mutable std::mutex mutex_;
     Json global_env_ = Json::object();
     Json topology_ = Json::object();
