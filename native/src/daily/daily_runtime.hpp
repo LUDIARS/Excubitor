@@ -1,3 +1,4 @@
+// Domain: update
 // createDailyRuntime (src/update/daily/runtime.ts) and the health probe it uses
 // (probeServiceHealth in src/scanner/health.ts):
 //   running: the Excubitor backend's state; a process Excubitor manages (validated); the

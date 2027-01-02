@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "supervisor/adopted_reaper.hpp"
 
 #include <algorithm>

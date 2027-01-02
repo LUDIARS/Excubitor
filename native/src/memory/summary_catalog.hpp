@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 #pragma once
 #include <lapilli/json.hpp>
 #include <cmath>

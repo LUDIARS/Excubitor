@@ -1,3 +1,4 @@
+// Domain: scanner
 // SPEC-MONITOR-LIGHTWEIGHT. One pass, with all operating-system and network effects supplied
 // by the owner. No timer, catalog access, or automatic activation while Node owns the scan.
 #pragma once

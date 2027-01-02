@@ -1,3 +1,4 @@
+// Domain: local-control
 // Stage 3d-1: ExcubitorBackendController (excubitor-backend.test.ts) with fake processes and a fake
 // /health, the readiness rules (backend-readiness-*.test.ts) and the loopback HTTP parser.
 #include "lapilli/test/check.hpp"

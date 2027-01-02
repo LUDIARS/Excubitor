@@ -1,3 +1,4 @@
+// Domain: federation
 #pragma once
 #include "db/sqlite.hpp"
 #include "local_control/client.hpp"

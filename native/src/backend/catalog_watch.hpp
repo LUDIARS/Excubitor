@@ -1,3 +1,4 @@
+// Domain: http-api
 // The catalog watch of the Node backend (src/catalog/watcher.ts) in excubitor-backend.exe (stage 5a-2):
 // excubitor.config.yaml and every discovered excubitor.catalog.yaml. Instead of one OS watcher per
 // file, the known files' size and modification time are compared every `stat_interval` (2 s), and the

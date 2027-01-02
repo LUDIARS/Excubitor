@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "vault/settings.hpp"
 #include <algorithm>
 #include "common/runtime_env.hpp"
@@ -242,6 +243,67 @@ public:
         });
     }
 
+    void replace_private(const std::string& name,const std::string& source,const std::string& value,
+                         long long revision,const std::function<void()>& consume,
+                         const std::function<void()>& revalidate) {
+        const auto parsed=parse_vault(original);
+        require(!source.empty() && parsed.source_peer_id==source && revision>0 && consume && revalidate);
+        // Never rewrite a document with duplicate names, including nested ones.
+        require(lapilli::json::parse_strict(original)==doc);
+        for (const auto* lists:{&parsed.bindings,&parsed.overrides}) {
+            require(lists->contains(code));
+            for (const auto& [target,names]:lists->items())
+                require(std::count(names.begin(),names.end(),Json(name))==(target==code ? 1 : 0));
+        }
+        const auto& entry=doc.at("entries").at(name);
+        require(parsed.entries.at(name).at("visibility")=="secret" &&
+                (!entry.contains("secret") || entry.at("secret")==true) &&
+                entry.at("updated_at").is_number_integer() && entry.at("updated_at")==revision);
+        if (doc.contains("public_settings")) {
+            const auto& settings=doc.at("public_settings");
+            require(settings.is_object() && (!settings.contains(code) ||
+                (settings.at(code).is_object() && !settings.at(code).contains(name))));
+        }
+        const auto projects=vault.project_ids();
+        auto check_sources=[&] {
+            struct stat st{},locked{},live{};
+            require(!fstat(dir.fd,&locked) && !lstat(vault.dir_.c_str(),&live) &&
+                    live.st_dev==locked.st_dev && live.st_ino==locked.st_ino);
+            require(!fstatat(dir.fd,"vault.key",&st,AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) &&
+                    st.st_nlink==1 && st.st_uid==geteuid() && !(st.st_mode&0077));
+            require(vault.project_ids()==projects);
+            for (const auto& id:projects) {
+                const auto project=vault.project(id).read();
+                require(!project.bindings.contains(code) && !project.overrides.contains(code));
+            }
+            revalidate();
+        };
+        check_sources();
+        const auto& key=vault.key_->get();
+        auto old=open_value(key,name,entry.at("sealed"));
+        const bool changed=old!=value;
+        lapilli::crypto::cleanse(old);
+        require(changed);
+        const auto stamp=std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        require(stamp>revision);
+        auto& next=doc["entries"][name];
+        next["sealed"]=seal(key,name,value);
+        next["updated_at"]=stamp;
+        const auto checked=parse_vault(doc.dump());
+        auto readback=open_value(key,name,checked.entries.at(name).at("sealed"));
+        const bool match=readback==value;
+        lapilli::crypto::cleanse(readback);
+        require(match);
+        // Receipt is consumed under the same nonblocking writer lock. A
+        // subsequent I/O failure requires fresh authorization, never a retry.
+        consume();
+        commit([&] {
+            check_sources();
+            require(DataKey(vault.dir_).get()==key);
+        });
+    }
+
     Json settings(const std::function<Json(SettingsView&)>& fn) {
         const auto parsed=parse_vault(original);
         std::optional<VaultDoc> project;
@@ -323,6 +385,12 @@ public:
 
 void bind_concordia_mode(Vault& shared,const std::function<void()>& revalidate) {
     PeerCache(shared,"concordia",std::nullopt,true).bind_mode(revalidate);
+}
+
+void replace_private_override(Vault& shared,const std::string& code,const std::string& name,
+                              const std::string& source,const std::string& value,long long revision,
+                              const std::function<void()>& consume,const std::function<void()>& revalidate) {
+    PeerCache(shared,code,std::nullopt,true).replace_private(name,source,value,revision,consume,revalidate);
 }
 
 Json with_settings(Vault& shared,const std::string& code,const std::function<Json(SettingsView&)>& fn) {

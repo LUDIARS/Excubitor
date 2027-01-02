@@ -1,3 +1,5 @@
+// Domain: service-startup
+// @spec Excubitor の C++ 移行 (native/) / 段3の分け方
 #include "process/listeners.hpp"
 
 #include "lapilli/process.hpp"
@@ -14,6 +16,8 @@
 #include <iphlpapi.h>
 #include <tlhelp32.h>
 #include <windows.h>
+
+#include "common/wide_text.hpp"
 #endif
 
 namespace excubitor::process {
@@ -98,6 +102,7 @@ std::vector<RawListener> windows_listeners() {
         status = GetExtendedTcpTable(buffer.data(), &size, FALSE, AF_INET, TCP_TABLE_OWNER_PID_LISTENER, 0);
     }
     if (status != NO_ERROR) return out;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the layout GetExtendedTcpTable writes into the buffer (§C2.5)
     const auto* table = reinterpret_cast<const MIB_TCPTABLE_OWNER_PID*>(buffer.data());
     for (DWORD i = 0; i < table->dwNumEntries; ++i) {
         const MIB_TCPROW_OWNER_PID& row = table->table[i];
@@ -118,9 +123,7 @@ std::optional<std::map<long long, std::string>> windows_process_names() {
     PROCESSENTRY32W entry{};
     entry.dwSize = sizeof entry;
     for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
-        const int length = WideCharToMultiByte(CP_UTF8, 0, entry.szExeFile, -1, nullptr, 0, nullptr, nullptr);
-        std::string name(length > 0 ? length - 1 : 0, '\0');
-        if (length > 1) WideCharToMultiByte(CP_UTF8, 0, entry.szExeFile, -1, name.data(), length, nullptr, nullptr);
+        const std::string name = narrow_utf8(entry.szExeFile);
         if (!name.empty()) names[entry.th32ProcessID] = name;
     }
     CloseHandle(snapshot);

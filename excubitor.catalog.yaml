@@ -30,10 +30,13 @@ services:
     project_code: Ex
     component: backend
     tier: personal
-    runtime: node
+    # C++ (native/src/tools/excubitor_remote_mcp_main.cpp). The Node one (dist/remote-mcp/main.js) is retired: a site
+    # still on the Node Excubitor cannot start this entry until it has the C++ package (spec/feature/remote-mcp-duet.md §16).
+    runtime: native
     repo: LUDIARS/Excubitor
     cwd: ${ARS_ROOT}/Excubitor
-    command: node dist/remote-mcp/main.js
+    exec: stage/bin/excubitor-remote-mcp
+    exec_args: []
     port: 17337
     autostart: false
     restart_policy: on-failure

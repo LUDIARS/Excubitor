@@ -1,9 +1,12 @@
+// Domain: secrets
 #include "vault/vault_doc.hpp"
 
 #include "common/js_object.hpp"
+#include "common/private_file.hpp"
 
 #include <lapilli/fs.hpp>
 #include <lapilli/text.hpp>
+
 
 namespace excubitor::vault {
 
@@ -115,6 +118,26 @@ Json cache_of(const Json& doc) {
     return out;
 }
 
+/** The file's bytes; nullopt when it does not exist. */
+std::optional<std::string> read_text(const std::string& path) {
+    auto read = lapilli::fs::read_file(lapilli::fs::from_utf8(path), kMaxVaultBytes);
+    if (read.status == lapilli::fs::ReadStatus::missing) return std::nullopt;
+    if (read.status != lapilli::fs::ReadStatus::ok) throw VaultDocError("vault.json unreadable: " + read.error);
+    return std::move(read.bytes);
+}
+
+/** `before` with the parts of `doc`: what this document does not name (public_settings) stays as it is. */
+Json document_of(const VaultDoc& doc, const std::optional<std::string>& before) {
+    Json out = before ? lapilli::json::parse(*before) : Json::object();
+    out["version"] = 1;
+    out["entries"] = doc.entries;
+    out["bindings"] = doc.bindings;
+    out["overrides"] = doc.overrides;
+    out["source_peer_id"] = doc.source_peer_id ? Json(*doc.source_peer_id) : Json(nullptr);
+    out["cache"] = doc.cache;
+    return out;
+}
+
 } // namespace
 
 VaultDoc parse_vault(std::string_view text) {
@@ -143,10 +166,24 @@ VaultDoc parse_vault(std::string_view text) {
 }
 
 VaultDoc read_vault(const std::string& path) {
-    const auto read = lapilli::fs::read_file(lapilli::fs::from_utf8(path), kMaxVaultBytes);
-    if (read.status == lapilli::fs::ReadStatus::missing) return {};
-    if (read.status != lapilli::fs::ReadStatus::ok) throw VaultDocError("vault.json unreadable: " + read.error);
-    return parse_vault(read.bytes);
+    const auto text = read_text(path);
+    return text ? parse_vault(*text) : VaultDoc{};
+}
+
+void update_vault(const std::string& path, const std::function<bool(VaultDoc& doc)>& change) {
+    // The supervisor holds the same lock while it writes (vault_inject.cpp).
+    const FolderLock lock(path);
+    constexpr int kAttempts = 10;
+    for (int attempt = 0; attempt < kAttempts; ++attempt) {
+        const auto before = read_text(path);
+        VaultDoc doc = before ? parse_vault(*before) : VaultDoc{};
+        if (!change(doc)) return;
+        const std::string text = lapilli::json::stringify(document_of(doc, before), 2);
+        if (read_text(path) != before) continue;
+        replace_private_file(path, text);
+        return;
+    }
+    throw VaultDocError("vault.json keeps changing");
 }
 
 } // namespace excubitor::vault

@@ -107,10 +107,14 @@ void check_required(const process::EnvRequirements& needs, const Json& policies,
         if (bound != bindings.by_name.end()) {
             const auto problem = binding_problem(bound->second.state, true);
             out.push_back({"env.required", problem ? Status::fail : Status::ok, name, problem.value_or("Vault にある")});
+        } else if (needs.defaults.contains(name)) {
+            out.push_back({"env.required", Status::ok, name, "catalog か Excubitor の公開設定にある"});
         } else if (bindings.from_peer) {
             out.push_back({"env.required", Status::unknown, name, "取得元のピアにあるかは確認していない"});
         } else {
-            out.push_back({"env.required", Status::fail, name, "Vault に紐付いていない"});
+            out.push_back({"env.required", Status::fail, name,
+                           needs.refused.contains(name) ? "Vault に紐付いておらず、公開設定の値としても受け付けられない形"
+                                                        : "Vault に紐付いていない"});
         }
     }
 }
@@ -131,7 +135,7 @@ void check_env(const Json& service, const EnvSources& sources, Checks& out) {
     const auto infisical = infisical_of(configured, sources.config);
     process::EnvRequirements needs;
     try {
-        needs = process::env_requirements(configured, infisical);
+        needs = process::env_requirements(configured, infisical, sources.provided);
     } catch (const std::exception&) {
         out.push_back({"env.required", Status::fail, "", "必須の環境変数の宣言を受け付けられない"});
         return;

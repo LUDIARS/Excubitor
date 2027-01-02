@@ -1,3 +1,4 @@
+// Domain: local-control
 // Expected names recorded from src/local-control/endpoint.ts (Node v22).
 #include "lapilli/test/check.hpp"
 #include "local_control/endpoint.hpp"

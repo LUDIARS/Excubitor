@@ -1,4 +1,7 @@
+// Domain: persistence
 #include "db/sqlite.hpp"
+
+#include "common/narrow.hpp"
 
 #include <sqlite3.h>
 
@@ -20,7 +23,7 @@ using Statement = std::unique_ptr<sqlite3_stmt, StatementDeleter>;
 
 Statement prepare(sqlite3* handle, const std::string& sql, const std::vector<Value>& params) {
     sqlite3_stmt* raw = nullptr;
-    if (sqlite3_prepare_v2(handle, sql.c_str(), static_cast<int>(sql.size()), &raw, nullptr) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(handle, sql.c_str(), narrow<int>(sql.size()), &raw, nullptr) != SQLITE_OK) {
         fail(handle, "prepare");
     }
     Statement statement(raw);
@@ -36,7 +39,7 @@ Statement prepare(sqlite3* handle, const std::string& sql, const std::vector<Val
             status = sqlite3_bind_double(raw, index, *real);
         } else {
             const std::string& text = std::get<std::string>(value);
-            status = sqlite3_bind_text(raw, index, text.data(), static_cast<int>(text.size()), SQLITE_TRANSIENT);
+            status = sqlite3_bind_text(raw, index, text.data(), narrow<int>(text.size()), SQLITE_TRANSIENT);
         }
         if (status != SQLITE_OK) fail(handle, "bind");
     }
@@ -52,6 +55,7 @@ Value column(sqlite3_stmt* statement, int index) {
     case SQLITE_NULL:
         return std::monostate{};
     default: {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): SQLite returns UTF-8 as unsigned char* (§C2.5)
         const auto* text = reinterpret_cast<const char*>(sqlite3_column_text(statement, index));
         return std::string(text ? text : "", static_cast<std::size_t>(sqlite3_column_bytes(statement, index)));
     }
@@ -69,6 +73,13 @@ std::optional<std::int64_t> as_integer(const Value& value) {
 std::optional<std::string> as_text(const Value& value) {
     if (const auto* text = std::get_if<std::string>(&value)) return *text;
     return std::nullopt;
+}
+
+lapilli::Json to_json(const Value& value) {
+    if (const auto* integer = std::get_if<std::int64_t>(&value)) return *integer;
+    if (const auto* real = std::get_if<double>(&value)) return *real;
+    if (const auto* text = std::get_if<std::string>(&value)) return *text;
+    return nullptr;
 }
 
 Database::Database(const std::string& path, bool create)
@@ -119,6 +130,20 @@ std::vector<Row> Database::all(const std::string& sql, const std::vector<Value>&
         Row row;
         const int count = sqlite3_column_count(statement.get());
         for (int i = 0; i < count; ++i) row.push_back(column(statement.get(), i));
+        rows.push_back(std::move(row));
+    }
+    if (status != SQLITE_DONE) fail(handle_, "step");
+    return rows;
+}
+
+lapilli::Json Database::objects(const std::string& sql, const std::vector<Value>& params) {
+    Statement statement = prepare(handle_, sql, params);
+    lapilli::Json rows = lapilli::Json::array();
+    int status = SQLITE_ROW;
+    while ((status = sqlite3_step(statement.get())) == SQLITE_ROW) {
+        lapilli::Json row = lapilli::Json::object();
+        const int count = sqlite3_column_count(statement.get());
+        for (int i = 0; i < count; ++i) row[sqlite3_column_name(statement.get(), i)] = to_json(column(statement.get(), i));
         rows.push_back(std::move(row));
     }
     if (status != SQLITE_DONE) fail(handle_, "step");

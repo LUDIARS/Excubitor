@@ -5,25 +5,16 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/update/"
+      "pathPattern": "^(?:native/)?src/update/"
     },
     {
-      "pathPattern": "(^|/)native/src/daily/"
+      "pathPattern": "^native/src/daily/"
     },
     {
-      "namePattern": "[Uu]pdate"
+      "pathPattern": "^native/tests/(?:daily|daily_scheduler|update|watch)_test\\.cpp$"
     },
     {
-      "namePattern": "gitPull"
-    },
-    {
-      "namePattern": "branches"
-    },
-    {
-      "namePattern": "checkUpdates"
-    },
-    {
-      "pathPattern": "(^|/)src/update/(?:.*/)?[^/]+$"
+      "pathPattern": "^native/tests/parity/watch-parity\\.mjs$"
     }
   ],
   "cardTemplate": "Summarise the \"update\" domain: Git pull/status workflows and scheduled package update, vulnerability, and release-note auditing.",

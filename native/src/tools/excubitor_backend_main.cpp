@@ -1,3 +1,4 @@
+// Domain: http-api
 // Supervisor-owned native backend and isolated read-only diagnostics.
 #ifdef EXCUBITOR_SUPERVISED_HANDOVER_TEST
 #include "backend/supervised_handover.hpp"
@@ -18,6 +19,9 @@
 #include "backend/access_http.hpp"
 #include "secrets/config_store.hpp"
 #include "backend/health_cache.hpp"
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+#include "backend/full_backend.hpp"
+#endif
 #include "backend/overview_cache.hpp"
 #include "backend/local_overview.hpp"
 #include "backend/http_relay.hpp"
@@ -55,6 +59,7 @@
 #include "common/env.hpp"
 #include "process/process_log.hpp"
 #include "secrets/master_key.hpp"
+#include "secrets/settings_entrance.hpp"
 #include "db/excubitor_schema.hpp"
 #include "db/retention.hpp"
 #include "db/sqlite.hpp"
@@ -124,11 +129,11 @@ void on_signal(int) { request_stop(); }
 #endif
 
 /** One pino-shaped line on stdout (data/process-logs/excubitor.out.log under the supervisor). */
-void log_line(int level, const std::string& message, Json fields = Json::object()) {
+void log_named(const std::string& name, int level, const std::string& message, const Json& fields) {
     Json line = Json::object();
     line["level"] = level;
     line["time"] = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    line["name"] = "excubitor.backend";
+    line["name"] = name;
     line["pid"] = current_pid();
     for (auto it = fields.begin(); it != fields.end(); ++it) line[it.key()] = it.value();
     line["msg"] = message;
@@ -136,6 +141,8 @@ void log_line(int level, const std::string& message, Json fields = Json::object(
     std::fwrite(text.data(), 1, text.size(), stdout);
     std::fflush(stdout);
 }
+
+void log_line(int level, const std::string& message, Json fields = Json::object()) { log_named("excubitor.backend", level, message, fields); }
 
 void apply_boot_schema(const std::string& path,bool create) {
     excubitor::db::Database database(path,create);
@@ -216,6 +223,9 @@ int main(int argc, char** argv) {
     if (args.isolated_ports && (!args.read_only || port == EXCUBITOR_OWNER_DENY_PORT || !be::loopback_only())) return 2;
 #endif
     const bool standalone = !args.read_only;
+#if defined(__linux__) || !defined(EXCUBITOR_COLLECTION_FIXTURE)
+    const bool restricted_mode = excubitor::env::get("EXCUBITOR_RESTRICTED").value_or("0") != "0";
+#endif
     if (standalone && (!args.service || args.read_only ||
         excubitor::env::get("EXCUBITOR_LIFECYCLE_OWNER") != "supervisor" ||
         excubitor::env::get("EXCUBITOR_SERVICE_MODE") != "1" ||
@@ -565,14 +575,33 @@ int main(int argc, char** argv) {
 #endif
 #if defined(__linux__) && !defined(EXCUBITOR_COLLECTION_FIXTURE)
         if (!args.safe && lease && identity && !identity->empty() && !options.access_guard &&
-            options.host=="127.0.0.1" && excubitor::env::get("EXCUBITOR_SETTINGS")=="1")
+            options.host=="127.0.0.1" &&
+            excubitor::secrets::settings_entrance(excubitor::env::process_reader())==excubitor::secrets::SettingsEntrance::signed_in)
             options.settings=be::ui::settings_route;
 #endif
         be::ui::attach(options,std::move(writer),std::move(log_reader),std::move(check_backup));
     }
 #ifdef __linux__
-    if (const auto restricted=excubitor::env::get("EXCUBITOR_RESTRICTED"); restricted && *restricted!="0") {
+    if (restricted_mode) {
+        const auto restricted=excubitor::env::get("EXCUBITOR_RESTRICTED");
         if (*restricted!="1" || !identity || !excubitor::mcp::restricted::install(options,*identity)) return 2;
+    }
+#endif
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+    // Everything the scoped handlers above leave: the features' routes and the built page.
+    std::unique_ptr<be::FullBackend> full;
+    if (standalone && !restricted_mode) {
+        // Made below, once the database has its tables; no request comes in before.
+        options.routes = [&full](const be::HttpRequest& request) { return full->answer(request); };
+        options.routes_take = [&full](const std::string& method, const std::string& path) { return full->takes(method, path); };
+        // The built page has "/"; the plain one is at "/ui/" too.
+        options.local = [plain = std::move(options.local)](const be::LocalRequest& r) -> std::optional<be::LocalResponse> {
+            if (r.path != "/ui/") return plain(r);
+            be::LocalRequest front = r;
+            front.path = "/";
+            front.target.replace(0, r.path.size(), "/");
+            return plain(front);
+        };
     }
 #endif
     options.port = static_cast<std::uint16_t>(port);
@@ -660,6 +689,52 @@ int main(int argc, char** argv) {
         relay.stop();
         return 1;
     }
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+    // No service control on read-only or safe boots. An absent or rejected link
+    // must leave the existing local management interface usable.
+    const bool controls_services = standalone && !args.safe && lease && identity && !identity->empty();
+    const auto read_service_link = []() -> std::optional<excubitor::chain::ServiceLink> {
+        try {
+            const auto& env = excubitor::env::process_reader();
+            excubitor::secrets::MasterKeys keys(env);
+            excubitor::secrets::ConfigStore config(env, keys);
+            auto link = excubitor::chain::read_service_link(config.service_runtime_config("excubitor"));
+            if (!link.link) log_line(30, "service-link disabled", Json{{"reason", link.reason}});
+            return std::move(link.link);
+        } catch (const std::exception&) {
+            log_line(50, "service-link initialization failed");
+            return std::nullopt;
+        }
+    };
+    const auto linked_catalog = [&inventory]() -> std::shared_ptr<const Json> {
+        const auto current = inventory.load();
+        if (!current || g_stopping) return std::make_shared<const Json>(Json::object());
+        return {current, &current->catalog};
+    };
+    if (standalone && !restricted_mode) {
+        try {
+            be::FullBackendOptions features;
+            features.root = root;
+            features.db_path = db_path;
+            features.boot = boot;
+            features.env = &excubitor::env::process_reader();
+            features.log = log_named;
+            features.control = controls_services;
+            features.edits_settings =
+                excubitor::secrets::settings_entrance(excubitor::env::process_reader()) == excubitor::secrets::SettingsEntrance::pages;
+            if (controls_services) features.service_link = read_service_link();
+            features.linked_catalog = linked_catalog;
+            features.on_version = [&health](const std::string& version) { health.set_version(version); };
+            features.on_monitor_round = [&health] { health.set_monitor_checked_at(excubitor::process::iso_now()); };
+            full = std::make_unique<be::FullBackend>(std::move(features));
+            if (const auto current = control_catalog.load()) full->use_catalog(*current);
+        } catch (const std::exception& error) {
+            log_line(50, "Excubitor boot failed", Json{{"err", error.what()}});
+            relay.stop();
+            return 1;
+        }
+    }
+#endif
     be::RetentionLoop retention({
         [&root] {
             return excubitor::db::retention_config_of(
@@ -688,35 +763,27 @@ int main(int argc, char** argv) {
             catch (...) { log_line(40,"Owner receiver unavailable"); }
         }
 #endif
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+        if (full) full->start();
+#endif
         relay.start();
         retention.start();
 #ifndef EXCUBITOR_COLLECTION_FIXTURE
-        // No service control on read-only or safe boots. An absent or rejected link
-        // must leave the existing local management interface usable.
+        // Where the features run, the entrance is theirs: one ledger, one lock.
         std::unique_ptr<excubitor::db::SharedDatabase> chain_db;
         std::unique_ptr<excubitor::chain::ServiceEntrance> entrance;
-        if (!args.safe && lease && identity && !identity->empty()) {
+        if (controls_services && !full) {
             try {
-                const auto& env = excubitor::env::process_reader();
-                excubitor::secrets::MasterKeys keys(env);
-                excubitor::secrets::ConfigStore config(env, keys);
-                auto link = excubitor::chain::read_service_link(config.service_runtime_config("excubitor"));
-                if (link.link) {
+                if (auto link = read_service_link()) {
                     excubitor::chain::EntranceOptions entry;
-                    entry.link = std::move(*link.link);
+                    entry.link = std::move(link);
                     entry.lock_path = lapilli::fs::to_utf8(data_dir / "chains.lock");
-                    entry.catalog = [&inventory]() -> std::shared_ptr<const Json> {
-                        const auto current = inventory.load();
-                        if (!current || g_stopping) return std::make_shared<const Json>(Json::object());
-                        return {current, &current->catalog};
-                    };
+                    entry.catalog = linked_catalog;
                     entry.log = log_line;
                     entry.request = excubitor::local_control::request_service_units;
                     chain_db = std::make_unique<excubitor::db::SharedDatabase>(db_path);
                     entrance = std::make_unique<excubitor::chain::ServiceEntrance>(*chain_db, std::move(entry));
                     log_line(30, "service-link local IPC started");
-                } else {
-                    log_line(30, "service-link disabled", Json{{"reason", link.reason}});
                 }
             } catch (const std::exception&) {
                 log_line(50, "service-link initialization failed");
@@ -740,6 +807,9 @@ int main(int argc, char** argv) {
                         ports->invalidate();
                         publish_catalog(next);
                         published_reads.store(generation);
+#ifndef EXCUBITOR_COLLECTION_FIXTURE
+                        if (full) full->use_catalog(next);
+#endif
                     }
                 } catch (...) {
                     ports->invalidate();
@@ -797,6 +867,7 @@ int main(int argc, char** argv) {
         }
 #ifndef EXCUBITOR_COLLECTION_FIXTURE
         entrance.reset();
+        if (full) full->stop();
 #endif
         retention.stop();
         relay.stop();

@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // JavaScript object semantics the Node version relies on without saying so.
 //   - Property order: array-index keys ("0", "1", ... below 2^32 - 1) come first in ascending
 //     numeric order, then the other string keys in insertion order. JSON.parse, js-yaml and object

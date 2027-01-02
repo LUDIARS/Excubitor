@@ -77,7 +77,7 @@ inline void register_policy(const env::Reader& environment,secrets::ConfigStore&
     const auto fd=dir.descriptor();
     const auto original=snapshot(fd,name);
     const auto& current=store.value();
-    require(store.warnings().empty() && !store.opened_with_legacy_key());
+    require(store.warnings().empty() && store.state() != secrets::ConfigState::legacy);
     secrets::MasterKeys keys(environment);
     if (environment.get("EXCUBITOR_MASTER_KEY").value_or("").empty())
         require(local_keys::Directory(secrets::master_key_dir(environment),false).available("master.key"));

@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "supervisor/compose_control.hpp"
 
 #include "catalog/yaml_js.hpp"

@@ -1,3 +1,4 @@
+// Domain: http-api
 // Stage 6, fixture-only. No server, token verifier, file lookup or outbound client.
 #pragma once
 #include "db/sqlite.hpp"

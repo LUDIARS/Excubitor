@@ -1,3 +1,4 @@
+// Domain: mcp-server
 #pragma once
 
 #include <lapilli/json.hpp>

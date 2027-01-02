@@ -44,7 +44,7 @@ status: draft
 | `launch.plan` | 起動コマンドを組み立てられる。`dev-process.md` のコマンドも読む | `fail` |
 | `launch.hot_reload` | 許可の無い watch・dev server ではない | `fail` |
 | `launch.command` | コマンドの実行ファイルが PATH か指定の場所にある (docker、adb も) | `fail` |
-| `launch.script` | `npm run <名前>` の名前が `package.json` にある | `fail` |
+| `launch.script` | `npm run <名前>`・`npm start`・`node --run <名前>` の名前が、cwd か上のフォルダの最も近い `package.json` にある | `fail`。別の package を指す指定 (`--workspace` など) は `unknown` |
 | `build.artifact` | runtime native・app の実行ファイル、node・python に渡すファイル、android の apk がある | `build_command` があれば `warn` (起動時に作る前提)、無ければ `fail` |
 | `build.dependencies` | `package.json` に依存があるとき、`node_modules` が cwd か上のフォルダにある | `warn` |
 | `config.runtime` | 暗号化設定のサービス別の設定が読める | `fail` |
@@ -59,7 +59,7 @@ status: draft
 | `dependency` | `depends_on` の相手が catalog にあり、無効でなく、動いているか、起動できる | 下の表 |
 
 必須の環境変数の数え方と取得元は、起動時と同じ関数 (`process::env_requirements`) を使い、別に定義しない
-([起動時の設定](runtime-env.md))。catalog の `env` に書いた値は、公開設定の名前を除いて必須を満たさない。
+([起動時の設定](runtime-env.md))。catalog の `env` に書いた値と Excubitor が渡す値は、公開と認める名前と形のときだけ必須を満たす。
 
 ### port
 
@@ -152,6 +152,7 @@ Cloudflare Tunnel の実際の経路が食い違うと、[既存の公開元の�
 | `self_checks`、`origin_checks` | Excubitor 自身の検査、公開経路の照合 |
 | `preflight` | 対象を決め、catalog・待ち受け・暗号化設定を 1 回だけ読んで、全部の検査に渡す |
 | `cli` | `excubitorctl preflight` の引数と出力 |
+| `launch_arguments` | node・python・npm の引数から、起動するファイルか `package.json` のスクリプトかを読み分ける |
 | `platform`、`public_settings` | OS で違うこと (実行ファイルの探し方、鍵の権限)、Linux だけの公開設定 |
 
 Vault の「名前と状態」は `vault::Vault::inspect` が返す。値は返さない。
@@ -166,4 +167,5 @@ Vault の「名前と状態」は `vault::Vault::inspect` が返す。値は返�
 | ピアから受け取る Vault | `unknown`、終了コード 3。ピアへ照会せず、控えも変わらない |
 | 経路が実際の設定に無い、2 件ある | `origin.rule` が `fail` |
 | 照会が 401、503、JSON でない応答 | `origin.rule` が `unknown`。`fail` にしない |
+| `node --run <名前>` で起動し、名前が `package.json` にある | 名前をファイルとして探さず、`pass`。無い名前なら `launch.script` が `fail` |
 | 検査の前後 | 対象フォルダの全ファイルの内容と一覧が同じ |

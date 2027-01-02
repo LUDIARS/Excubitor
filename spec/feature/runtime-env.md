@@ -16,13 +16,15 @@ Linux の native サービスを対象とする。既存の catalog、Ex Vault�
 | 種別 | 取得方法 |
 |---|---|
 | Web 公開設定 | catalog の `env` に固定する。ホスト、ポート、環境、公開 URL など。Cc からの変更は受けない |
-| サービス固有の必須設定 | 認可済み Cc の `runtimeEnv` があればキーごとに使用。欠落や空白は該当サービスの Ex Vault から取得する。双方に無ければ値を出さずに不足名だけで停止 |
+| サービスごとの公開の値 | [Vault が無くても必須を満たす値](#vault-が無くても必須を満たす値)。catalog の `env` か Excubitor が渡す値 |
+| サービス固有の必須設定 | 認可済み Cc の `runtimeEnv` があればキーごとに使用。欠落や空白は該当サービスの Ex Vault から取得する。双方に無く、公開の値でも満たせなければ、値を出さずに不足名だけで停止 |
 | Cr の起動設定と持続鍵 | 公開設定以外は `cernere` の Ex Vault に個別に紐付ける。Cc の上書き、他サービスの値、親の環境変数、外部拠点の控えに頼らない。鍵の生成・統合・交換は行わない |
 | サービス間・Relay の実行資格 | catalog の `ephemeral_env` に名前と宛先・権限を宣言する。実行ごとに Cr が署名し Cc が要求・中継する。Cc 未供給時は停止。Vault、控え、固定環境、親の環境変数からは取得しない |
 
 通常の必須名は `required_env`、従来の `infisical.required_env`、`requires_secret.keys`、起動資格の発行元キーから取る。
 Web 公開設定の対象は `HOST`, `PORT`, `LISTEN_HOST`, `LISTEN_PORT`, `APP_ENV`, `NODE_ENV`, `CERNERE_ENV`,
 `PUBLIC_URL`, `BASE_URL`, `FRONTEND_URL`, `CERNERE_PUBLIC_URL`, `CERNERE_TRUSTED_PROXIES`。
+この名前は catalog の値に固定し、Vault や `runtimeEnv` より優先する。
 WebAuthn の RP ID と Origins、DB、署名鍵、暗号鍵、TLS 証明書は Vault の個別キーとして扱う。
 必要な名前はサービスの catalog に全て宣言する。Cr で有効にした機能に応じて必要なキーが異なる。
 
@@ -45,6 +47,39 @@ required_env:
   - CERNERE_PASETO_PUBLIC_KEY
   - CERNERE_SERVICE_LINK_KEY
 ```
+
+### Vault が無くても必須を満たす値
+
+Web 公開設定のほかに、次の 2 つが必須を満たす。固定ではなく、`runtimeEnv`、Vault の紐付け、これらの値の順に使う。
+Vault に紐付いていて値が無いときは、これらの値で隠さず、これまでどおり停止する。
+
+| 値 | 満たす条件 |
+|---|---|
+| サービスの catalog の `env` | 名前が `_HOST`、`_PORT`、`_ENV`、`_URL`、`_TIMEOUT_MS`、`_DATA_DIR`、`_REVIEW_ROOT`、`_CHILD_FILE` のどれかで終わり、値が下の形に合う |
+| Excubitor が全サービスへ渡す値 (`excubitor.config.yaml` の `global.env`、catalog から作る接続先と `provides`) | 空でない。URL なら下の `_PUBLIC_URL` と同じ形。`@` を含まない |
+
+値の形は次のとおり。合わない値は、公開と言い切れないので必須を満たさない。
+
+- `_HOST`: 英数字と `.-_:[]`。`_PORT`: 1〜65535。`_ENV`: 32 文字までの英数字と `-_`。
+- `_PUBLIC_URL`、`_FRONTEND_URL`: http・https・ws・wss で、利用者名・クエリ・フラグメントを含まない。
+- そのほかの `_URL`: 上に加えて、パスも無いこと。通知先のように、パスそのものが資格になる URL があるため。
+- `_TIMEOUT_MS`: 0〜2147483647 の整数。
+- `_DATA_DIR`、`_REVIEW_ROOT`、`_CHILD_FILE`: 場所だと分かるパス。ドライブ (`C:\`、`C:/`)、共有 (`\\`)、`/`、`./`、`../` のどれかで始まり、
+  1024 文字まで。空白と日本語は使える。`:` (ドライブを除く)、`@`、`=`、`;`、`$`、`%`、`?`、`*`、`|`、`<`、`>`、`"` と制御文字は使えない。
+
+場所を指す名前は、この 3 つの終わりだけを認める。`_DIR`、`_ROOT`、`_FILE` を丸ごと認めると、鍵や資格情報を置く場所の名前まで通るため。
+この 3 つでも、名前に `VAULT`、`CERT`、`PEM`、`AUTH`、`SSH`、`GPG` を含むものは Vault に置く。
+
+どちらの値でも、次の名前は Vault に置く。値が合っていても満たさない。
+
+- 名前に `TOKEN`、`KEY`、`SECRET`、`PASSWORD`、`PASSWD`、`PASSPHRASE`、`PWD`、`CREDENTIAL`、`PRIVATE`、`COOKIE`、`SESSION`、
+  `WEBHOOK`、`DSN`、`DATABASE_URL`、`REDIS_URL` を含むもの。`JWT_SECRET` などの持続鍵と WebAuthn の設定。
+- サービスが `requires_secret`、`cernere_launch_credentials`、`ephemeral_env` で挙げたもの。
+- 短命資格と権限の名前、`NODE_`・`EXCUBITOR_` などの予約した頭の名前、小文字を含む名前。
+
+catalog の `env` と Excubitor の値の両方にあるときは、子に渡るのは catalog の値なので、そちらだけで判定する。
+子に渡る値は、この規則の前と変わらない。画面と MCP から変更できる公開設定の範囲も変わらない。
+親の環境変数だけにある値は、必須を満たさない。
 
 ## Execute の追加項目
 

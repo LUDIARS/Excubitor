@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "vault/status_metadata.hpp"
 #include <lapilli/text.hpp>
 #include "common/js_object.hpp"

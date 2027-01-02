@@ -1,3 +1,4 @@
+// Domain: persistence
 // Stage 5a-1: the database excubitor-backend.exe prepares before Node starts. Every table Node
 // creates (db/excubitor_schema), the schema waiting for another writer instead of failing (BEGIN
 // IMMEDIATE), the liveness_history retention sweep and its loop.

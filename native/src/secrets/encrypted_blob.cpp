@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "secrets/encrypted_blob.hpp"
 
 #include "common/js_object.hpp"
@@ -49,6 +50,10 @@ std::optional<Json> open_encrypted_blob(const Json& blob, const std::string& mas
     if (!parsed) return std::nullopt;
     js::order_keys(*parsed);
     return parsed;
+}
+
+Json seal_encrypted_blob(const Json& value, const std::string& master_secret) {
+    return seal_encrypted_blob(value, master_secret, lapilli::crypto::random_bytes(16), lapilli::crypto::random_bytes(12));
 }
 
 Json seal_encrypted_blob(const Json& value, const std::string& master_secret, const std::string& salt,

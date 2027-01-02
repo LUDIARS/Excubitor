@@ -1,3 +1,4 @@
+// Domain: logging
 #pragma once
 #include <optional>
 #include <set>

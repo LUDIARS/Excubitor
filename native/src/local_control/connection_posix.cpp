@@ -4,6 +4,7 @@
 // (MSG_NOSIGNAL on Linux, SO_NOSIGPIPE on macOS).
 #ifndef _WIN32
 #include "local_control/connection.hpp"
+#include "local_control/private_peer.hpp"
 
 #include "common/errno_name.hpp"
 #include "local_control/transport.hpp"
@@ -38,6 +39,15 @@ public:
     SocketConnection(const SocketConnection&) = delete;
     SocketConnection& operator=(const SocketConnection&) = delete;
     ~SocketConnection() override { close(fd_); }
+
+#ifdef __linux__
+    bool installed_supervisor() const override {
+        ucred peer{};
+        socklen_t size=sizeof(peer);
+        return !getsockopt(fd_,SOL_SOCKET,SO_PEERCRED,&peer,&size) && size==sizeof(peer) &&
+               peer.uid==geteuid() && installed_peer(peer.pid,"excubitor-supervisor");
+    }
+#endif
 
     void write_all(std::string_view data, std::optional<milliseconds> timeout) override {
         while (!data.empty()) {

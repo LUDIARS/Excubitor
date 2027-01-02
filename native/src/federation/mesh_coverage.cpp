@@ -1,3 +1,4 @@
+// Domain: federation
 #include "federation/mesh_coverage.hpp"
 #include "common/js_object.hpp"
 #include <algorithm>

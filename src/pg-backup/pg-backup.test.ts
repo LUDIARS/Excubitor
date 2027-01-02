@@ -207,6 +207,8 @@ class FakeCluster {
   databases = new Map<string, Map<string, number>>();
   connections = new Map<string, number>();
   statements: string[] = [];
+  /** The connection breaks at the statement that has this in it. */
+  breaksAt = '';
   failRestore = false;
 
   rows(database: string, excluded: readonly string[]): TableRows[] {
@@ -240,6 +242,7 @@ class FakeCluster {
     const database = connection.database;
     const client: SqlClient = {
       query: async <T extends Record<string, unknown>>(text: string, params: readonly (string | number)[] = []) => {
+        if (this.breaksAt && text.includes(this.breaksAt)) throw new Error('the connection broke');
         this.statements.push(text);
         let match: RegExpExecArray | null;
         const rows = (value: unknown[]) => value as T[];
@@ -534,6 +537,25 @@ describe('PgBackupAdmin', () => {
 
     expect(await admin.discard(restored.id)).toEqual({ dropped: 'revisor_replaced_20261210080000' });
     expect(cluster.databases.has('revisor_replaced_20261210080000')).toBe(false);
+  });
+
+  it('finishes a publish that broke off after the swap, and does not discard it before', async () => {
+    await admin.applyKey();
+    await backup();
+    cluster.databases.get('revisor')!.set('pull_requests', 99);
+    const restored = await admin.restore({ database: 'revisor' });
+    await admin.markStep(restored.id, 'retention-sweep');
+
+    cluster.breaksAt = 'REVOKE CONNECT, TEMPORARY';
+    await expect(admin.publish(restored.id)).rejects.toThrow('the connection broke');
+    await expect(admin.discard(restored.id)).rejects.toThrow(/run publish again/);
+
+    cluster.breaksAt = '';
+    cluster.connections.set('revisor', 1);
+    const published = await admin.publish(restored.id);
+    expect(cluster.databases.get('revisor')!.get('pull_requests')).toBe(7);
+    expect(cluster.databases.get(published.replaced!)!.get('pull_requests')).toBe(99);
+    expect(await admin.discard(restored.id)).toEqual({ dropped: published.replaced });
   });
 
   it('steps run in order, and a discarded restore cannot be published', async () => {

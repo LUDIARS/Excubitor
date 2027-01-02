@@ -1,3 +1,4 @@
+// Domain: service-startup
 // Stage 3c-2a: the start-side building blocks. Executable resolution (Windows rules, fake files),
 // the launch plan and hot-reload guard, the declared-port guard (fake listeners), the startup env
 // check, the process log (rotation, lifecycle lines), the service build and the shell runner.

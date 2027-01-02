@@ -78,10 +78,10 @@ export default function Logs() {
   const rows = mode === 'vg'
     ? vgLines.map((l, i) => ({
         key: `vg-${i}-${l.ts}`,
-        code: l.service_code,
+        code: l.service,
         ts: new Date(l.ts).toISOString(),
         channel: l.channel,
-        line: String(l.line ?? l.message ?? l.text ?? JSON.stringify(l)),
+        line: l.msg,
       }))
     : [
         ...liveLines.map((l, i) => ({ key: `live-${i}-${l.ts}`, ...l })),

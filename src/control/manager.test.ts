@@ -38,7 +38,7 @@ vi.mock('../process/service-version.js', () => ({
   injectServiceRuntimeVersion: mocks.injectServiceRuntimeVersion,
 }));
 
-import { controlService } from './manager.js';
+import { beginEmergency, controlService } from './manager.js';
 
 describe('control manager lifecycle guards', () => {
   beforeEach(() => {
@@ -122,6 +122,19 @@ describe('control manager lifecycle guards', () => {
     expect(result.ok).toBe(true);
     expect(mocks.runServiceBuild).not.toHaveBeenCalled();
     expect(mocks.spawnService).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not bring the service back after an emergency during the build', async () => {
+    mocks.runServiceBuild.mockImplementation(async () => {
+      beginEmergency('demo');
+      return { ok: true, skipped: false, code: 0, command: 'build', stdout: '', stderr: '' };
+    });
+
+    const result = await controlService(service(), 'restart', 'test');
+
+    expect(result).toMatchObject({ ok: false, stderr: 'service demo was stopped by an emergency action during the restart' });
+    expect(mocks.spawnService).not.toHaveBeenCalled();
+    expect(mocks.markServiceRunning).not.toHaveBeenCalled();
   });
 
   it('reports the spawned pid without reaching through a ChildProcess', async () => {

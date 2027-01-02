@@ -1,6 +1,8 @@
+// Domain: local-control
 #include <lapilli/url.hpp>
 #include "supervisor/loopback_http.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <mutex>
@@ -97,6 +99,7 @@ bool connect_error(Socket socket) {
     int error = 0;
 #ifdef _WIN32
     int length = sizeof(error);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): Winsock takes the option as char* (§C2.5)
     if (getsockopt(socket, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&error), &length) != 0) return true;
 #else
     socklen_t length = sizeof(error);
@@ -235,6 +238,16 @@ std::optional<LoopbackResponse> parse_http_response(const std::string& raw, std:
     return parse(raw, max_body, true, out, why) == Parse::complete ? std::optional<LoopbackResponse>(out) : std::nullopt;
 }
 
+HttpProgress read_http_response(const std::string& raw, std::size_t max_body, bool at_eof, LoopbackResponse& out,
+                                std::string* why) {
+    switch (parse(raw, max_body, at_eof, out, why)) {
+        case Parse::complete: return HttpProgress::complete;
+        case Parse::incomplete: return HttpProgress::incomplete;
+        case Parse::malformed: break;
+    }
+    return HttpProgress::malformed;
+}
+
 bool loopback_tcp_connect(int port, std::chrono::milliseconds timeout) {
     if (port <= 0 || port > 65535 || !ensure_winsock()) return false;
     const Clock::time_point deadline = Clock::now() + timeout;
@@ -244,6 +257,7 @@ bool loopback_tcp_connect(int port, std::chrono::milliseconds timeout) {
     address.sin_family = AF_INET;
     address.sin_port = htons(static_cast<unsigned short>(port));
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
     if (::connect(socket.get(), reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0) return true;
     return would_block() && wait_socket(socket.get(), true, deadline) && !connect_error(socket.get());
 }
@@ -256,7 +270,7 @@ std::optional<LoopbackResponse> loopback_get(int port, const std::string& path, 
 std::optional<LoopbackResponse> loopback_request(int port, const std::string& method, const std::string& path,
                                                  const std::vector<std::pair<std::string, std::string>>& headers,
                                                  std::chrono::milliseconds timeout, LoopbackFailure* failure,
-                                                 std::size_t max_body) {
+                                                 std::size_t max_body, const std::string& body) {
     const auto failed = [failure](const std::string& message) -> std::optional<LoopbackResponse> {
         if (failure != nullptr) failure->message = message;
         return std::nullopt;
@@ -271,6 +285,7 @@ std::optional<LoopbackResponse> loopback_request(int port, const std::string& me
     address.sin_family = AF_INET;
     address.sin_port = htons(static_cast<unsigned short>(port));
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket API takes sockaddr* (§C2.5)
     if (::connect(socket.get(), reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0) {
         if (!would_block()) return failed("connect ECONNREFUSED 127.0.0.1:" + std::to_string(port));
         if (!wait_socket(socket.get(), true, deadline)) return failed("The operation was aborted due to timeout");
@@ -282,8 +297,10 @@ std::optional<LoopbackResponse> loopback_request(int port, const std::string& me
     std::string request = method + " " + path + " HTTP/1.1\r\nHost: 127.0.0.1" + suffix +
                           "\r\nAccept: application/json\r\nConnection: close\r\nUser-Agent: excubitor-supervisor\r\n";
     for (const auto& [name, value] : headers) request += name + ": " + value + "\r\n";
-    if (method != "GET" && method != "HEAD") request += "Content-Length: 0\r\n";
+    const bool with_body = method != "GET" && method != "HEAD";
+    if (with_body) request += "Content-Length: " + std::to_string(body.size()) + "\r\n";
     request += "\r\n";
+    if (with_body) request += body;
     std::size_t sent = 0;
     while (sent < request.size()) {
 #ifdef MSG_NOSIGNAL
@@ -291,7 +308,7 @@ std::optional<LoopbackResponse> loopback_request(int port, const std::string& me
 #else
         constexpr int kSendFlags = 0;
 #endif
-        const auto written = ::send(socket.get(), request.data() + sent, static_cast<int>(request.size() - sent), kSendFlags);
+        const auto written = ::send(socket.get(), request.data() + sent, static_cast<int>(std::min<std::size_t>(request.size() - sent, 1u << 20)), kSendFlags);
         if (written > 0) {
             sent += static_cast<std::size_t>(written);
             continue;

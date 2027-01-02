@@ -36,6 +36,20 @@ export class CheckoutDirtyError extends Error {
   }
 }
 
+/** Ends the runs that an earlier process left under way, as failed. For the start, before any run. */
+export function endInterruptedRuns(): number {
+  db().run(sql`
+    UPDATE error_tasks SET auto_fix_state = 'failed', updated_at = unixepoch() * 1000
+    WHERE auto_fix_state = 'running'
+      AND auto_fix_run_id IN (SELECT id FROM auto_fix_runs WHERE state IN ('running', 'fixed', 'verifying'))
+  `);
+  return db().run(sql`
+    UPDATE auto_fix_runs
+    SET state = 'failed', error_message = 'interrupted: excubitor ended during the run', finished_at = unixepoch() * 1000
+    WHERE state IN ('running', 'fixed', 'verifying')
+  `).changes;
+}
+
 export async function runAutoFix(ctx: AutoFixContext): Promise<{ runId: string; state: string }> {
   const code = ctx.service.code;
   if (inFlight.has(code)) {

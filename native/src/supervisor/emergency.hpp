@@ -1,3 +1,4 @@
+// Domain: local-control
 // ops/emergency.ts: the emergency actions on a service's port. 3c-1 has kill-port (end whatever
 // listens on one of the service's declared ports; tailscaled forwarding a tailscale_serve
 // service is left alone). 3c-3 adds claude-port-fix: `claude -p` in the service's directory with

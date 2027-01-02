@@ -1,3 +1,4 @@
+// Domain: http-api
 #pragma once
 #include "common/startup_diagnostic.hpp"
 #include "backend/browser_guard.hpp"

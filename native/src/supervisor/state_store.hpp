@@ -1,3 +1,4 @@
+// Domain: local-control
 // state-store.ts: data/local-control-state.json, the supervisor's record of recent operations
 // (for operation_id replay) and the last Excubitor backend status. Writes are serialised and
 // atomic (temporary file + rename). A failed write of an acceptance is rolled back (nothing has

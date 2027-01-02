@@ -42,7 +42,7 @@ async function main(argv: string[]): Promise<void> {
       print(await ensurePostgresInstalled({ installDir: pgLocalPaths().installDir }));
       return;
     case 'initialize':
-      print(await callExcubitor('POST', '/initialize'));
+      print(await callExcubitor('POST', '/initialize', {}));
       return;
     case 'roles': {
       const rotate = option(argv, 'rotate')?.split(',').map((name) => name.trim()).filter(Boolean);

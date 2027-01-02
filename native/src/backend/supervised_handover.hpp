@@ -1,3 +1,4 @@
+// Domain: http-api
 #pragma once
 // Linux lab only. Never accept a status document as a transferable exit record.
 #include "backend/host_collector.hpp"

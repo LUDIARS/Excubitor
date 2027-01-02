@@ -1,3 +1,4 @@
+// Domain: http-api
 #pragma once
 
 #include <lapilli/json.hpp>
@@ -33,6 +34,8 @@ struct AccessIdentity {
 };
 std::optional<std::string> access_issuer(const lapilli::Json& config);
 using AccessResult = std::variant<AccessError, AccessIdentity>;
+/** A compact RS256 JWT whose key `keys` gives for `issuer` and the token's kid: its claims, signature checked. iss, aud and the times are the caller's. */
+[[nodiscard]] std::variant<AccessError, lapilli::Json> verified_claims(std::string_view token, std::string_view issuer, const AccessKeys& keys);
 [[nodiscard]] AccessResult verify_access(
     std::string_view assertion, const lapilli::Json& config, const AccessKeys& keys, std::optional<std::int64_t> now_sec = std::nullopt);
 } // namespace excubitor::backend

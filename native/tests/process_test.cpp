@@ -1,3 +1,4 @@
+// Domain: service-startup
 // Stage 3b: listener parsers and grouping (transcribed from src/scanner/ports.test.ts) and the
 // process identity probes against this process and a pid that cannot exist.
 #include "lapilli/test/check.hpp"

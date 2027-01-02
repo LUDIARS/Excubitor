@@ -1,3 +1,4 @@
+// Domain: operator-cli
 // ex-native: the shared C++ parts behind one command line (stage 2 of the native migration).
 //   ex-native version              OpenSSL, SQLite and yaml-cpp versions (each used once)
 //   ex-native dump catalog         {fragment_files, catalog} as scripts/native/dump.ts writes it

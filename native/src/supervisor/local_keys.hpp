@@ -1,3 +1,4 @@
+// Domain: local-control
 // Linux only. Called by the endpoint owner before the backend and service lifecycle.
 #pragma once
 #ifdef __linux__

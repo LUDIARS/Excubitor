@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // The parts of Node's `path` module the ported code uses, with Node's results (path.win32 on
 // Windows, path.posix elsewhere), plus the "forward slashes, no trailing slash" spelling the
 // catalog and roots use.

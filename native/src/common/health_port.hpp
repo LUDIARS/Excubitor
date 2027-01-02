@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 #pragma once
 #include "common/service_port.hpp"
 #include <lapilli/url.hpp>

@@ -1,3 +1,4 @@
+// Domain: secrets
 #pragma once
 #include <functional>
 #include <memory>

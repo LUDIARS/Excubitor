@@ -1,3 +1,6 @@
+import { chainFailure, chainReason, postChain } from './chain';
+import { EMPTY_JSON_BODY, responseErrorMessage } from './json-request';
+
 // ─────────────── Types ───────────────
 export interface Host {
   hostname: string;
@@ -152,12 +155,12 @@ export interface ErrorTask {
   summary: string;
   log_excerpt: string | null;
   occurrence_count: number;
-  first_seen_at: string;
-  last_seen_at: string;
+  first_seen_at: number;
+  last_seen_at: number;
   state: string;
-  snooze_until: string | null;
+  snooze_until: number | null;
   triaged_by: string | null;
-  triaged_at: string | null;
+  triaged_at: number | null;
   note: string | null;
   auto_fix_state: string | null;
   auto_fix_attempts: number;
@@ -183,8 +186,8 @@ export interface AutoFixRun {
   stdout_tail: string | null;
   stderr_tail: string | null;
   prompt: string | null;
-  started_at: string | null;
-  finished_at: string | null;
+  started_at: number | null;
+  finished_at: number | null;
 }
 
 // ─────────────── Launcher (起動セット) ───────────────
@@ -251,11 +254,6 @@ export interface LaunchItemResult {
   message: string;
 }
 
-export interface LaunchResult {
-  preflight: PreflightReport;
-  results: LaunchItemResult[];
-}
-
 // ─────────────── Config ───────────────
 export interface DomainRootStatus {
   value: string;
@@ -317,31 +315,6 @@ async function getJSON<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function responseErrorMessage(path: string, res: Response): Promise<string> {
-  let message = `${path} ${res.status}`;
-  try {
-    const body = await res.clone().json() as {
-      error?: unknown;
-      message?: unknown;
-      stderr?: unknown;
-      cli?: unknown;
-    };
-    const detail = typeof body.stderr === 'string' && body.stderr.trim()
-      ? body.stderr.trim()
-      : typeof body.message === 'string'
-        ? body.message
-        : typeof body.error === 'string'
-          ? body.error
-          : null;
-    if (detail) message += `: ${detail}`;
-    if (typeof body.cli === 'string' && body.cli.trim()) message += `\nRun locally: ${body.cli.trim()}`;
-  } catch {
-    const text = await res.text().catch(() => '');
-    if (text) message += `: ${text.slice(0, 200)}`;
-  }
-  return message;
-}
-
 async function postJSON<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(path, {
     method: 'POST',
@@ -370,6 +343,7 @@ async function patchJSON<T>(path: string, body: unknown): Promise<T> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  if (!res.ok) throw new Error(await responseErrorMessage(path, res));
   return (await res.json()) as T;
 }
 
@@ -403,10 +377,15 @@ export function serviceControlCliCommand(code: string, action: ControlAction): s
 
 export async function controlService(code: string, action: ControlAction): Promise<ServiceControlResult> {
   try {
-    const result = await postJSON<ServiceControlResult>(
+    const answer = await postChain<ServiceControlResult>(
       `/api/v1/services/${encodeURIComponent(code)}/control`,
       { action },
     );
+    if (answer.kind === 'chain') {
+      if (answer.state !== 'succeeded') throw new Error(chainFailure(answer));
+      return { ok: true, exit_code: 0, command: '', stdout: '', stderr: '' };
+    }
+    const result = answer.body;
     if (!result.ok) {
       throw new Error(result.stderr.trim() || result.stdout.trim() || `exit code ${result.exit_code}`);
     }
@@ -515,13 +494,12 @@ export function fetchAllRecentLogs(codes: string[] = [], limit = 500): Promise<R
 
 export interface VgLogLine {
   ts: number;
-  service_code: string;
+  service: string;
   channel: string;
-  level?: string | null;
-  line?: string;
-  message?: string;
-  text?: string;
-  [key: string]: unknown;
+  level: string;
+  msg: string;
+  pid?: number;
+  ctx?: unknown;
 }
 
 export function fetchVgLogs(codes: string[] = [], limit = 500): Promise<VgLogLine[]> {
@@ -573,12 +551,25 @@ export function runPreflight(codes?: string[]): Promise<PreflightReport> {
   return postJSON<PreflightReport>('/api/v1/launch/preflight', codes ? { codes } : {});
 }
 
-export function launchStart(codes?: string[]): Promise<LaunchResult> {
-  return postJSON<LaunchResult>('/api/v1/launch/start', codes ? { codes } : {});
+/** まとめての操作。サービスごとの結果を返す。一部が動かなくても例外にはしない。 */
+async function launch(path: string, codes?: string[]): Promise<{ results: LaunchItemResult[] }> {
+  const answer = await postChain<{ results: LaunchItemResult[] }>(path, codes ? { codes } : {});
+  if (answer.kind === 'body') return answer.body;
+  const results = answer.data?.results;
+  // 始める前に終わったときは、サービスごとの結果が無い。
+  if (!Array.isArray(results) || (results.length === 0 && answer.state !== 'succeeded')) throw new Error(chainFailure(answer));
+  return {
+    results: (results as Array<{ code: string; ok: boolean; skipped: boolean; reason: string | null }>)
+      .map(({ code, ok, skipped, reason }) => ({ code, ok, skipped, message: reason === null ? '' : chainReason(reason) })),
+  };
+}
+
+export function launchStart(codes?: string[]): Promise<{ results: LaunchItemResult[] }> {
+  return launch('/api/v1/launch/start', codes);
 }
 
 export function launchStop(codes?: string[]): Promise<{ results: LaunchItemResult[] }> {
-  return postJSON<{ results: LaunchItemResult[] }>('/api/v1/launch/stop', codes ? { codes } : {});
+  return launch('/api/v1/launch/stop', codes);
 }
 
 export function fetchConfig(): Promise<OperationalConfig> {
@@ -635,8 +626,21 @@ export function testPackageAuditDiscord() {
 }
 
 // ─── updates / discovery ───
-export function fetchUpdates(fetch = false): Promise<UpdateStatus[]> {
-  return getJSON<{ updates: UpdateStatus[] }>(`/api/v1/updates${fetch ? '?fetch=1' : ''}`).then((d) => d.updates);
+interface UpdatesAnswer { updates: UpdateStatus[]; fetched?: boolean; refreshing?: boolean }
+
+/**
+ * `fetch`: origin に取りに行かせ、終わるまで待つ。答えは手元の控えなので、取りに行っている間 (`refreshing`) は古い。
+ * 3 分で諦め、そのときの控えを返す。
+ */
+export async function fetchUpdates(fetch = false): Promise<UpdateStatus[]> {
+  const read = (query: string) => getJSON<UpdatesAnswer>(`/api/v1/updates${query}`);
+  let answer = await read(fetch ? '?fetch=1' : '');
+  const until = Date.now() + 180_000;
+  while (fetch && answer.refreshing && Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    answer = await read('');
+  }
+  return answer.updates;
 }
 
 export function applyUpdate(code: string, opts: { install?: boolean; restart?: boolean } = {}) {
@@ -938,8 +942,11 @@ export function updatePeer(
   return patchJSON<{ ok: boolean; peer: PeerView }>(`/api/v1/peers/${encodeURIComponent(id)}`, patch);
 }
 
-export function deletePeer(id: string) {
-  return fetch(`/api/v1/peers/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((r) => r.json());
+export async function deletePeer(id: string): Promise<{ ok: boolean }> {
+  const path = `/api/v1/peers/${encodeURIComponent(id)}`;
+  const res = await fetch(path, { method: 'DELETE', ...EMPTY_JSON_BODY });
+  if (!res.ok) throw new Error(await responseErrorMessage(path, res));
+  return (await res.json()) as { ok: boolean };
 }
 
 export function testPeer(id: string) {

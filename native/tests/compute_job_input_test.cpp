@@ -1,3 +1,4 @@
+// Domain: compute
 #include "backend/compute_job_input.hpp"
 #include <lapilli/test/check.hpp>
 using excubitor::backend::parse_compute_job_input;

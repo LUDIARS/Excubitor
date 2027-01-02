@@ -1,3 +1,4 @@
+// Domain: shared-primitives
 // Process environment and platform facts, read the way Node reads them (process.env,
 // os.tmpdir(), os.homedir(), process.getuid()). Strings are UTF-8 on every platform.
 #pragma once

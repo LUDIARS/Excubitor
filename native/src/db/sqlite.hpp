@@ -1,9 +1,12 @@
+// Domain: persistence
 // A small RAII wrapper over the SQLite C API: one connection, prepared statements with
 // positional parameters (?1, ?2 ...), rows as variants. The Node version reaches the same file
 // (data/excubitor.sqlite) through better-sqlite3, whose default busy timeout (5 s) is kept.
 #pragma once
 
 #include <cstdint>
+#include <lapilli/json.hpp>
+
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -26,6 +29,8 @@ using Row = std::vector<Value>;
 /** nullopt for NULL; the integer otherwise (reals are truncated, as SQLite's own conversion). */
 std::optional<std::int64_t> as_integer(const Value& value);
 std::optional<std::string> as_text(const Value& value);
+/** The value as JSON (NULL is null). */
+lapilli::Json to_json(const Value& value);
 
 class Database {
 public:
@@ -43,6 +48,8 @@ public:
     int run(const std::string& sql, const std::vector<Value>& params = {});
     /** Runs one statement and returns every row. */
     std::vector<Row> all(const std::string& sql, const std::vector<Value>& params = {});
+    /** The rows as better-sqlite3 gives them: one object a row, keyed by column name, in column order. */
+    lapilli::Json objects(const std::string& sql, const std::vector<Value>& params = {});
 
     /** The file was renamed, replaced or deleted since it was opened. Always false where an open file cannot be (Windows). */
     [[nodiscard]] bool moved() const;

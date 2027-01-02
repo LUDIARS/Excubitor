@@ -1,3 +1,5 @@
+// Domain: secrets
+// @spec 13. v0.4 — 設定ファイル
 #include "secrets/cipher.hpp"
 
 #include <openssl/evp.h>
@@ -15,7 +17,9 @@ struct CipherCtxDeleter {
 };
 using CipherCtx = std::unique_ptr<EVP_CIPHER_CTX, CipherCtxDeleter>;
 
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
 const unsigned char* bytes(std::string_view text) { return reinterpret_cast<const unsigned char*>(text.data()); }
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenSSL takes bytes as unsigned char* (§C2.5)
 unsigned char* bytes(std::string& text) { return reinterpret_cast<unsigned char*>(text.data()); }
 
 bool fits_int(std::size_t size) { return size <= static_cast<std::size_t>(INT32_MAX); }

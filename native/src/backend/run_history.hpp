@@ -1,3 +1,4 @@
+// Domain: http-api
 #pragma once
 #include "backend/browser_guard.hpp"
 #include "db/sqlite.hpp"

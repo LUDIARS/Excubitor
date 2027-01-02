@@ -1,3 +1,4 @@
+// Domain: http-api
 // Exclusive native observation ownership. No automatic fallback.
 #pragma once
 #include "backend/health_cache.hpp"

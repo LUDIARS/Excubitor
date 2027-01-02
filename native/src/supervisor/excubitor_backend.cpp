@@ -1,3 +1,4 @@
+// Domain: local-control
 #include "common/health_proof.hpp"
 #include "common/env.hpp"
 #include "supervisor/excubitor_backend.hpp"

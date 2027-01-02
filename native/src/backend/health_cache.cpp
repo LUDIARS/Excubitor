@@ -1,3 +1,4 @@
+// Domain: http-api
 #include "backend/overview_cache.hpp"
 #include "backend/recent_logs.hpp"
 #include <lapilli/js_math.hpp>
@@ -48,6 +49,16 @@ HealthCache::HealthCache(long long self_pid, std::optional<std::string> token, c
     : manifest_(corpus_manifest(boot.version)), body_{{"ok", true}, {"service", "excubitor"}, {"version", boot.version}, {"pid", self_pid},
             {"instance_token", token ? Json(*token) : Json()}, {"safe_mode", boot.safe},
             {"log_safe_mode", boot.log_safe}, {"started_at", started_at}} {}
+
+void HealthCache::set_version(const std::string& version) {
+    std::lock_guard lock(mutex_);
+    body_["version"] = version;
+}
+
+void HealthCache::set_monitor_checked_at(const std::string& at) {
+    std::lock_guard lock(mutex_);
+    body_["monitor_checked_at"] = at;
+}
 
 std::string HealthCache::answer() const {
     std::lock_guard lock(mutex_);

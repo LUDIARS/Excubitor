@@ -27,6 +27,20 @@ def b64(data):
     return base64.b64encode(data).decode()
 
 
+def old_entrance_shut(port):
+    """The pages without a sign-in answer nothing on Linux, with EXCUBITOR_SETTINGS=1 or without it."""
+    for method,path,body in [("PUT","/api/v1/vault/entries/A",'{"value":"x"}'),("GET","/api/v1/vault",None),
+                             ("GET","/api/v1/config",None),("PUT","/api/v1/config/domain-root",'{"domainRoot":"example.invalid"}')]:
+        c=HTTPConnection("127.0.0.1",port,timeout=9)
+        try:
+            c.request(method,path,body,{"Content-Type":"application/json"} if body else {})
+            status=c.getresponse().status
+            # 403 is the restricted mode, which lets in nothing but what it names.
+            assert status in (403,501),(method,path,status)
+        finally:
+            c.close()
+
+
 class Fixture:
     def __init__(self, root, bins):
         self.root, self.bins = root, bins
@@ -50,8 +64,8 @@ class Fixture:
     cwd: {root}/ars/demo
     exec: /usr/bin/sleep
     exec_args: ["120"]
-    required_env: [DATABASE_URL, APP_ENV, PUBLIC_URL, WEBAUTHN_RP_ID]
-    env: {{DISPLAY_LABEL: default, APP_ENV: production, PUBLIC_URL: 'https://demo.example.invalid'}}
+    required_env: [DATABASE_URL, APP_ENV, PUBLIC_URL, WEBAUTHN_RP_ID, SAMPLE_HOST, SAMPLE_DATA_DIR]
+    env: {{DISPLAY_LABEL: default, APP_ENV: production, PUBLIC_URL: 'https://demo.example.invalid', SAMPLE_HOST: 127.0.0.1, SAMPLE_DATA_DIR: 'C:\\Sample Data\\web'}}
     autostart: false
     restart_policy: "no"
 """)
@@ -124,7 +138,9 @@ class Fixture:
                         cwd=self.root,env=self.env,timeout=5,capture_output=True)
                     # The supervisor finishes catalog recovery after the backend starts.
                     if status.returncode==0 and json.loads(status.stdout)["payload"].get("state")=="running":
-                        if self.request(self.token(),dict(op="describe",service="demo"))[0]==200: return
+                        if self.request(self.token(),dict(op="describe",service="demo"))[0]==200:
+                            old_entrance_shut(self.port)
+                            return
             except OSError:
                 pass
             time.sleep(.1)
@@ -194,7 +210,13 @@ def exercise(f,folder):
     describe=dict(op="describe",service="demo")
     status,out=f.request(owner,describe)
     assert status==200,(status,list(out))
-    assert len(out["result"]["fields"])==5
+    assert len(out["result"]["fields"])==7
+    # The catalog's public value satisfies the start, so it is not missing; nothing new becomes writable.
+    sample=next(x for x in out["result"]["fields"] if x["name"]=="SAMPLE_HOST")
+    assert sample["effective"] is True and sample["source"]=="catalog" and sample["editable"] is False
+    assert sorted(out["result"]["missing"])==["DATABASE_URL","WEBAUTHN_RP_ID"]
+    for op in ["set-public","set-secret"]:
+        assert f.request(owner,dict(service="demo",op=op,name="SAMPLE_HOST",value="127.0.0.2",**({"revision":0} if op=="set-secret" else {})))[0]==403
     assert f.ctl("start")["startup_stage"]=="env-missing"
     if folder:
         browser(f,folder)
@@ -228,7 +250,8 @@ def exercise(f,folder):
     pid=f.ctl("status")["payload"]["pid"]
     child=Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
     assert b"DISPLAY_LABEL=demo label" in child and b"APP_ENV=production" in child and b"DATABASE_URL="+f.secret.encode() in child
-    assert b"PUBLIC_URL=https://demo.example.invalid" in child
+    assert b"PUBLIC_URL=https://demo.example.invalid" in child and b"SAMPLE_HOST=127.0.0.1" in child
+    assert b"SAMPLE_DATA_DIR=C:\\Sample Data\\web" in child
     p=subprocess.run([f.bins/"excubitorctl","settings","set-public","--stdin"],env=f.env,cwd=f.root,
                      input=json.dumps(dict(service="demo",name="DISPLAY_LABEL",value="second",token=cc(value="second"))).encode(),
                      capture_output=True,timeout=10)

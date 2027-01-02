@@ -1,3 +1,4 @@
+// Domain: catalog
 // loadCatalog() as a process running in the Excubitor checkout calls it: the fragments under the
 // Ars root, the domain root from config.enc, and <root>/excubitor.config.yaml. The supervisor and
 // excubitor-backend.exe read the catalog through this.

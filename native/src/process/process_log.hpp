@@ -1,3 +1,4 @@
+// Domain: service-startup
 // The service process logs (log/process-file.ts) and the start records written into them
 // (log/lifecycle-log.ts):
 //   - <dir>/<code>.out.log and <code>.err.log, dir = EXCUBITOR_PROCESS_LOG_DIR or data/process-logs
@@ -72,5 +73,7 @@ void append_lifecycle_event(const ProcessLogConfig& config, const std::string& c
 
 /** new Date().toISOString(). */
 std::string iso_now();
+/** new Date(ms).toISOString() */
+std::string iso_time(long long ms);
 
 } // namespace excubitor::process

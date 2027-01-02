@@ -1,3 +1,4 @@
+// Domain: local-control
 // ControlResult (control/docker-compose.ts): what a lifecycle action on a service did.
 #pragma once
 

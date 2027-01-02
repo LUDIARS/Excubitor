@@ -1,3 +1,4 @@
+// Domain: service-startup
 // The managed-process registry (manager.ts: `processes`, `adopted`, spawnReservations,
 // spawnSettlements, restartTimers, desiredStates):
 //   - adopted: processes Excubitor did not spawn in this run but owns (re-adopted at boot, picked up

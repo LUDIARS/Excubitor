@@ -1,3 +1,4 @@
+// Domain: secrets
 // Stage 5f: post-authentication, metadata-only view. No storage, token parsing or value delivery.
 #pragma once
 #include <lapilli/json.hpp>

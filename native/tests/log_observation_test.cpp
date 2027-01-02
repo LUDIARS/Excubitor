@@ -1,3 +1,4 @@
+// Domain: logging
 #include "log/observation.hpp"
 #include <lapilli/test/check.hpp>
 using namespace excubitor::log;

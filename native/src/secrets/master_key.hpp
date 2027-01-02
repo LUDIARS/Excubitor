@@ -1,3 +1,4 @@
+// Domain: secrets
 // The master secret config.enc, remote_peers and the exsa1 tokens are keyed with
 // (src/secrets/master-key.ts): EXCUBITOR_MASTER_KEY when set, else base64 of the 32-byte key in
 // the master key store. The legacy secret (hostname + user name) only opens old blobs.
@@ -24,6 +25,9 @@ private:
     const env::Reader& env_;
     std::optional<std::string> cached_;
 };
+
+/** Makes the master key when there is none (unless EXCUBITOR_MASTER_KEY is set). Throws KeyStoreError. */
+void ensure_master_key(const env::Reader& env);
 
 /** os.hostname() and os.userInfo().username. */
 std::string host_name();

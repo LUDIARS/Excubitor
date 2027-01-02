@@ -1,3 +1,4 @@
+// Domain: service-startup
 // reconcile.ts: rebuild ownership at boot. Rows the DB still calls running / pending (or crashed
 // with a pid) are checked against the live process (same creation time = ours, re-adopted;
 // otherwise crashed), then services with no usable record are picked up by the live process

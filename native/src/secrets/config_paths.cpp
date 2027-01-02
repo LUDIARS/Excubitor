@@ -1,3 +1,4 @@
+// Domain: secrets
 #include "secrets/config_paths.hpp"
 
 #include "common/node_path.hpp"
@@ -5,8 +6,6 @@
 #include <lapilli/text.hpp>
 
 namespace excubitor::secrets {
-
-namespace {
 
 std::string home_dir(const env::Reader& env) {
 #ifdef _WIN32
@@ -16,8 +15,6 @@ std::string home_dir(const env::Reader& env) {
     return env::posix_homedir(env);
 #endif
 }
-
-} // namespace
 
 std::string excubitor_config_dir(const env::Reader& env) {
     std::string base;

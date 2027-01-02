@@ -1,3 +1,4 @@
+// Domain: local-control
 // ensureLocalControlSupervisor() (src/local-control/ensure-supervisor.ts): before a mutating CLI
 // command, probe the supervisor (status, 500 ms); when absent ask the OS service manager to start
 // it, then probe every 100 ms for up to 15 s.

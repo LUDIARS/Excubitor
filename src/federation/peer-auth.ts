@@ -54,6 +54,18 @@ export function requireMutualPeer(deps: PeerAuthDeps = {}): MiddlewareHandler<Fe
   const remember = deps.remember ?? rememberMeshNonce;
   const legacyNonces = createNonceCache(SIGNATURE_MAX_SKEW_MS * 2);
 
+  /** Asks Cr again right before a queued operation runs, with the token the request came with. */
+  const reauthorizer = (caller: FederationCaller, token: string) => async (): Promise<FederationCaller> => {
+    const { peerId, subject = '', audience = '' } = caller;
+    const latest = readPolicy();
+    if (latest.kind !== 'configured') throw new Error('peer_revoked');
+    const policyNow = latest.config.peers[peerId];
+    if (policyNow?.mode !== 'cr-v1' || policyNow.subject !== subject || latest.config.local.subject !== audience ||
+        !peers().some(entry => entry.id === peerId && entry.enabled)) throw new Error('peer_revoked');
+    const refreshed = validateWorkloadClaims({ claims: await introspect(latest.config, token), subject, audience, now: now() });
+    return { ...caller, grants: refreshed.grants, expiresAt: Date.parse(refreshed.exp) };
+  };
+
   return async (c, next) => {
     let policy: MeshAuthPolicy;
     try { policy = readPolicy(); }
@@ -90,15 +102,7 @@ export function requireMutualPeer(deps: PeerAuthDeps = {}): MiddlewareHandler<Fe
       const audience = auth.claims.aud;
       const caller: FederationCaller = { peerId: peer.id, peerName: peer.name, claimedNode: null,
         authMode: 'cr-v1', subject, audience, expiresAt, grants: auth.claims.grants };
-      caller.reauthorize = async () => {
-        const latest = readPolicy();
-        if (latest.kind !== 'configured') throw new Error('peer_revoked');
-        const policyNow = latest.config.peers[peer.id];
-        if (policyNow?.mode !== 'cr-v1' || policyNow.subject !== subject || latest.config.local.subject !== audience ||
-            !peers().some(entry => entry.id === peer.id && entry.enabled)) throw new Error('peer_revoked');
-        const refreshed = validateWorkloadClaims({ claims: await introspect(latest.config, token), subject, audience, now: now() });
-        return { ...caller, grants: refreshed.grants, expiresAt: Date.parse(refreshed.exp) };
-      };
+      caller.reauthorize = reauthorizer(caller, token);
       c.set('federationCaller', caller);
     } else {
       if (mode && mode !== 'legacy-monitor') return c.json({ error: 'unsupported_auth_mode' }, 401);

@@ -12,6 +12,8 @@
 #include "process/breakaway.hpp"
 #include "process/port_rules.hpp"
 #include "process/process_log.hpp"
+#include "process/public_env.hpp"
+#include "process/topology.hpp"
 #include "secrets/config_paths.hpp"
 #include "supervisor/launch.hpp"
 #include "vault/vault_doc.hpp"
@@ -41,6 +43,20 @@ CatalogReading read_catalog(const Context& context) {
     }
 }
 
+/** The values a start hands every service; none when the topology cannot be built (self.catalog reports it). */
+Json read_provided(const env::Reader& env, const CatalogReading& reading) {
+    if (!reading.loaded) return Json::object();
+    const Json* global = fields::member(reading.loaded->catalog, "global");
+    const Json* values = global == nullptr ? nullptr : fields::member(*global, "env");
+    std::vector<std::string> warnings;
+    try {
+        return process::provided_env(values == nullptr ? Json::object() : *values,
+                                     process::topology_from_catalog(reading.loaded->catalog, env, warnings));
+    } catch (const std::invalid_argument&) {
+        return Json::object();
+    }
+}
+
 /** Runs one group of checks; what stops it is a gap in the check, not a verdict on the target. */
 template <typename Run>
     requires std::invocable<Run>
@@ -60,10 +76,12 @@ struct Reading {
     secrets::ConfigStore config;
     vault::Vault vault;
     PortView ports;
+    Json provided;
 
     explicit Reading(const Context& source)
         : context(source), catalog(read_catalog(source)), keys(source.env), config(source.env, keys),
-          vault(secrets::vault_dir(source.env)), ports(source.ports()) {}
+          vault(secrets::vault_dir(source.env)), ports(source.ports()),
+          provided(read_provided(source.env, catalog)) {}
 
     [[nodiscard]] const Json& services() const {
         static const Json kNone = Json::array();
@@ -167,7 +185,7 @@ Target check_service(const Json& service, Reading& reading, const std::map<std::
     guarded("launch.plan", out, [&] { check_launch(service, reading.context.env, out); });
     // An adb, compose or unknown runtime gets no injected environment here.
     if (process::is_local_process_runtime(target.runtime) || target.runtime == "docker-compose") {
-        guarded("env.required", out, [&] { check_env(service, {reading.context.env, reading.config, reading.vault}, out); });
+        guarded("env.required", out, [&] { check_env(service, {reading.context.env, reading.config, reading.vault, reading.provided}, out); });
     }
     guarded("port.in_use", out, [&] { check_ports(service, reading.ports, out); });
     guarded("port.declared", out, [&] { check_declared_ports(service, reading.services(), out); });

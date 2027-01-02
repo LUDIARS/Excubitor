@@ -49,6 +49,7 @@ function(excubitor_configure_target target)
 endfunction()
 
 add_library(excubitor_native_common STATIC
+  src/common/body_reader.cpp
   src/common/env.cpp
   src/common/errno_name.cpp
   src/common/file_digest.cpp
@@ -61,6 +62,7 @@ add_library(excubitor_native_common STATIC
   src/local_control/connection_windows.cpp
   src/local_control/connection_posix.cpp
   src/local_control/client.cpp
+  src/local_control/service_adapter.cpp
   src/local_control/activation.cpp
   src/local_control/ensure.cpp
   src/local_control/ctl.cpp)
@@ -76,6 +78,8 @@ target_compile_features(excubitor_native_observation PRIVATE cxx_std_23)
 
 # Stage 2: catalog, config.enc, Vault, child environment (read side; nothing here writes them).
 add_library(excubitor_native_core STATIC
+  src/common/private_file.cpp
+  src/secrets/agent_token.cpp
   src/backend/access_jwt.cpp
   src/common/js_object.cpp
   src/common/node_base64.cpp
@@ -104,6 +108,7 @@ add_library(excubitor_native_core STATIC
   src/process/git_head.cpp
   src/process/service_version.cpp
   src/process/startup_env.cpp
+  src/process/public_env.cpp
   src/process/inject.cpp
   src/dump/dump.cpp)
 target_include_directories(excubitor_native_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -124,6 +129,9 @@ target_compile_features(excubitor_native_vault_metadata PUBLIC cxx_std_23)
 # 3c-2a: the start-side building blocks (launch plan, port guard, env check, logs, build);
 # 3c-2b: starting the process (windowless console, job breakaway through WMI and the launcher).
 add_library(excubitor_native_process STATIC
+  src/process/exec_capture.cpp
+  src/process/git_lock_recovery.cpp
+  src/update/checkout.cpp
   src/process/identity.cpp
   src/process/listeners.cpp
   src/process/describe.cpp
@@ -144,6 +152,7 @@ add_library(excubitor_native_process STATIC
   src/process/service_spawn.cpp
   src/process/breakaway.cpp
   src/process/lifecycle.cpp
+  src/monitor/periodic.cpp
   src/process/launch_credential.cpp
   src/db/sqlite.cpp
   src/backend/daily_save.cpp
@@ -176,6 +185,7 @@ add_library(excubitor_native_supervisor STATIC
   src/supervisor/loopback_http.cpp
   src/supervisor/excubitor_backend.cpp
   src/supervisor/launch.cpp
+  src/supervisor/preflight.cpp
   src/supervisor/catalog_runtime.cpp
   src/supervisor/service_runner_args.cpp
   src/supervisor/supervisor_log.cpp
@@ -192,11 +202,15 @@ target_include_directories(excubitor_native_supervisor PUBLIC "${CMAKE_CURRENT_S
 target_link_libraries(excubitor_native_supervisor PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process)
 excubitor_configure_target(excubitor_native_supervisor)
 
+# What a service would be started with: the supervisor starts it so, and the backend's launcher checks it before.
+add_library(excubitor_native_service_env STATIC src/supervisor/service_env.cpp src/supervisor/vault_peer.cpp)
+target_link_libraries(excubitor_native_service_env PUBLIC excubitor_native_supervisor Lapilli::net portus::portus)
+excubitor_configure_target(excubitor_native_service_env)
+
 # Stage 3d-2b: the supervisor put together (Lapilli::net for Cernere's launch credential over HTTPS)
 # and its executable, which is also the job-breakaway launcher (`excubitor-supervisor breakaway-launch`).
-add_library(excubitor_native_supervisor_main STATIC src/supervisor/local_control_supervisor.cpp src/supervisor/runtime_env.cpp
-  src/supervisor/vault_peer.cpp)
-target_link_libraries(excubitor_native_supervisor_main PUBLIC excubitor_native_supervisor Lapilli::net lapilli_boost portus::portus)
+add_library(excubitor_native_supervisor_main STATIC src/supervisor/local_control_supervisor.cpp src/supervisor/runtime_env.cpp)
+target_link_libraries(excubitor_native_supervisor_main PUBLIC excubitor_native_service_env excubitor_native_supervisor Lapilli::net lapilli_boost portus::portus)
 excubitor_configure_target(excubitor_native_supervisor_main)
 
 # Concordia service operations (AIFormat protocol/stateful-process-chain.md).
@@ -204,6 +218,7 @@ add_library(excubitor_native_chain STATIC
   src/chain/capabilities.cpp
   src/common/iso_datetime.cpp
   src/chain/execution_store.cpp
+  src/chain/http_chains.cpp
   src/chain/ledger.cpp
   src/chain/ledger_lock.cpp
   src/chain/node_chains.cpp
@@ -219,6 +234,7 @@ excubitor_configure_target(excubitor_native_chain)
 # Startup preflight (spec/feature/startup-preflight.md): every gap before a start, read only.
 add_library(excubitor_native_preflight STATIC
   src/preflight/report.cpp
+  src/preflight/launch_arguments.cpp
   src/preflight/service_checks.cpp
   src/preflight/env_checks.cpp
   src/preflight/public_settings.cpp
@@ -261,19 +277,77 @@ add_library(excubitor_native_backend STATIC
   src/federation/cc_launch.cpp
   src/backend/catalog_watch.cpp)
 target_include_directories(excubitor_native_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process excubitor_native_observation Lapilli::net lapilli_boost)
+target_link_libraries(excubitor_native_backend PUBLIC excubitor_native_common excubitor_native_core excubitor_native_process excubitor_native_observation Lapilli::net lapilli_boost OpenSSL::SSL)
 if(WIN32)
   target_link_libraries(excubitor_native_backend PUBLIC ws2_32)
 endif()
 excubitor_configure_target(excubitor_native_backend)
 target_compile_features(excubitor_native_backend PUBLIC cxx_std_23)
 
+# The watching half (src/scanner/, src/process-snapshot/, src/docker/ in Node).
+add_library(excubitor_native_monitor STATIC
+  src/monitor/docker_engine.cpp
+  src/monitor/downtime.cpp
+  src/monitor/health_probe.cpp
+  src/monitor/health_state.cpp
+  src/monitor/inventory.cpp
+  src/monitor/monitor.cpp
+  src/monitor/port_report.cpp
+  src/monitor/process_snapshot.cpp
+  src/monitor/process_table.cpp)
+target_include_directories(excubitor_native_monitor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_monitor PUBLIC excubitor_native_supervisor Lapilli::net)
+excubitor_configure_target(excubitor_native_monitor)
+
+# The features behind the HTTP API (backend/full_backend): the routes, what they read and the threads that work for them.
+# The parts above it do not know it.
+add_library(excubitor_native_features STATIC
+  src/backend/api_router.cpp
+  src/backend/build_version.cpp
+  src/backend/catalog_state.cpp
+  src/backend/chain_routes.cpp
+  src/backend/config_routes.cpp
+  src/backend/control_routes.cpp
+  src/backend/discovery.cpp
+  src/backend/full_backend.cpp
+  src/backend/hub_routes.cpp
+  src/backend/launch_routes.cpp
+  src/backend/log_routes.cpp
+  src/backend/memory_routes.cpp
+  src/backend/project_view.cpp
+  src/backend/service_routes.cpp
+  src/backend/system_routes.cpp
+  src/backend/vault_routes.cpp
+  src/catalog/editor.cpp
+  src/chain/service_launch.cpp
+  src/common/shared_library.cpp
+  src/common/static_files.cpp
+  src/log/day_file_tail.cpp
+  src/log/duckdb.cpp
+  src/log/error_detector.cpp
+  src/log/file_range.cpp
+  src/log/log_bus.cpp
+  src/log/log_query.cpp
+  src/log/log_service.cpp
+  src/log/parquet_compactor.cpp
+  src/log/process_log_tail.cpp
+  src/log/vestigium.cpp
+  src/memory/machine.cpp
+  src/memory/memory_monitor.cpp
+  src/memory/rules.cpp
+  src/memory/store.cpp
+  src/memory/wsl.cpp
+  src/secrets/settings.cpp
+  src/security/browser_allowlist.cpp)
+target_link_libraries(excubitor_native_features PUBLIC excubitor_native_service_env excubitor_native_monitor excubitor_native_backend excubitor_native_supervisor excubitor_native_chain ${CMAKE_DL_LIBS})
+excubitor_configure_target(excubitor_native_features)
+
 add_executable(excubitor-backend src/tools/excubitor_backend_main.cpp)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(excubitor-backend PRIVATE src/backend/owner_receiver.cpp)
   target_link_libraries(excubitor-backend PRIVATE OpenSSL::SSL)
 endif()
-target_link_libraries(excubitor-backend PRIVATE excubitor_native_preflight excubitor_native_backend excubitor_native_supervisor excubitor_native_chain)
+target_link_libraries(excubitor-backend PRIVATE excubitor_native_preflight excubitor_native_features)
 excubitor_configure_target(excubitor-backend)
 
 add_executable(excubitorctl src/tools/excubitorctl_main.cpp)
@@ -314,6 +388,33 @@ target_link_libraries(excubitor_native_mcp PUBLIC excubitor_native_supervisor)
 excubitor_configure_target(excubitor_native_mcp)
 target_link_libraries(excubitor-backend PRIVATE excubitor_native_mcp)
 
+# The MCP server Duet (claude.ai) reaches: a program of its own beside the backend, loopback only, OAuth for one owner,
+# service control through the backend's loopback API (spec/feature/remote-mcp-duet.md, spec/plan/duet-ops-requirements.md).
+add_library(excubitor_native_remote_mcp STATIC
+  src/mcp/protocol.cpp
+  src/mcp/arguments.cpp
+  src/remote_mcp/app.cpp
+  src/remote_mcp/cernere.cpp
+  src/remote_mcp/config.cpp
+  src/remote_mcp/http.cpp
+  src/remote_mcp/pending.cpp
+  src/remote_mcp/policy.cpp
+  src/remote_mcp/token_store.cpp
+  src/remote_mcp/tools.cpp)
+target_include_directories(excubitor_native_remote_mcp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(excubitor_native_remote_mcp PUBLIC excubitor_native_core excubitor_native_process excubitor_native_common Lapilli::net lapilli_boost OpenSSL::Crypto)
+excubitor_configure_target(excubitor_native_remote_mcp)
+target_compile_features(excubitor_native_remote_mcp PUBLIC cxx_std_23)
+
+add_executable(excubitor-remote-mcp src/tools/excubitor_remote_mcp_main.cpp)
+target_link_libraries(excubitor-remote-mcp PRIVATE excubitor_native_remote_mcp)
+excubitor_configure_target(excubitor-remote-mcp)
+# The same program with the Access keys read from a local file, for the end-to-end lab (native/tests/remote_mcp_e2e.py). Never installed.
+add_executable(excubitor-remote-mcp-lab EXCLUDE_FROM_ALL src/tools/excubitor_remote_mcp_main.cpp)
+target_compile_definitions(excubitor-remote-mcp-lab PRIVATE EXCUBITOR_REMOTE_MCP_LAB=1)
+target_link_libraries(excubitor-remote-mcp-lab PRIVATE excubitor_native_remote_mcp)
+excubitor_configure_target(excubitor-remote-mcp-lab)
+
 option(EXCUBITOR_SETTINGS_TESTS "Run isolated Linux Vault browser and authenticated MCP checks (requires SFPC tests and Python test dependencies)" OFF)
 option(EXCUBITOR_SFPC_TESTS "Build Linux service-chain and native package regressions independently" OFF)
 if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
@@ -332,7 +433,9 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
       # Resolve the circular static dependencies before SQLite and yaml-cpp.
       set(group "excubitor_native_backend,excubitor_native_supervisor,excubitor_native_process,excubitor_native_core")
       if(name MATCHES "^(supervisor_runner|supervised_collection|offline_cutover)$")
-        string(PREPEND group "excubitor_native_supervisor_main,")
+        string(PREPEND group "excubitor_native_supervisor_main,excubitor_native_service_env,")
+      elseif(name MATCHES "^(api_router|control_routes|full_backend|log|memory|monitor|service_chain_routes|settings|vault_routes)$")
+        string(PREPEND group "excubitor_native_features,excubitor_native_monitor,excubitor_native_service_env,excubitor_native_chain,")
       endif()
       target_link_libraries(excubitor_native_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,${group}>")
     endif()
@@ -362,6 +465,9 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
       add_test(NAME excubitor.native.settings_package COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_package.py" "$<TARGET_FILE_DIR:excubitor-backend>"
         "${CMAKE_CURRENT_BINARY_DIR}/settings-evidence")
+      add_test(NAME excubitor.native.private_override COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/private_override.py" "$<TARGET_FILE_DIR:excubitor-backend>")
+      set_tests_properties(excubitor.native.private_override PROPERTIES TIMEOUT 180)
       add_test(NAME excubitor.native.restricted_mcp COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/restricted_mcp.py" "$<TARGET_FILE_DIR:excubitor-backend>")
       add_test(NAME excubitor.native.settings_scope COMMAND "${Python3_EXECUTABLE}" -B
@@ -528,6 +634,14 @@ if(EXCUBITOR_NATIVE_TESTS)
   target_sources(excubitor_native_test_reference_view PRIVATE src/secrets/reference_view.cpp)
   excubitor_add_core_test(health_pass)
   target_link_libraries(excubitor_native_test_health_pass PRIVATE excubitor_native_backend)
+  excubitor_add_core_test(remote_mcp)
+  target_link_libraries(excubitor_native_test_remote_mcp PRIVATE excubitor_native_remote_mcp)
+  excubitor_add_core_test(remote_mcp_cernere)
+  target_link_libraries(excubitor_native_test_remote_mcp_cernere PRIVATE excubitor_native_remote_mcp)
+  # The restricted mode refuses the control API: the server must not start beside it.
+  add_test(NAME excubitor.native.remote_mcp_restricted COMMAND excubitor-remote-mcp WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+  set_tests_properties(excubitor.native.remote_mcp_restricted PROPERTIES ENVIRONMENT "EXCUBITOR_RESTRICTED=1"
+    PASS_REGULAR_EXPRESSION "does not run in the restricted mode" TIMEOUT 30)
   excubitor_add_core_test(access_jwt)
   if(EXCUBITOR_ISOLATED_PORT_READS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_property(SOURCE src/backend/access_http.cpp APPEND PROPERTY COMPILE_DEFINITIONS EXCUBITOR_ISOLATED_PORT_READS=1)
@@ -580,6 +694,10 @@ if(EXCUBITOR_NATIVE_TESTS)
     add_dependencies(excubitor_native_test_supervised_collection excubitor-backend-fixture excubitor-backend )
   endif()
   excubitor_add_core_test(backend_relay)
+  foreach(name api_router control_routes full_backend log memory monitor service_chain_routes settings vault_routes)
+    excubitor_add_core_test(${name})
+    target_link_libraries(excubitor_native_test_${name} PRIVATE excubitor_native_features)
+  endforeach()
   excubitor_add_core_test(backend_db)
   target_link_libraries(excubitor_native_test_backend_db PRIVATE excubitor_native_backend)
   excubitor_add_core_test(session_run)
@@ -607,7 +725,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set_target_properties(excubitor-backend PROPERTIES INSTALL_RPATH "$ORIGIN")
   install(TARGETS lorica_contracts LIBRARY DESTINATION bin COMPONENT excubitor NAMELINK_SKIP)
 endif()
-install(TARGETS excubitor-supervisor excubitor-backend excubitorctl RUNTIME DESTINATION bin COMPONENT excubitor)
+install(TARGETS excubitor-supervisor excubitor-backend excubitorctl excubitor-remote-mcp RUNTIME DESTINATION bin COMPONENT excubitor)
 if(EXCUBITOR_NATIVE_TESTS)
   add_executable(excubitor-guest-check EXCLUDE_FROM_ALL tests/guest_smoke.cpp)
   target_compile_definitions(excubitor-guest-check PRIVATE EXCUBITOR_OWNER_DENY_PORT=${owner_port})
@@ -626,9 +744,7 @@ endif()
 # Keep the checkout updater separate from signed parent artifacts.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET excubitor_sfpc_checks)
   add_library(excubitor_checkout_update STATIC
-    src/update/apply.cpp src/update/checkout.cpp src/update/steps.cpp src/update/work_slots.cpp
-    src/monitor/periodic.cpp src/process/exec_capture.cpp src/process/git_lock_recovery.cpp
-    src/local_control/service_adapter.cpp)
+    src/update/apply.cpp src/update/steps.cpp src/update/work_slots.cpp)
   excubitor_configure_target(excubitor_checkout_update)
   target_link_libraries(excubitor_checkout_update PUBLIC excubitor_native_process excubitor_native_core)
   excubitor_add_test(update excubitor_checkout_update)

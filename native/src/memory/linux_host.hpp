@@ -1,3 +1,4 @@
+// Domain: resource-monitoring
 #pragma once
 #include "memory/observation.hpp"
 #include <chrono>

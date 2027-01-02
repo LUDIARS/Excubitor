@@ -5,31 +5,22 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/server"
+      "pathPattern": "^src/(?:index|server|api-routes\\.test)\\.ts$"
     },
     {
-      "pathPattern": "(^|/)src/index"
+      "pathPattern": "^native/src/backend/(?!(?:launch_routes|project_view)\\.)"
     },
     {
-      "pathPattern": "(^|/)native/src/backend/"
+      "pathPattern": "^(?:native/)?src/security(?:[-_]reports)?/"
     },
     {
-      "pathPattern": "(^|/)src/shared/"
+      "pathPattern": "^native/src/tools/excubitor_backend_main\\.cpp$"
     },
     {
-      "namePattern": "bootObservability"
+      "pathPattern": "^native/tests/(?:api_router|backend_boot|backend_relay|catalog_watch|control_routes|security)_test\\.cpp$"
     },
     {
-      "namePattern": "server"
-    },
-    {
-      "namePattern": "route"
-    },
-    {
-      "namePattern": "hono"
-    },
-    {
-      "pathPattern": "(^|/)src/security-reports/"
+      "pathPattern": "^native/tests/parity/backend-parity\\.mjs$"
     }
   ],
   "cardTemplate": "Summarise the \"http-api\" domain: The Hono backend entrypoint, observability bootstrap, and HTTP routes that proxy local-control IPC and expose all subsystems.",

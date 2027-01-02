@@ -1,3 +1,4 @@
+// Domain: http-api
 #include "backend/access_jwt.hpp"
 #include <lapilli/crypto.hpp>
 #include <lapilli/text.hpp>
@@ -140,6 +141,39 @@ AccessResult verify_access(
     if (!issuer) return invalid_config;
     const auto aud = ascii_lower(lapilli::text::js_trim(field(config, "audience").value_or("")));
     if (now_sec && *now_sec < 0) return unavailable;
+    auto checked = verified_claims(assertion, *issuer, keys);
+    if (const auto* error = std::get_if<AccessError>(&checked)) return *error;
+    const auto claims = std::get<Json>(std::move(checked));
+    if (field(claims, "iss") != *issuer) return bad_issuer;
+    const auto audience = claims.find("aud");
+    const auto matches = [&](const Json& v) { return v.is_string() && ascii_lower(v.get<std::string>()) == aud; };
+    if (audience == claims.end() || !(audience->is_array() ? std::any_of(audience->begin(), audience->end(), matches)
+                                                           : matches(*audience))) return bad_audience;
+    constexpr double skew = 60;
+    // Like createAdminAccessVerifier, sample wall time after resolving the key.
+    const auto reference = now_sec.value_or(std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count());
+    if (reference < 0) return unavailable;
+    const auto now = static_cast<double>(reference);
+    const auto exp = claims.find("exp");
+    if (exp == claims.end() || !exp->is_number() || exp->get<double>() + skew < now)
+        return expired;
+    const auto nbf = claims.find("nbf");
+    if (nbf != claims.end() && (!nbf->is_number() || nbf->get<double>() - skew > now))
+        return not_yet_valid;
+    auto subject = field(claims, "email");
+    if (subject) return AccessIdentity{std::move(subject),AccessIdentity::Source::email};
+    subject = field(claims, "sub");
+    // Preserve legacy verification but never use a malformed email as
+    // authority to switch to a subject-only grant.
+    return AccessIdentity{std::move(subject),claims.contains("email") ?
+                          AccessIdentity::Source::none : AccessIdentity::Source::sub};
+} catch (...) {
+    // No parser, provider or resolver details in public errors.
+    return AccessError::unavailable;
+}
+std::variant<AccessError, Json> verified_claims(std::string_view assertion, std::string_view issuer, const AccessKeys& keys) try {
+    using enum AccessError;
     if (assertion.empty() || assertion.size() > 65536) return malformed;
     const auto first = assertion.find('.');
     const auto last = assertion.rfind('.');
@@ -152,38 +186,13 @@ AccessResult verify_access(
         return unsupported_alg;
     const auto kid = field(*header, "kid");
     if (!keys || !kid || kid->empty() || kid->find('\0') != std::string::npos) return unknown_key;
-    auto key = keys(*issuer, *kid);
+    auto key = keys(issuer, *kid);
     if (!key) return unknown_key;
     if (!valid_signature(key.get(), assertion.substr(0, last), *signature)) return bad_signature;
-
-    const auto claims = decode(assertion.substr(first + 1, last - first - 1));
+    auto claims = decode(assertion.substr(first + 1, last - first - 1));
     if (!claims || !claims->is_object()) return malformed;
-    if (field(*claims, "iss") != *issuer) return bad_issuer;
-    const auto audience = claims->find("aud");
-    const auto matches = [&](const Json& v) { return v.is_string() && ascii_lower(v.get<std::string>()) == aud; };
-    if (audience == claims->end() || !(audience->is_array() ? std::any_of(audience->begin(), audience->end(), matches)
-                                                           : matches(*audience))) return bad_audience;
-    constexpr double skew = 60;
-    // Like createAdminAccessVerifier, sample wall time after resolving the key.
-    const auto reference = now_sec.value_or(std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count());
-    if (reference < 0) return unavailable;
-    const auto now = static_cast<double>(reference);
-    const auto exp = claims->find("exp");
-    if (exp == claims->end() || !exp->is_number() || exp->get<double>() + skew < now)
-        return expired;
-    const auto nbf = claims->find("nbf");
-    if (nbf != claims->end() && (!nbf->is_number() || nbf->get<double>() - skew > now))
-        return not_yet_valid;
-    auto subject = field(*claims, "email");
-    if (subject) return AccessIdentity{std::move(subject),AccessIdentity::Source::email};
-    subject = field(*claims, "sub");
-    // Preserve legacy verification but never use a malformed email as
-    // authority to switch to a subject-only grant.
-    return AccessIdentity{std::move(subject),claims->contains("email") ?
-                          AccessIdentity::Source::none : AccessIdentity::Source::sub};
+    return std::move(*claims);
 } catch (...) {
-    // No parser, provider or resolver details in public errors.
     return AccessError::unavailable;
 }
 } // namespace excubitor::backend
