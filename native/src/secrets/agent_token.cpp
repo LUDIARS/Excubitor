@@ -62,11 +62,15 @@ std::string mesh_token_path(const env::Reader& env) {
     return given.empty() ? node_path::join(excubitor_config_dir(env), "mesh.token") : given;
 }
 
+std::string read_mesh_token(const env::Reader& env) {
+    if (std::string given = env.get("EXCUBITOR_MESH_TOKEN").value_or(""); !given.empty()) return given;
+    return read_token(mesh_token_path(env));
+}
+
 std::string load_or_create_mesh_token(const env::Reader& env, const std::string& agent_token,
                                       const std::function<void(int level, const std::string& message, const Json& fields)>& log) {
-    if (std::string given = env.get("EXCUBITOR_MESH_TOKEN").value_or(""); !given.empty()) return given;
+    if (std::string existing = read_mesh_token(env); !existing.empty()) return existing;
     const std::string path = mesh_token_path(env);
-    if (std::string token = read_token(path); !token.empty()) return token;
     std::string token = agent_token;
     try {
         token = store_token(path, token);

@@ -22,6 +22,9 @@ std::string load_or_create_agent_token(const env::Reader& env,
 /** EXCUBITOR_MESH_TOKEN_PATH, else <config dir>/mesh.token. */
 std::string mesh_token_path(const env::Reader& env);
 
+/** Existing environment or file token only. Empty when absent. */
+std::string read_mesh_token(const env::Reader& env);
+
 /**
  * getOrCreateMeshToken (src/federation/mesh-token.ts): EXCUBITOR_MESH_TOKEN, else the text of mesh.token. It is
  * made from `agent_token` when it is missing, so that the peers that knew the old common token still get in.

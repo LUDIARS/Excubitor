@@ -52,6 +52,7 @@ add_library(excubitor_native_common STATIC
   src/common/body_reader.cpp
   src/common/env.cpp
   src/common/errno_name.cpp
+  src/common/iso_datetime.cpp
   src/local_control/endpoint.cpp
   src/local_control/framer.cpp
   src/local_control/protocol_request.cpp
@@ -215,7 +216,6 @@ excubitor_configure_target(excubitor_native_supervisor_main)
 # Concordia service operations (AIFormat protocol/stateful-process-chain.md).
 add_library(excubitor_native_chain STATIC
   src/chain/capabilities.cpp
-  src/common/iso_datetime.cpp
   src/chain/execution_store.cpp
   src/chain/http_chains.cpp
   src/chain/ledger.cpp
@@ -308,6 +308,7 @@ add_library(excubitor_native_features STATIC
   src/backend/config_routes.cpp
   src/backend/control_routes.cpp
   src/backend/discovery.cpp
+  src/backend/federation_routes.cpp
   src/backend/full_backend.cpp
   src/backend/hub_routes.cpp
   src/backend/launch_routes.cpp
@@ -321,6 +322,19 @@ add_library(excubitor_native_features STATIC
   src/chain/service_launch.cpp
   src/common/shared_library.cpp
   src/common/static_files.cpp
+  src/federation/mesh_client.cpp
+  src/federation/mesh_node.cpp
+  src/federation/mesh_policy.cpp
+  src/federation/mesh_proof.cpp
+  src/federation/peer_store.cpp
+  src/federation/health_payload.cpp
+  src/federation/inbound_auth.cpp
+  src/federation/listen_config.cpp
+  src/federation/mesh_claims.cpp
+  src/federation/mesh_listener.cpp
+  src/federation/mesh_service.cpp
+  src/federation/mesh_view.cpp
+  src/federation/peer_states.cpp
   src/log/day_file_tail.cpp
   src/log/duckdb.cpp
   src/log/error_detector.cpp
@@ -336,6 +350,7 @@ add_library(excubitor_native_features STATIC
   src/memory/rules.cpp
   src/memory/store.cpp
   src/memory/wsl.cpp
+  src/overview/overview.cpp
   src/secrets/settings.cpp
   src/security/browser_allowlist.cpp)
 target_link_libraries(excubitor_native_features PUBLIC excubitor_native_service_env excubitor_native_monitor excubitor_native_backend excubitor_native_supervisor excubitor_native_chain ${CMAKE_DL_LIBS})
@@ -409,7 +424,7 @@ if(EXCUBITOR_NATIVE_TESTS OR EXCUBITOR_SFPC_TESTS)
       set(group "excubitor_native_backend,excubitor_native_supervisor,excubitor_native_process,excubitor_native_core")
       if(name MATCHES "^(supervisor_runner|supervised_collection|offline_cutover)$")
         string(PREPEND group "excubitor_native_supervisor_main,excubitor_native_service_env,")
-      elseif(name MATCHES "^(api_router|control_routes|full_backend|log|memory|monitor|service_chain_routes|settings|vault_routes)$")
+      elseif(name MATCHES "^(api_router|control_routes|full_backend|log|memory|mesh|mesh_service|monitor|service_chain_routes|settings|vault_routes)$")
         string(PREPEND group "excubitor_native_features,excubitor_native_monitor,excubitor_native_service_env,excubitor_native_chain,")
       endif()
       target_link_libraries(excubitor_native_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,${group}>")
@@ -669,7 +684,7 @@ if(EXCUBITOR_NATIVE_TESTS)
     add_dependencies(excubitor_native_test_supervised_collection excubitor-backend-fixture excubitor-backend )
   endif()
   excubitor_add_core_test(backend_relay)
-  foreach(name api_router control_routes full_backend log memory monitor service_chain_routes settings vault_routes)
+  foreach(name api_router control_routes full_backend log memory mesh mesh_service monitor service_chain_routes settings vault_routes)
     excubitor_add_core_test(${name})
     target_link_libraries(excubitor_native_test_${name} PRIVATE excubitor_native_features)
   endforeach()

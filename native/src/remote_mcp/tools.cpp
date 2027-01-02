@@ -131,19 +131,35 @@ Json site_view(const Json& site) {
     for (const char* state : {"up", "partial", "down"}) counts[state] = 0;
     Json attention = Json::array();
     const Json services = or_null(site, "services");
+    int unknown = 0;
+    const bool unavailable = fields::is_true(site, "stale") || !fields::boolean(site, "connected").value_or(true);
     for (const Json& group : services) {
-        const std::string state = fields::text(group, "state").value_or("down");
-        if (counts.contains(state)) counts[state] = counts[state].get<int>() + 1;
-        if (state == "up" || !fields::is_true(group, "startup")) continue;
+        if (unavailable) {
+            ++unknown;
+            continue;
+        }
+        const std::string state = fields::text(group, "state").value_or("unknown");
+        Json not_running = Json::array();
+        const Json components = or_null(group, "components");
+        if (components.is_array()) {
+            for (const Json& component : components) {
+                if (!fields::is_true(component, "disabled") && fields::boolean(component, "observed").value_or(true) &&
+                    or_null(component, "state") == "down") not_running.push_back(or_null(component, "code"));
+            }
+        }
+        if (!counts.contains(state) ||
+            (state == "down" && !fields::boolean(group, "observed").value_or(true) && not_running.empty())) {
+            ++unknown;
+            continue;
+        }
+        counts[state] = counts[state].get<int>() + 1;
+        if (state == "up" || not_running.empty() || !fields::is_true(group, "startup")) continue;
         Json one = Json::object();
         for (const char* key : {"code", "name", "state"}) one[key] = or_null(group, key);
-        one["not_running"] = Json::array();
-        const Json components = or_null(group, "components");
-        for (const Json& component : components) {
-            if (!fields::is_true(component, "disabled") && or_null(component, "state") != "up") one["not_running"].push_back(or_null(component, "code"));
-        }
+        one["not_running"] = std::move(not_running);
         attention.push_back(std::move(one));
     }
+    if (unknown != 0) counts["unknown"] = unknown;
     Json out = Json::object();
     for (const char* key : {"name", "local", "connected", "stale"}) out[key] = or_null(site, key);
     out["checked_at"] = iso_or_null(or_null(site, "checked_at"));
