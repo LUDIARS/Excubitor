@@ -1,0 +1,41 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "terminal-key",
+ "title": "ホスト鍵を見比べる",
+ "address": "#terminal-key",
+ "menu": false,
+ "own": false,
+ "state": {"id":"","host":"","port":"22","network":"private"},
+ "needs": [{"part":"host-key","why":"つなぐ相手が本物かを、鍵を見比べて確かめます。"},{"part":"host-pick","why":"番地を変える前に、新しい番地の鍵も読めるようにします。"}],
+ "parts": ["host-key","host-pick"],
+ "reads": [
+  {
+   "op": "terminal.inspect",
+   "level": "read",
+   "about": "接続先のホスト鍵を読む",
+   "route": "POST /api/v1/terminal/inspect",
+   "planned": {"route":"POST /api/v1/terminal/inspect","why":"今は Node 版 (src/terminal/router.ts) にだけある。画面の番地から受け取る値は文字なので、port は文字でも受けるようにする。今の口は数だけを受ける"},
+   "input": {
+    "host": {"type":"string","maxLength":253,"required":true,"from":["{$props.host}"]},
+    "port": {"type":"string","maxLength":5,"required":false,"from":["{$props.port}"]},
+    "network": {"type":"string","enum":["private","external"],"required":true,"from":["{$props.network}"]},
+    "auth": {"type":"string","enum":["password","key"],"required":true,"from":["key"]}
+   },
+   "output": {"hostKey":{"type":"string","text":"文字","required":true}},
+   "empty": [],
+   "errors": {
+    "local_terminal_only": "Excubitor が動いている PC の画面から使ってください。",
+    "terminal_operation_failed": "できませんでした。接続先の様子を確かめてください。",
+    "invalid_target": "実行先の設定の書き方が違います。",
+    "terminal_busy": "ほかの接続が 4 つ動いています。終わるまで待ってください。",
+    "not_lan_or_vpn": "社内と VPN の中のアドレスではありません。外のサーバーは「外」を選んでください。",
+    "external_requires_key": "外のサーバーには、SSH の鍵が要ります。",
+    "host_key_probe_failed": "相手のホスト鍵を読めませんでした。名前とポートを確かめてください。",
+    "dns_failed": "この名前のサーバーが見つかりません。"
+   },
+   "parts": ["host-key"]
+  }
+ ],
+ "acts": [],
+ "links": ["#terminal-edit","#terminal-key"]
+}

@@ -1,0 +1,12 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "terminal",
+  "title": "サーバーへの接続",
+  "own": true,
+  "needs": [{"part":"terminal-run","why":"登録したサーバーで、コマンドを 1 回ずつ動かします。"},{"part":"terminal-list","why":"どのサーバーにつなげるかを見ます。"}],
+  "body": [
+    {"type":"part","part":"terminal-run"},
+    {"type":"section","title":"接続先","body":[{"type":"part","part":"terminal-list","on":{"edit":{"go":"terminal-edit","with":{"id":"{$event.id}"}}}}]}
+  ]
+}

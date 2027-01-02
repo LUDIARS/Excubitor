@@ -1,0 +1,28 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "update-apply",
+  "title": "更新を 1 つのサービスに当てる所",
+  "own": true,
+  "props": {"code":{"type":"text"},"behind":{"type":"number","default":0}},
+  "body": [
+    {
+      "type": "action",
+      "label": "更新を当てる",
+      "op": "service.update",
+      "input": {"code":"{$props.code}","install":true,"restart":true},
+      "confirm": "「{$props.code}」に {$props.behind} 件の更新を取り込み、要る部品を入れます。動いていれば再起動するので、その間は使えません。",
+      "done": [{"when":{"path":"$result.ok","is":true},"value":"当てました。"},"途中で止まりました。下の手順を見てください。"],
+      "show": [
+        {
+          "type": "list",
+          "from": "$result.steps",
+          "key": "step",
+          "title": "{step}",
+          "badges": [{"value":"できた","tone":"good","when":{"path":"ok","is":true}},{"value":"できなかった","tone":"bad","when":{"path":"ok","is":false}}],
+          "lines": [{"value":"{detail|truncate:300}","when":{"path":"detail","empty":false}}]
+        }
+      ]
+    }
+  ]
+}

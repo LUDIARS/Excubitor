@@ -1,0 +1,8 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "memory",
+  "title": "メモリと CPU",
+  "needs": [{"part":"memory-list","why":"メモリが増え続けている物と、上限を超えた物を見つけます。"}],
+  "body": [{"type":"part","part":"memory-list"}]
+}

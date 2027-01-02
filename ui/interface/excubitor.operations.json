@@ -1,0 +1,148 @@
+{
+ "format": "ludiars-ui/1",
+ "kind": "operations",
+ "name": "excubitor",
+ "contract": "ex-front/1",
+ "operations": {
+  "aws.job.list": {
+   "level": "read",
+   "about": "AWS の計算ジョブ",
+   "input": {"type":"object","additionalProperties":false,"properties":{"active":{"type":"string","enum":["true","false"]},"limit":{"type":"integer"},"offset":{"type":"integer"}}}
+  },
+  "aws.job.read": {"level":"read","about":"AWS の計算ジョブ 1 つ","input":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":64}},"required":["id"]}},
+  "config.cf-tunnel.save": {"level":"human","about":"変えてよい公開ホスト名を置き換える","input":{"type":"object","additionalProperties":false,"properties":{"allowed_hostnames":{"type":"array","items":{"type":"string"}}}}},
+  "config.discord.save": {
+   "level": "write",
+   "about": "止まった時の知らせ方を変える",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"enabled":{"type":"boolean"},"downtime_threshold_sec":{"type":"integer"},"notify_recovery":{"type":"boolean"},"peer_alerts":{"type":"boolean"}},
+    "required": ["enabled"]
+   }
+  },
+  "config.discord.test": {"level":"human","about":"止まった時の知らせを試しに送る","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "config.domain-root.save": {"level":"human","about":"ドメインの基準を変える","input":{"type":"object","additionalProperties":false,"properties":{"domain_root":{"type":"string"}},"required":["domain_root"]}},
+  "config.notifications.read": {"level":"read","about":"Discord への知らせの設定","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "config.package-audit.save": {"level":"write","about":"部品の更新と弱点の報告を送るかを変える","input":{"type":"object","additionalProperties":false,"properties":{"enabled":{"type":"boolean"}},"required":["enabled"]}},
+  "config.package-audit.test": {"level":"human","about":"部品の報告を試しに送る","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "config.read": {"level":"read","about":"ドメインの基準と、変えてよい公開ホスト名","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "config.runtime.clear": {"level":"human","about":"サービスの暗号化した設定を消す","input":{"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128}},"required":["code"]}},
+  "config.runtime.read": {"level":"read","about":"サービスの暗号化した設定に、どの項目があるか","input":{"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128}},"required":["code"]}},
+  "daily.read": {"level":"read","about":"毎朝の更新の設定と履歴","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "discovery.read": {"level":"read","about":"まだ登録していないリポと、見つからないリポ","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "error.list": {"level":"read","about":"ログから見つけたエラー","input":{"type":"object","additionalProperties":false,"properties":{"state":{"type":"string","enum":["open","ack","resolved","dismissed","snoozed"]}}}},
+  "launch.plan": {"level":"read","about":"まとめて起動する組と、起動できるサービス","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "launch.save": {
+   "level": "write",
+   "about": "まとめて起動する組を保存する",
+   "input": {"type":"object","additionalProperties":false,"properties":{"selection":{"type":"array","items":{"type":"string"}},"auto_launch":{"type":"boolean"}},"required":["selection"]}
+  },
+  "launch.start": {"level":"human","about":"組のサービスを、順にまとめて起動する","input":{"type":"object","additionalProperties":false,"properties":{"codes":{"type":"array","items":{"type":"string"}}}}},
+  "launch.stop": {"level":"human","about":"組のサービスを、まとめて止める","input":{"type":"object","additionalProperties":false,"properties":{"codes":{"type":"array","items":{"type":"string"}}}}},
+  "log.llm": {"level":"read","about":"サービスが AI を呼んだ記録","input":{"type":"object","additionalProperties":false,"properties":{"codes":{"type":"string","maxLength":2000},"limit":{"type":"integer"}}}},
+  "log.recent": {"level":"read","about":"サービスの、さいきんのログ","input":{"type":"object","additionalProperties":false,"properties":{"codes":{"type":"string","maxLength":2000},"limit":{"type":"integer"}}}},
+  "memory.summary": {"level":"read","about":"PC、サービス、WSL のメモリと CPU","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "overview.read": {"level":"read","about":"拠点ごとのサービスの状態と版","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "port.report": {"level":"read","about":"ポートの割り当てと、使っているプロセス","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "project.list": {"level":"read","about":"プロジェクトごとのサービスの状態","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "release.list": {"level":"read","about":"配れる形にまとめる物の一覧","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "release.read": {"level":"read","about":"まとめ 1 つの、置き場所とビルドの順","input":{"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","maxLength":64}},"required":["name"]}},
+  "service.catalog-info.save": {
+   "level": "human",
+   "about": "サービスのサブドメインと公開 URL を、catalog に書く",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"code":{"type":"string","maxLength":128},"project_code":{"type":"string","maxLength":80},"subdomain":{"type":"string","maxLength":120},"frontend_url":{"type":"string","maxLength":300}},
+    "required": ["code"]
+   }
+  },
+  "service.control": {
+   "level": "human",
+   "about": "サービスを起動、停止、再起動する",
+   "input": {"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128},"action":{"type":"string","enum":["start","stop","restart"]}},"required":["code","action"]}
+  },
+  "service.corpus-pref.save": {
+   "level": "write",
+   "about": "サービスが Corpus を使うかを決める",
+   "input": {"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128},"uses_corpus":{"type":["boolean","null"]}},"required":["code","uses_corpus"]}
+  },
+  "service.emergency": {
+   "level": "human",
+   "about": "ポートを塞ぐプロセスを止めるか、Claude に調べさせる",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"code":{"type":"string","maxLength":128},"action":{"type":"string","enum":["kill-port","claude-port-fix"]},"port":{"type":"integer"}},
+    "required": ["code","action"]
+   }
+  },
+  "service.function-metrics": {
+   "level": "read",
+   "about": "サービスの関数ごとの計測",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"code":{"type":"string","maxLength":128},"limit":{"type":"integer"},"kind":{"type":"string","maxLength":40},"sort":{"type":"string","enum":["totalMs","calls","avgMs","maxMs","lastAt"]}},
+    "required": ["code"]
+   }
+  },
+  "service.list": {"level":"read","about":"この PC のサービスの一覧","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "service.liveness": {
+   "level": "read",
+   "about": "サービス 1 つの、しばらくの死活",
+   "input": {"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128},"window_min":{"type":"integer"}},"required":["code"]}
+  },
+  "service.read": {"level":"read","about":"サービス 1 つの状態と、catalog の定義","input":{"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128}},"required":["code"]}},
+  "system.read": {"level":"read","about":"Excubitor 自身の版と、動き方","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "vault.bindings.save": {
+   "level": "human",
+   "about": "サービスに渡す環境変数を決める",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"code":{"type":"string","maxLength":128},"names":{"type":"array","items":{"type":"string"}},"project":{"type":"string","maxLength":128}},
+    "required": ["code","names"]
+   }
+  },
+  "vault.entry.delete": {
+   "level": "human",
+   "about": "Vault の値を消す",
+   "input": {"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","maxLength":256},"project":{"type":"string","maxLength":128}},"required":["name"]}
+  },
+  "vault.overrides.save": {
+   "level": "human",
+   "about": "本社の値より、この拠点の値を使う環境変数を決める",
+   "input": {"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128},"names":{"type":"array","items":{"type":"string"}}},"required":["code","names"]}
+  },
+  "vault.project.save": {
+   "level": "write",
+   "about": "プロジェクトの Vault を作るか、名前を変える",
+   "input": {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":128},"name":{"type":"string","maxLength":128}},"required":["id","name"]}
+  },
+  "vault.read": {"level":"read","about":"Vault にある名前、公開の範囲、使うサービス","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "vault.shared.list": {"level":"read","about":"共有の印が付いた値","input":{"type":"object","additionalProperties":false,"properties":{"project":{"type":"string","maxLength":128}}}},
+  "vault.shared.save": {
+   "level": "write",
+   "about": "共有の値を書き換える",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"name":{"type":"string","maxLength":256},"value":{"type":"string","maxLength":65536},"project":{"type":"string","maxLength":128}},
+    "required": ["name","value"]
+   }
+  },
+  "vault.source.save": {"level":"human","about":"環境変数を、どこから受け取るかを決める","input":{"type":"object","additionalProperties":false,"properties":{"peer_id":{"type":["string","null"]}},"required":["peer_id"]}},
+  "vault.visibility.save": {
+   "level": "human",
+   "about": "値を、AI に共有するか機密に戻す",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"name":{"type":"string","maxLength":256},"visibility":{"type":"string","enum":["secret","shared"]},"project":{"type":"string","maxLength":128}},
+    "required": ["name","visibility"]
+   }
+  }
+ }
+}

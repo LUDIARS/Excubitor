@@ -1,0 +1,32 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "host-pick",
+  "title": "鍵を見る相手を決める所",
+  "props": {"host":{"type":"text","default":""},"port":{"type":"text","default":"22"},"network":{"type":"text","default":"private"}},
+  "emits": {"pick":["host","port","network"]},
+  "state": {"host":"{$props.host}","port":"{$props.port}","network":"{$props.network}"},
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {
+          "type": "filter",
+          "state": "host",
+          "label": "ホスト名か IP アドレス",
+          "as": "text",
+          "emit": {"event":"pick","with":{"host":"{$state.host}","port":"{$state.port}","network":"{$state.network}"}}
+        },
+        {"type":"filter","state":"port","label":"ポート","as":"text","emit":{"event":"pick","with":{"host":"{$state.host}","port":"{$state.port}","network":"{$state.network}"}}},
+        {
+          "type": "filter",
+          "state": "network",
+          "label": "つなぐ範囲",
+          "as": "select",
+          "options": [{"value":"private","label":"社内と VPN の中"},{"value":"external","label":"外"}],
+          "emit": {"event":"pick","with":{"host":"{$state.host}","port":"{$state.port}","network":"{$state.network}"}}
+        }
+      ]
+    }
+  ]
+}

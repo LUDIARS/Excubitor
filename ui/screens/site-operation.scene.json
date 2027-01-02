@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "site-operation",
+  "title": "頼んだ事の進み具合",
+  "state": {"id":"","peer":"","node":""},
+  "needs": [{"part":"site-operation-state","why":"どの手順まで進んだか、どこで失敗したかを見ます。"}],
+  "body": [{"type":"link","label":"拠点へ戻る","go":"site","with":{"node":"{$state.node}"}},{"type":"part","part":"site-operation-state","with":{"id":"{$state.id}","peer":"{$state.peer}"}}]
+}

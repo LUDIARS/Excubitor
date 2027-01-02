@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "vault-source",
+  "title": "環境変数の受け取り先",
+  "own": true,
+  "needs": [{"part":"vault-source","why":"本社の値を使うか、自分の値を使うかを決めます。"},{"part":"vault-overrides","why":"この拠点だけ違う値にする物を決めます。"}],
+  "body": [{"type":"link","label":"環境変数へ戻る","go":"vault"},{"type":"part","part":"vault-source"},{"type":"part","part":"vault-overrides-gate"}]
+}

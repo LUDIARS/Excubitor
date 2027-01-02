@@ -1,0 +1,19 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "vault-use-list",
+  "title": "サービスに渡す環境変数の一覧",
+  "props": {"project":{"type":"text","default":""}},
+  "reads": {"all":{"op":"vault.usage","input":{"project":"{$props.project}"}}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.bindings",
+      "key": "code",
+      "empty": "渡している環境変数はありません。",
+      "title": "{code}",
+      "badges": [{"value":"値がない物がある","tone":"bad","when":{"path":"missing","empty":false}}],
+      "lines": ["{names|join|or:なし}",{"value":"値がないので起動できません: {missing|join}","when":{"path":"missing","empty":false},"tone":"bad"}]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "daily-update",
+ "title": "毎朝の更新",
+ "address": "#daily-update",
+ "menu": false,
+ "own": true,
+ "state": {},
+ "needs": [{"part":"daily-runs","why":"ゆうべの更新がうまくいったかを見ます。"},{"part":"daily-settings","why":"する時刻を決めるか、止めます。"}],
+ "parts": ["daily-runs","daily-settings"],
+ "reads": [
+  {
+   "op": "daily.read",
+   "level": "read",
+   "about": "毎朝の更新の設定と履歴",
+   "route": "GET /api/v1/daily-update",
+   "input": {},
+   "output": {
+    "runs[].events[].detail": {"type":"string","text":"文字","required":true},
+    "runs[].events[].repository": {"type":"string","text":"文字","required":true},
+    "runs[].events[].status": {"type":"string","text":"文字","required":true},
+    "runs[].id": {"type":"string","text":"文字","required":true},
+    "runs[].notification": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "runs[].recoveryPending": {"type":"boolean","text":"真偽","required":true},
+    "runs[].startedAt": {"type":"string","text":"ISO 8601 の時刻","required":true},
+    "runs[].status": {"type":"string","enum":["running","succeeded","failed"],"text":"`running` `succeeded` `failed`","required":true},
+    "settings.enabled": {"type":"boolean","text":"真偽","required":true},
+    "settings.time": {"type":"string","text":"文字","required":true},
+    "settings.timezone": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["まだ一度も動いていません。","記録はありません。"],
+   "errors": {"observation_unavailable":"記録を読めませんでした。"},
+   "parts": ["daily-runs","daily-settings"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "daily.recover",
+   "level": "human",
+   "about": "失敗した更新を、前の版に戻し直す",
+   "route": "POST /api/v1/daily-update/runs/:id/recover",
+   "planned": {"route":"POST /api/v1/daily-update/runs/:id/recover","why":"今は Node 版 (src/update/daily/router.ts) にだけある。C++ 版には処理 (daily_save.cpp) があるが、口が無い"},
+   "input": {"id":{"type":"string","maxLength":128,"required":true,"from":["{id}"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"recovery_unavailable_or_busy":"今は戻し直せません。ほかの操作が終わってから、もう一度試してください。"},
+   "parts": ["daily-runs"]
+  },
+  {
+   "op": "daily.save",
+   "level": "human",
+   "about": "毎朝の更新の設定を変える",
+   "route": "PUT /api/v1/daily-update",
+   "planned": {"route":"PUT /api/v1/daily-update","why":"今は Node 版 (src/update/daily/router.ts) にだけある。C++ 版にあるのは、HTML を返すフォームの口 (POST /ui/daily/save、web_ui.hpp) だけ"},
+   "input": {
+    "enabled": {"type":"boolean","required":true,"from":["入力欄「毎朝の更新をする」"]},
+    "time": {"type":"string","maxLength":5,"required":true,"from":["入力欄「始める時刻」"]},
+    "timezone": {"type":"string","maxLength":100,"required":true,"from":["入力欄「時間帯」"]}
+   },
+   "confirm": true,
+   "output": {},
+   "errors": {"invalid_settings":"時刻か時間帯の書き方が違います。","recovery_requires_attention":"前に失敗したサービスを直すまで、毎朝の更新は始められません。"},
+   "parts": ["daily-settings"]
+  }
+ ],
+ "links": ["#notifications"]
+}

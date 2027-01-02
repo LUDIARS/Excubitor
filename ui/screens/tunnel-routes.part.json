@@ -1,0 +1,86 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "tunnel-routes",
+  "title": "外に公開している道",
+  "own": true,
+  "props": {"tunnel":{"type":"text","default":""}},
+  "reads": {"all":{"op":"tunnel.routes","input":{"tunnel":"{$props.tunnel}"}}},
+  "body": [
+    {"type":"text","value":"Tunnel「{$reads.all.tunnel.name}」の道です。変えてよいホスト名: {$reads.all.allowed_hostnames|join|or:なし (消せません)}"},
+    {
+      "type": "list",
+      "from": "$reads.all.routes",
+      "key": "id",
+      "empty": "公開している道はありません。",
+      "title": "{hostname|or:どれにも当たらない時} {path}",
+      "badges": [{"value":"ログインの守りがある","tone":"good","when":{"path":"access_required","is":true}},{"value":"ここからは変えられない","tone":"soft","when":{"path":"mutable","is":false}}],
+      "lines": ["行き先は {service}"],
+      "body": [
+        {
+          "type": "fold",
+          "when": {"path":"mutable","is":true},
+          "title": "公開をやめる",
+          "body": [
+            {"type":"text","value":"上から順に消します。公開の道、DNS の記録、ログインの守りは、別々に残ります。","tone":"soft"},
+            {
+              "type": "row",
+              "body": [
+                {
+                  "type": "action",
+                  "label": "公開の道を消す",
+                  "op": "tunnel.route.delete",
+                  "input": {"tunnel":"{$reads.all.tunnel.id}","hostname":"{hostname}","path":"{path}"},
+                  "look": "danger",
+                  "confirm": "「{hostname}{path}」から {service} への道を消します。外からは、すぐ開けなくなります。",
+                  "done": "消しました。"
+                },
+                {
+                  "type": "action",
+                  "label": "DNS の記録を消す",
+                  "op": "tunnel.dns.delete",
+                  "input": {"tunnel":"{$reads.all.tunnel.id}","hostname":"{hostname}"},
+                  "look": "danger",
+                  "confirm": "「{hostname}」の DNS の記録のうち、この Tunnel を向いた物を消します。",
+                  "done": [{"when":{"path":"$result.removed","is":true},"value":"消しました。"},"消す記録はありませんでした。"]
+                }
+              ]
+            },
+            {
+              "type": "form",
+              "title": "ログインの守りを消す",
+              "fields": [{"name":"service","label":"守りの設定も外すサービスのコード","input":"text","max":128,"hint":"無ければ空のままにします。"}],
+              "submit": {
+                "label": "ログインの守りを消す",
+                "op": "tunnel.access.delete",
+                "input": {"hostname":"{hostname}"},
+                "look": "danger",
+                "confirm": "「{hostname}」の前にあるログインの確かめを消します。公開の道が残っていると、だれでも開けるようになります。先に公開の道を消してください。",
+                "done": "「{$result.removed.name}」を消しました。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "fold",
+      "title": "Tunnel ごと消す",
+      "body": [
+        {"type":"text","value":"ホスト名の付いた道が残っていない時と、つないでいる物がない時だけ、消せます。","tone":"soft"},
+        {
+          "type": "form",
+          "fields": [{"name":"confirm","label":"確かめのため、Tunnel の名前「{$reads.all.tunnel.name}」を入れる","input":"text","required":true,"max":128}],
+          "submit": {
+            "label": "Tunnel を消す",
+            "op": "tunnel.delete",
+            "input": {"tunnel":"{$reads.all.tunnel.id}"},
+            "look": "danger",
+            "confirm": "Tunnel「{$reads.all.tunnel.name}」を消します。元には戻せません。",
+            "done": "「{$result.tunnel.name}」を消しました。"
+          }
+        }
+      ]
+    }
+  ]
+}

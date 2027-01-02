@@ -1,0 +1,97 @@
+{
+  "vault.read": {
+    "level": "read",
+    "about": "Vault にある名前、公開の範囲、使うサービス",
+    "route": "GET /api/v1/vault",
+    "at": "native/src/backend/vault_routes.cpp",
+    "output": {
+      "keystore": "=dpapi|file",
+      "source_peer_id": "text?",
+      "entries": [{"name":"text","updated_at":"ms","used_by":["text"],"visibility":"=secret|shared"}],
+      "bindings": {"*":[{"name":"text","present":"flag"}]},
+      "overrides": {"*":[{"name":"text","present":"flag"}]},
+      "cached_services": [{"code":"text","fetched_at":"ms"}],
+      "projects": [
+        {
+          "id": "text",
+          "name": "text",
+          "entries": [{"name":"text","updated_at":"ms","used_by":["text"],"visibility":"=secret|shared"}],
+          "bindings": {"*":[{"name":"text","present":"flag"}]}
+        }
+      ]
+    }
+  },
+  "vault.shared.list": {
+    "level": "read",
+    "about": "共有の印が付いた値",
+    "route": "GET /api/v1/vault/shared",
+    "at": "native/src/backend/vault_routes.cpp",
+    "input": {"project?":"text:128"},
+    "output": {"entries":[{"name":"text","value":"text","updated_at":"ms"}]},
+    "errors": ["invalid_project"],
+    "note": "機密の値は入らない"
+  },
+  "vault.shared.save": {
+    "level": "write",
+    "about": "共有の値を書き換える",
+    "route": "PUT /api/v1/vault/shared/:name",
+    "at": "native/src/backend/vault_routes.cpp",
+    "input": {"name":"text:256","value":"text:65536","project?":"text:128"},
+    "output": {"ok":"flag"},
+    "errors": ["invalid_body","invalid_name","invalid_value","invalid_project","secret_entry_exists"]
+  },
+  "vault.visibility.save": {
+    "level": "human",
+    "about": "値を、AI に共有するか機密に戻す",
+    "route": "PUT /api/v1/vault/entries/:name/visibility",
+    "at": "native/src/backend/vault_routes.cpp",
+    "input": {"name":"text:256","visibility":"=secret|shared","project?":"text:128"},
+    "output": {"ok":"flag"},
+    "errors": ["local_origin_required","invalid_body","invalid_name","invalid_project","not_found"]
+  },
+  "vault.entry.delete": {
+    "level": "human",
+    "about": "Vault の値を消す",
+    "route": "DELETE /api/v1/vault/entries/:name",
+    "at": "native/src/backend/vault_routes.cpp",
+    "input": {"name":"text:256","project?":"text:128"},
+    "output": {"ok":"flag"},
+    "errors": ["invalid_name","invalid_project","not_found"]
+  },
+  "vault.project.save": {
+    "level": "write",
+    "about": "プロジェクトの Vault を作るか、名前を変える",
+    "route": "PUT /api/v1/vault/projects/:id",
+    "at": "native/src/backend/vault_routes.cpp",
+    "input": {"id":"text:128","name":"text:128"},
+    "output": {"ok":"flag"},
+    "errors": ["invalid_body"]
+  },
+  "vault.bindings.save": {
+    "level": "human",
+    "about": "サービスに渡す環境変数を決める",
+    "route": "PUT /api/v1/vault/bindings/:code",
+    "at": "native/src/backend/vault_routes.cpp",
+    "input": {"code":"text:128","names":["text"],"project?":"text:128"},
+    "output": {"ok":"flag"},
+    "errors": ["invalid_body","invalid_name","invalid_service","invalid_project"]
+  },
+  "vault.overrides.save": {
+    "level": "human",
+    "about": "本社の値より、この拠点の値を使う環境変数を決める",
+    "route": "PUT /api/v1/vault/overrides/:code",
+    "at": "native/src/backend/vault_routes.cpp",
+    "input": {"code":"text:128","names":["text"]},
+    "output": {"ok":"flag"},
+    "errors": ["invalid_body","invalid_name","invalid_service"]
+  },
+  "vault.source.save": {
+    "level": "human",
+    "about": "環境変数を、どこから受け取るかを決める",
+    "route": "PUT /api/v1/vault/source",
+    "at": "native/src/backend/vault_routes.cpp",
+    "input": {"peer_id":"text?"},
+    "output": {"ok":"flag"},
+    "errors": ["invalid_body","unknown_peer"]
+  }
+}

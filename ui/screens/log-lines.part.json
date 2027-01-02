@@ -1,0 +1,26 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "log-lines",
+  "title": "さいきんのログ",
+  "about": "codes は、コードをカンマで並べた文字。空なら全部のサービス。",
+  "props": {"codes":{"type":"text","default":""},"size":{"type":"number","default":500}},
+  "reads": {"log":{"op":"log.recent","input":{"codes":"{$props.codes}","limit":"{$props.size}"}}},
+  "words": {
+    "level": {"trace":"細かい記録","debug":"調べる用","info":"知らせ","warn":"注意","error":"エラー","fatal":"止まる誤り"},
+    "levelTone": {"trace":"soft","debug":"soft","info":"plain","warn":"warn","error":"bad","fatal":"bad"},
+    "channel": {"stdout":"出力","stderr":"エラーの出力","out":"出力","err":"エラーの出力"}
+  },
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.log.logs",
+      "key": "id",
+      "sort": [{"by":"ts","down":true}],
+      "empty": "ログはまだありません。",
+      "title": "{line}",
+      "badges": [{"value":"{level|words:level}","tone":"{level|words:levelTone}","when":{"path":"level","empty":false}}],
+      "lines": ["{ts|datetime}、{code} ({channel|words:channel})"]
+    }
+  ]
+}

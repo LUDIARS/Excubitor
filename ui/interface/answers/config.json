@@ -1,0 +1,108 @@
+{
+  "config.read": {
+    "level": "read",
+    "about": "ドメインの基準と、変えてよい公開ホスト名",
+    "route": "GET /api/v1/config",
+    "at": "native/src/backend/config_routes.cpp",
+    "output": {
+      "domain_root": {"value":"text","source":"=env|config|unset","configured":"flag","env":"text?","default_value":"text","storePath":"text"},
+      "cf_tunnel": {"allowed_hostnames":["text"],"allowed_hostnames_source":"=env|config|unset","stored":{"allowed_hostnames":["text"]},"direct_env_credentials":"flag","storePath":"text"}
+    }
+  },
+  "config.domain-root.save": {
+    "level": "human",
+    "about": "ドメインの基準を変える",
+    "route": "PUT /api/v1/config/domain-root",
+    "at": "native/src/backend/config_routes.cpp",
+    "input": {"domain_root":"text"},
+    "output": {
+      "ok": "flag",
+      "domain_root": {"value":"text","source":"=env|config|unset","configured":"flag","env":"text?","default_value":"text","storePath":"text"},
+      "warning?": "text",
+      "message?": "text"
+    },
+    "errors": ["invalid_body","invalid_domain_root","config_save_failed"]
+  },
+  "config.cf-tunnel.save": {
+    "level": "human",
+    "about": "変えてよい公開ホスト名を置き換える",
+    "route": "PUT /api/v1/config/cf-tunnel",
+    "at": "native/src/backend/config_routes.cpp",
+    "input": {"allowed_hostnames?":["text"]},
+    "output": {
+      "ok": "flag",
+      "cf_tunnel": {"allowed_hostnames":["text"],"allowed_hostnames_source":"=env|config|unset","stored":{"allowed_hostnames":["text"]},"direct_env_credentials":"flag","storePath":"text"}
+    },
+    "errors": ["invalid_body","invalid_cf_tunnel_settings","config_save_failed"]
+  },
+  "config.notifications.read": {
+    "level": "read",
+    "about": "Discord への知らせの設定",
+    "route": "GET /api/v1/config/notifications",
+    "at": "native/src/backend/config_routes.cpp",
+    "output": {
+      "discord": {"configured":"flag","enabled":"flag","source":"=env|config|unset","downtime_threshold_sec":"integer","notify_recovery":"flag","peer_alerts":"flag","storePath":"text"},
+      "package_audit_discord": {"configured":"flag","enabled":"flag","source":"=env|config|unset","storePath":"text"},
+      "ergo_watch_discord": {"configured":"flag","private_configured":"flag","enabled":"flag","storePath":"text"}
+    },
+    "note": "送り先の URL は返さない"
+  },
+  "config.discord.save": {
+    "level": "write",
+    "about": "止まった時の知らせ方を変える",
+    "route": "PUT /api/v1/config/notifications/discord",
+    "at": "native/src/backend/config_routes.cpp",
+    "input": {"enabled":"flag","downtime_threshold_sec?":"integer","notify_recovery?":"flag","peer_alerts?":"flag"},
+    "output": {
+      "ok": "flag",
+      "discord": {"configured":"flag","enabled":"flag","source":"=env|config|unset","downtime_threshold_sec":"integer","notify_recovery":"flag","peer_alerts":"flag","storePath":"text"}
+    },
+    "errors": ["invalid_body","invalid_discord_webhook","config_save_failed"],
+    "note": "送り先の URL (webhook_url) も受けるが、秘密なので、この画面からは送らない"
+  },
+  "config.discord.test": {
+    "level": "human",
+    "about": "止まった時の知らせを試しに送る",
+    "route": "POST /api/v1/config/notifications/discord/test",
+    "at": "native/src/backend/config_routes.cpp",
+    "output": {"ok":"flag","message":"text"},
+    "errors": ["notifications_disabled","webhook_test_failed"]
+  },
+  "config.package-audit.save": {
+    "level": "write",
+    "about": "部品の更新と弱点の報告を送るかを変える",
+    "route": "PUT /api/v1/config/notifications/package-audit/discord",
+    "at": "native/src/backend/config_routes.cpp",
+    "input": {"enabled":"flag"},
+    "output": {"ok":"flag","discord":{"configured":"flag","enabled":"flag","source":"=env|config|unset","storePath":"text"}},
+    "errors": ["invalid_body","invalid_discord_webhook","config_save_failed"],
+    "note": "送り先の URL (webhook_url) も受けるが、秘密なので、この画面からは送らない"
+  },
+  "config.package-audit.test": {
+    "level": "human",
+    "about": "部品の報告を試しに送る",
+    "route": "POST /api/v1/config/notifications/package-audit/discord/test",
+    "at": "native/src/backend/config_routes.cpp",
+    "output": {"ok":"flag","message":"text"},
+    "errors": ["notifications_disabled","webhook_test_failed"]
+  },
+  "config.runtime.read": {
+    "level": "read",
+    "about": "サービスの暗号化した設定に、どの項目があるか",
+    "route": "GET /api/v1/config/services/:code/runtime-config",
+    "at": "native/src/backend/config_routes.cpp",
+    "input": {"code":"text:128"},
+    "output": {"code":"text","runtime_config":{"configured":"flag","keys":["text"]}},
+    "errors": ["invalid_service_code","runtime_config_status_failed"]
+  },
+  "config.runtime.clear": {
+    "level": "human",
+    "about": "サービスの暗号化した設定を消す",
+    "route": "PUT /api/v1/config/services/:code/runtime-config",
+    "at": "native/src/backend/config_routes.cpp",
+    "input": {"code":"text:128"},
+    "output": {"ok":"flag","code":"text","runtime_config":{"configured":"flag","keys":["text"]}},
+    "errors": ["invalid_body","invalid_runtime_config","runtime_config_save_failed"],
+    "note": "口には config に null を入れて送る。設定の中身を送る使い方は、秘密が入るので、この画面では持たない"
+  }
+}

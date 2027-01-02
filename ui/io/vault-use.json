@@ -1,0 +1,88 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "vault-use",
+ "title": "サービスに渡す環境変数",
+ "address": "#vault-use",
+ "menu": false,
+ "own": true,
+ "state": {"project":""},
+ "needs": [{"part":"vault-use-list","why":"どのサービスに何を渡しているか、足りない値がないかを見ます。"},{"part":"vault-use-form","why":"サービスに渡す物を決めます。"}],
+ "parts": ["vault-pick","vault-use-form","vault-use-list"],
+ "reads": [
+  {
+   "op": "vault.read",
+   "level": "read",
+   "about": "Vault にある名前、公開の範囲、使うサービス",
+   "route": "GET /api/v1/vault",
+   "input": {},
+   "output": {
+    "entries": {"type":"array","text":"並び","required":true},
+    "entries[].name": {"type":"string","text":"文字","required":true},
+    "projects": {"type":"array","text":"並び","required":true},
+    "projects[].entries": {"type":"array","text":"並び","required":true},
+    "projects[].entries[].name": {"type":"string","text":"文字","required":true},
+    "projects[].id": {"type":"string","text":"文字","required":true},
+    "projects[].name": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["このプロジェクトは見つかりません。"],
+   "errors": {},
+   "parts": ["vault-pick","vault-use-form"]
+  },
+  {
+   "op": "vault.usage",
+   "level": "read",
+   "about": "どのサービスに、どの環境変数を渡すか",
+   "route": "GET /api/v1/vault/usage",
+   "planned": {"route":"GET /api/v1/vault/usage","why":"今の口 (GET /api/v1/vault) は、サービスのコードを名前にした組で返す。画面は名前の決まらない組を並べられないので、並びの形で返す口が要る"},
+   "input": {"project":{"type":"string","maxLength":128,"required":false,"from":["{$props.project}"]}},
+   "output": {
+    "bindings[].code": {"type":"string","text":"文字","required":true},
+    "bindings[].missing": {"type":"array","text":"文字の並び","required":true},
+    "bindings[].names": {"type":"array","text":"文字の並び","required":true}
+   },
+   "empty": ["渡している環境変数はありません。"],
+   "errors": {"invalid_project":"この Vault は使えません。無いか、ほかの Vault にもうつないであります。"},
+   "parts": ["vault-use-list"]
+  },
+  {
+   "op": "service.list",
+   "level": "read",
+   "about": "この PC のサービスの一覧",
+   "route": "GET /api/v1/services",
+   "input": {},
+   "output": {"services":{"type":"array","text":"並び","required":true},"services[].code":{"type":"string","text":"文字","required":true},"services[].name":{"type":"string","text":"文字","required":true}},
+   "empty": [],
+   "errors": {},
+   "parts": ["vault-use-form"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "vault.project.save",
+   "level": "write",
+   "about": "プロジェクトの Vault を作るか、名前を変える",
+   "route": "PUT /api/v1/vault/projects/:id",
+   "input": {"id":{"type":"string","maxLength":128,"required":true,"from":["入力欄「プロジェクトの ID」"]},"name":{"type":"string","maxLength":128,"required":true,"from":["入力欄「名前」"]}},
+   "confirm": false,
+   "output": {},
+   "errors": {"invalid_body":"入れた値の形が違います。"},
+   "parts": ["vault-pick"]
+  },
+  {
+   "op": "vault.bindings.save",
+   "level": "human",
+   "about": "サービスに渡す環境変数を決める",
+   "route": "PUT /api/v1/vault/bindings/:code",
+   "input": {
+    "code": {"type":"string","maxLength":128,"required":true,"from":["入力欄「サービス」"]},
+    "names": {"type":"array","items":{"type":"string"},"required":true,"from":["入力欄「環境変数」"]},
+    "project": {"type":"string","maxLength":128,"required":false,"from":["{$props.project}"]}
+   },
+   "confirm": true,
+   "output": {},
+   "errors": {"invalid_body":"入れた値の形が違います。","invalid_name":"環境変数の名前に使えない字があります。","invalid_service":"サービスのコードの書き方が違います。","invalid_project":"この Vault は使えません。無いか、ほかの Vault にもうつないであります。"},
+   "parts": ["vault-use-form"]
+  }
+ ],
+ "links": ["#vault","#vault-use"]
+}

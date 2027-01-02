@@ -1,0 +1,25 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "domain-root",
+  "title": "ドメインの基準",
+  "own": true,
+  "reads": {"conf":{"op":"config.read"}},
+  "words": {"from":{"env":"PC の環境変数で決まっている","config":"この画面で決めた","unset":"まだ決めていない"}},
+  "body": [
+    {"type":"text","value":"いまは「{$reads.conf.domain_root.value|or:なし}」です ({$reads.conf.domain_root.source|words:from})。"},
+    {"type":"text","value":"PC の環境変数で決まっているので、ここで変えても使われません。","tone":"warn","when":{"path":"$reads.conf.domain_root.source","is":"env"}},
+    {"type":"text","value":"保存先は {$reads.conf.domain_root.storePath}","tone":"soft"},
+    {
+      "type": "form",
+      "title": "基準を変える",
+      "fields": [{"name":"domain_root","label":"ドメイン","input":"text","required":true,"value":"{$reads.conf.domain_root.value}","hint":"example.com のように書きます。"}],
+      "submit": {
+        "label": "保存する",
+        "op": "config.domain-root.save",
+        "confirm": "ドメインの基準を「{$input.domain_root}」にします。全部のサービスで、開いてよいホスト名と公開の番地が、次の起動から変わります。",
+        "done": [{"when":{"path":"$result.warning","empty":false},"value":"保存しましたが、サービスの定義を読み直せませんでした: {$result.message}"},"保存しました。"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "viewer-monitor",
+  "title": "見るだけのサービスの様子",
+  "reads": {"all":{"op":"viewer.monitor"}},
+  "words": {
+    "state": {"running":"動いている","stopped":"止まっている","crashed":"落ちた","exited":"終わった","pending":"確かめている","unknown":"分からない","stale":"確かめた結果が古い","starting":"起動中"},
+    "stateTone": {"running":"good","stopped":"bad","crashed":"bad","exited":"bad","pending":"soft","unknown":"soft","stale":"warn","starting":"accent"}
+  },
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.projects",
+      "key": "project_code",
+      "empty": "サービスはありません。",
+      "title": "{project_name}",
+      "body": [
+        {
+          "type": "list",
+          "from": "components",
+          "key": "code",
+          "empty": "部品はありません。",
+          "title": "{name}",
+          "badges": [
+            {"value":"{state|words:state}","tone":"{state|words:stateTone}"},
+            {"value":"死活の確かめに失敗","tone":"bad","when":{"path":"health_ok","is":false}},
+            {"value":"使わない設定","tone":"soft","when":{"path":"disabled","is":true}}
+          ],
+          "lines": [
+            "版 {package_version|or:分からない}",
+            {"value":"ブランチ {git.branch}","when":{"path":"git.branch","empty":false}},
+            {"value":"{health_checked_at|datetime} に確かめた","when":{"path":"health_checked_at","empty":false}}
+          ]
+        }
+      ]
+    }
+  ]
+}

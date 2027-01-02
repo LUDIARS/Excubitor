@@ -1,0 +1,158 @@
+{
+ "format": "ludiars-ui/1",
+ "kind": "operations",
+ "name": "excubitor",
+ "contract": "ex-front/1",
+ "operations": {
+  "aws.job.cancel": {"level":"human","about":"AWS の計算ジョブを止める","input":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":64}},"required":["id"]}},
+  "aws.orphans": {"level":"read","about":"片付いていない AWS の機械の見回り","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "aws.target.delete": {"level":"human","about":"実行先の登録を消す","input":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":64}},"required":["id"]}},
+  "aws.target.list": {"level":"read","about":"AWS の実行先","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "aws.target.read-text": {
+   "level": "read",
+   "about": "実行先 1 つの設定を、文で読む",
+   "input": {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":64},"kind":{"type":"string","enum":["ec2","fargate"]}}}
+  },
+  "aws.target.save-text": {
+   "level": "human",
+   "about": "実行先の設定を、文で保存する",
+   "input": {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":64},"text":{"type":"string","maxLength":65536}},"required":["text"]}
+  },
+  "backup.inspect": {
+   "level": "read",
+   "about": "データベースの控えが、戻せる形でそろっているか",
+   "input": {"type":"object","additionalProperties":false,"properties":{"target":{"type":"string","enum":["drill","concordia","revisor","expiry"]}},"required":["target"]}
+  },
+  "colab.check": {"level":"write","about":"Colab につながるかを確かめる","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "colab.job.cancel": {"level":"human","about":"Colab のジョブを止める","input":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":64}},"required":["id"]}},
+  "colab.read": {"level":"read","about":"Colab の拠点の状態と、動いているジョブ","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "config.cf-tunnel.add": {"level":"human","about":"変えてよい公開ホスト名を 1 つ足す","input":{"type":"object","additionalProperties":false,"properties":{"hostname":{"type":"string","maxLength":253}},"required":["hostname"]}},
+  "coverage.save": {
+   "level": "write",
+   "about": "この拠点がサービスを見るかを決める",
+   "input": {"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128},"covered":{"type":["boolean","null"]}},"required":["code","covered"]}
+  },
+  "daily.recover": {"level":"human","about":"失敗した更新を、前の版に戻し直す","input":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":128}},"required":["id"]}},
+  "daily.save": {
+   "level": "human",
+   "about": "毎朝の更新の設定を変える",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"enabled":{"type":"boolean"},"time":{"type":"string","maxLength":5},"timezone":{"type":"string","maxLength":100}},
+    "required": ["enabled","time","timezone"]
+   }
+  },
+  "dashboard.read": {"level":"read","about":"気をつけるサービスと、全体の数","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "mesh.read": {"level":"read","about":"拠点、拠点どうしのつながり、どの拠点がどのサービスを見るか","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "mesh.self": {"level":"read","about":"この拠点の名前と、拠点どうしの入口","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "peer.delete": {"level":"human","about":"拠点の登録を消す","input":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":128}},"required":["id"]}},
+  "peer.enable": {
+   "level": "human",
+   "about": "拠点とのつながりを使うか、止める",
+   "input": {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":128},"enabled":{"type":"boolean"}},"required":["id","enabled"]}
+  },
+  "peer.list": {"level":"read","about":"つないでいる拠点","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "peer.test": {"level":"write","about":"拠点に届くかを確かめる","input":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":128}},"required":["id"]}},
+  "service.commits": {
+   "level": "read",
+   "about": "サービスのリポの、さいきんの変更",
+   "input": {"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128},"limit":{"type":"integer"}},"required":["code"]}
+  },
+  "service.security-report": {"level":"read","about":"サービスの安全の調べの記録","input":{"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":100}},"required":["code"]}},
+  "service.settings": {"level":"read","about":"サービスの起動に要る設定が、そろっているか","input":{"type":"object","additionalProperties":false,"properties":{"service":{"type":"string","maxLength":96}},"required":["service"]}},
+  "service.update": {
+   "level": "human",
+   "about": "サービスを新しい版にして、動いていれば再起動する",
+   "input": {"type":"object","additionalProperties":false,"properties":{"code":{"type":"string","maxLength":128},"install":{"type":"boolean"},"restart":{"type":"boolean"}},"required":["code"]}
+  },
+  "site.operation": {
+   "level": "read",
+   "about": "頼んだ事が、どこまで進んだか",
+   "input": {"type":"object","additionalProperties":false,"properties":{"peer_id":{"type":"string","maxLength":128},"id":{"type":"string","maxLength":128}},"required":["id"]}
+  },
+  "site.request": {
+   "level": "human",
+   "about": "拠点に、更新や再起動などを頼む",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "peer_id": {"type":"string","maxLength":128},
+     "target_kind": {"type":"string","enum":["service","excubitor"]},
+     "code": {"type":"string","maxLength":200},
+     "action": {"type":"string","enum":["update","restart","deploy","reflect","start","stop","stash","bootstrap"]},
+     "repository": {"type":"string","maxLength":200}
+    },
+    "required": ["target_kind","action"]
+   }
+  },
+  "terminal.delete": {"level":"human","about":"接続先と、そのログインの情報を消す","input":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":64}},"required":["id"]}},
+  "terminal.import": {"level":"human","about":"前に Vault に入れたログインの情報を取り込む","input":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":64}},"required":["id"]}},
+  "terminal.inspect": {
+   "level": "read",
+   "about": "接続先のホスト鍵を読む",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"host":{"type":"string","maxLength":253},"port":{"type":"string","maxLength":5},"network":{"type":"string","enum":["private","external"]},"auth":{"type":"string","enum":["password","key"]}},
+    "required": ["host","network","auth"]
+   }
+  },
+  "terminal.list": {"level":"read","about":"SSH の接続先","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "terminal.run": {
+   "level": "human",
+   "about": "接続先でコマンドを 1 回動かす",
+   "input": {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","maxLength":64},"command":{"type":"string","maxLength":16384}},"required":["id","command"]}
+  },
+  "terminal.save": {
+   "level": "human",
+   "about": "接続先を変える",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {"type":"string","maxLength":64},
+     "serverName": {"type":"string","maxLength":100},
+     "host": {"type":"string","maxLength":253},
+     "port": {"type":"integer"},
+     "network": {"type":"string","enum":["private","external"]},
+     "auth": {"type":"string","enum":["password","key"]},
+     "hostKey": {"type":"string","maxLength":60}
+    },
+    "required": ["id","serverName","host","port","network","auth","hostKey"]
+   }
+  },
+  "tunnel.access.delete": {
+   "level": "human",
+   "about": "公開ホスト名の、ログインの守りを消す",
+   "input": {"type":"object","additionalProperties":false,"properties":{"hostname":{"type":"string","maxLength":253},"service":{"type":"string","maxLength":128}},"required":["hostname"]}
+  },
+  "tunnel.delete": {
+   "level": "human",
+   "about": "Tunnel を消す",
+   "input": {"type":"object","additionalProperties":false,"properties":{"tunnel":{"type":"string","maxLength":128},"confirm":{"type":"string","maxLength":128}},"required":["tunnel","confirm"]}
+  },
+  "tunnel.dns.delete": {
+   "level": "human",
+   "about": "Tunnel を向いた DNS の記録を消す",
+   "input": {"type":"object","additionalProperties":false,"properties":{"tunnel":{"type":"string","maxLength":128},"hostname":{"type":"string","maxLength":253}},"required":["hostname"]}
+  },
+  "tunnel.route.delete": {
+   "level": "human",
+   "about": "公開ルートを 1 つ消す",
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"tunnel":{"type":"string","maxLength":128},"hostname":{"type":"string","maxLength":253},"path":{"type":"string","maxLength":300}},
+    "required": ["hostname"]
+   }
+  },
+  "tunnel.routes": {"level":"read","about":"Cloudflare Tunnel の公開ルート","input":{"type":"object","additionalProperties":false,"properties":{"tunnel":{"type":"string","maxLength":128}}}},
+  "update.list": {"level":"read","about":"サービスの更新が来ているか","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "update.refresh": {"level":"write","about":"更新が来ているかを、取りに行く","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "vault.usage": {"level":"read","about":"どのサービスに、どの環境変数を渡すか","input":{"type":"object","additionalProperties":false,"properties":{"project":{"type":"string","maxLength":128}}}},
+  "viewer.monitor": {"level":"read","about":"外に見せてよい分だけの、サービスの状態","input":{"type":"object","additionalProperties":false,"properties":{}}},
+  "viewer.services": {"level":"read","about":"外から見てよいサービスの画面","input":{"type":"object","additionalProperties":false,"properties":{}}}
+ }
+}

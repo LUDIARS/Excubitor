@@ -1,0 +1,59 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "service-fields",
+ "title": "起動に要る設定",
+ "address": "#service-fields",
+ "menu": false,
+ "own": false,
+ "state": {"code":"concordia"},
+ "needs": [{"part":"service-fields","why":"サービスが起動できない時に、足りない設定を見つけます。"},{"part":"fields-pick","why":"見るサービスを選びます。"}],
+ "parts": ["fields-pick","service-fields"],
+ "reads": [
+  {
+   "op": "service.list",
+   "level": "read",
+   "about": "この PC のサービスの一覧",
+   "route": "GET /api/v1/services",
+   "input": {},
+   "output": {"services":{"type":"array","text":"並び","required":true},"services[].code":{"type":"string","text":"文字","required":true},"services[].name":{"type":"string","text":"文字","required":true}},
+   "empty": [],
+   "errors": {},
+   "parts": ["fields-pick"]
+  },
+  {
+   "op": "service.settings",
+   "level": "read",
+   "about": "サービスの起動に要る設定が、そろっているか",
+   "route": "POST /api/v1/settings (op は describe)",
+   "planned": {"route":"POST /api/v1/settings (op は describe)","why":"C++ 版の口 (native/src/backend/settings_ui.hpp) は Linux にだけあり、本人用の短い認可 (鍵) を毎回送る形。画面の口でログインした本人を確かめて、鍵の欄なしで読めるようにする。値は返さない"},
+   "input": {"service":{"type":"string","maxLength":96,"required":true,"from":["{$props.code}"]}},
+   "output": {
+    "fields[].applied": {"type":["boolean","null"],"text":"真偽 (空あり)","required":true},
+    "fields[].bound": {"type":["boolean","null"],"text":"真偽 (空あり)","required":true},
+    "fields[].decryptable": {"type":["boolean","null"],"text":"真偽 (空あり)","required":true},
+    "fields[].effective": {"type":["boolean","null"],"text":"真偽 (空あり)","required":true},
+    "fields[].name": {"type":"string","text":"文字","required":true},
+    "fields[].registered": {"type":["boolean","null"],"text":"真偽 (空あり)","required":true},
+    "fields[].required": {"type":"boolean","text":"真偽","required":true},
+    "fields[].source": {
+     "type": "string",
+     "enum": ["local","project","peer","local-override","runtime","settings","catalog"],
+     "text": "`local` `project` `peer` `local-override` `runtime` `settings` `catalog`",
+     "required": true
+    },
+    "fields[].type": {
+     "type": "string",
+     "enum": ["label","authority","routing","environment","port","loopback","https","ephemeral","secret"],
+     "text": "`label` `authority` `routing` `environment` `port` `loopback` `https` `ephemeral` `secret`",
+     "required": true
+    },
+    "missing": {"type":"array","text":"文字の並び","required":true}
+   },
+   "empty": ["当てはまる項目はありません。"],
+   "errors": {"denied":"この設定を見る許しがありません。","unavailable":"設定を受け持つプログラムに、つながりません。"},
+   "parts": ["service-fields"]
+  }
+ ],
+ "acts": [],
+ "links": ["#service-fields","/ui/vault"]
+}

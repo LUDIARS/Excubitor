@@ -1,0 +1,13 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "backup",
+  "title": "データベースの控え",
+  "state": {"target":"drill"},
+  "needs": [{"part":"backup-check","why":"いざという時に戻せる控えがあるかを、先に確かめます。"},{"part":"backup-pick","why":"どのデータベースの控えを見るかを選びます。"}],
+  "body": [
+    {"type":"text","value":"大きさと中身の印を照らすだけです。暗号を解く事、戻す事、件数を数え直す事はしません。","tone":"soft"},
+    {"type":"part","part":"backup-pick","with":{"target":"{$state.target}"},"on":{"pick":{"go":"backup","with":{"target":"{$event.target}"}}}},
+    {"type":"part","part":"backup-check","with":{"target":"{$state.target}"}}
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "update-list",
+  "title": "来ている更新の一覧",
+  "own": true,
+  "props": {"code":{"type":"text","default":""}},
+  "reads": {"all":{"op":"update.list"}},
+  "state": {"only":"true"},
+  "words": {
+    "note": {
+      "refreshing": "調べている途中",
+      "no_repo": "リポの場所が分からない",
+      "not_git": "git のリポではない",
+      "no_branch": "ブランチが分からない",
+      "fetch_failed": "取りに行けなかった",
+      "git_failed": "git の答えを読めなかった",
+      "no_upstream": "比べる相手のブランチが無い"
+    }
+  },
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {"type":"action","label":"更新が来ているかを調べる","op":"update.refresh","look":"main","done":"調べ始めました。終わるまで、前に調べた結果が出ます。"},
+        {"type":"filter","state":"only","label":"出す物","as":"select","all":"全部","options":[{"value":"true","label":"更新が来ている物だけ"}]}
+      ]
+    },
+    {"type":"text","value":"いま調べている途中です。","tone":"soft","when":{"path":"$reads.all.refreshing","is":true}},
+    {
+      "type": "list",
+      "when": {"path":"$props.code","empty":true},
+      "from": "$reads.all.updates",
+      "key": "code",
+      "where": {"path":"available","is":"{$state.only}"},
+      "sort": [{"by":"behind","down":true}],
+      "empty": "来ている更新はありません。",
+      "title": "{code}",
+      "badges": [{"value":"更新が {behind} 件","tone":"accent","when":{"path":"available","is":true}},{"value":"コミットしていない変更がある","tone":"warn","when":{"path":"dirty","is":true}}],
+      "lines": ["ブランチ {branch|or:分からない}、まだ送っていない変更 {ahead} 件",{"value":"{note|words:note}","when":{"path":"note","empty":false},"tone":"warn"}],
+      "body": [{"type":"part","part":"update-apply","with":{"code":"{code}","behind":"{behind}"}}]
+    },
+    {
+      "type": "list",
+      "when": {"path":"$props.code","empty":false},
+      "from": "$reads.all.updates",
+      "key": "code",
+      "where": {"path":"code","is":"{$props.code}"},
+      "empty": "このサービスは見つかりません。",
+      "title": "{code}",
+      "badges": [
+        {"value":"更新が {behind} 件","tone":"accent","when":{"path":"available","is":true}},
+        {"value":"最新","tone":"good","when":{"path":"available","is":false}},
+        {"value":"コミットしていない変更がある","tone":"warn","when":{"path":"dirty","is":true}}
+      ],
+      "lines": ["ブランチ {branch|or:分からない}、まだ送っていない変更 {ahead} 件",{"value":"{note|words:note}","when":{"path":"note","empty":false},"tone":"warn"}],
+      "body": [{"type":"part","part":"update-apply","with":{"code":"{code}","behind":"{behind}"}}]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "discovery-list",
+  "title": "まだ登録していないリポ",
+  "reads": {"all":{"op":"discovery.read"}},
+  "words": {"how":{"docker-compose":"Docker Compose で動かせそう","node":"Node で動かせそう","unknown":"動かし方は分からない"}},
+  "body": [
+    {"type":"list","from":"$reads.all.candidates","key":"name","empty":"全部登録してあります。","title":"{name}","lines":["{suggestedRuntime|words:how}"]},
+    {
+      "type": "list",
+      "when": {"path":"$reads.all.missing","empty":false},
+      "from": "$reads.all.missing",
+      "key": "code",
+      "title": "{code}",
+      "badges": [{"value":"リポが見つからない","tone":"bad"}],
+      "lines": ["登録にはありますが、置き場所にありません。"]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "updates",
+  "title": "更新",
+  "own": true,
+  "state": {"code":""},
+  "needs": [{"part":"update-list","why":"新しい版が来ているサービスを見つけて、当てます。"}],
+  "body": [{"type":"link","label":"毎朝の更新の設定","go":"daily-update"},{"type":"part","part":"update-list","with":{"code":"{$state.code}"}}]
+}

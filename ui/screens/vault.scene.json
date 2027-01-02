@@ -1,0 +1,20 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "vault",
+  "title": "環境変数",
+  "own": true,
+  "about": "サービスに渡す鍵や設定の置き場所です。同じ名前がある時は、プロジェクトの物を使います。",
+  "state": {"project":""},
+  "needs": [
+    {"part":"vault-entries","why":"どの値があり、どのサービスが使うかを見て、共有か機密かを決めます。"},
+    {"part":"vault-shared","why":"AI が読める値に、まずい物が入っていないかを確かめます。"},
+    {"part":"vault-pick","why":"みんなの物か、プロジェクトの物かを選びます。"}
+  ],
+  "body": [
+    {"type":"row","body":[{"type":"link","label":"どのサービスに何を渡すか","go":"vault-use","with":{"project":"{$state.project}"}},{"type":"link","label":"どこから受け取るか","go":"vault-source"}]},
+    {"type":"part","part":"vault-pick","with":{"project":"{$state.project}"},"on":{"pick":{"go":"vault","with":{"project":"{$event.project}"}}}},
+    {"type":"part","part":"vault-entries","with":{"project":"{$state.project}"}},
+    {"type":"section","title":"AI に共有している値","body":[{"type":"part","part":"vault-shared","with":{"project":"{$state.project}"}}]}
+  ]
+}

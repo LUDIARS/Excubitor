@@ -1,0 +1,28 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "service-pick",
+  "title": "見るサービスを選ぶ所",
+  "about": "1 つ選ぶか、コードをカンマで並べる。",
+  "props": {"codes":{"type":"text","default":""}},
+  "emits": {"pick":["codes"]},
+  "reads": {"all":{"op":"service.list"}},
+  "state": {"codes":"{$props.codes}"},
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {
+          "type": "filter",
+          "state": "codes",
+          "label": "サービス",
+          "as": "select",
+          "all": "全部のサービス",
+          "optionsFrom": {"from":"$reads.all.services","value":"{code}","label":"{name} ({code})"},
+          "emit": {"event":"pick","with":{"codes":"{$state.codes}"}}
+        },
+        {"type":"filter","state":"codes","label":"いくつか見る時は、コードをカンマで並べる","as":"text","emit":{"event":"pick","with":{"codes":"{$state.codes}"}}}
+      ]
+    }
+  ]
+}

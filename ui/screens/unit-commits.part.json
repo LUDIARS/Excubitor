@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "unit-commits",
+  "title": "部品のリポの、さいきんの変更",
+  "props": {"code":{"type":"text"}},
+  "reads": {"log":{"op":"service.commits","input":{"code":"{$props.code}","limit":8}}},
+  "body": [{"type":"list","from":"$reads.log.commits","key":"hash","empty":"変更は読めませんでした。","title":"{subject}","lines":["{hash|truncate:10}、{author}、{date|datetime}"]}]
+}

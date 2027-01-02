@@ -1,0 +1,53 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "site-operations",
+  "title": "拠点に頼んだ事の履歴",
+  "props": {"node":{"type":"text"}},
+  "emits": {"open":["id","peer"]},
+  "reads": {"mesh":{"op":"mesh.read"}},
+  "words": {
+    "act": {
+      "update": "新しい版を取り込む",
+      "restart": "再起動",
+      "deploy": "取り込んで入れ替える",
+      "reflect": "取り込んだ版を反映する",
+      "start": "起動",
+      "stop": "停止",
+      "stash": "変更をよけておく",
+      "bootstrap": "新しく入れる",
+      "data-export": "データを書き出す",
+      "data-import": "データを取り込む",
+      "concordia-federation-site": "Concordia の拠点の設定",
+      "revisor-build": "Revisor のビルド"
+    },
+    "state": {"queued":"順番を待っている","running":"動いている","restarting":"再起動している","succeeded":"終わった","failed":"失敗した"},
+    "stateTone": {"queued":"soft","running":"accent","restarting":"accent","succeeded":"good","failed":"bad"}
+  },
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.mesh.nodes",
+      "key": "node",
+      "where": {"path":"node","is":"{$props.node}"},
+      "empty": "この拠点は見つかりません。",
+      "title": "{node} に頼んだ事",
+      "body": [
+        {
+          "type": "list",
+          "from": "operations",
+          "key": "id",
+          "empty": "まだ何も頼んでいません。",
+          "title": "{action|words:act}: {target.code|or:Excubitor}",
+          "badges": [{"value":"{status|words:state}","tone":"{status|words:stateTone}"}],
+          "lines": [
+            "{created_at|datetime}、頼んだのは {requested_by}",
+            {"value":"{error}","when":{"path":"error","empty":false},"tone":"bad"},
+            {"value":"最後の手順: {last_step}","when":[{"path":"error","empty":true},{"path":"last_step","empty":false}]}
+          ],
+          "body": [{"type":"link","label":"手順を見る","emit":{"event":"open","with":{"id":"{id}","peer":"{$up.peer_id}"}}}]
+        }
+      ]
+    }
+  ]
+}

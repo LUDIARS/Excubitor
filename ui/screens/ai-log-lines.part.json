@@ -1,0 +1,23 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "ai-log-lines",
+  "title": "サービスが AI を呼んだ記録",
+  "props": {"codes":{"type":"text","default":""}},
+  "reads": {"log":{"op":"log.llm","input":{"codes":"{$props.codes}","limit":500}}},
+  "words": {
+    "level": {"trace":"細かい記録","debug":"調べる用","info":"知らせ","warn":"注意","error":"エラー","fatal":"止まる誤り"},
+    "levelTone": {"trace":"soft","debug":"soft","info":"plain","warn":"warn","error":"bad","fatal":"bad"}
+  },
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.log.logs",
+      "key": "ts",
+      "empty": "AI を呼んだ記録はまだありません。",
+      "title": "{msg}",
+      "badges": [{"value":"{level|words:level}","tone":"{level|words:levelTone}"}],
+      "lines": ["{ts|datetime}、{service}"]
+    }
+  ]
+}

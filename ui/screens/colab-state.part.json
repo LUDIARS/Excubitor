@@ -1,0 +1,49 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "colab-state",
+  "title": "Colab の拠点とジョブ",
+  "own": true,
+  "reads": {"site":{"op":"colab.read"}},
+  "words": {"phase":{"accepted":"受け付けた","allocating":"機械を借りている","executing":"動いている","collecting":"結果を集めている","releasing":"機械を返している","release_unknown":"機械を返せたか分からない","released":"機械を返した"}},
+  "body": [
+    {
+      "type": "text",
+      "value": [{"when":{"path":"$reads.site.enabled","is":false},"value":"Colab は使わない設定です。"},{"when":{"path":"$reads.site.ready","is":true},"value":"つながることを確かめました。"},"つながるかは、まだ確かめていません。"]
+    },
+    {
+      "type": "action",
+      "when": {"path":"$reads.site.enabled","is":true},
+      "label": "つながるかを確かめる",
+      "op": "colab.check",
+      "done": [{"when":{"path":"$result.ready","is":true},"value":"つながりました。"},"つながりませんでした。"]
+    },
+    {"type":"text","value":"動いているジョブはありません。","tone":"soft","when":{"path":"$reads.site.job","empty":true}},
+    {
+      "type": "section",
+      "when": {"path":"$reads.site.job","empty":false},
+      "title": "{$reads.site.job.programId}",
+      "body": [
+        {"type":"text","value":"{$reads.site.job.phase|words:phase}","tone":[{"when":{"path":"$reads.site.job.phase","is":"release_unknown"},"value":"warn"},"accent"]},
+        {
+          "type": "detail",
+          "rows": [
+            {"label":"GPU","value":"{$reads.site.job.gpu}"},
+            {"label":"期限","value":"{$reads.site.job.deadlineAt|datetime}"},
+            {"label":"止めるよう頼んだか","value":"頼みました","when":{"path":"$reads.site.job.stopReason","empty":false}}
+          ]
+        },
+        {
+          "type": "action",
+          "when": {"any":[{"path":"$reads.site.job.stopReason","empty":true},{"path":"$reads.site.job.phase","is":"release_unknown"}]},
+          "label": "ジョブを止める",
+          "op": "colab.job.cancel",
+          "input": {"id":"{$reads.site.job.id}"},
+          "look": "danger",
+          "confirm": "「{$reads.site.job.programId}」を止めて、借りている GPU ({$reads.site.job.gpu}) を返します。集めていない結果は残りません。",
+          "done": "止めるよう頼みました。"
+        }
+      ]
+    }
+  ]
+}

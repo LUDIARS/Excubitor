@@ -1,0 +1,42 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "ports",
+ "title": "ポート",
+ "address": "#ports",
+ "menu": false,
+ "own": false,
+ "state": {},
+ "needs": [{"part":"port-list","why":"どのサービスがどのポートを使うかを調べます。"},{"part":"port-conflicts","why":"取り合いになっているポートを見つけます。"}],
+ "parts": ["port-conflicts","port-list"],
+ "reads": [
+  {
+   "op": "port.report",
+   "level": "read",
+   "about": "ポートの割り当てと、使っているプロセス",
+   "route": "GET /api/v1/ports",
+   "input": {},
+   "output": {
+    "declaredConflicts": {"type":"array","text":"並び","required":true},
+    "declaredConflicts[].codes": {"type":"array","text":"文字の並び","required":true},
+    "declaredConflicts[].port": {"type":"integer","text":"整数","required":true},
+    "listeners[].pids": {"type":"array","text":"整数の並び","required":true},
+    "listeners[].port": {"type":"integer","text":"整数","required":true},
+    "listeners[].processNames": {"type":"array","text":"文字の並び","required":true},
+    "services[].code": {"type":"string","text":"文字","required":true},
+    "services[].conflict": {"type":"boolean","text":"真偽","required":true},
+    "services[].listening": {"type":"boolean","text":"真偽","required":true},
+    "services[].name": {"type":"string","text":"文字","required":true},
+    "services[].pids": {"type":"array","text":"整数の並び","required":true},
+    "services[].port": {"type":"integer","text":"整数","required":true},
+    "services[].processNames": {"type":"array","text":"文字の並び","required":true},
+    "services[].role": {"type":"string","text":"文字","required":true},
+    "services[].state": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["ポートの取り合いはありません。","ポートを持つサービスはありません。","ありません。"],
+   "errors": {},
+   "parts": ["port-conflicts","port-list"]
+  }
+ ],
+ "acts": [],
+ "links": []
+}

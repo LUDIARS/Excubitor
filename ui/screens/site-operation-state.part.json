@@ -1,0 +1,54 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "site-operation-state",
+  "title": "頼んだ事の進み具合",
+  "props": {"id":{"type":"text"},"peer":{"type":"text","default":""}},
+  "reads": {"one":{"op":"site.operation","input":{"id":"{$props.id}","peer_id":"{$props.peer}"}}},
+  "words": {
+    "act": {
+      "update": "新しい版を取り込む",
+      "restart": "再起動",
+      "deploy": "取り込んで入れ替える",
+      "reflect": "取り込んだ版を反映する",
+      "start": "起動",
+      "stop": "停止",
+      "stash": "変更をよけておく",
+      "bootstrap": "新しく入れる",
+      "data-export": "データを書き出す",
+      "data-import": "データを取り込む",
+      "concordia-federation-site": "Concordia の拠点の設定",
+      "revisor-build": "Revisor のビルド"
+    },
+    "state": {"queued":"順番を待っている","running":"動いている","restarting":"再起動している","succeeded":"終わった","failed":"失敗した"},
+    "stateTone": {"queued":"soft","running":"accent","restarting":"accent","succeeded":"good","failed":"bad"}
+  },
+  "body": [
+    {
+      "type": "section",
+      "title": "{$reads.one.operation.action|words:act}: {$reads.one.operation.target.code|or:Excubitor}",
+      "body": [
+        {"type":"text","value":"{$reads.one.operation.status|words:state}","tone":"{$reads.one.operation.status|words:stateTone}"},
+        {"type":"text","value":"{$reads.one.operation.error}","tone":"bad","when":{"path":"$reads.one.operation.error","empty":false}},
+        {
+          "type": "detail",
+          "rows": [
+            {"label":"頼んだ時刻","value":"{$reads.one.operation.created_at|datetime}"},
+            {"label":"始めた時刻","value":"{$reads.one.operation.started_at|datetime|or:まだ}"},
+            {"label":"終わった時刻","value":"{$reads.one.operation.finished_at|datetime|or:まだ}"}
+          ]
+        }
+      ]
+    },
+    {"type":"text","value":"Excubitor の再起動を頼んだ時は、終わるまで読めなくなることがあります。","tone":"soft","when":{"path":"$reads.one.operation.target.kind","is":"excubitor"}},
+    {
+      "type": "list",
+      "from": "$reads.one.operation.steps",
+      "key": "step",
+      "empty": "手順はまだ始まっていません。",
+      "title": "{step}",
+      "badges": [{"value":"できた","tone":"good","when":{"path":"ok","is":true}},{"value":"できなかった","tone":"bad","when":{"path":"ok","is":false}}],
+      "lines": [{"value":"{detail|truncate:300}","when":{"path":"detail","empty":false}}]
+    }
+  ]
+}

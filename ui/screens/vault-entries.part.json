@@ -1,0 +1,31 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "vault-entries",
+  "title": "Vault にある環境変数の一覧",
+  "own": true,
+  "props": {"project":{"type":"text","default":""}},
+  "reads": {"all":{"op":"vault.read"}},
+  "words": {"key":{"dpapi":"Windows の仕組みで守っています","file":"本人だけが読めるファイルに置いています"}},
+  "body": [
+    {"type":"text","value":"値は暗号にして置き、サービスを起動する時にだけ渡します。鍵は{$reads.all.keystore|words:key}。","tone":"soft"},
+    {
+      "type": "section",
+      "when": {"path":"$props.project","empty":true},
+      "title": "みんなで使う Vault",
+      "body": [{"type":"part","part":"vault-entry-rows","with":{"entries":"{$reads.all.entries}"}}]
+    },
+    {
+      "type": "list",
+      "when": {"path":"$props.project","empty":false},
+      "from": "$reads.all.projects",
+      "key": "id",
+      "where": {"path":"id","is":"{$props.project}"},
+      "empty": "このプロジェクトは見つかりません。",
+      "title": "{name} の Vault",
+      "body": [{"type":"part","part":"vault-entry-rows","with":{"entries":"{entries}","project":"{id}"}}]
+    },
+    {"type":"text","value":"機密の値は、ここには出ません。値を入れる時と変える時は、今の画面でします。","tone":"soft"},
+    {"type":"link","label":"今の画面で値を入れる","screen":"/#env"}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "domains",
+  "title": "ドメインと公開ホスト名",
+  "own": true,
+  "needs": [{"part":"domain-root","why":"サービスの番地の後ろに付くドメインを決めます。"},{"part":"tunnel-allow","why":"外に公開する道のうち、変えてよい物を限ります。"}],
+  "body": [
+    {"type":"section","title":"ドメインの基準","body":[{"type":"part","part":"domain-root"}]},
+    {"type":"section","title":"変えてよい公開ホスト名","body":[{"type":"part","part":"tunnel-allow"}]},
+    {"type":"row","body":[{"type":"link","label":"いまある公開の道を見る","go":"tunnel"},{"type":"link","label":"Cloudflare の鍵を見る","go":"vault"}]}
+  ]
+}

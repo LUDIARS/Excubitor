@@ -1,0 +1,24 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "viewer-list",
+  "title": "外から見てよいサービスの一覧",
+  "emits": {"open":["code"]},
+  "reads": {"all":{"op":"viewer.services"}},
+  "state": {"word":""},
+  "words": {"state":{"up":"動いている","down":"止まっている","unknown":"分からない"},"stateTone":{"up":"good","down":"bad","unknown":"soft"}},
+  "body": [
+    {"type":"filter","state":"word","label":"サービスを探す","as":"text"},
+    {
+      "type": "list",
+      "from": "$reads.all.services",
+      "key": "code",
+      "where": {"any":[{"path":"name","has":"{$state.word}"},{"path":"code","has":"{$state.word}"}]},
+      "empty": "見てよいサービスはありません。",
+      "title": "{name}",
+      "badges": [{"value":"{status|words:state}","tone":"{status|words:stateTone}"}],
+      "lines": [{"value":"開けません: {excludedReason}","when":{"path":"excludedReason","empty":false}}],
+      "body": [{"type":"link","when":{"path":"excludedReason","empty":true},"label":"開く","emit":{"event":"open","with":{"code":"{code}"}}}]
+    }
+  ]
+}

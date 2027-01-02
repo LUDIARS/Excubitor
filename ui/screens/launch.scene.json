@@ -1,0 +1,14 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "launch",
+  "title": "まとめて起動",
+  "own": true,
+  "about": "よく使うサービスを組にして、いっぺんに起動し、止めます。",
+  "needs": [{"part":"launch-run","why":"保存してある組を起動し、止めます。"},{"part":"launch-set-form","why":"組に入れるサービスを選びます。"},{"part":"launch-plan-list","why":"選んだ物が起動できるか、もう動いているかを見ます。"}],
+  "body": [
+    {"type":"part","part":"launch-run"},
+    {"type":"part","part":"launch-set-form"},
+    {"type":"section","title":"サービスの様子","body":[{"type":"part","part":"launch-plan-list","on":{"open":{"go":"service-unit","with":{"code":"{$event.code}"}}}}]}
+  ]
+}

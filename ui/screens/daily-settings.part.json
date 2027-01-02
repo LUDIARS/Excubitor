@@ -1,0 +1,25 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "daily-settings",
+  "title": "毎朝の更新の設定",
+  "own": true,
+  "reads": {"day":{"op":"daily.read"}},
+  "body": [
+    {
+      "type": "text",
+      "value": [{"when":{"path":"$reads.day.settings.enabled","is":true},"value":"毎日 {$reads.day.settings.time} ({$reads.day.settings.timezone}) に更新します。"},"毎朝の更新は止めています。"]
+    },
+    {"type":"text","value":"リポを新しくし、変わったサービスを作り直して入れ替えます。起動に失敗したら前の版に戻します。止まっているサービスは起動しません。作業中の変更があるリポは飛ばします。","tone":"soft"},
+    {
+      "type": "form",
+      "title": "設定を変える",
+      "fields": [
+        {"name":"enabled","label":"毎朝の更新をする","input":"checkbox","value":"{$reads.day.settings.enabled}","blank":false},
+        {"name":"time","label":"始める時刻","input":"text","required":true,"max":5,"value":"{$reads.day.settings.time}","hint":"06:00 のように書きます。"},
+        {"name":"timezone","label":"時間帯","input":"text","required":true,"max":100,"value":"{$reads.day.settings.timezone}","hint":"Asia/Tokyo のように書きます。"}
+      ],
+      "submit": {"label":"この拠点の設定を保存する","op":"daily.save","confirm":"この拠点の毎朝の更新を変えます。する事にすると、{$input.time} ({$input.timezone}) から 1 時間以内に、人が見ていなくてもサービスの入れ替えと再起動が始まります。","done":"保存しました。"}
+    }
+  ]
+}

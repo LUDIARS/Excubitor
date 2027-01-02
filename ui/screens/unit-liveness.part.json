@@ -1,0 +1,19 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "unit-liveness",
+  "title": "部品が動いていた割合",
+  "props": {"code":{"type":"text"}},
+  "reads": {"live":{"op":"service.liveness","input":{"code":"{$props.code}","window_min":120}}},
+  "body": [
+    {"type":"custom","draw":"liveness-graph","with":{"ratio":"{$reads.live.uptime_ratio}","downtimeMs":"{$reads.live.downtime.downtime_ms}","points":"{$reads.live.series}"}},
+    {
+      "type": "detail",
+      "rows": [
+        {"label":"見ている長さ","value":"さいきんの {$reads.live.window_min} 分"},
+        {"label":"止まった回数","value":"{$reads.live.downtime.incidents|or:分からない}"},
+        {"label":"いま止まってから","value":"{$reads.live.downtime.current_down_since|ago}","when":{"path":"$reads.live.downtime.current_down_since","empty":false}}
+      ]
+    }
+  ]
+}

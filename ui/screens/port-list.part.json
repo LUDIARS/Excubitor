@@ -1,0 +1,41 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "port-list",
+  "title": "ポートの割り当て",
+  "reads": {"all":{"op":"port.report"}},
+  "state": {"word":""},
+  "words": {"state":{"running":"動いている","stopped":"止まっている","crashed":"落ちた","exited":"終わった","pending":"確かめている","unknown":"分からない","stale":"確かめた結果が古い","starting":"起動中"}},
+  "body": [
+    {"type":"filter","state":"word","label":"サービスを探す","as":"text"},
+    {
+      "type": "table",
+      "from": "$reads.all.services",
+      "key": "port",
+      "where": {"any":[{"path":"name","has":"{$state.word}"},{"path":"code","has":"{$state.word}"}]},
+      "sort": [{"by":"port"}],
+      "empty": "ポートを持つサービスはありません。",
+      "columns": [
+        {"label":"ポート","value":"{port}"},
+        {"label":"サービス","value":"{name} ({role})"},
+        {"label":"状態","value":"{state|words:state}"},
+        {"label":"使われているか","value":[{"when":{"path":"conflict","is":true},"value":"取り合い"},{"when":{"path":"listening","is":true},"value":"使われている"},"使われていない"]},
+        {"label":"プロセス","value":"{processNames|join|or:-} {pids|join}"}
+      ]
+    },
+    {
+      "type": "fold",
+      "title": "この PC で待っているポートの全部",
+      "body": [
+        {
+          "type": "table",
+          "from": "$reads.all.listeners",
+          "key": "port",
+          "sort": [{"by":"port"}],
+          "empty": "ありません。",
+          "columns": [{"label":"ポート","value":"{port}"},{"label":"プロセス","value":"{processNames|join|or:分からない} (番号 {pids|join})"}]
+        }
+      ]
+    }
+  ]
+}

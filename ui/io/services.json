@@ -1,0 +1,61 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "services",
+ "title": "サービス",
+ "about": "つないでいる拠点の全部のサービスが、いま動いているかを見ます。",
+ "address": "#services",
+ "menu": true,
+ "own": false,
+ "state": {},
+ "needs": [{"part":"overview-sites","why":"止まっているサービスを見つけて、開きます。"}],
+ "parts": ["overview-sites","system-state"],
+ "reads": [
+  {
+   "op": "system.read",
+   "level": "read",
+   "about": "Excubitor 自身の版と、動き方",
+   "route": "GET /api/v1/system",
+   "input": {},
+   "output": {
+    "build_version.version": {"type":"string","text":"文字","required":false},
+    "runtime_version": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "safe_mode": {"type":"boolean","text":"真偽","required":true},
+    "service_mode": {"type":"boolean","text":"真偽","required":true}
+   },
+   "empty": [],
+   "errors": {},
+   "parts": ["system-state"]
+  },
+  {
+   "op": "overview.read",
+   "level": "read",
+   "about": "拠点ごとのサービスの状態と版",
+   "route": "GET /api/v1/overview",
+   "input": {},
+   "output": {
+    "generated_at": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "sites": {"type":"array","text":"並び","required":true},
+    "sites[].checked_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "sites[].connected": {"type":"boolean","text":"真偽","required":true},
+    "sites[].id": {"type":"string","text":"文字","required":true},
+    "sites[].local": {"type":"boolean","text":"真偽","required":true},
+    "sites[].name": {"type":"string","text":"文字","required":true},
+    "sites[].services": {"type":"array","text":"並び","required":true},
+    "sites[].services[].code": {"type":"string","text":"文字","required":true},
+    "sites[].services[].components": {"type":"array","text":"並び","required":true},
+    "sites[].services[].name": {"type":"string","text":"文字","required":true},
+    "sites[].services[].observed": {"type":"boolean","text":"真偽","required":true},
+    "sites[].services[].startup": {"type":"boolean","text":"真偽","required":true},
+    "sites[].services[].state": {"type":"string","enum":["up","partial","down"],"text":"`up` `partial` `down`","required":true},
+    "sites[].services[].versions": {"type":"array","text":"文字の並び","required":true},
+    "sites[].stale": {"type":"boolean","text":"真偽","required":true}
+   },
+   "empty": ["拠点はまだありません。","条件に合うサービスがありません。"],
+   "errors": {"snapshot_pending":"最初の様子を集めている所です。少し待ってください。"},
+   "note": "C++ 版は、死活の確かめ方かポートを持つサービスが 1 つでも catalog にあると、いつも snapshot_pending を返す (local_overview.cpp の configure)。本物の一覧が出るのは、今は Node 版だけ。この PC の拠点の id は local",
+   "parts": ["overview-sites"]
+  }
+ ],
+ "acts": [],
+ "links": ["#service"]
+}

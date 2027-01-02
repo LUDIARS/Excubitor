@@ -1,0 +1,28 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "aws-sweep",
+  "title": "片付いていない機械の見回り",
+  "reads": {"all":{"op":"aws.orphans"}},
+  "words": {"act":{"reported":"知らせただけ","terminated":"止めた"}},
+  "body": [
+    {
+      "type": "text",
+      "value": [
+        {
+          "when": {"path":"$reads.all.sweep","empty":false},
+          "value": "{$reads.all.sweep.completed_at|datetime} に見回りました。期限切れ {$reads.all.sweep.expired} 件、うまく確かめられなかった物 {$reads.all.sweep.errors} 件。"
+        },
+        "まだ見回っていません。"
+      ]
+    },
+    {
+      "type": "list",
+      "when": {"path":"$reads.all.sweep.resources","empty":false},
+      "from": "$reads.all.sweep.resources",
+      "key": "resource_id",
+      "title": "{resource_id}",
+      "lines": ["実行先 {target_id}、期限は {expires_at|datetime}","{action|words:act}"]
+    }
+  ]
+}

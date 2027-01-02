@@ -1,0 +1,63 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "security-report",
+  "title": "サービスの安全の調べ",
+  "props": {"code":{"type":"text"}},
+  "reads": {"sec":{"op":"service.security-report","input":{"code":"{$props.code}"}}},
+  "words": {"state":{"reviewed":"確かめた (安全を約束する物ではありません)","findings":"確かめるべき所がある","unverified":"まだ確かめていない"},"stateTone":{"reviewed":"plain","findings":"warn","unverified":"soft"}},
+  "body": [
+    {"type":"text","value":"調べの記録は、まだありません。安全だと確かめた、という意味ではありません。","tone":"warn","when":{"path":"$reads.sec.report","empty":true}},
+    {
+      "type": "detail",
+      "when": {"path":"$reads.sec.report","empty":false},
+      "rows": [
+        {"label":"調べた時刻","value":"{$reads.sec.report.observedAt|datetime}"},
+        {"label":"記録した時刻","value":"{$reads.sec.report.recordedAt|datetime}"},
+        {"label":"記録した人","value":"{$reads.sec.report.author}"},
+        {"label":"調べた範囲","value":"{$reads.sec.report.scope}"}
+      ]
+    },
+    {"type":"text","value":"記録した時点の調べです。今の安全を約束する物ではありません。","tone":"soft","when":{"path":"$reads.sec.report","empty":false}},
+    {
+      "type": "section",
+      "when": {"path":"$reads.sec.report","empty":false},
+      "title": "弱点",
+      "body": [
+        {"type":"text","value":"{$reads.sec.report.vulnerabilities.status|words:state}","tone":"{$reads.sec.report.vulnerabilities.status|words:stateTone}"},
+        {"type":"text","value":"{$reads.sec.report.vulnerabilities.summary}"},
+        {"type":"fold","title":"くわしく","body":[{"type":"text","value":"{$reads.sec.report.vulnerabilities.details|or:なし}","tone":"soft"}]}
+      ]
+    },
+    {
+      "type": "section",
+      "when": {"path":"$reads.sec.report","empty":false},
+      "title": "使っている部品",
+      "body": [
+        {"type":"text","value":"{$reads.sec.report.dependencies.status|words:state}","tone":"{$reads.sec.report.dependencies.status|words:stateTone}"},
+        {"type":"text","value":"{$reads.sec.report.dependencies.summary}"},
+        {"type":"fold","title":"くわしく","body":[{"type":"text","value":"{$reads.sec.report.dependencies.details|or:なし}","tone":"soft"}]}
+      ]
+    },
+    {
+      "type": "section",
+      "when": {"path":"$reads.sec.report","empty":false},
+      "title": "通信",
+      "body": [
+        {"type":"text","value":"{$reads.sec.report.communications.status|words:state}","tone":"{$reads.sec.report.communications.status|words:stateTone}"},
+        {"type":"text","value":"{$reads.sec.report.communications.summary}"},
+        {"type":"fold","title":"くわしく","body":[{"type":"text","value":"{$reads.sec.report.communications.details|or:なし}","tone":"soft"}]}
+      ]
+    },
+    {
+      "type": "section",
+      "when": {"path":"$reads.sec.report","empty":false},
+      "title": "調べた範囲と、できなかった事",
+      "body": [
+        {"type":"text","value":"{$reads.sec.report.coverage.status|words:state}","tone":"{$reads.sec.report.coverage.status|words:stateTone}"},
+        {"type":"text","value":"{$reads.sec.report.coverage.summary}"},
+        {"type":"fold","title":"くわしく","body":[{"type":"text","value":"{$reads.sec.report.coverage.details|or:なし}","tone":"soft"}]}
+      ]
+    }
+  ]
+}

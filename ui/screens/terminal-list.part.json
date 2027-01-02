@@ -1,0 +1,54 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "terminal-list",
+  "title": "SSH の接続先の一覧",
+  "own": true,
+  "emits": {"edit":["id"]},
+  "reads": {"all":{"op":"terminal.list"}},
+  "words": {"net":{"private":"社内と VPN の中","external":"外"},"auth":{"password":"パスワード","key":"SSH の鍵"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.profiles",
+      "key": "id",
+      "empty": "接続先はまだありません。",
+      "title": "{serverName}",
+      "lines": ["{host} のポート {port}","{network|words:net}、{auth|words:auth}で入る"],
+      "body": [
+        {
+          "type": "row",
+          "body": [
+            {"type":"link","label":"接続先を直す","emit":{"event":"edit","with":{"id":"{id}"}}},
+            {
+              "type": "action",
+              "label": "消す",
+              "op": "terminal.delete",
+              "input": {"id":"{id}"},
+              "look": "danger",
+              "confirm": "「{serverName}」({host}) の接続の設定と、そのログインの情報を消します。元には戻せません。",
+              "done": "消しました。"
+            }
+          ]
+        },
+        {
+          "type": "fold",
+          "title": "前のやり方から引き継ぐ",
+          "body": [
+            {"type":"text","value":"前に Vault に入れたログインの情報を、写して取り込みます。元の情報は残ります。","tone":"soft"},
+            {
+              "type": "action",
+              "label": "Vault から取り込む",
+              "op": "terminal.import",
+              "input": {"id":"{id}"},
+              "confirm": "「{serverName}」のログインの情報を、Vault から接続専用の置き場所に写します。",
+              "done": "{$result.imported} 件を取り込みました。前からあった {$result.preserved} 件は、そのままです。"
+            }
+          ]
+        }
+      ]
+    },
+    {"type":"text","value":"接続先を足す時と、ログイン名、パスワード、鍵を入れる時は、今の画面でします。","tone":"soft"},
+    {"type":"link","label":"今の画面を開く","screen":"/#terminal"}
+  ]
+}

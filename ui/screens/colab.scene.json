@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "colab",
+  "title": "Colab の計算",
+  "own": true,
+  "needs": [{"part":"colab-state","why":"借りた GPU が動きっぱなしになっていないかを見て、止めます。"}],
+  "body": [{"type":"part","part":"colab-state"}]
+}

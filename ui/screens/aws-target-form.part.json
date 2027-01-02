@@ -1,0 +1,26 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "aws-target-form",
+  "title": "AWS の実行先の設定を、文で直す所",
+  "own": true,
+  "props": {"id":{"type":"text","default":""},"kind":{"type":"text","default":""}},
+  "reads": {"one":{"op":"aws.target.read-text","input":{"id":"{$props.id}","kind":"{$props.kind}"}}},
+  "body": [
+    {
+      "type": "form",
+      "title": "実行先の設定",
+      "fields": [{"name":"text","label":"設定 (JSON)","input":"textarea","required":true,"max":65536,"value":"{$reads.one.text}","hint":"鍵は書きません。登録済みの物の id は変えられません。"}],
+      "submit": {
+        "label": "保存する",
+        "op": "aws.target.save-text",
+        "input": {"id":"{$props.id}"},
+        "confirm": [
+          {"when":{"path":"$props.id","empty":false},"value":"実行先「{$reads.one.name}」の設定を置き換えます。次のジョブから、この設定で AWS の機械を使い、お金がかかります。"},
+          "実行先を新しく登録します。ジョブを頼むと、この設定で AWS の機械を使い、お金がかかります。"
+        ],
+        "done": "「{$result.target.name}」を保存しました。"
+      }
+    }
+  ]
+}

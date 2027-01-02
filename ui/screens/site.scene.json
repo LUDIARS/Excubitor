@@ -1,0 +1,36 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "site",
+  "title": "拠点の中身",
+  "own": true,
+  "state": {"node":""},
+  "needs": [
+    {"part":"site-info","why":"拠点の版と、つながりの様子を見ます。"},
+    {"part":"site-service-list","why":"その拠点のサービスに、起動や更新を頼みます。"},
+    {"part":"site-self-actions","why":"その拠点の Excubitor を新しくします。"},
+    {"part":"site-operations","why":"頼んだ事が終わったかを見ます。"}
+  ],
+  "body": [
+    {"type":"link","label":"拠点の一覧へ","go":"sites"},
+    {"type":"part","part":"site-info","with":{"node":"{$state.node}"}},
+    {
+      "type": "part",
+      "part": "site-self-actions",
+      "with": {"node":"{$state.node}"},
+      "on": {"asked":{"go":"site-operation","with":{"id":"{$event.id}","peer":"{$event.peer}","node":"{$state.node}"}}}
+    },
+    {
+      "type": "part",
+      "part": "site-service-list",
+      "with": {"node":"{$state.node}"},
+      "on": {"asked":{"go":"site-operation","with":{"id":"{$event.id}","peer":"{$event.peer}","node":"{$state.node}"}}}
+    },
+    {
+      "type": "part",
+      "part": "site-operations",
+      "with": {"node":"{$state.node}"},
+      "on": {"open":{"go":"site-operation","with":{"id":"{$event.id}","peer":"{$event.peer}","node":"{$state.node}"}}}
+    }
+  ]
+}

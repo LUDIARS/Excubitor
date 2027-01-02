@@ -1,0 +1,45 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "service-unit",
+  "title": "部品を動かす・調べる",
+  "own": true,
+  "state": {"code":""},
+  "needs": [
+    {"part":"unit-head","why":"いま動いているか、なぜ止まっているかを見ます。"},
+    {"part":"unit-control","why":"起動し、止め、再起動します。"},
+    {"part":"log-lines","why":"うまく動かない訳を、ログから読みます。"},
+    {"part":"unit-ports","why":"ポートの取り合いで起動できない時に、塞いでいるプロセスを止めます。"}
+  ],
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {"type":"link","label":"サービスの一覧へ","go":"services"},
+        {"type":"link","label":"公開と設定","go":"service-settings","with":{"code":"{$state.code}"}},
+        {"type":"link","label":"渡している環境変数","go":"vault"},
+        {"type":"link","label":"更新を当てる","go":"updates","with":{"code":"{$state.code}"}},
+        {"type":"link","label":"関数ごとの計測","go":"function-metrics","with":{"code":"{$state.code}"}},
+        {"type":"link","label":"安全の調べ","go":"service-security","with":{"code":"{$state.code}"}}
+      ]
+    },
+    {"type":"part","part":"unit-head","with":{"code":"{$state.code}"}},
+    {"type":"part","part":"unit-control","with":{"code":"{$state.code}"}},
+    {
+      "type": "grid",
+      "columns": 2,
+      "body": [
+        {"type":"section","title":"動いていた割合","body":[{"type":"part","part":"unit-liveness","with":{"code":"{$state.code}"}}]},
+        {"type":"part","part":"memory-list","with":{"code":"{$state.code}"}}
+      ]
+    },
+    {"type":"section","title":"ポート","body":[{"type":"part","part":"unit-ports","with":{"code":"{$state.code}"}}]},
+    {"type":"section","title":"エラー","body":[{"type":"part","part":"error-list","with":{"code":"{$state.code}"}}]},
+    {
+      "type": "section",
+      "title": "さいきんのログ",
+      "body": [{"type":"part","part":"log-lines","with":{"codes":"{$state.code}","size":12}},{"type":"link","label":"もっと読む","go":"logs","with":{"codes":"{$state.code}"}}]
+    },
+    {"type":"fold","title":"さいきんの変更","body":[{"type":"part","part":"unit-commits","with":{"code":"{$state.code}"}}]}
+  ]
+}

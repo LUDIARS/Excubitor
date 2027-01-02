@@ -1,0 +1,57 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "unit-head",
+  "title": "部品 1 つの状態",
+  "props": {"code":{"type":"text"}},
+  "reads": {"one":{"op":"service.read","input":{"code":"{$props.code}"}}},
+  "words": {
+    "state": {"running":"動いている","stopped":"止まっている","crashed":"落ちた","exited":"終わった","pending":"確かめている","unknown":"分からない","stale":"確かめた結果が古い","starting":"起動中"},
+    "stateTone": {"running":"good","stopped":"bad","crashed":"bad","exited":"bad","pending":"soft","unknown":"soft","stale":"warn","starting":"accent"},
+    "runtime": {"node":"Node","native":"C++ のプログラム","docker":"Docker","docker-compose":"Docker Compose","app":"アプリ","dev-process-md":"手順書どおりに起動","android":"Android"},
+    "policy": {"no":"しない","always":"いつもする","on-failure":"失敗した時だけ","unless-stopped":"人が止めるまでする"}
+  },
+  "body": [
+    {
+      "type": "section",
+      "title": "{$reads.one.name}",
+      "body": [
+        {
+          "type": "row",
+          "body": [
+            {"type":"text","value":"{$reads.one.state|words:state}","tone":"{$reads.one.state|words:stateTone}"},
+            {"type":"text","value":"使わない設定です","tone":"soft","when":{"path":"$reads.one.catalog_snapshot.disabled","is":true}},
+            {"type":"text","value":"死活の確かめに失敗しています","tone":"bad","when":{"path":"$reads.one.health_ok","is":false}},
+            {"type":"text","value":"ほかのプロセスがポートを使っているかもしれません","tone":"warn","when":{"path":"$reads.one.health_trusted","is":false}}
+          ]
+        },
+        {"type":"text","value":"{$reads.one.catalog_snapshot.description}","tone":"soft","when":{"path":"$reads.one.catalog_snapshot.description","empty":false}},
+        {
+          "type": "detail",
+          "rows": [
+            {"label":"コード","value":"{$reads.one.code}"},
+            {"label":"動かし方","value":"{$reads.one.catalog_snapshot.runtime|words:runtime|or:分からない}"},
+            {"label":"死活を確かめた時刻","value":"{$reads.one.health_checked_at|datetime|or:まだ}"},
+            {"label":"失敗の訳","value":"{$reads.one.health_reason} {$reads.one.health_detail}","when":{"path":"$reads.one.health_ok","is":false}},
+            {"label":"状態が分からない訳","value":"{$reads.one.ops.state_reason}","when":{"path":"$reads.one.ops.state_reason","empty":false}},
+            {"label":"ポートの様子","value":"{$reads.one.port_owner_reason}","when":{"path":"$reads.one.port_owner_reason","empty":false}},
+            {"label":"止まってから","value":"{$reads.one.ops.down_since|ago}","when":{"path":"$reads.one.ops.down_since","empty":false}},
+            {"label":"最後に見た時刻","value":"{$reads.one.last_seen_at|datetime|or:まだ}"},
+            {"label":"最後の終了コード","value":"{$reads.one.ops.last_exit.code}","when":{"path":"$reads.one.ops.last_exit","empty":false}},
+            {"label":"画面の番地","value":"{$reads.one.catalog_snapshot.frontend_url}","when":{"path":"$reads.one.catalog_snapshot.frontend_url","empty":false}},
+            {"label":"ポート","value":"{$reads.one.port|or:なし}"},
+            {"label":"PC と一緒に起動","value":"する","when":{"path":"$reads.one.catalog_snapshot.autostart","is":true}},
+            {"label":"落ちた時の再起動","value":"{$reads.one.ops.restart.policy|words:policy}"},
+            {"label":"起動に使うファイル","value":"{$reads.one.catalog_snapshot.start_script}","when":{"path":"$reads.one.catalog_snapshot.start_script","empty":false}},
+            {"label":"動いている版","value":"{$reads.one.reported_version??$reads.one.package_version|or:分からない}"},
+            {"label":"PC にある版","value":"{$reads.one.disk_version}","when":{"path":"$reads.one.version_reconcile","is":"mismatch"}},
+            {"label":"ブランチ","value":"{$reads.one.git_branch} {$reads.one.git_hash|truncate:10}","when":{"path":"$reads.one.git_branch","empty":false}},
+            {"label":"コミットしていない変更","value":"あります","when":{"path":"$reads.one.git_dirty","is":1}}
+          ]
+        },
+        {"type":"text","value":"PC にある版と、動いている版が違います。再起動すると新しくなります。","tone":"warn","when":{"path":"$reads.one.version_reconcile","is":"mismatch"}},
+        {"type":"link","when":{"path":"$reads.one.catalog_snapshot.frontend_url","empty":false},"label":"画面を開く","to":"{$reads.one.catalog_snapshot.frontend_url}"}
+      ]
+    }
+  ]
+}

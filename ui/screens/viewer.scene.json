@@ -1,0 +1,8 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "viewer",
+  "title": "ほかのサービスを見る",
+  "needs": [{"part":"viewer-list","why":"見たいサービスを選んで、画面を開きます。"}],
+  "body": [{"type":"part","part":"viewer-list","on":{"open":{"go":"viewer-app","with":{"code":"{$event.code}"}}}}]
+}

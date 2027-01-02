@@ -1,0 +1,48 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "aws-targets",
+ "title": "AWS の実行先",
+ "address": "#aws-targets",
+ "menu": false,
+ "own": true,
+ "state": {},
+ "needs": [{"part":"aws-target-list","why":"計算を動かす先と、時間の上限を見ます。"}],
+ "parts": ["aws-target-list"],
+ "reads": [
+  {
+   "op": "aws.target.list",
+   "level": "read",
+   "about": "AWS の実行先",
+   "route": "GET /api/v1/aws-compute/targets",
+   "planned": {"route":"GET /api/v1/aws-compute/targets","why":"今は Node 版 (src/aws-compute/router.ts) にだけある。C++ 版の口 (native/src/backend/local_registry.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"},
+   "input": {},
+   "output": {
+    "credentials.configured": {"type":"boolean","text":"真偽","required":true},
+    "targets[].id": {"type":"string","text":"文字","required":true},
+    "targets[].kind": {"type":"string","enum":["ec2","fargate"],"text":"`ec2` `fargate`","required":true},
+    "targets[].maxRuntimeSeconds": {"type":"integer","text":"整数","required":true},
+    "targets[].name": {"type":"string","text":"文字","required":true},
+    "targets[].orphanPolicy": {"type":"string","enum":["report","terminate"],"text":"`report` `terminate`","required":true},
+    "targets[].region": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["実行先はまだありません。"],
+   "errors": {"loopback_required":"Excubitor が動いている PC で開いてください。","registry_unavailable":"実行先の登録を、今は読めません。"},
+   "parts": ["aws-target-list"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "aws.target.delete",
+   "level": "human",
+   "about": "実行先の登録を消す",
+   "route": "DELETE /api/v1/aws-compute/targets/:id",
+   "planned": {"route":"DELETE /api/v1/aws-compute/targets/:id","why":"今は Node 版 (src/aws-compute/router.ts) にだけある。C++ 版の口 (native/src/backend/local_registry.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"},
+   "input": {"id":{"type":"string","maxLength":64,"required":true,"from":["{id}"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"target_busy":"動いているジョブがあるので、変えられません。","target_not_found":"この実行先は見つかりません。","registry_unavailable":"実行先の登録を、今は読めません。"},
+   "parts": ["aws-target-list"]
+  }
+ ],
+ "links": ["#aws-jobs","#aws-target","#vault"]
+}

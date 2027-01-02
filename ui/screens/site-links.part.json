@@ -1,0 +1,24 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "site-links",
+  "title": "拠点どうしのつながり",
+  "reads": {"mesh":{"op":"mesh.read"}},
+  "words": {"link":{"up":"つながっている","down":"届かない","unauthorized":"認証が通らない","unregistered":"相手の登録を待っている","pending":"まだ確かめていない"}},
+  "body": [
+    {
+      "type": "table",
+      "from": "$reads.mesh.links",
+      "key": "id",
+      "empty": "ほかの拠点とは、まだつないでいません。",
+      "columns": [
+        {"label":"どこから","value":"{from}"},
+        {"label":"どこへ","value":"{node}"},
+        {"label":"様子","value":[{"when":{"path":"stale","is":true},"value":"{status|words:link} (古い値)"},"{status|words:link}"]},
+        {"label":"返事まで (ミリ秒)","value":"{latency_ms|or:-}"},
+        {"label":"確かめた時刻","value":"{checked_at|datetime|or:まだ}"},
+        {"label":"誤り","value":"{error|or:-}"}
+      ]
+    }
+  ]
+}

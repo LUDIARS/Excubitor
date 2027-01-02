@@ -1,0 +1,18 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "terminal-key",
+  "title": "ホスト鍵を見比べる",
+  "state": {"id":"","host":"","port":"22","network":"private"},
+  "needs": [{"part":"host-key","why":"つなぐ相手が本物かを、鍵を見比べて確かめます。"},{"part":"host-pick","why":"番地を変える前に、新しい番地の鍵も読めるようにします。"}],
+  "body": [
+    {"type":"link","label":"接続先を直す画面へ戻る","go":"terminal-edit","with":{"id":"{$state.id}"}},
+    {
+      "type": "part",
+      "part": "host-pick",
+      "with": {"host":"{$state.host}","port":"{$state.port}","network":"{$state.network}"},
+      "on": {"pick":{"go":"terminal-key","with":{"id":"{$state.id}","host":"{$event.host}","port":"{$event.port}","network":"{$event.network}"}}}
+    },
+    {"type":"part","when":{"path":"$state.host","empty":false},"part":"host-key","with":{"host":"{$state.host}","port":"{$state.port}","network":"{$state.network}"}}
+  ]
+}

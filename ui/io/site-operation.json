@@ -1,0 +1,39 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "site-operation",
+ "title": "頼んだ事の進み具合",
+ "address": "#site-operation",
+ "menu": false,
+ "own": false,
+ "state": {"id":"","peer":"","node":""},
+ "needs": [{"part":"site-operation-state","why":"どの手順まで進んだか、どこで失敗したかを見ます。"}],
+ "parts": ["site-operation-state"],
+ "reads": [
+  {
+   "op": "site.operation",
+   "level": "read",
+   "about": "頼んだ事が、どこまで進んだか",
+   "route": "GET /api/v1/operations/:id と GET /api/v1/peers/:id/operations/:opId",
+   "planned": {"route":"GET /api/v1/operations/:id と GET /api/v1/peers/:id/operations/:opId","why":"今は Node 版 (src/federation/operations/local-routes.ts、peer-operation-routes.ts) にだけある。"},
+   "input": {"id":{"type":"string","maxLength":128,"required":true,"from":["{$props.id}"]},"peer_id":{"type":"string","maxLength":128,"required":false,"from":["{$props.peer}"]}},
+   "output": {
+    "operation.action": {"type":"string","text":"文字","required":true},
+    "operation.created_at": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "operation.error": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "operation.finished_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "operation.started_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "operation.status": {"type":"string","enum":["queued","running","restarting","succeeded","failed"],"text":"`queued` `running` `restarting` `succeeded` `failed`","required":true},
+    "operation.steps[].detail": {"type":"string","text":"文字","required":true},
+    "operation.steps[].ok": {"type":"boolean","text":"真偽","required":true},
+    "operation.steps[].step": {"type":"string","text":"文字","required":true},
+    "operation.target.code": {"type":"string","text":"文字","required":false},
+    "operation.target.kind": {"type":"string","enum":["service","excubitor"],"text":"`service` `excubitor`","required":true}
+   },
+   "empty": ["手順はまだ始まっていません。"],
+   "errors": {"not_found":"見つかりません。消されたか、名前が変わっています。","peer_not_found":"この拠点は登録にありません。"},
+   "parts": ["site-operation-state"]
+  }
+ ],
+ "acts": [],
+ "links": ["#site"]
+}

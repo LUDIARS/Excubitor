@@ -1,0 +1,15 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "hub-settings",
+ "title": "設定",
+ "about": "鍵、番地、知らせ先を決めます。",
+ "address": "#hub-settings",
+ "menu": true,
+ "own": true,
+ "state": {},
+ "needs": [],
+ "parts": [],
+ "reads": [],
+ "acts": [],
+ "links": ["#domains","#notifications","#service-fields","#service-settings","#tunnel","#vault","#vault-source","#vault-use"]
+}

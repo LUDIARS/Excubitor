@@ -1,0 +1,18 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "terminal-edit",
+  "title": "接続先を直す",
+  "own": true,
+  "state": {"id":""},
+  "needs": [{"part":"terminal-form","why":"サーバーの番地が変わった時に直します。"}],
+  "body": [
+    {"type":"link","label":"接続へ戻る","go":"terminal"},
+    {
+      "type": "part",
+      "part": "terminal-form",
+      "with": {"id":"{$state.id}"},
+      "on": {"key":{"go":"terminal-key","with":{"id":"{$state.id}","host":"{$event.host}","port":"{$event.port}","network":"{$event.network}"}}}
+    }
+  ]
+}

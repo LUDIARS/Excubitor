@@ -1,0 +1,46 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "daily-runs",
+  "title": "毎朝の更新の履歴",
+  "own": true,
+  "reads": {"day":{"op":"daily.read"}},
+  "words": {"state":{"running":"動いている","succeeded":"終わった","failed":"失敗した"},"stateTone":{"running":"accent","succeeded":"good","failed":"bad"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.day.runs",
+      "key": "id",
+      "limit": 5,
+      "empty": "まだ一度も動いていません。",
+      "title": "{startedAt|datetime} の更新",
+      "badges": [{"value":"{status|words:state}","tone":"{status|words:stateTone}"},{"value":"前の版に戻せたか、確かめる","tone":"warn","when":{"path":"recoveryPending","is":true}}],
+      "lines": [{"value":"{notification}","when":{"path":"notification","empty":false}}],
+      "body": [
+        {
+          "type": "action",
+          "when": [{"path":"recoveryPending","is":true},{"path":"status","is":"failed"}],
+          "label": "前の版に戻し直す",
+          "op": "daily.recover",
+          "input": {"id":"{id}"},
+          "look": "danger",
+          "confirm": "{startedAt|datetime} の更新で失敗したサービスを、前の版に戻し直します。その間、サービスは止まります。",
+          "done": "始めました。"
+        },
+        {
+          "type": "fold",
+          "title": "リポごとの結果",
+          "body": [
+            {
+              "type": "table",
+              "from": "events",
+              "key": "repository",
+              "empty": "記録はありません。",
+              "columns": [{"label":"リポ","value":"{repository}"},{"label":"結果","value":"{status}"},{"label":"くわしく","value":"{detail}"}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "vault-use",
+  "title": "サービスに渡す環境変数",
+  "own": true,
+  "state": {"project":""},
+  "needs": [{"part":"vault-use-list","why":"どのサービスに何を渡しているか、足りない値がないかを見ます。"},{"part":"vault-use-form","why":"サービスに渡す物を決めます。"}],
+  "body": [
+    {"type":"link","label":"環境変数へ戻る","go":"vault","with":{"project":"{$state.project}"}},
+    {"type":"part","part":"vault-pick","with":{"project":"{$state.project}"},"on":{"pick":{"go":"vault-use","with":{"project":"{$event.project}"}}}},
+    {"type":"part","part":"vault-use-list","with":{"project":"{$state.project}"}},
+    {"type":"part","part":"vault-use-form","with":{"project":"{$state.project}"}}
+  ]
+}

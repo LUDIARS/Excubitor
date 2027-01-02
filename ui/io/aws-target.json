@@ -1,0 +1,40 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "aws-target",
+ "title": "AWS の実行先の設定",
+ "address": "#aws-target",
+ "menu": false,
+ "own": true,
+ "state": {"id":"","kind":""},
+ "needs": [{"part":"aws-target-form","why":"計算を動かす先を足すか、直します。"}],
+ "parts": ["aws-target-form"],
+ "reads": [
+  {
+   "op": "aws.target.read-text",
+   "level": "read",
+   "about": "実行先 1 つの設定を、文で読む",
+   "route": "GET /api/v1/aws-compute/targets/:id/text",
+   "planned": {"route":"GET /api/v1/aws-compute/targets/:id/text","why":"実行先の設定は種類ごとに違う入れ子の組で、画面のフォームは文字しか送れない。文で読み書きする口が要る。id が無ければ、kind のひな形を返す (ひな形は、今は画面の frontend/src/aws-compute/TargetSettings.tsx が持つ)"},
+   "input": {"id":{"type":"string","maxLength":64,"required":false,"from":["{$props.id}"]},"kind":{"type":"string","enum":["ec2","fargate"],"required":false,"from":["{$props.kind}"]}},
+   "output": {"name":{"type":["string","null"],"text":"文字 (空あり)","required":true},"text":{"type":"string","text":"文字","required":true}},
+   "empty": [],
+   "errors": {"target_not_found":"この実行先は見つかりません。"},
+   "parts": ["aws-target-form"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "aws.target.save-text",
+   "level": "human",
+   "about": "実行先の設定を、文で保存する",
+   "route": "PUT /api/v1/aws-compute/targets/:id/text",
+   "planned": {"route":"PUT /api/v1/aws-compute/targets/:id/text","why":"上と同じ。今の口は Node 版 (src/aws-compute/router.ts) の PUT /targets/:id で、組のまま受ける。新しく足す時に同じ ID があれば断る事 (target_exists) も、今は画面がしている"},
+   "input": {"text":{"type":"string","maxLength":65536,"required":true,"from":["入力欄「設定 (JSON)」"]},"id":{"type":"string","maxLength":64,"required":false,"from":["{$props.id}"]}},
+   "confirm": true,
+   "output": {"target.name":{"type":"string","text":"文字","required":true}},
+   "errors": {"invalid_target":"実行先の設定の書き方が違います。","target_id_mismatch":"登録済みの実行先の ID は変えられません。","target_limit":"実行先は、これ以上足せません。","target_busy":"動いているジョブがあるので、変えられません。","target_exists":"同じ ID の実行先が、もうあります。"},
+   "parts": ["aws-target-form"]
+  }
+ ],
+ "links": ["#aws-targets"]
+}

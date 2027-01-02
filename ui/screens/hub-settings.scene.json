@@ -1,0 +1,52 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "hub-settings",
+  "title": "設定",
+  "own": true,
+  "about": "鍵、番地、知らせ先を決めます。",
+  "body": [
+    {
+      "type": "section",
+      "title": "鍵と環境変数",
+      "body": [
+        {
+          "type": "grid",
+          "columns": 3,
+          "body": [
+            {"type":"section","body":[{"type":"link","label":"環境変数","go":"vault"},{"type":"text","value":"ある値の一覧と、AI に共有する物","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"サービスに渡す環境変数","go":"vault-use"},{"type":"text","value":"どのサービスに何を渡すか","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"環境変数の受け取り先","go":"vault-source"},{"type":"text","value":"本社の値を使うか、自分の値を使うか","tone":"soft"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "title": "番地と知らせ",
+      "body": [
+        {
+          "type": "grid",
+          "columns": 3,
+          "body": [
+            {"type":"section","body":[{"type":"link","label":"ドメインと公開ホスト名","go":"domains"},{"type":"text","value":"番地の基準と、変えてよい公開","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"知らせ","go":"notifications"},{"type":"text","value":"止まった時と、弱点の報告の送り先","tone":"soft"}]},
+            {
+              "type": "section",
+              "body": [{"type":"link","label":"Genius の設定","go":"service-settings","with":{"code":"genius"}},{"type":"text","value":"Genius に渡す設定が登録してあるか","tone":"soft"}]
+            },
+            {"type":"section","body":[{"type":"link","label":"起動に要る設定","go":"service-fields"},{"type":"text","value":"足りない設定を見つける","tone":"soft"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "fold",
+      "title": "まだ動かない画面",
+      "body": [
+        {"type":"text","value":"要る口が、今の C++ の Excubitor にまだありません。","tone":"soft"},
+        {"type":"grid","columns":3,"body":[{"type":"section","body":[{"type":"link","label":"外に公開している道","go":"tunnel"},{"type":"text","value":"外から開ける物を見て、公開をやめる","tone":"soft"}]}]}
+      ]
+    }
+  ]
+}

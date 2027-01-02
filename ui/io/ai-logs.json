@@ -1,0 +1,43 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "ai-logs",
+ "title": "AI を呼んだ記録",
+ "address": "#ai-logs",
+ "menu": false,
+ "own": false,
+ "state": {"codes":""},
+ "needs": [{"part":"ai-log-lines","why":"サービスが AI に何を頼んだかを、新しい順に読みます。"},{"part":"service-pick","why":"見たいサービスの記録だけにします。"}],
+ "parts": ["ai-log-lines","service-pick"],
+ "reads": [
+  {
+   "op": "service.list",
+   "level": "read",
+   "about": "この PC のサービスの一覧",
+   "route": "GET /api/v1/services",
+   "input": {},
+   "output": {"services":{"type":"array","text":"並び","required":true},"services[].code":{"type":"string","text":"文字","required":true},"services[].name":{"type":"string","text":"文字","required":true}},
+   "empty": [],
+   "errors": {},
+   "parts": ["service-pick"]
+  },
+  {
+   "op": "log.llm",
+   "level": "read",
+   "about": "サービスが AI を呼んだ記録",
+   "route": "GET /api/v1/logs/llm",
+   "input": {"codes":{"type":"string","maxLength":2000,"required":false,"from":["{$props.codes}"]},"limit":{"type":"integer","required":false,"from":["500"]}},
+   "output": {
+    "logs[].level": {"type":"string","text":"文字","required":true},
+    "logs[].msg": {"type":"string","text":"文字","required":true},
+    "logs[].service": {"type":"string","text":"文字","required":true},
+    "logs[].ts": {"type":"integer","text":"時刻 (ミリ秒)","required":true}
+   },
+   "empty": ["AI を呼んだ記録はまだありません。"],
+   "errors": {},
+   "note": "1 件ずつを見分ける番号が無い",
+   "parts": ["ai-log-lines"]
+  }
+ ],
+ "acts": [],
+ "links": ["#ai-logs","#logs"]
+}

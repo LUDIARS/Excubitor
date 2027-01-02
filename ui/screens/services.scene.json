@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "services",
+  "title": "サービス",
+  "about": "つないでいる拠点の全部のサービスが、いま動いているかを見ます。",
+  "needs": [{"part":"overview-sites","why":"止まっているサービスを見つけて、開きます。"}],
+  "body": [{"type":"part","part":"system-state"},{"type":"part","part":"overview-sites","on":{"open":{"go":"service","with":{"site":"{$event.site}","code":"{$event.code}"}}}}]
+}

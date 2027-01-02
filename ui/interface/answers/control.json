@@ -1,0 +1,151 @@
+{
+  "service.control": {
+    "level": "human",
+    "about": "サービスを起動、停止、再起動する",
+    "route": "POST /api/v1/services/:code/control",
+    "at": "native/src/backend/control_routes.cpp",
+    "input": {"code":"text:128","action":"=start|stop|restart"},
+    "output": {"ok":"flag","action":"text","exit_code":"integer?","command":"text?","stdout":"text?","stderr":"text?","startup_stage?":"text","error?":"text","cli":"text"},
+    "errors": ["not_found","invalid_body","service_disabled","local_control_unavailable","local_control_invalid_response"],
+    "note": "ctx を付けて呼ぶと、チェーン (202 と続きの読み取り) で答える。コマンドが失敗した時は、error の無い 502 を返す"
+  },
+  "service.emergency": {
+    "level": "human",
+    "about": "ポートを塞ぐプロセスを止めるか、Claude に調べさせる",
+    "route": "POST /api/v1/services/:code/emergency",
+    "at": "native/src/backend/control_routes.cpp",
+    "input": {"code":"text:128","action":"=kill-port|claude-port-fix","port?":"integer"},
+    "output": {"ok":"flag","action":"text","code":"text","port":"integer?","pids":["integer"],"stdout":"text","stderr":"text","error?":"text","cli":"text"},
+    "errors": ["not_found","invalid_body","service_disabled","local_control_unavailable","local_control_invalid_response"]
+  },
+  "launch.plan": {
+    "level": "read",
+    "about": "まとめて起動する組と、起動できるサービス",
+    "route": "GET /api/v1/launch/plan",
+    "at": "native/src/backend/launch_routes.cpp",
+    "output": {
+      "profile": {"configured":"flag","auto_launch":"flag","selection":["text"],"updated_at":"ms?"},
+      "tiers": ["text"],
+      "projects": [
+        {
+          "project_code": "text",
+          "services": [
+            {
+              "code": "text",
+              "name": "text?",
+              "disabled": "flag",
+              "description": "text?",
+              "project_code": "text",
+              "component": "text?",
+              "runtime": "text",
+              "tier": "text",
+              "port": "integer?",
+              "monitor_only": "flag",
+              "startable": "flag",
+              "start_tier": "integer",
+              "state": "text",
+              "selected": "flag",
+              "autostart": "flag",
+              "autostart_pref": "flag?",
+              "allow_hot_reload": "flag",
+              "start_script": "text?",
+              "depends_on": ["text"],
+              "uses_corpus": "flag"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "launch.save": {
+    "level": "write",
+    "about": "まとめて起動する組を保存する",
+    "route": "PUT /api/v1/launch/profile",
+    "at": "native/src/backend/launch_routes.cpp",
+    "input": {"selection":["text"],"auto_launch?":"flag"},
+    "output": {"ok":"flag","profile":{"configured":"flag","auto_launch":"flag","selection":["text"],"updated_at":"ms?"}},
+    "errors": ["invalid_body"]
+  },
+  "launch.start": {
+    "level": "human",
+    "about": "組のサービスを、順にまとめて起動する",
+    "route": "POST /api/v1/launch/start",
+    "at": "native/src/backend/launch_routes.cpp",
+    "input": {"codes?":["text"]},
+    "output": {
+      "preflight": {
+        "ok": "flag",
+        "identityPresent": "flag",
+        "needsIdentity": "flag",
+        "services": [{"code":"text","name":"text","ready":"flag","injectedKeys":"integer","checks":[{"kind":"text","status":"=ok|warn|fail","detail":"text"}]}]
+      },
+      "results": [{"code":"text","ok":"flag","skipped":"flag","message":"text"}]
+    },
+    "errors": ["invalid_body"],
+    "note": "codes が無ければ、保存した組を使う。1 つが失敗しても 200 で、results に訳が入る"
+  },
+  "launch.stop": {
+    "level": "human",
+    "about": "組のサービスを、まとめて止める",
+    "route": "POST /api/v1/launch/stop",
+    "at": "native/src/backend/launch_routes.cpp",
+    "input": {"codes?":["text"]},
+    "output": {"results":[{"code":"text","ok":"flag","skipped":"flag","message":"text"}]},
+    "errors": ["invalid_body"],
+    "note": "codes が無ければ、保存した組を使う"
+  },
+  "project.list": {
+    "level": "read",
+    "about": "プロジェクトごとのサービスの状態",
+    "route": "GET /api/v1/projects",
+    "at": "native/src/backend/launch_routes.cpp",
+    "output": {
+      "projects": [
+        {
+          "project_code": "text",
+          "project_name": "text",
+          "components": [
+            {
+              "code": "text",
+              "name": "text?",
+              "project_code": "text",
+              "disabled": "flag",
+              "description": "text?",
+              "component": "text?",
+              "runtime": "text",
+              "tier": "text",
+              "state": "text",
+              "port": "integer?",
+              "frontend_url": "text?",
+              "subdomain": "text?",
+              "domain": "text?",
+              "uses_corpus": "flag",
+              "health_ok": "flag?",
+              "health_checked_at": "ms?"
+            }
+          ]
+        }
+      ]
+    },
+    "note": "project_name には、いつも project_code と同じ値が入る"
+  },
+  "service.catalog-info.save": {
+    "level": "human",
+    "about": "サービスのサブドメインと公開 URL を、catalog に書く",
+    "route": "PUT /api/v1/services/:code/catalog-info",
+    "at": "native/src/backend/launch_routes.cpp",
+    "input": {"code":"text:128","project_code?":"text:80","subdomain?":"text:120","frontend_url?":"text:300"},
+    "output": {"ok":"flag","code":"text","updated":"any","warning?":"text","message?":"text"},
+    "errors": ["not_found","invalid_body","catalog_info_update_failed"],
+    "note": "空の文字を送ると、その項目を消す"
+  },
+  "service.corpus-pref.save": {
+    "level": "write",
+    "about": "サービスが Corpus を使うかを決める",
+    "route": "PUT /api/v1/services/:code/corpus-pref",
+    "at": "native/src/backend/launch_routes.cpp",
+    "input": {"code":"text:128","uses_corpus":"flag?"},
+    "output": {"ok":"flag","code":"text","uses_corpus":"flag?"},
+    "errors": ["not_found","invalid_body"]
+  }
+}

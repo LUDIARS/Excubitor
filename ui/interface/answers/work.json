@@ -1,0 +1,116 @@
+{
+  "aws.job.list": {
+    "level": "read",
+    "about": "AWS の計算ジョブ",
+    "route": "GET /api/v1/aws-compute/jobs",
+    "at": "native/src/tools/excubitor_backend_main.cpp",
+    "input": {"active?":"=true|false","limit?":"integer","offset?":"integer"},
+    "output": {
+      "jobs": [
+        {
+          "operation_id": "text",
+          "job_id": "text",
+          "target_id": "text",
+          "runner": "text",
+          "kind": "text",
+          "submission": "text",
+          "release": "=pending|requested|confirmed|not_allocated",
+          "resource_id": "text?",
+          "provider_state": "text?",
+          "containers": [{"name":"text","exit_code":"integer?"}],
+          "created_at": "iso",
+          "deadline": "iso",
+          "submitted_at": "iso?",
+          "observed_at": "iso?",
+          "provider_created_at": "iso?",
+          "started_at": "iso?",
+          "stopped_at": "iso?",
+          "stop_requested_at": "iso?",
+          "released_at": "iso?",
+          "issue": "text?"
+        }
+      ]
+    },
+    "errors": ["loopback_required","invalid_query","aws_compute_internal_error"],
+    "note": "limit は 100 まで"
+  },
+  "aws.job.read": {
+    "level": "read",
+    "about": "AWS の計算ジョブ 1 つ",
+    "route": "GET /api/v1/aws-compute/jobs/:id",
+    "at": "native/src/tools/excubitor_backend_main.cpp",
+    "input": {"id":"text:64"},
+    "output": {
+      "operation_id": "text",
+      "job_id": "text",
+      "target_id": "text",
+      "runner": "text",
+      "kind": "text",
+      "submission": "text",
+      "release": "=pending|requested|confirmed|not_allocated",
+      "resource_id": "text?",
+      "provider_state": "text?",
+      "containers": [{"name":"text","exit_code":"integer?"}],
+      "created_at": "iso",
+      "deadline": "iso",
+      "submitted_at": "iso?",
+      "observed_at": "iso?",
+      "provider_created_at": "iso?",
+      "started_at": "iso?",
+      "stopped_at": "iso?",
+      "stop_requested_at": "iso?",
+      "released_at": "iso?",
+      "issue": "text?"
+    },
+    "errors": ["loopback_required","job_not_found","aws_compute_internal_error"]
+  },
+  "release.list": {
+    "level": "read",
+    "about": "配れる形にまとめる物の一覧",
+    "route": "GET /api/v1/releases",
+    "at": "native/src/tools/excubitor_backend_main.cpp",
+    "output": {"releases":[{"name":"text","display_name":"text","description":"text?","primary":"text","components":[{"code":"text","role":"=primary|cli|optional|lib"}],"error":"text?"}]},
+    "errors": ["forbidden","manifest_unavailable"]
+  },
+  "release.read": {
+    "level": "read",
+    "about": "まとめ 1 つの、置き場所とビルドの順",
+    "route": "GET /api/v1/releases/:name",
+    "at": "native/src/tools/excubitor_backend_main.cpp",
+    "find": "release_list::detail_prefix",
+    "input": {"name":"text:64"},
+    "output": {
+      "manifest": {"name":"text","display_name":"text","description":"text?","primary":"text","components":[{"code":"text","role":"=primary|cli|optional|lib"}]},
+      "plan": {
+        "components": [{"code":"text","role":"=primary|cli|optional|lib","bundleSubdir":"text","git?":{"branch":"text","commit":"text","dirty":"flag"}}],
+        "buildOrder": ["text"],
+        "layoutOnly": "flag",
+        "errors": ["text"]
+      }
+    },
+    "errors": ["forbidden","not_found","manifest_unavailable","metadata_unavailable"],
+    "note": "C++ 版は git を読まないので、今は git が付かない。リポがそろっているかも確かめていない"
+  },
+  "daily.read": {
+    "level": "read",
+    "about": "毎朝の更新の設定と履歴",
+    "route": "GET /api/v1/daily-update",
+    "at": "native/src/backend/health_cache.cpp",
+    "output": {
+      "settings": {"enabled":"flag","time":"text","timezone":"text"},
+      "runs": [
+        {
+          "id": "text",
+          "day": "text",
+          "startedAt": "iso",
+          "finishedAt": "iso?",
+          "status": "=running|succeeded|failed",
+          "events": [{"repository":"text","status":"text","detail":"text"}],
+          "notification": "text?",
+          "recoveryPending": "flag"
+        }
+      ]
+    },
+    "errors": ["observation_unavailable"]
+  }
+}

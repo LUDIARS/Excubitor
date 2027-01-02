@@ -1,0 +1,109 @@
+{
+  "terminal.list": {
+    "level": "read",
+    "about": "SSH の接続先",
+    "route": "GET /api/v1/terminal/profiles",
+    "output": {"profiles":[{"id":"text","serverName":"text","host":"text","port":"integer","network":"=private|external","auth":"=password|key","hostKey":"text"}]},
+    "errors": ["local_terminal_only","terminal_operation_failed"],
+    "why": "今は Node 版 (src/terminal/router.ts) にだけある。"
+  },
+  "terminal.inspect": {
+    "level": "read",
+    "about": "接続先のホスト鍵を読む",
+    "route": "POST /api/v1/terminal/inspect",
+    "input": {"host":"text:253","port?":"text:5","network":"=private|external","auth":"=password|key"},
+    "output": {"hostKey":"text"},
+    "errors": ["local_terminal_only","terminal_operation_failed","invalid_target","terminal_busy","not_lan_or_vpn","external_requires_key","host_key_probe_failed","dns_failed"],
+    "why": "今は Node 版 (src/terminal/router.ts) にだけある。画面の番地から受け取る値は文字なので、port は文字でも受けるようにする。今の口は数だけを受ける"
+  },
+  "terminal.save": {
+    "level": "human",
+    "about": "接続先を変える",
+    "route": "PUT /api/v1/terminal/profiles/:id",
+    "input": {"id":"text:64","serverName":"text:100","host":"text:253","port":"integer","network":"=private|external","auth":"=password|key","hostKey":"text:60"},
+    "output": {"ok":"flag"},
+    "errors": ["local_terminal_only","terminal_operation_failed","invalid_profile","not_lan_or_vpn","external_requires_key","dns_failed"],
+    "why": "今は Node 版 (src/terminal/router.ts) にだけある。今の口は profile という組の中に入れて送る。ログイン名、パスワード、鍵も同じ口で受けるが、この画面からは送らない"
+  },
+  "terminal.delete": {
+    "level": "human",
+    "about": "接続先と、そのログインの情報を消す",
+    "route": "DELETE /api/v1/terminal/profiles/:id",
+    "input": {"id":"text:64"},
+    "output": {"ok":"flag"},
+    "errors": ["local_terminal_only","terminal_operation_failed","profile_not_found"],
+    "why": "今は Node 版 (src/terminal/router.ts) にだけある。"
+  },
+  "terminal.import": {
+    "level": "human",
+    "about": "前に Vault に入れたログインの情報を取り込む",
+    "route": "POST /api/v1/terminal/profiles/:id/import-vault",
+    "input": {"id":"text:64"},
+    "output": {"imported":"integer","preserved":"integer"},
+    "errors": ["local_terminal_only","terminal_operation_failed","profile_not_found"],
+    "why": "今は Node 版 (src/terminal/router.ts) にだけある。"
+  },
+  "terminal.run": {
+    "level": "human",
+    "about": "接続先でコマンドを 1 回動かす",
+    "route": "POST /api/v1/terminal/profiles/:id/exec",
+    "input": {"id":"text:64","command":"text:16384"},
+    "output": {"operationId":"text","stdout":"text","stderr":"text","exitCode":"integer?","signal":"text?"},
+    "errors": [
+      "local_terminal_only",
+      "terminal_operation_failed",
+      "profile_not_found",
+      "invalid_command",
+      "terminal_busy",
+      "username_missing",
+      "password_missing",
+      "private_key_missing",
+      "not_lan_or_vpn",
+      "external_requires_key",
+      "dns_failed",
+      "host_key_changed",
+      "ssh_connection_failed",
+      "command_timeout",
+      "output_limit"
+    ],
+    "why": "今は Node 版 (src/terminal/router.ts) にだけある。"
+  },
+  "viewer.services": {
+    "level": "read",
+    "about": "外から見てよいサービスの画面",
+    "route": "GET /api/v1/viewer/services",
+    "output": {"services":[{"code":"text","name":"text","href":"text","excludedReason":"text?","status":"=up|down|unknown"}]},
+    "why": "今は Node 版 (src/viewer/router.ts) にだけある。管理とは別の待つ場所で答える。C++ 版の dmz_view.hpp は、まだどこからも使われていない"
+  },
+  "viewer.monitor": {
+    "level": "read",
+    "about": "外に見せてよい分だけの、サービスの状態",
+    "route": "GET /viewer/apps/excubitor/snapshot",
+    "output": {
+      "projects": [
+        {
+          "project_code": "text",
+          "project_name": "text",
+          "components": [
+            {
+              "code": "text",
+              "name": "text",
+              "state": "text",
+              "component": "text?",
+              "runtime": "text?",
+              "package_version": "text?",
+              "port": "integer?",
+              "last_seen_at": "ms?",
+              "health_checked_at": "ms?",
+              "health_ok": "flag?",
+              "disabled?": "flag",
+              "monitor_only": "flag",
+              "git": {"branch":"text?","hash":"text?","dirty":"flag?"}
+            }
+          ]
+        }
+      ]
+    },
+    "why": "今は Node 版 (src/viewer/router.ts) にだけある。管理とは別の待つ場所で答える。C++ 版の dmz_view.hpp は、まだどこからも使われていない"
+  }
+}

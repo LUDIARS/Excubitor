@@ -1,0 +1,66 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "vault-use-form",
+  "title": "サービスに渡す環境変数を決める所",
+  "own": true,
+  "props": {"project":{"type":"text","default":""}},
+  "reads": {"all":{"op":"vault.read"},"services":{"op":"service.list"}},
+  "body": [
+    {
+      "type": "section",
+      "when": {"path":"$props.project","empty":true},
+      "body": [
+        {
+          "type": "form",
+          "title": "渡す物を決める",
+          "fields": [
+            {"name":"code","label":"サービス","input":"select","required":true,"optionsFrom":{"from":"$reads.services.services","value":"{code}","label":"{name} ({code})"}},
+            {
+              "name": "names",
+              "label": "環境変数",
+              "input": "checks",
+              "optionsFrom": {"from":"$reads.all.entries","value":"{name}","label":"{name}"},
+              "blank": [],
+              "hint": "選んだ物だけになります。今の分も残すなら、上の一覧を見て、いっしょに選んでください。"
+            }
+          ],
+          "submit": {"label":"保存する","op":"vault.bindings.save","confirm":"「{$input.code}」に渡す環境変数を、{$input.names|join|or:なし} だけにします。ほかの物は渡らなくなり、足りないと起動できません。","done":"保存しました。次の起動から変わります。"}
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "when": {"path":"$props.project","empty":false},
+      "from": "$reads.all.projects",
+      "key": "id",
+      "where": {"path":"id","is":"{$props.project}"},
+      "empty": "このプロジェクトは見つかりません。",
+      "title": "{name}",
+      "body": [
+        {
+          "type": "form",
+          "title": "渡す物を決める",
+          "fields": [
+            {"name":"code","label":"サービス","input":"select","required":true,"optionsFrom":{"from":"$reads.services.services","value":"{code}","label":"{name} ({code})"}},
+            {
+              "name": "names",
+              "label": "環境変数",
+              "input": "checks",
+              "optionsFrom": {"from":"entries","value":"{name}","label":"{name}"},
+              "blank": [],
+              "hint": "選んだ物だけになります。今の分も残すなら、上の一覧を見て、いっしょに選んでください。"
+            }
+          ],
+          "submit": {
+            "label": "保存する",
+            "op": "vault.bindings.save",
+            "input": {"project":"{$props.project}"},
+            "confirm": "「{$input.code}」に、プロジェクト「{name}」から渡す環境変数を、{$input.names|join|or:なし} だけにします。ほかの物は渡らなくなり、足りないと起動できません。",
+            "done": "保存しました。次の起動から変わります。"
+          }
+        }
+      ]
+    }
+  ]
+}

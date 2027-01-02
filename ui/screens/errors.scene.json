@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "errors",
+  "title": "エラー",
+  "about": "ログから見つけた、まだ片付いていないエラーです。",
+  "needs": [{"part":"error-list","why":"どのサービスで何回起きたかを見て、サービスを開きます。"}],
+  "body": [{"type":"part","part":"error-list","on":{"open":{"go":"service-unit","with":{"code":"{$event.code}"}}}}]
+}

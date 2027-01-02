@@ -1,0 +1,54 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "vault-entry-rows",
+  "title": "Vault の値の行",
+  "own": true,
+  "props": {"entries":{"type":"list"},"project":{"type":"text","default":""}},
+  "words": {"vis":{"shared":"AI に共有している","secret":"機密"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$props.entries",
+      "key": "name",
+      "empty": "値はまだありません。",
+      "title": "{name}",
+      "badges": [{"value":"{visibility|words:vis}","tone":[{"when":{"path":"visibility","is":"shared"},"value":"accent"},"soft"]}],
+      "lines": ["使うサービス: {used_by|join|or:なし}","{updated_at|datetime} に変えた"],
+      "body": [
+        {
+          "type": "row",
+          "body": [
+            {
+              "type": "action",
+              "when": {"path":"visibility","is":"secret"},
+              "label": "AI に共有する",
+              "op": "vault.visibility.save",
+              "input": {"name":"{name}","visibility":"shared","project":"{$props.project}"},
+              "confirm": "「{name}」の値を、AI が読み書きできるようにします。鍵やパスワードが入っている時は、しないでください。",
+              "done": "共有しました。"
+            },
+            {
+              "type": "action",
+              "when": {"path":"visibility","is":"shared"},
+              "label": "機密に戻す",
+              "op": "vault.visibility.save",
+              "input": {"name":"{name}","visibility":"secret","project":"{$props.project}"},
+              "confirm": "「{name}」を機密に戻します。AI からは読めなくなります。もう読まれた値は、取り戻せません。",
+              "done": "機密に戻しました。"
+            },
+            {
+              "type": "action",
+              "label": "消す",
+              "op": "vault.entry.delete",
+              "input": {"name":"{name}","project":"{$props.project}"},
+              "look": "danger",
+              "confirm": "「{name}」の値を消します。使っているサービス ({used_by|join|or:なし}) は、次から起動できなくなります。元には戻せません。",
+              "done": "消しました。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

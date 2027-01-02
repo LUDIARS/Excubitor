@@ -1,0 +1,57 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "aws-job-view",
+  "title": "AWS の計算ジョブ 1 つ",
+  "own": true,
+  "props": {"id":{"type":"text"}},
+  "reads": {"one":{"op":"aws.job.read","input":{"id":"{$props.id}"}}},
+  "words": {
+    "rel": {"pending":"まだ片付いていない","requested":"止めるよう頼んだ","confirmed":"片付いた","not_allocated":"機械は使わなかった"},
+    "relTone": {"pending":"warn","requested":"accent","confirmed":"good","not_allocated":"soft"},
+    "kind": {"ec2":"EC2","fargate":"Fargate"}
+  },
+  "body": [
+    {
+      "type": "section",
+      "title": "{$reads.one.job_id}",
+      "body": [
+        {"type":"text","value":"{$reads.one.release|words:rel}","tone":"{$reads.one.release|words:relTone}"},
+        {"type":"text","value":"{$reads.one.issue}","tone":"bad","when":{"path":"$reads.one.issue","empty":false}},
+        {
+          "type": "detail",
+          "rows": [
+            {"label":"実行先","value":"{$reads.one.target_id} ({$reads.one.kind|words:kind})"},
+            {"label":"動かす物","value":"{$reads.one.runner}"},
+            {"label":"AWS での様子","value":"{$reads.one.provider_state|or:まだ分からない}"},
+            {"label":"頼んだ時刻","value":"{$reads.one.created_at|datetime}"},
+            {"label":"動き始め","value":"{$reads.one.started_at|datetime|or:まだ}"},
+            {"label":"終わり","value":"{$reads.one.stopped_at|datetime|or:まだ}"},
+            {"label":"期限","value":"{$reads.one.deadline|datetime}"},
+            {"label":"最後に確かめた時刻","value":"{$reads.one.observed_at|datetime|or:まだ}"},
+            {"label":"片付いた時刻","value":"{$reads.one.released_at|datetime|or:まだ}"},
+            {"label":"機械の番号","value":"{$reads.one.resource_id}","when":{"path":"$reads.one.resource_id","empty":false}}
+          ]
+        },
+        {
+          "type": "list",
+          "when": {"path":"$reads.one.containers","empty":false},
+          "from": "$reads.one.containers",
+          "key": "name",
+          "title": "{name}",
+          "lines": ["終了コード {exit_code|or:まだ終わっていない}"]
+        },
+        {
+          "type": "action",
+          "when": {"path":"$reads.one.release","is":"pending"},
+          "label": "ジョブを止める",
+          "op": "aws.job.cancel",
+          "input": {"id":"{$props.id}"},
+          "look": "danger",
+          "confirm": "ジョブ「{$reads.one.job_id}」を止めます。途中までの結果は残りません。",
+          "done": "止めるよう頼みました。"
+        }
+      ]
+    }
+  ]
+}

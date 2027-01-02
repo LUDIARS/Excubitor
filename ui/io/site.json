@@ -1,0 +1,113 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "site",
+ "title": "拠点の中身",
+ "address": "#site",
+ "menu": false,
+ "own": true,
+ "state": {"node":""},
+ "needs": [
+  {"part":"site-info","why":"拠点の版と、つながりの様子を見ます。"},
+  {"part":"site-service-list","why":"その拠点のサービスに、起動や更新を頼みます。"},
+  {"part":"site-self-actions","why":"その拠点の Excubitor を新しくします。"},
+  {"part":"site-operations","why":"頼んだ事が終わったかを見ます。"}
+ ],
+ "parts": ["site-info","site-operations","site-self-actions","site-service-actions","site-service-list"],
+ "reads": [
+  {
+   "op": "mesh.read",
+   "level": "read",
+   "about": "拠点、拠点どうしのつながり、どの拠点がどのサービスを見るか",
+   "route": "GET /api/v1/federation/mesh",
+   "planned": {
+    "route": "GET /api/v1/federation/mesh",
+    "why": "今は Node 版 (src/federation/mesh-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる。次の欄は、今は画面が組み立てるか決めているので、答えに足す: nodes の services (受け持つサービス。Excubitor 自身は除く) と can_ask (頼めるか)、links の id、coverage の has_issue (指摘があるか) と installs (まだ載っていない拠点と、入れられない訳。install-policy.ts)"
+   },
+   "input": {},
+   "output": {
+    "nodes[].can_ask": {"type":"boolean","text":"真偽","required":true},
+    "nodes[].error": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "nodes[].host.cpu_pct": {"type":["number","null"],"text":"数 (空あり)","required":false},
+    "nodes[].host.totalMemBytes": {"type":"number","text":"数","required":false},
+    "nodes[].host.used_mem_bytes": {"type":["number","null"],"text":"数 (空あり)","required":false},
+    "nodes[].is_self": {"type":"boolean","text":"真偽","required":true},
+    "nodes[].node": {"type":"string","text":"文字","required":true},
+    "nodes[].node_info": {"type":["object","null"],"text":"組 (空あり)","required":true},
+    "nodes[].node_info.excubitor.git_branch": {"type":["string","null"],"text":"文字 (空あり)","required":false},
+    "nodes[].node_info.excubitor.git_hash": {"type":["string","null"],"text":"文字 (空あり)","required":false},
+    "nodes[].node_info.excubitor.started_at": {"type":"integer","text":"時刻 (ミリ秒)","required":false},
+    "nodes[].node_info.excubitor.version": {"type":"string","text":"文字","required":false},
+    "nodes[].node_info.listener.error": {"type":["string","null"],"text":"文字 (空あり)","required":false},
+    "nodes[].node_info.listener.listening": {"type":"array","text":"文字の並び","required":false},
+    "nodes[].node_info.peers.enabled": {"type":"integer","text":"整数","required":false},
+    "nodes[].node_info.peers.registered": {"type":"integer","text":"整数","required":false},
+    "nodes[].node_info.platform.arch": {"type":"string","text":"文字","required":false},
+    "nodes[].node_info.platform.hostname": {"type":"string","text":"文字","required":false},
+    "nodes[].node_info.platform.node_version": {"type":"string","text":"文字","required":false},
+    "nodes[].node_info.platform.os": {"type":"string","text":"文字","required":false},
+    "nodes[].node_info.platform.release": {"type":"string","text":"文字","required":false},
+    "nodes[].node_info.services.catalog_total": {"type":"integer","text":"整数","required":false},
+    "nodes[].node_info.services.covered": {"type":"integer","text":"整数","required":false},
+    "nodes[].node_info.services.managed": {"type":"integer","text":"整数","required":false},
+    "nodes[].node_info.update_source": {"type":["string","null"],"enum":["origin","mesh",null],"text":"`origin` `mesh` (空あり)","required":false},
+    "nodes[].operations[].action": {"type":"string","text":"文字","required":true},
+    "nodes[].operations[].created_at": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "nodes[].operations[].error": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "nodes[].operations[].id": {"type":"string","text":"文字","required":true},
+    "nodes[].operations[].last_step": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "nodes[].operations[].requested_by": {"type":"string","text":"文字","required":true},
+    "nodes[].operations[].status": {"type":"string","enum":["queued","running","restarting","succeeded","failed"],"text":"`queued` `running` `restarting` `succeeded` `failed`","required":true},
+    "nodes[].operations[].target.code": {"type":"string","text":"文字","required":false},
+    "nodes[].peer_id": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "nodes[].services[].can_ask": {"type":"boolean","text":"真偽","required":true},
+    "nodes[].services[].code": {"type":"string","text":"文字","required":true},
+    "nodes[].services[].health": {"type":"string","enum":["up","down","unmonitored","unknown"],"text":"`up` `down` `unmonitored` `unknown`","required":true},
+    "nodes[].services[].kind": {"type":"string","enum":["managed","observed"],"text":"`managed` `observed`","required":true},
+    "nodes[].services[].name": {"type":"string","text":"文字","required":true},
+    "nodes[].stale": {"type":"boolean","text":"真偽","required":true},
+    "nodes[].status": {"type":"string","enum":["up","down","unauthorized","unregistered","pending"],"text":"`up` `down` `unauthorized` `unregistered` `pending`","required":true}
+   },
+   "empty": ["この拠点は見つかりません。","受け持つサービスはありません。","まだ何も頼んでいません。"],
+   "errors": {"snapshot_pending":"最初の様子を集めている所です。少し待ってください。"},
+   "parts": ["site-info","site-operations","site-self-actions","site-service-list"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "site.request",
+   "level": "human",
+   "about": "拠点に、更新や再起動などを頼む",
+   "route": "POST /api/v1/operations と POST /api/v1/peers/:id/operations",
+   "planned": {
+    "route": "POST /api/v1/operations と POST /api/v1/peers/:id/operations",
+    "why": "今は Node 版 (src/federation/operations/local-routes.ts、peer-operation-routes.ts) にだけある。C++ 版は、ブラウザからのこの 2 つの口を 403 で断る (http_relay.cpp)。今は、自分の拠点とほかの拠点で口が分かれ、対象を入れ子の組で送る。画面からは 1 つの操作にする。bootstrap の時は repository が要る"
+   },
+   "input": {
+    "peer_id": {"type":"string","maxLength":128,"required":false,"from":["{peer_id}","{$props.peer}"]},
+    "target_kind": {"type":"string","enum":["service","excubitor"],"required":true,"from":["excubitor","service"]},
+    "action": {"type":"string","enum":["update","restart","deploy","reflect","start","stop","stash","bootstrap"],"required":true,"from":["update","deploy","reflect","restart","stash","start","stop"]},
+    "code": {"type":"string","maxLength":200,"required":false,"from":["{$props.code}"]}
+   },
+   "confirm": true,
+   "output": {"operation.id":{"type":"string","text":"文字","required":true}},
+   "errors": {
+    "invalid_body": "入れた値の形が違います。",
+    "action_not_allowed_for_target": "Excubitor 自身には、この事は頼めません。",
+    "service_not_found": "このサービスは登録にありません。",
+    "service_not_covered_by_this_node": "その拠点は、このサービスを受け持っていません。",
+    "use_excubitor_service_target": "Excubitor の更新は、拠点の画面の「Excubitor」から頼んでください。",
+    "invalid_update_source_config": "その拠点の、更新の受け取り方の設定が正しくありません。",
+    "dirty_worktree": "コミットしていない変更があるので、取り込めません。先によけておいてください。",
+    "git_status_unavailable": "リポの様子を確かめられませんでした。",
+    "detached_head": "どのブランチにいるか分からないので、取り込めません。",
+    "not_fast_forward": "送っていない変更が手元にあるので、取り込めません。",
+    "mesh_source_unavailable": "頼んだ拠点から新しい版を受け取れません。",
+    "repo_not_found": "その拠点にリポがありません。",
+    "request_identity_conflict": "同じ番号で、違う事がもう頼まれています。",
+    "peer_not_found": "この拠点は登録にありません。"
+   },
+   "parts": ["site-self-actions","site-service-actions"]
+  }
+ ],
+ "links": ["#site-operation","#sites"]
+}

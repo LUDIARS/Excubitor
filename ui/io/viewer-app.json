@@ -1,0 +1,33 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "viewer-app",
+ "title": "サービスの画面",
+ "address": "#viewer-app",
+ "menu": false,
+ "own": false,
+ "state": {"code":""},
+ "needs": [{"part":"viewer-frame","why":"選んだサービスの画面を、そのまま使います。"}],
+ "parts": ["viewer-frame"],
+ "reads": [
+  {
+   "op": "viewer.services",
+   "level": "read",
+   "about": "外から見てよいサービスの画面",
+   "route": "GET /api/v1/viewer/services",
+   "planned": {"route":"GET /api/v1/viewer/services","why":"今は Node 版 (src/viewer/router.ts) にだけある。管理とは別の待つ場所で答える。C++ 版の dmz_view.hpp は、まだどこからも使われていない"},
+   "input": {},
+   "output": {
+    "services[].code": {"type":"string","text":"文字","required":true},
+    "services[].excludedReason": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "services[].href": {"type":"string","text":"文字","required":true},
+    "services[].name": {"type":"string","text":"文字","required":true},
+    "services[].status": {"type":"string","enum":["up","down","unknown"],"text":"`up` `down` `unknown`","required":true}
+   },
+   "empty": ["このサービスは見つかりません。"],
+   "errors": {},
+   "parts": ["viewer-frame"]
+  }
+ ],
+ "acts": [],
+ "links": ["#viewer"]
+}

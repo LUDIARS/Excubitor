@@ -1,0 +1,45 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "service-fields",
+  "title": "サービスの起動に要る設定",
+  "props": {"code":{"type":"text"}},
+  "reads": {"all":{"op":"service.settings","input":{"service":"{$props.code}"}}},
+  "state": {"word":"","must":""},
+  "words": {
+    "type": {"label":"見せる名前","authority":"権限","routing":"経路","environment":"環境の名前","port":"ポート","loopback":"ホスト名","https":"公開 URL","ephemeral":"起動ごとに受け取る鍵","secret":"秘密の値"},
+    "src": {"local":"この拠点","project":"プロジェクト","peer":"本社 (まだ確かめていない)","local-override":"この拠点の上書き","runtime":"起動の時","settings":"サービスの設定","catalog":"サービスの定義"}
+  },
+  "body": [
+    {
+      "type": "text",
+      "value": [{"when":{"path":"$reads.all.missing","empty":false},"value":"足りない物があります: {$reads.all.missing|join}"},"足りない物はありません。"],
+      "tone": [{"when":{"path":"$reads.all.missing","empty":false},"value":"bad"},"good"]
+    },
+    {
+      "type": "row",
+      "body": [
+        {"type":"filter","state":"word","label":"項目を探す","as":"text"},
+        {"type":"filter","state":"must","label":"出す物","as":"select","all":"全部","options":[{"value":"true","label":"必ず要る物だけ"}]}
+      ]
+    },
+    {
+      "type": "list",
+      "from": "$reads.all.fields",
+      "key": "name",
+      "where": [{"path":"name","has":"{$state.word}"},{"path":"required","is":"{$state.must}"}],
+      "empty": "当てはまる項目はありません。",
+      "title": "{name}",
+      "badges": [
+        {"value":"必ず要る","tone":"accent","when":{"path":"required","is":true}},
+        {"value":"値がない","tone":"bad","when":{"path":"effective","is":false}},
+        {"value":"値がある","tone":"good","when":{"path":"effective","is":true}},
+        {"value":"起動する時に分かる","tone":"soft","when":{"path":"effective","empty":true}},
+        {"value":"中身を読めない","tone":"bad","when":[{"path":"registered","is":true},{"path":"bound","is":true},{"path":"decryptable","is":false}]}
+      ],
+      "lines": ["{type|words:type}。出どころは{source|words:src}",{"value":"変えた後、まだ動いている物に届いていません。","when":{"path":"applied","is":false}}]
+    },
+    {"type":"text","value":"値を入れる時は、本人だけが出せる短い認可が要るので、今の画面でします。この画面は Linux の拠点にだけあります。","tone":"soft"},
+    {"type":"link","label":"今の画面で値を入れる","screen":"/ui/vault"}
+  ]
+}

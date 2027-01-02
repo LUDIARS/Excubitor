@@ -1,0 +1,38 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "tunnel-allow",
+  "title": "変えてよい公開ホスト名",
+  "own": true,
+  "reads": {"conf":{"op":"config.read"}},
+  "words": {"from":{"env":"PC の環境変数で決まっている","config":"この画面で決めた","unset":"まだ決めていない"}},
+  "body": [
+    {"type":"text","value":"いま変えてよいのは: {$reads.conf.cf_tunnel.allowed_hostnames|join|or:なし (何も変えられません)}"},
+    {"type":"text","value":"決め方: {$reads.conf.cf_tunnel.allowed_hostnames_source|words:from}","tone":"soft"},
+    {"type":"text","value":"PC の環境変数で決まっているので、ここで変えても使われません。","tone":"warn","when":{"path":"$reads.conf.cf_tunnel.allowed_hostnames_source","is":"env"}},
+    {"type":"text","value":"Cloudflare の鍵も、PC の環境変数の物が Vault より先に使われます。","tone":"warn","when":{"path":"$reads.conf.cf_tunnel.direct_env_credentials","is":true}},
+    {"type":"text","value":"保存先は {$reads.conf.cf_tunnel.storePath}","tone":"soft"},
+    {
+      "type": "form",
+      "title": "残す名前を選ぶ",
+      "when": {"path":"$reads.conf.cf_tunnel.stored.allowed_hostnames","empty":false},
+      "fields": [
+        {
+          "name": "allowed_hostnames",
+          "label": "変えてよいホスト名",
+          "input": "checks",
+          "optionsFrom": {"from":"$reads.conf.cf_tunnel.stored.allowed_hostnames","value":"{value}","label":"{value}"},
+          "value": "{$reads.conf.cf_tunnel.stored.allowed_hostnames}",
+          "blank": []
+        }
+      ],
+      "submit": {"label":"選んだ物だけ残す","op":"config.cf-tunnel.save","confirm":"変えてよい公開ホスト名を、{$input.allowed_hostnames|join|or:なし} だけにします。外した名前は、Excubitor から変えられなくなります。","done":"保存しました。"}
+    },
+    {
+      "type": "form",
+      "title": "名前を足す",
+      "fields": [{"name":"hostname","label":"ホスト名","input":"text","required":true,"max":253,"hint":"app.example.com のように、名前だけを書きます。"}],
+      "submit": {"label":"足す","op":"config.cf-tunnel.add","confirm":"Excubitor と、Excubitor に頼む AI が、「{$input.hostname}」の公開の道を変えられるようにします。","done":"足しました。"}
+    }
+  ]
+}

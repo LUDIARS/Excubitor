@@ -1,0 +1,38 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "viewer-monitor",
+ "title": "サービスの様子 (見るだけ)",
+ "address": "#viewer-monitor",
+ "menu": false,
+ "own": false,
+ "state": {},
+ "needs": [{"part":"viewer-monitor","why":"外にいる時に、サービスが動いているかだけを確かめます。"}],
+ "parts": ["viewer-monitor"],
+ "reads": [
+  {
+   "op": "viewer.monitor",
+   "level": "read",
+   "about": "外に見せてよい分だけの、サービスの状態",
+   "route": "GET /viewer/apps/excubitor/snapshot",
+   "planned": {"route":"GET /viewer/apps/excubitor/snapshot","why":"今は Node 版 (src/viewer/router.ts) にだけある。管理とは別の待つ場所で答える。C++ 版の dmz_view.hpp は、まだどこからも使われていない"},
+   "input": {},
+   "output": {
+    "projects[].components[].code": {"type":"string","text":"文字","required":true},
+    "projects[].components[].disabled": {"type":"boolean","text":"真偽","required":false},
+    "projects[].components[].git.branch": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "projects[].components[].health_checked_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "projects[].components[].health_ok": {"type":["boolean","null"],"text":"真偽 (空あり)","required":true},
+    "projects[].components[].name": {"type":"string","text":"文字","required":true},
+    "projects[].components[].package_version": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "projects[].components[].state": {"type":"string","text":"文字","required":true},
+    "projects[].project_code": {"type":"string","text":"文字","required":true},
+    "projects[].project_name": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["サービスはありません。","部品はありません。"],
+   "errors": {},
+   "parts": ["viewer-monitor"]
+  }
+ ],
+ "acts": [],
+ "links": []
+}

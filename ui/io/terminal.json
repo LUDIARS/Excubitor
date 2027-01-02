@@ -1,0 +1,93 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "terminal",
+ "title": "サーバーへの接続",
+ "address": "#terminal",
+ "menu": false,
+ "own": true,
+ "state": {},
+ "needs": [{"part":"terminal-run","why":"登録したサーバーで、コマンドを 1 回ずつ動かします。"},{"part":"terminal-list","why":"どのサーバーにつなげるかを見ます。"}],
+ "parts": ["terminal-list","terminal-run"],
+ "reads": [
+  {
+   "op": "terminal.list",
+   "level": "read",
+   "about": "SSH の接続先",
+   "route": "GET /api/v1/terminal/profiles",
+   "planned": {"route":"GET /api/v1/terminal/profiles","why":"今は Node 版 (src/terminal/router.ts) にだけある。"},
+   "input": {},
+   "output": {
+    "profiles": {"type":"array","text":"並び","required":true},
+    "profiles[].auth": {"type":"string","enum":["password","key"],"text":"`password` `key`","required":true},
+    "profiles[].host": {"type":"string","text":"文字","required":true},
+    "profiles[].id": {"type":"string","text":"文字","required":true},
+    "profiles[].network": {"type":"string","enum":["private","external"],"text":"`private` `external`","required":true},
+    "profiles[].port": {"type":"integer","text":"整数","required":true},
+    "profiles[].serverName": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["接続先はまだありません。"],
+   "errors": {"local_terminal_only":"Excubitor が動いている PC の画面から使ってください。","terminal_operation_failed":"できませんでした。接続先の様子を確かめてください。"},
+   "parts": ["terminal-list","terminal-run"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "terminal.run",
+   "level": "human",
+   "about": "接続先でコマンドを 1 回動かす",
+   "route": "POST /api/v1/terminal/profiles/:id/exec",
+   "planned": {"route":"POST /api/v1/terminal/profiles/:id/exec","why":"今は Node 版 (src/terminal/router.ts) にだけある。"},
+   "input": {"id":{"type":"string","maxLength":64,"required":true,"from":["入力欄「接続先」"]},"command":{"type":"string","maxLength":16384,"required":true,"from":["入力欄「コマンド」"]}},
+   "confirm": true,
+   "output": {
+    "exitCode": {"type":["integer","null"],"text":"整数 (空あり)","required":true},
+    "signal": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "stderr": {"type":"string","text":"文字","required":true},
+    "stdout": {"type":"string","text":"文字","required":true}
+   },
+   "errors": {
+    "local_terminal_only": "Excubitor が動いている PC の画面から使ってください。",
+    "terminal_operation_failed": "できませんでした。接続先の様子を確かめてください。",
+    "profile_not_found": "この接続先は、もうありません。",
+    "invalid_command": "コマンドが空か、長すぎます。",
+    "terminal_busy": "ほかの接続が 4 つ動いています。終わるまで待ってください。",
+    "username_missing": "ログイン名が登録されていません。",
+    "password_missing": "パスワードが登録されていません。",
+    "private_key_missing": "SSH の鍵が登録されていません。",
+    "not_lan_or_vpn": "社内と VPN の中のアドレスではありません。外のサーバーは「外」を選んでください。",
+    "external_requires_key": "外のサーバーには、SSH の鍵が要ります。",
+    "dns_failed": "この名前のサーバーが見つかりません。",
+    "host_key_changed": "相手のホスト鍵が、登録した時と違います。なりすましかもしれないので、管理者に確かめてください。",
+    "ssh_connection_failed": "つなげないか、入れませんでした。登録した情報を確かめてください。",
+    "command_timeout": "時間切れでつなぎを切りました。相手では動き続けているかもしれません。もう一度動かす前に確かめてください。",
+    "output_limit": "出力が多すぎて、つなぎを切りました。もう一度動かす前に、相手の様子を確かめてください。"
+   },
+   "parts": ["terminal-run"]
+  },
+  {
+   "op": "terminal.delete",
+   "level": "human",
+   "about": "接続先と、そのログインの情報を消す",
+   "route": "DELETE /api/v1/terminal/profiles/:id",
+   "planned": {"route":"DELETE /api/v1/terminal/profiles/:id","why":"今は Node 版 (src/terminal/router.ts) にだけある。"},
+   "input": {"id":{"type":"string","maxLength":64,"required":true,"from":["{id}"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"local_terminal_only":"Excubitor が動いている PC の画面から使ってください。","terminal_operation_failed":"できませんでした。接続先の様子を確かめてください。","profile_not_found":"この接続先は、もうありません。"},
+   "parts": ["terminal-list"]
+  },
+  {
+   "op": "terminal.import",
+   "level": "human",
+   "about": "前に Vault に入れたログインの情報を取り込む",
+   "route": "POST /api/v1/terminal/profiles/:id/import-vault",
+   "planned": {"route":"POST /api/v1/terminal/profiles/:id/import-vault","why":"今は Node 版 (src/terminal/router.ts) にだけある。"},
+   "input": {"id":{"type":"string","maxLength":64,"required":true,"from":["{id}"]}},
+   "confirm": true,
+   "output": {"imported":{"type":"integer","text":"整数","required":true},"preserved":{"type":"integer","text":"整数","required":true}},
+   "errors": {"local_terminal_only":"Excubitor が動いている PC の画面から使ってください。","terminal_operation_failed":"できませんでした。接続先の様子を確かめてください。","profile_not_found":"この接続先は、もうありません。"},
+   "parts": ["terminal-list"]
+  }
+ ],
+ "links": ["#terminal-edit","/#terminal"]
+}

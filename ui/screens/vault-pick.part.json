@@ -1,0 +1,35 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "vault-pick",
+  "title": "見る Vault を選ぶ所",
+  "props": {"project":{"type":"text","default":""}},
+  "emits": {"pick":["project"]},
+  "reads": {"all":{"op":"vault.read"}},
+  "state": {"project":"{$props.project}"},
+  "body": [
+    {
+      "type": "filter",
+      "state": "project",
+      "label": "Vault",
+      "as": "select",
+      "all": "みんなで使う Vault",
+      "optionsFrom": {"from":"$reads.all.projects","value":"{id}","label":"{name} ({id})"},
+      "emit": {"event":"pick","with":{"project":"{$state.project}"}}
+    },
+    {
+      "type": "fold",
+      "title": "プロジェクトの Vault を作る",
+      "body": [
+        {
+          "type": "form",
+          "fields": [
+            {"name":"id","label":"プロジェクトの ID","input":"text","required":true,"max":128,"hint":"もうある ID を入れると、名前だけが変わります。"},
+            {"name":"name","label":"名前","input":"text","required":true,"max":128}
+          ],
+          "submit": {"label":"作る","op":"vault.project.save","done":"保存しました。","emit":{"event":"pick","with":{"project":"{$input.id}"}}}
+        }
+      ]
+    }
+  ]
+}

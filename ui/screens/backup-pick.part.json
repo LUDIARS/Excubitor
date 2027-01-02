@@ -1,0 +1,19 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "backup-pick",
+  "title": "どの控えを確かめるかを選ぶ所",
+  "props": {"target":{"type":"text"}},
+  "emits": {"pick":["target"]},
+  "state": {"target":"{$props.target}"},
+  "body": [
+    {
+      "type": "filter",
+      "state": "target",
+      "label": "確かめる物",
+      "as": "select",
+      "options": [{"value":"drill","label":"戻す練習に使う 2 つ"},{"value":"concordia","label":"Concordia"},{"value":"revisor","label":"Revisor"},{"value":"expiry","label":"保存の期限"}],
+      "emit": {"event":"pick","with":{"target":"{$state.target}"}}
+    }
+  ]
+}

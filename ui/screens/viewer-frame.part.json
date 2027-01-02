@@ -1,0 +1,21 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "viewer-frame",
+  "title": "ほかのサービスの画面を映す枠",
+  "props": {"code":{"type":"text"}},
+  "reads": {"all":{"op":"viewer.services"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.services",
+      "key": "code",
+      "where": {"path":"code","is":"{$props.code}"},
+      "empty": "このサービスは見つかりません。",
+      "title": "{name}",
+      "badges": [{"value":"止まっている","tone":"bad","when":{"path":"status","is":"down"}}],
+      "lines": [{"value":"開けません: {excludedReason}","when":{"path":"excludedReason","empty":false}}],
+      "body": [{"type":"custom","when":{"path":"excludedReason","empty":true},"draw":"app-frame","with":{"code":"{code}","title":"{name}","href":"{href}"}}]
+    }
+  ]
+}

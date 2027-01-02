@@ -1,0 +1,30 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "notify-packages",
+  "title": "部品の更新と弱点の報告",
+  "own": true,
+  "reads": {"conf":{"op":"config.notifications.read"}},
+  "words": {"from":{"env":"PC の環境変数で決まっている","config":"この画面で決めた","unset":"まだ決めていない"}},
+  "body": [
+    {"type":"text","value":[{"when":{"path":"$reads.conf.package_audit_discord.configured","is":true},"value":"送り先は登録してあります。"},"送り先が、まだ登録されていません。"]},
+    {"type":"text","value":[{"when":{"path":"$reads.conf.package_audit_discord.enabled","is":true},"value":"知らせを送っています。"},"知らせは止めています。"]},
+    {"type":"text","value":"送り先の決め方: {$reads.conf.package_audit_discord.source|words:from}。保存先は {$reads.conf.package_audit_discord.storePath}","tone":"soft"},
+    {
+      "type": "form",
+      "title": "送るか",
+      "fields": [{"name":"enabled","label":"毎日の報告を送る","input":"checkbox","value":"{$reads.conf.package_audit_discord.enabled}","blank":false}],
+      "submit": {"label":"保存する","op":"config.package-audit.save","done":"保存しました。"}
+    },
+    {
+      "type": "action",
+      "when": {"path":"$reads.conf.package_audit_discord.enabled","is":true},
+      "label": "試しに送る",
+      "op": "config.package-audit.test",
+      "confirm": "登録してある Discord のチャンネルに、試しの文を 1 つ送ります。そこにいる人の全員に見えます。",
+      "done": "送りました。"
+    },
+    {"type":"text","value":"送り先の URL は、知っている人ならだれでも書き込める秘密の値なので、ここには出ません。入れる時と変える時は、今の画面でします。","tone":"soft"},
+    {"type":"link","label":"今の画面で送り先を入れる","screen":"/#config"}
+  ]
+}

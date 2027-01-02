@@ -1,0 +1,46 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "corpus-pref",
+  "title": "サービスが Corpus を使うか",
+  "props": {"code":{"type":"text"}},
+  "reads": {"one":{"op":"service.read","input":{"code":"{$props.code}"}},"all":{"op":"project.list"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.projects",
+      "key": "project_code",
+      "where": {"path":"project_code","is":"{$reads.one.catalog_snapshot.project_code??$reads.one.code}"},
+      "empty": "このサービスは見つかりません。",
+      "title": "プロジェクト {project_code}",
+      "body": [
+        {
+          "type": "list",
+          "from": "components",
+          "key": "code",
+          "where": {"path":"code","is":"{$props.code}"},
+          "title": "{name??code}",
+          "badges": [{"value":"Corpus を使う","tone":"accent","when":{"path":"uses_corpus","is":true}},{"value":"Corpus を使わない","tone":"soft","when":{"path":"uses_corpus","is":false}}],
+          "body": [
+            {
+              "type": "action",
+              "when": {"path":"uses_corpus","is":false},
+              "label": "Corpus を使う",
+              "op": "service.corpus-pref.save",
+              "input": {"code":"{code}","uses_corpus":true},
+              "done": "使うようにしました。"
+            },
+            {
+              "type": "action",
+              "when": {"path":"uses_corpus","is":true},
+              "label": "Corpus を使わない",
+              "op": "service.corpus-pref.save",
+              "input": {"code":"{code}","uses_corpus":false},
+              "done": "使わないようにしました。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
