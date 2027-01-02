@@ -15,6 +15,7 @@ Node 版は段6まで残し、各段は Node 版との突き合わせで「同�
 | `excubitor_native_backend` | 段4a | `excubitor-backend.exe` の部品: 17332 の HTTP の前段 (`http_relay`: C++ が答えない要求を内部ポートの Node 本体へそのまま転送、SSE も流す)、/health のキャッシュ (`health_cache`)、Node 本体の子プロセス (`node_child`: Job Object で exe と一緒に終わる)。段5a-1 で Node より先に表を作り (`db/excubitor_schema`)、liveness_history の保存期間の掃除 (`retention_loop`・`db/retention`) を受け持つ。exe が受け持つものは `EXCUBITOR_NATIVE_OWNS` (`native_owned`) で Node に伝え、Node はそれを回さない (`src/shared/native-owned.ts`)。段5a-2 で catalog のファイルの見張り (`catalog_watch`: 2 秒ごとに大きさと更新時刻、15 秒ごとにファイルの増減、500ms 落ち着いてから) を受け持ち、変わったら last-known-good 付きで読み (`catalog/fragments` の `FragmentCache`、監督役も使う) 内部ポートの `/api/v1/internal/native/catalog-reload` で Node に読み直させる (起動ごとの `EXCUBITOR_NATIVE_TOKEN`、17332 からは転送しない) |
 | `excubitor-remote-mcp` | 段6b | Duet (claude.ai) 向けのリモート MCP (`native/src/remote_mcp/`、`mcp/protocol`)。loopback だけで待ち受け、OAuth で本人 1 人、操作は backend の loopback API 経由。制限モードでは起動しない ([仕様 §16](../spec/feature/remote-mcp-duet.md)) |
 | `excubitor_native_core` | 段2 | catalog (js-yaml 4.3.2・zod 3.25 の再現)、config.enc・master 鍵・DPAPI、Vault、topology・版・子の環境変数の組み立て。読むだけで書かない |
+| `excubitor-session-runner`・`excubitor_native_session_run` | (C++ 版だけ) | Concordia の台帳の試行を 1 件だけ動かす。許しをもらい、この PC の設定にある製品を始め、報告し、子孫まで止めて数え、結果を返す (`session_run/`、[仕様](../spec/feature/session-runner.md)) |
 
 ## 依存
 
