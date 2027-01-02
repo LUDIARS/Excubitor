@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "release",
+  "title": "配る物の中身",
+  "state": {"name":""},
+  "needs": [{"part":"release-plan","why":"どこに何を置き、どの順にビルドするかを見ます。"}],
+  "body": [{"type":"link","label":"一覧へ戻る","go":"releases"},{"type":"part","part":"release-plan","with":{"name":"{$state.name}"}}]
+}

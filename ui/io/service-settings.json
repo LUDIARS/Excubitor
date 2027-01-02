@@ -1,0 +1,102 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "service-settings",
+ "title": "サービスの公開と設定",
+ "address": "#service-settings",
+ "menu": false,
+ "own": true,
+ "state": {"code":""},
+ "needs": [{"part":"catalog-info-form","why":"サービスを開く番地を決めます。"},{"part":"runtime-config-state","why":"起動の時に渡す設定が登録してあるかを確かめます。"}],
+ "parts": ["catalog-info-form","corpus-pref","runtime-config-state"],
+ "reads": [
+  {
+   "op": "service.read",
+   "level": "read",
+   "about": "サービス 1 つの状態と、catalog の定義",
+   "route": "GET /api/v1/services/:code",
+   "input": {"code":{"type":"string","maxLength":128,"required":true,"from":["{$props.code}"]}},
+   "output": {
+    "catalog_snapshot.frontend_url": {"type":["string","null"],"text":"文字 (空あり)","required":false},
+    "catalog_snapshot.project_code": {"type":["string","null"],"text":"文字 (空あり)","required":false},
+    "catalog_snapshot.subdomain": {"type":["string","null"],"text":"文字 (空あり)","required":false},
+    "code": {"type":"string","text":"文字","required":true},
+    "name": {"type":"string","text":"文字","required":true}
+   },
+   "empty": [],
+   "errors": {"not_found":"見つかりません。消されたか、名前が変わっています。"},
+   "note": "git_dirty は真偽ではなく 0 か 1 で返る",
+   "parts": ["catalog-info-form","corpus-pref"]
+  },
+  {
+   "op": "project.list",
+   "level": "read",
+   "about": "プロジェクトごとのサービスの状態",
+   "route": "GET /api/v1/projects",
+   "input": {},
+   "output": {
+    "projects[].components[].code": {"type":"string","text":"文字","required":true},
+    "projects[].components[].name": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "projects[].components[].uses_corpus": {"type":"boolean","text":"真偽","required":true},
+    "projects[].project_code": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["このサービスは見つかりません。"],
+   "errors": {},
+   "note": "project_name には、いつも project_code と同じ値が入る",
+   "parts": ["corpus-pref"]
+  },
+  {
+   "op": "config.runtime.read",
+   "level": "read",
+   "about": "サービスの暗号化した設定に、どの項目があるか",
+   "route": "GET /api/v1/config/services/:code/runtime-config",
+   "input": {"code":{"type":"string","maxLength":128,"required":true,"from":["{$props.code}"]}},
+   "output": {"runtime_config.configured":{"type":"boolean","text":"真偽","required":true},"runtime_config.keys":{"type":"array","text":"文字の並び","required":true}},
+   "empty": [],
+   "errors": {"invalid_service_code":"サービスのコードの書き方が違います。","runtime_config_status_failed":"設定のファイルを読めませんでした。"},
+   "parts": ["runtime-config-state"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "service.catalog-info.save",
+   "level": "human",
+   "about": "サービスのサブドメインと公開 URL を、catalog に書く",
+   "route": "PUT /api/v1/services/:code/catalog-info",
+   "input": {
+    "project_code": {"type":"string","maxLength":80,"required":false,"from":["入力欄「まとめるプロジェクトのコード」"]},
+    "subdomain": {"type":"string","maxLength":120,"required":false,"from":["入力欄「サブドメイン」"]},
+    "frontend_url": {"type":"string","maxLength":300,"required":false,"from":["入力欄「公開 URL」"]},
+    "code": {"type":"string","maxLength":128,"required":true,"from":["{$props.code}"]}
+   },
+   "confirm": true,
+   "output": {"message":{"type":"string","text":"文字","required":false},"warning":{"type":"string","text":"文字","required":false}},
+   "errors": {"not_found":"見つかりません。消されたか、名前が変わっています。","invalid_body":"入れた値の形が違います。","catalog_info_update_failed":"サービスの定義に書けませんでした。サブドメインか URL の書き方を確かめてください。"},
+   "note": "空の文字を送ると、その項目を消す",
+   "parts": ["catalog-info-form"]
+  },
+  {
+   "op": "service.corpus-pref.save",
+   "level": "write",
+   "about": "サービスが Corpus を使うかを決める",
+   "route": "PUT /api/v1/services/:code/corpus-pref",
+   "input": {"code":{"type":"string","maxLength":128,"required":true,"from":["{code}"]},"uses_corpus":{"type":["boolean","null"],"required":true,"from":["true","false"]}},
+   "confirm": false,
+   "output": {},
+   "errors": {"not_found":"見つかりません。消されたか、名前が変わっています。","invalid_body":"入れた値の形が違います。"},
+   "parts": ["corpus-pref"]
+  },
+  {
+   "op": "config.runtime.clear",
+   "level": "human",
+   "about": "サービスの暗号化した設定を消す",
+   "route": "PUT /api/v1/config/services/:code/runtime-config",
+   "input": {"code":{"type":"string","maxLength":128,"required":true,"from":["{$props.code}"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"invalid_body":"入れた値の形が違います。","invalid_runtime_config":"設定の形が違います。","runtime_config_save_failed":"設定のファイルに書けませんでした。"},
+   "note": "口には config に null を入れて送る。設定の中身を送る使い方は、秘密が入るので、この画面では持たない",
+   "parts": ["runtime-config-state"]
+  }
+ ],
+ "links": ["#domains","#service-fields","#service-unit","/#config","/#overview/local/{$props.code}"]
+}

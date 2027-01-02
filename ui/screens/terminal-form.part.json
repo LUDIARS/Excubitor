@@ -1,0 +1,59 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "terminal-form",
+  "title": "接続先を直す所",
+  "own": true,
+  "emits": {"key":["host","port","network"]},
+  "props": {"id":{"type":"text"}},
+  "reads": {"all":{"op":"terminal.list"}},
+  "words": {"net":{"private":"社内と VPN の中","external":"外"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.profiles",
+      "key": "id",
+      "where": {"path":"id","is":"{$props.id}"},
+      "empty": "この接続先は見つかりません。",
+      "title": "{serverName}",
+      "body": [
+        {"type":"link","label":"ホスト鍵を見比べる","emit":{"event":"key","with":{"host":"{host}","port":"{port}","network":"{network}"}}},
+        {
+          "type": "form",
+          "fields": [
+            {"name":"serverName","label":"名前","input":"text","required":true,"max":100,"value":"{serverName}"},
+            {"name":"host","label":"ホスト名か IP アドレス","input":"text","required":true,"max":253,"value":"{host}"},
+            {"name":"port","label":"ポート","input":"number","required":true,"value":"{port}"},
+            {
+              "name": "network",
+              "label": "つなぐ範囲",
+              "input": "select",
+              "required": true,
+              "options": [{"value":"private","label":"社内と VPN の中"},{"value":"external","label":"外"}],
+              "value": "{network}"
+            },
+            {
+              "name": "auth",
+              "label": "入り方",
+              "input": "select",
+              "required": true,
+              "options": [{"value":"password","label":"パスワード"},{"value":"key","label":"SSH の鍵"}],
+              "value": "{auth}",
+              "hint": "外のサーバーには、SSH の鍵でだけ入れます。"
+            },
+            {"name":"hostKey","label":"見比べたホスト鍵","input":"text","required":true,"max":60,"value":"{hostKey}"}
+          ],
+          "submit": {
+            "label": "保存する",
+            "op": "terminal.save",
+            "input": {"id":"{id}"},
+            "confirm": "「{serverName}」の接続先を {$input.host} のポート {$input.port} にします。ホスト鍵は {$input.hostKey} です。管理者に聞いた物と同じ時だけ、保存してください。",
+            "done": "保存しました。"
+          }
+        },
+        {"type":"text","value":"ログイン名、パスワード、鍵は、今の画面で入れます。","tone":"soft"},
+        {"type":"link","label":"今の画面を開く","screen":"/#terminal"}
+      ]
+    }
+  ]
+}

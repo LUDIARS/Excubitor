@@ -1,0 +1,35 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "backup",
+ "title": "データベースの控え",
+ "address": "#backup",
+ "menu": false,
+ "own": false,
+ "state": {"target":"drill"},
+ "needs": [{"part":"backup-check","why":"いざという時に戻せる控えがあるかを、先に確かめます。"},{"part":"backup-pick","why":"どのデータベースの控えを見るかを選びます。"}],
+ "parts": ["backup-check","backup-pick"],
+ "reads": [
+  {
+   "op": "backup.inspect",
+   "level": "read",
+   "about": "データベースの控えが、戻せる形でそろっているか",
+   "route": "GET /api/v1/pg-backup/inspect",
+   "planned": {"route":"GET /api/v1/pg-backup/inspect","why":"C++ 版は、HTML の画面 (/ui/pg-backup、web_ui.hpp) が中の検査を直に呼んでいて、データで返す口が無い。今の画面も、隔離した試験の環境でだけ出る"},
+   "input": {"target":{"type":"string","enum":["drill","concordia","revisor","expiry"],"required":true,"from":["{$props.target}"]}},
+   "output": {
+    "databases": {"type":"array","text":"文字の並び","required":false},
+    "days": {"type":"integer","text":"整数","required":false},
+    "expired": {"type":"array","text":"文字の並び","required":false},
+    "kind": {"type":"string","enum":["files","expiry"],"text":"`files` `expiry`","required":true},
+    "ok": {"type":"boolean","text":"真偽","required":true},
+    "stamp": {"type":"string","text":"文字","required":false},
+    "total": {"type":"integer","text":"整数","required":false}
+   },
+   "empty": [],
+   "errors": {"inventory_unavailable":"控えの置き場所を読めません。"},
+   "parts": ["backup-check"]
+  }
+ ],
+ "acts": [],
+ "links": ["#backup"]
+}

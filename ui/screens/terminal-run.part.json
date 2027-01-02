@@ -1,0 +1,29 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "terminal-run",
+  "title": "接続先でコマンドを動かす所",
+  "own": true,
+  "reads": {"all":{"op":"terminal.list"}},
+  "body": [
+    {
+      "type": "form",
+      "title": "コマンドを動かす",
+      "fields": [
+        {"name":"id","label":"接続先","input":"select","required":true,"optionsFrom":{"from":"$reads.all.profiles","value":"{id}","label":"{serverName} ({host})"}},
+        {"name":"command","label":"コマンド","input":"textarea","required":true,"max":16384,"hint":"1 回ずつ動かします。cd などは次に残りません。途中で入力が要るコマンドは使えません。"}
+      ],
+      "submit": {
+        "label": "動かす",
+        "op": "terminal.run",
+        "look": "main",
+        "confirm": "選んだ接続先で、次のコマンドを動かします。相手のサーバーの中身が変わることがあります。\n{$input.command}",
+        "done": "終わりました。終了コードは {$result.exitCode|or:なし} {$result.signal}",
+        "show": [
+          {"type":"text","value":"{$result.stdout}","tone":"plain","when":{"path":"$result.stdout","empty":false}},
+          {"type":"text","value":"{$result.stderr}","tone":"warn","when":{"path":"$result.stderr","empty":false}}
+        ]
+      }
+    }
+  ]
+}

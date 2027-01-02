@@ -1,0 +1,13 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "daily-update",
+  "title": "毎朝の更新",
+  "own": true,
+  "needs": [{"part":"daily-runs","why":"ゆうべの更新がうまくいったかを見ます。"},{"part":"daily-settings","why":"する時刻を決めるか、止めます。"}],
+  "body": [
+    {"type":"section","title":"履歴","body":[{"type":"part","part":"daily-runs"}]},
+    {"type":"section","title":"設定","body":[{"type":"part","part":"daily-settings"}]},
+    {"type":"link","label":"失敗した時の知らせ先を決める","go":"notifications"}
+  ]
+}

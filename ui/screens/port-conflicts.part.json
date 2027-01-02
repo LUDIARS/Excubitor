@@ -1,0 +1,27 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "port-conflicts",
+  "title": "取り合いになっているポート",
+  "reads": {"all":{"op":"port.report"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.services",
+      "key": "port",
+      "where": {"path":"conflict","is":true},
+      "empty": "ポートの取り合いはありません。",
+      "title": "{name} のポート {port}",
+      "badges": [{"value":"取り合い","tone":"bad"}],
+      "lines": ["{code} ({role})、使っているのは {processNames|join|or:分からない} (番号 {pids|join|or:なし})"]
+    },
+    {
+      "type": "list",
+      "when": {"path":"$reads.all.declaredConflicts","empty":false},
+      "from": "$reads.all.declaredConflicts",
+      "key": "port",
+      "title": "ポート {port} を、2 つ以上のサービスが名乗っています",
+      "lines": ["{codes|join}"]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "service-security",
+ "title": "安全の調べ",
+ "address": "#service-security",
+ "menu": false,
+ "own": false,
+ "state": {"code":""},
+ "needs": [{"part":"security-report","why":"このサービスに、気をつける弱点があるかを読みます。"}],
+ "parts": ["security-report"],
+ "reads": [
+  {
+   "op": "service.security-report",
+   "level": "read",
+   "about": "サービスの安全の調べの記録",
+   "route": "GET /api/v1/services/:code/security-report",
+   "planned": {"route":"GET /api/v1/services/:code/security-report","why":"今は Node 版 (src/security-reports/router.ts) にだけある。"},
+   "input": {"code":{"type":"string","maxLength":100,"required":true,"from":["{$props.code}"]}},
+   "output": {
+    "report": {"type":["object","null"],"text":"組 (空あり)","required":true},
+    "report.author": {"type":"string","text":"文字","required":false},
+    "report.communications.details": {"type":"string","text":"文字","required":false},
+    "report.communications.status": {"type":"string","enum":["reviewed","findings","unverified"],"text":"`reviewed` `findings` `unverified`","required":false},
+    "report.communications.summary": {"type":"string","text":"文字","required":false},
+    "report.coverage.details": {"type":"string","text":"文字","required":false},
+    "report.coverage.status": {"type":"string","enum":["reviewed","findings","unverified"],"text":"`reviewed` `findings` `unverified`","required":false},
+    "report.coverage.summary": {"type":"string","text":"文字","required":false},
+    "report.dependencies.details": {"type":"string","text":"文字","required":false},
+    "report.dependencies.status": {"type":"string","enum":["reviewed","findings","unverified"],"text":"`reviewed` `findings` `unverified`","required":false},
+    "report.dependencies.summary": {"type":"string","text":"文字","required":false},
+    "report.observedAt": {"type":"string","text":"ISO 8601 の時刻","required":false},
+    "report.recordedAt": {"type":"string","text":"ISO 8601 の時刻","required":false},
+    "report.scope": {"type":"string","text":"文字","required":false},
+    "report.vulnerabilities.details": {"type":"string","text":"文字","required":false},
+    "report.vulnerabilities.status": {"type":"string","enum":["reviewed","findings","unverified"],"text":"`reviewed` `findings` `unverified`","required":false},
+    "report.vulnerabilities.summary": {"type":"string","text":"文字","required":false}
+   },
+   "empty": [],
+   "errors": {"invalid_service":"サービスのコードの書き方が違います。","not_found":"見つかりません。消されたか、名前が変わっています。","report_read_failed":"調べの記録を読めませんでした。"},
+   "parts": ["security-report"]
+  }
+ ],
+ "acts": [],
+ "links": ["#service-unit"]
+}

@@ -1,0 +1,23 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "release-list",
+  "title": "配れる形にまとめる物の一覧",
+  "emits": {"open":["name"]},
+  "reads": {"all":{"op":"release.list"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.releases",
+      "key": "name",
+      "empty": "まとめる物はありません。",
+      "title": "{display_name}",
+      "lines": [
+        {"value":"{description}","when":{"path":"description","empty":false}},
+        "本体は {primary}、{components|count} 個のサービス",
+        {"value":"読めない所があります: {error}","when":{"path":"error","empty":false},"tone":"bad"}
+      ],
+      "body": [{"type":"link","label":"置き場所とビルドの順を見る","emit":{"event":"open","with":{"name":"{name}"}}}]
+    }
+  ]
+}

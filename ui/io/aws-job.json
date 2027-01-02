@@ -1,0 +1,57 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "aws-job",
+ "title": "AWS の計算ジョブ",
+ "address": "#aws-job",
+ "menu": false,
+ "own": true,
+ "state": {"id":""},
+ "needs": [{"part":"aws-job-view","why":"ジョブの様子を見て、止めます。"}],
+ "parts": ["aws-job-view"],
+ "reads": [
+  {
+   "op": "aws.job.read",
+   "level": "read",
+   "about": "AWS の計算ジョブ 1 つ",
+   "route": "GET /api/v1/aws-compute/jobs/:id",
+   "input": {"id":{"type":"string","maxLength":64,"required":true,"from":["{$props.id}"]}},
+   "output": {
+    "containers": {"type":"array","text":"並び","required":true},
+    "containers[].exit_code": {"type":["integer","null"],"text":"整数 (空あり)","required":true},
+    "containers[].name": {"type":"string","text":"文字","required":true},
+    "created_at": {"type":"string","text":"ISO 8601 の時刻","required":true},
+    "deadline": {"type":"string","text":"ISO 8601 の時刻","required":true},
+    "issue": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "job_id": {"type":"string","text":"文字","required":true},
+    "kind": {"type":"string","text":"文字","required":true},
+    "observed_at": {"type":["string","null"],"text":"ISO 8601 の時刻 (空あり)","required":true},
+    "provider_state": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "release": {"type":"string","enum":["pending","requested","confirmed","not_allocated"],"text":"`pending` `requested` `confirmed` `not_allocated`","required":true},
+    "released_at": {"type":["string","null"],"text":"ISO 8601 の時刻 (空あり)","required":true},
+    "resource_id": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "runner": {"type":"string","text":"文字","required":true},
+    "started_at": {"type":["string","null"],"text":"ISO 8601 の時刻 (空あり)","required":true},
+    "stopped_at": {"type":["string","null"],"text":"ISO 8601 の時刻 (空あり)","required":true},
+    "target_id": {"type":"string","text":"文字","required":true}
+   },
+   "empty": [],
+   "errors": {"loopback_required":"Excubitor が動いている PC で開いてください。","job_not_found":"このジョブは見つかりません。","aws_compute_internal_error":"計算の記録を読めませんでした。"},
+   "parts": ["aws-job-view"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "aws.job.cancel",
+   "level": "human",
+   "about": "AWS の計算ジョブを止める",
+   "route": "POST /api/v1/aws-compute/jobs/:id/cancel",
+   "planned": {"route":"POST /api/v1/aws-compute/jobs/:id/cancel","why":"今は Node 版 (src/aws-compute/router.ts) にだけある。C++ 版の口 (native/src/backend/local_queue.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"},
+   "input": {"id":{"type":"string","maxLength":64,"required":true,"from":["{$props.id}"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"loopback_required":"Excubitor が動いている PC で開いてください。","job_not_found":"このジョブは見つかりません。","queue_unavailable":"計算の順番待ちを、今は使えません。"},
+   "parts": ["aws-job-view"]
+  }
+ ],
+ "links": ["#aws-jobs"]
+}

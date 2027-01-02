@@ -1,0 +1,236 @@
+{
+  "mesh.read": {
+    "level": "read",
+    "about": "拠点、拠点どうしのつながり、どの拠点がどのサービスを見るか",
+    "route": "GET /api/v1/federation/mesh",
+    "output": {
+      "generated_at": "ms",
+      "self": "text",
+      "stale_after_ms": "integer",
+      "nodes": [
+        {
+          "node": "text",
+          "peer_id": "text?",
+          "is_self": "flag",
+          "status": "=up|down|unauthorized|unregistered|pending",
+          "stale": "flag",
+          "checked_at": "ms?",
+          "last_ok_at": "ms?",
+          "latency_ms": "integer?",
+          "error": "text?",
+          "scan_completed_at": "ms?",
+          "services_total": "integer",
+          "covered_total": "integer",
+          "covered_down": "integer",
+          "node_info": {
+            "?": true,
+            "node": "text",
+            "excubitor": {"version":"text","git_branch":"text?","git_hash":"text?","started_at":"ms"},
+            "platform": {"os":"text","release":"text","arch":"text","hostname":"text","node_version":"text"},
+            "listener": {"enabled":"flag","listening":["text"],"error":"text?"},
+            "peers": {"registered":"integer","enabled":"integer"},
+            "services": {"catalog_total":"integer","covered":"integer","managed":"integer"},
+            "update_source": "=origin|mesh?"
+          },
+          "host": {"?":true,"used_mem_bytes?":"number?","cpu_pct?":"number?","totalMemBytes?":"number"},
+          "operations": [
+            {
+              "id": "text",
+              "requested_by": "text",
+              "target": {"kind":"=service|excubitor","code?":"text"},
+              "action": "text",
+              "status": "=queued|running|restarting|succeeded|failed",
+              "source": "=origin|mesh",
+              "error": "text?",
+              "last_step": "text?",
+              "created_at": "ms",
+              "started_at": "ms?",
+              "finished_at": "ms?"
+            }
+          ],
+          "can_ask": "flag",
+          "services": [{"code":"text","name":"text","kind":"=managed|observed","health":"=up|down|unmonitored|unknown","can_ask":"flag"}]
+        }
+      ],
+      "links": [
+        {
+          "id": "text",
+          "from": "text",
+          "node": "text",
+          "status": "=up|down|unauthorized|unregistered|pending",
+          "latency_ms": "integer?",
+          "checked_at": "ms?",
+          "last_ok_at": "ms?",
+          "error": "text?",
+          "reported_by": "text",
+          "stale": "flag"
+        }
+      ],
+      "coverage": [
+        {
+          "code": "text",
+          "name": "text",
+          "project_code": "text?",
+          "repository": "text?",
+          "server_install_candidate": "flag?",
+          "has_issue": "flag",
+          "nodes": [{"node":"text","kind":"=managed|observed","covered":"flag","source":"=catalog|override","health":"=up|down|unmonitored|unknown","checked_at":"ms?","stale":"flag"}],
+          "managed_by": ["text"],
+          "issues": ["text"],
+          "installs": [{"node":"text","peer_id":"text?","is_self":"flag","blocked":"text?"}]
+        }
+      ]
+    },
+    "errors": ["snapshot_pending"],
+    "why": "今は Node 版 (src/federation/mesh-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる。次の欄は、今は画面が組み立てるか決めているので、答えに足す: nodes の services (受け持つサービス。Excubitor 自身は除く) と can_ask (頼めるか)、links の id、coverage の has_issue (指摘があるか) と installs (まだ載っていない拠点と、入れられない訳。install-policy.ts)"
+  },
+  "mesh.self": {
+    "level": "read",
+    "about": "この拠点の名前と、拠点どうしの入口",
+    "route": "GET /api/v1/federation/self",
+    "output": {
+      "node": "text",
+      "token_command?": "text?",
+      "listener": {"enabled":"flag","listening":["text"],"error":"text?"},
+      "mesh_base_urls": ["text"],
+      "mesh_auth": {"mode":"=cr-v1|legacy-monitor-migration|unconfigured|invalid","legacy_monitor_peers":["text","?"],"enabled_at":"iso?","reason":"text?","warning":"text?"}
+    },
+    "why": "今は Node 版 (src/federation/mesh-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる"
+  },
+  "coverage.save": {
+    "level": "write",
+    "about": "この拠点がサービスを見るかを決める",
+    "route": "PUT /api/v1/federation/coverage/:code",
+    "input": {"code":"text:128","covered":"flag?"},
+    "output": {"ok":"flag","code":"text","covered":"flag?"},
+    "errors": ["not_found","invalid_body"],
+    "why": "今は Node 版 (src/federation/mesh-routes.ts) にだけある。"
+  },
+  "peer.list": {
+    "level": "read",
+    "about": "つないでいる拠点",
+    "route": "GET /api/v1/peers",
+    "output": {
+      "peers": [
+        {
+          "id": "text",
+          "name": "text",
+          "base_url": "text",
+          "token_hint": "text",
+          "cf_access_id": "text?",
+          "cf_secret_hint": "text?",
+          "enabled": "flag",
+          "last_ok_at": "ms?",
+          "last_error": "text?",
+          "created_at": "ms",
+          "updated_at": "ms"
+        }
+      ]
+    },
+    "why": "今は Node 版 (src/federation/peer-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる"
+  },
+  "peer.test": {
+    "level": "write",
+    "about": "拠点に届くかを確かめる",
+    "route": "POST /api/v1/peers/:id/test",
+    "input": {"id":"text:128"},
+    "output": {"ok":"flag","status":"integer?","link":"=up|down|unauthorized|unregistered|pending","latency_ms":"integer?","error":"text?","node":"text?"},
+    "errors": ["not_found"],
+    "why": "今は Node 版 (src/federation/peer-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる"
+  },
+  "peer.enable": {
+    "level": "human",
+    "about": "拠点とのつながりを使うか、止める",
+    "route": "PATCH /api/v1/peers/:id",
+    "input": {"id":"text:128","enabled":"flag"},
+    "output": {
+      "ok": "flag",
+      "peer": {
+        "id": "text",
+        "name": "text",
+        "base_url": "text",
+        "token_hint": "text",
+        "cf_access_id": "text?",
+        "cf_secret_hint": "text?",
+        "enabled": "flag",
+        "last_ok_at": "ms?",
+        "last_error": "text?",
+        "created_at": "ms",
+        "updated_at": "ms"
+      }
+    },
+    "errors": ["not_found","invalid_body"],
+    "why": "今は Node 版 (src/federation/peer-routes.ts) にだけある。"
+  },
+  "peer.delete": {
+    "level": "human",
+    "about": "拠点の登録を消す",
+    "route": "DELETE /api/v1/peers/:id",
+    "input": {"id":"text:128"},
+    "output": {"ok":"flag"},
+    "errors": ["not_found"],
+    "why": "今は Node 版 (src/federation/peer-routes.ts) にだけある。"
+  },
+  "site.request": {
+    "level": "human",
+    "about": "拠点に、更新や再起動などを頼む",
+    "route": "POST /api/v1/operations と POST /api/v1/peers/:id/operations",
+    "input": {"peer_id?":"text:128","target_kind":"=service|excubitor","code?":"text:200","action":"=update|restart|deploy|reflect|start|stop|stash|bootstrap","repository?":"text:200"},
+    "output": {
+      "operation": {
+        "id": "text",
+        "requested_by": "text",
+        "target": {"kind":"=service|excubitor","code?":"text"},
+        "action": "text",
+        "status": "=queued|running|restarting|succeeded|failed",
+        "source": "=origin|mesh",
+        "error": "text?",
+        "last_step": "text?",
+        "created_at": "ms",
+        "started_at": "ms?",
+        "finished_at": "ms?"
+      }
+    },
+    "errors": [
+      "invalid_body",
+      "action_not_allowed_for_target",
+      "service_not_found",
+      "service_not_covered_by_this_node",
+      "use_excubitor_service_target",
+      "invalid_update_source_config",
+      "dirty_worktree",
+      "git_status_unavailable",
+      "detached_head",
+      "not_fast_forward",
+      "mesh_source_unavailable",
+      "repo_not_found",
+      "request_identity_conflict",
+      "peer_not_found"
+    ],
+    "why": "今は Node 版 (src/federation/operations/local-routes.ts、peer-operation-routes.ts) にだけある。C++ 版は、ブラウザからのこの 2 つの口を 403 で断る (http_relay.cpp)。今は、自分の拠点とほかの拠点で口が分かれ、対象を入れ子の組で送る。画面からは 1 つの操作にする。bootstrap の時は repository が要る"
+  },
+  "site.operation": {
+    "level": "read",
+    "about": "頼んだ事が、どこまで進んだか",
+    "route": "GET /api/v1/operations/:id と GET /api/v1/peers/:id/operations/:opId",
+    "input": {"peer_id?":"text:128","id":"text:128"},
+    "output": {
+      "operation": {
+        "id": "text",
+        "requested_by": "text",
+        "target": {"kind":"=service|excubitor","code?":"text"},
+        "action": "text",
+        "status": "=queued|running|restarting|succeeded|failed",
+        "source": "=origin|mesh",
+        "error": "text?",
+        "last_step": "text?",
+        "created_at": "ms",
+        "started_at": "ms?",
+        "finished_at": "ms?",
+        "steps": [{"step":"text","ok":"flag","detail":"text"}]
+      }
+    },
+    "errors": ["not_found","peer_not_found"],
+    "why": "今は Node 版 (src/federation/operations/local-routes.ts、peer-operation-routes.ts) にだけある。"
+  }
+}

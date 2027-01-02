@@ -1,0 +1,24 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "dashboard-numbers",
+  "title": "全体の数",
+  "reads": {"all":{"op":"dashboard.read"}},
+  "body": [
+    {
+      "type": "grid",
+      "columns": 3,
+      "body": [
+        {"type":"stat","label":"動いている","value":"{$reads.all.summary.up|number}","tone":"good"},
+        {"type":"stat","label":"一部だけ動いている","value":"{$reads.all.summary.partial|number}","tone":"warn"},
+        {"type":"stat","label":"止まっている","value":"{$reads.all.summary.down|number}","tone":"bad"},
+        {"type":"stat","label":"サービスの CPU の合計","value":"{$reads.all.summary.cpu_pct|number|or:-}%"},
+        {"type":"stat","label":"サービスのメモリの合計","value":"{$reads.all.summary.memory_mib|number} MiB"},
+        {"type":"stat","label":"片付いていないエラー","value":"{$reads.all.summary.open_errors|number}"},
+        {"type":"stat","label":"24 時間で止まっていた","value":"{$reads.all.summary.downtime_minutes|number} 分"},
+        {"type":"stat","label":"いま止まっている長さの合計","value":"{$reads.all.summary.current_downtime_minutes|number} 分"},
+        {"type":"stat","label":"計測に誤りがあるサービス","value":"{$reads.all.summary.metric_error_services|number}"}
+      ]
+    }
+  ]
+}

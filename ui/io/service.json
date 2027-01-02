@@ -1,0 +1,45 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "service",
+ "title": "サービスの部品",
+ "address": "#service",
+ "menu": false,
+ "own": false,
+ "state": {"site":"local","code":""},
+ "needs": [{"part":"service-components","why":"どの部品が止まっているかを見て、その部品を開きます。"}],
+ "parts": ["service-components"],
+ "reads": [
+  {
+   "op": "overview.read",
+   "level": "read",
+   "about": "拠点ごとのサービスの状態と版",
+   "route": "GET /api/v1/overview",
+   "input": {},
+   "output": {
+    "sites[].connected": {"type":"boolean","text":"真偽","required":true},
+    "sites[].id": {"type":"string","text":"文字","required":true},
+    "sites[].local": {"type":"boolean","text":"真偽","required":true},
+    "sites[].name": {"type":"string","text":"文字","required":true},
+    "sites[].services[].code": {"type":"string","text":"文字","required":true},
+    "sites[].services[].components": {"type":"array","text":"並び","required":true},
+    "sites[].services[].components[].checked_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "sites[].services[].components[].code": {"type":"string","text":"文字","required":true},
+    "sites[].services[].components[].disabled": {"type":"boolean","text":"真偽","required":true},
+    "sites[].services[].components[].name": {"type":"string","text":"文字","required":true},
+    "sites[].services[].components[].observed": {"type":"boolean","text":"真偽","required":true},
+    "sites[].services[].components[].startup": {"type":["boolean","null"],"text":"真偽 (空あり)","required":true},
+    "sites[].services[].components[].state": {"type":"string","enum":["up","partial","down"],"text":"`up` `partial` `down`","required":true},
+    "sites[].services[].components[].version": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "sites[].services[].name": {"type":"string","text":"文字","required":true},
+    "sites[].services[].state": {"type":"string","enum":["up","partial","down"],"text":"`up` `partial` `down`","required":true},
+    "sites[].stale": {"type":"boolean","text":"真偽","required":true}
+   },
+   "empty": ["この拠点は見つかりません。","このサービスは見つかりません。","部品がありません。"],
+   "errors": {"snapshot_pending":"最初の様子を集めている所です。少し待ってください。"},
+   "note": "C++ 版は、死活の確かめ方かポートを持つサービスが 1 つでも catalog にあると、いつも snapshot_pending を返す (local_overview.cpp の configure)。本物の一覧が出るのは、今は Node 版だけ。この PC の拠点の id は local",
+   "parts": ["service-components"]
+  }
+ ],
+ "acts": [],
+ "links": ["#service-unit","#services","#sites"]
+}

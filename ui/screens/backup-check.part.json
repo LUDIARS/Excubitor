@@ -1,0 +1,24 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "backup-check",
+  "title": "データベースの控えを確かめる所",
+  "props": {"target":{"type":"text"}},
+  "reads": {"one":{"op":"backup.inspect","input":{"target":"{$props.target}"}}},
+  "words": {"target":{"drill":"戻す練習に使う 2 つのデータベース","concordia":"Concordia のデータベース","revisor":"Revisor のデータベース","expiry":"控えの保存の期限"}},
+  "body": [
+    {"type":"text","value":"{$props.target|words:target}"},
+    {
+      "type": "text",
+      "value": [{"when":{"path":"$reads.one.ok","is":true},"value":"ファイルはそろっています。控えを取った時は {$reads.one.stamp}、中身は {$reads.one.databases|join}。"},"ファイルがそろっているかを、確かめられませんでした。"],
+      "tone": [{"when":{"path":"$reads.one.ok","is":true},"value":"good"},"bad"],
+      "when": {"path":"$reads.one.kind","is":"files"}
+    },
+    {
+      "type": "text",
+      "value": "控えは {$reads.one.days} 日残します。全部で {$reads.one.total} 回分、期限が来た物は {$reads.one.expired|count} 回分です: {$reads.one.expired|join|or:なし}",
+      "tone": "plain",
+      "when": {"path":"$reads.one.kind","is":"expiry"}
+    }
+  ]
+}

@@ -1,0 +1,298 @@
+{
+  "overview.read": {
+    "level": "read",
+    "about": "拠点ごとのサービスの状態と版",
+    "route": "GET /api/v1/overview",
+    "at": "native/src/backend/health_cache.cpp",
+    "output": {
+      "generated_at": "ms",
+      "stale_after_ms": "integer",
+      "sites": [
+        {
+          "id": "text",
+          "name": "text",
+          "local": "flag",
+          "connected": "flag",
+          "stale": "flag",
+          "checked_at": "ms?",
+          "services": [
+            {
+              "code": "text",
+              "name": "text",
+              "state": "=up|partial|down",
+              "observed": "flag",
+              "startup": "flag",
+              "versions": ["text"],
+              "components": [
+                {
+                  "project?": "text",
+                  "code": "text",
+                  "name": "text",
+                  "state": "=up|partial|down",
+                  "observed": "flag",
+                  "checked_at": "ms?",
+                  "version": "text?",
+                  "startup": "flag?",
+                  "subdomain": "text?",
+                  "frontend_url": "text?",
+                  "disabled": "flag"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "errors": ["snapshot_pending"],
+    "note": "C++ 版は、死活の確かめ方かポートを持つサービスが 1 つでも catalog にあると、いつも snapshot_pending を返す (local_overview.cpp の configure)。本物の一覧が出るのは、今は Node 版だけ。この PC の拠点の id は local"
+  },
+  "service.list": {
+    "level": "read",
+    "about": "この PC のサービスの一覧",
+    "route": "GET /api/v1/services",
+    "at": "native/src/backend/service_routes.cpp",
+    "output": {
+      "services": [
+        {
+          "id": "text",
+          "code": "text",
+          "name": "text",
+          "catalog_snapshot": {
+            "runtime?": "text",
+            "description?": "text?",
+            "project_code?": "text?",
+            "component?": "text?",
+            "frontend_url?": "text?",
+            "domain?": "text?",
+            "subdomain?": "text?",
+            "disabled?": "flag",
+            "monitor_only?": "flag",
+            "autostart?": "flag",
+            "start_script?": "text?"
+          },
+          "state": "text",
+          "docker_id": "text?",
+          "last_seen_at": "ms?",
+          "git_branch": "text?",
+          "git_hash": "text?",
+          "git_dirty": "any",
+          "package_version": "text?",
+          "disk_version": "text?",
+          "reported_version": "text?",
+          "version_reconcile": "=match|mismatch|unknown",
+          "port": "integer?",
+          "observed_port": "integer?",
+          "port_source": "=catalog|invalid_catalog|observation|none",
+          "port_mismatch": "flag",
+          "host": {"?":true,"hostname":"text","name":"text?"},
+          "health_ok": "flag?",
+          "health_reason": "text?",
+          "health_detail": "text?",
+          "health_checked_at": "ms?",
+          "port_owner": "text",
+          "port_holder_pids": ["integer"],
+          "health_trusted": "flag",
+          "port_owner_reason": "text?",
+          "downtime_24h": {
+            "?": true,
+            "window_ms": "integer",
+            "downtime_ms": "integer",
+            "uptime_ratio": "number?",
+            "incidents": "integer",
+            "current_down_since": "ms?",
+            "current_down_ms": "integer",
+            "last_probe_at": "ms?",
+            "last_ok_at": "ms?",
+            "last_down_at": "ms?"
+          },
+          "updated_at": "ms",
+          "ops": {
+            "always_on": "flag",
+            "importance": "text",
+            "down_since": "ms?",
+            "last_exit": {"?":true,"code":"integer","recorded_at":"ms?"},
+            "restart": {"policy":"text","max_restart":"integer?"},
+            "state_reason": "text?",
+            "last_log": {"?":true,"at":"ms","level":"text?","line":"text"}
+          }
+        }
+      ]
+    }
+  },
+  "service.read": {
+    "level": "read",
+    "about": "サービス 1 つの状態と、catalog の定義",
+    "route": "GET /api/v1/services/:code",
+    "at": "native/src/backend/service_routes.cpp",
+    "input": {"code":"text:128"},
+    "output": {
+      "id": "text",
+      "code": "text",
+      "name": "text",
+      "catalog_snapshot": {
+        "runtime?": "text",
+        "description?": "text?",
+        "project_code?": "text?",
+        "component?": "text?",
+        "frontend_url?": "text?",
+        "domain?": "text?",
+        "subdomain?": "text?",
+        "disabled?": "flag",
+        "monitor_only?": "flag",
+        "autostart?": "flag",
+        "start_script?": "text?"
+      },
+      "state": "text",
+      "docker_id": "text?",
+      "last_seen_at": "ms?",
+      "git_branch": "text?",
+      "git_hash": "text?",
+      "git_dirty": "any",
+      "package_version": "text?",
+      "disk_version": "text?",
+      "reported_version": "text?",
+      "version_reconcile": "=match|mismatch|unknown",
+      "port": "integer?",
+      "observed_port": "integer?",
+      "port_source": "=catalog|invalid_catalog|observation|none",
+      "port_mismatch": "flag",
+      "host": {"?":true,"hostname":"text","name":"text?"},
+      "health_ok": "flag?",
+      "health_reason": "text?",
+      "health_detail": "text?",
+      "health_checked_at": "ms?",
+      "port_owner": "text",
+      "port_holder_pids": ["integer"],
+      "health_trusted": "flag",
+      "port_owner_reason": "text?",
+      "downtime_24h": {
+        "?": true,
+        "window_ms": "integer",
+        "downtime_ms": "integer",
+        "uptime_ratio": "number?",
+        "incidents": "integer",
+        "current_down_since": "ms?",
+        "current_down_ms": "integer",
+        "last_probe_at": "ms?",
+        "last_ok_at": "ms?",
+        "last_down_at": "ms?"
+      },
+      "updated_at": "ms",
+      "ops": {
+        "always_on": "flag",
+        "importance": "text",
+        "down_since": "ms?",
+        "last_exit": {"?":true,"code":"integer","recorded_at":"ms?"},
+        "restart": {"policy":"text","max_restart":"integer?"},
+        "state_reason": "text?",
+        "last_log": {"?":true,"at":"ms","level":"text?","line":"text"}
+      },
+      "instance_id": "text?",
+      "is_active": "flag"
+    },
+    "errors": ["not_found"],
+    "note": "git_dirty は真偽ではなく 0 か 1 で返る"
+  },
+  "service.liveness": {
+    "level": "read",
+    "about": "サービス 1 つの、しばらくの死活",
+    "route": "GET /api/v1/services/:code/liveness",
+    "at": "native/src/backend/service_routes.cpp",
+    "input": {"code":"text:128","window_min?":"integer"},
+    "output": {
+      "code": "text",
+      "window_min": "number",
+      "uptime_ratio": "number?",
+      "sample_uptime_ratio": "number?",
+      "downtime": {
+        "?": true,
+        "window_ms": "integer",
+        "downtime_ms": "integer",
+        "uptime_ratio": "number?",
+        "incidents": "integer",
+        "current_down_since": "ms?",
+        "current_down_ms": "integer",
+        "last_probe_at": "ms?",
+        "last_ok_at": "ms?",
+        "last_down_at": "ms?"
+      },
+      "series": [{"t":"ms","ok":"integer"}]
+    },
+    "note": "知らないサービスでも断らず、空の並びを返す"
+  },
+  "service.function-metrics": {
+    "level": "read",
+    "about": "サービスの関数ごとの計測",
+    "route": "GET /api/v1/services/:code/function-metrics",
+    "at": "native/src/backend/service_routes.cpp",
+    "input": {"code":"text:128","limit?":"integer","kind?":"text:40","sort?":"=totalMs|calls|avgMs|maxMs|lastAt"},
+    "output": {
+      "code": "text",
+      "source_url": "text",
+      "snapshot": {
+        "generatedAt": "ms",
+        "totals": {"calls":"integer","ok":"integer","errors":"integer","totalMs":"number","avgMs":"number"},
+        "rows": [
+          {
+            "key": "text",
+            "service": "text",
+            "domain": "text",
+            "kind": "text",
+            "target": "text",
+            "tags?": {"*":"text"},
+            "calls": "integer",
+            "ok": "integer",
+            "errors": "integer",
+            "totalMs": "number",
+            "avgMs": "number",
+            "minMs": "number?",
+            "maxMs": "number?",
+            "lastMs": "number?",
+            "lastStatus": "text?",
+            "lastAt": "ms?",
+            "errorNames": {"*":"integer"}
+          }
+        ]
+      }
+    },
+    "errors": ["service_not_found","function_metrics_unavailable","function_metrics_request_failed","function_metrics_upstream_failed"],
+    "note": "snapshot は、相手のサービスの答えをそのまま渡した物。形は今の画面 (frontend/src/lib/api.ts) の読み方による"
+  },
+  "port.report": {
+    "level": "read",
+    "about": "ポートの割り当てと、使っているプロセス",
+    "route": "GET /api/v1/ports",
+    "at": "native/src/backend/service_routes.cpp",
+    "output": {
+      "listeners": [{"port":"integer","pids":["integer"],"processNames":["text"],"bindings":[{"address":"text","pid":"integer","processName?":"text"}]}],
+      "declaredConflicts": [{"port":"integer","codes":["text"]}],
+      "services": [{"code":"text","name":"text","role":"text","port":"integer","state":"text","listening":"flag","pids":["integer"],"processNames":["text"],"conflict":"flag"}],
+      "hasConflict": "flag"
+    }
+  },
+  "system.read": {
+    "level": "read",
+    "about": "Excubitor 自身の版と、動き方",
+    "route": "GET /api/v1/system",
+    "at": "native/src/backend/system_routes.cpp",
+    "output": {
+      "service": "text",
+      "safe_mode": "flag",
+      "log_safe_mode": "flag",
+      "service_mode": "flag",
+      "runtime_version": "text?",
+      "build_version": {"?":true,"project_code":"text","major":"integer","minor":"integer","patch":"integer","version":"text","patch_source":"text","git_hash":"text?"}
+    }
+  },
+  "discovery.read": {
+    "level": "read",
+    "about": "まだ登録していないリポと、見つからないリポ",
+    "route": "GET /api/v1/discovery",
+    "at": "native/src/backend/discovery.cpp",
+    "output": {
+      "candidates": [{"name":"text","path":"text","hasPackageJson":"flag","hasComposeFile":"flag","hasDevScript":"flag","suggestedRuntime":"=docker-compose|node|unknown","remote":"text?"}],
+      "missing": [{"code":"text","repoDir":"text"}],
+      "scannedRoot": "text"
+    }
+  }
+}

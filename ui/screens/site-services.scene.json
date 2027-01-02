@@ -1,0 +1,12 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "site-services",
+  "title": "拠点とサービスの受け持ち",
+  "own": true,
+  "needs": [{"part":"coverage-list","why":"だれも動かしていないサービスと、取り合っているサービスを見つけて直します。"}],
+  "body": [
+    {"type":"link","label":"拠点の一覧へ","go":"sites"},
+    {"type":"part","part":"coverage-list","on":{"asked":{"go":"site-operation","with":{"id":"{$event.id}","peer":"{$event.peer}","node":"{$event.node}"}}}}
+  ]
+}

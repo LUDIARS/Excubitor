@@ -1,0 +1,38 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "aws-target-list",
+  "title": "AWS の実行先の一覧",
+  "own": true,
+  "emits": {"edit":["id"],"add":["kind"]},
+  "reads": {"all":{"op":"aws.target.list"}},
+  "words": {"kind":{"ec2":"EC2","fargate":"Fargate"},"orphan":{"report":"知らせるだけ","terminate":"止める"}},
+  "body": [
+    {"type":"text","value":[{"when":{"path":"$reads.all.credentials.configured","is":true},"value":"AWS に入る鍵は、登録してあります。"},"AWS に入る鍵が、まだ登録されていません。"]},
+    {
+      "type": "row",
+      "body": [
+        {"type":"link","label":"EC2 の実行先を足す","emit":{"event":"add","with":{"kind":"ec2"}}},
+        {"type":"link","label":"Fargate の実行先を足す","emit":{"event":"add","with":{"kind":"fargate"}}}
+      ]
+    },
+    {
+      "type": "list",
+      "from": "$reads.all.targets",
+      "key": "id",
+      "empty": "実行先はまだありません。",
+      "title": "{name}",
+      "badges": [{"value":"{kind|words:kind}","tone":"accent"}],
+      "lines": ["{id}、{region}","1 回の上限 {maxRuntimeSeconds|number} 秒、片付いていない機械を見つけたら{orphanPolicy|words:orphan}"],
+      "body": [
+        {
+          "type": "row",
+          "body": [
+            {"type":"link","label":"設定を直す","emit":{"event":"edit","with":{"id":"{id}"}}},
+            {"type":"action","label":"登録を消す","op":"aws.target.delete","input":{"id":"{id}"},"look":"danger","confirm":"実行先「{name}」({id}) の登録を消します。AWS にある物は消しません。","done":"消しました。"}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "peers",
+ "title": "つなぐ拠点の登録",
+ "address": "#peers",
+ "menu": false,
+ "own": true,
+ "state": {},
+ "needs": [{"part":"peer-list","why":"つないでよい拠点だけが登録してあるかを見て、止めるか消します。"}],
+ "parts": ["peer-list"],
+ "reads": [
+  {
+   "op": "peer.list",
+   "level": "read",
+   "about": "つないでいる拠点",
+   "route": "GET /api/v1/peers",
+   "planned": {"route":"GET /api/v1/peers","why":"今は Node 版 (src/federation/peer-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる"},
+   "input": {},
+   "output": {
+    "peers[].base_url": {"type":"string","text":"文字","required":true},
+    "peers[].cf_access_id": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "peers[].enabled": {"type":"boolean","text":"真偽","required":true},
+    "peers[].id": {"type":"string","text":"文字","required":true},
+    "peers[].last_error": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "peers[].last_ok_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "peers[].name": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["まだどの拠点も登録していません。"],
+   "errors": {},
+   "parts": ["peer-list"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "peer.test",
+   "level": "write",
+   "about": "拠点に届くかを確かめる",
+   "route": "POST /api/v1/peers/:id/test",
+   "planned": {"route":"POST /api/v1/peers/:id/test","why":"今は Node 版 (src/federation/peer-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる"},
+   "input": {"id":{"type":"string","maxLength":128,"required":true,"from":["{id}"]}},
+   "confirm": false,
+   "output": {
+    "error": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "latency_ms": {"type":["integer","null"],"text":"整数 (空あり)","required":true},
+    "link": {"type":"string","enum":["up","down","unauthorized","unregistered","pending"],"text":"`up` `down` `unauthorized` `unregistered` `pending`","required":true},
+    "ok": {"type":"boolean","text":"真偽","required":true}
+   },
+   "errors": {"not_found":"見つかりません。消されたか、名前が変わっています。"},
+   "parts": ["peer-list"]
+  },
+  {
+   "op": "peer.enable",
+   "level": "human",
+   "about": "拠点とのつながりを使うか、止める",
+   "route": "PATCH /api/v1/peers/:id",
+   "planned": {"route":"PATCH /api/v1/peers/:id","why":"今は Node 版 (src/federation/peer-routes.ts) にだけある。"},
+   "input": {"id":{"type":"string","maxLength":128,"required":true,"from":["{id}"]},"enabled":{"type":"boolean","required":true,"from":["false","true"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"not_found":"見つかりません。消されたか、名前が変わっています。","invalid_body":"入れた値の形が違います。"},
+   "parts": ["peer-list"]
+  },
+  {
+   "op": "peer.delete",
+   "level": "human",
+   "about": "拠点の登録を消す",
+   "route": "DELETE /api/v1/peers/:id",
+   "planned": {"route":"DELETE /api/v1/peers/:id","why":"今は Node 版 (src/federation/peer-routes.ts) にだけある。"},
+   "input": {"id":{"type":"string","maxLength":128,"required":true,"from":["{id}"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"not_found":"見つかりません。消されたか、名前が変わっています。"},
+   "parts": ["peer-list"]
+  }
+ ],
+ "links": ["#sites","/#federation"]
+}

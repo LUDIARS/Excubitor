@@ -1,0 +1,12 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "aws-targets",
+  "title": "AWS の実行先",
+  "own": true,
+  "needs": [{"part":"aws-target-list","why":"計算を動かす先と、時間の上限を見ます。"}],
+  "body": [
+    {"type":"row","body":[{"type":"link","label":"ジョブの一覧へ","go":"aws-jobs"},{"type":"link","label":"AWS に入る鍵を見る","go":"vault"}]},
+    {"type":"part","part":"aws-target-list","on":{"edit":{"go":"aws-target","with":{"id":"{$event.id}"}},"add":{"go":"aws-target","with":{"kind":"{$event.kind}"}}}}
+  ]
+}

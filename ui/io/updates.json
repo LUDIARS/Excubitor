@@ -1,0 +1,70 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "updates",
+ "title": "更新",
+ "address": "#updates",
+ "menu": false,
+ "own": true,
+ "state": {"code":""},
+ "needs": [{"part":"update-list","why":"新しい版が来ているサービスを見つけて、当てます。"}],
+ "parts": ["update-apply","update-list"],
+ "reads": [
+  {
+   "op": "update.list",
+   "level": "read",
+   "about": "サービスの更新が来ているか",
+   "route": "GET /api/v1/updates",
+   "planned": {"route":"GET /api/v1/updates","why":"今は Node 版 (src/update/router.ts) にだけある。"},
+   "input": {},
+   "output": {
+    "refreshing": {"type":"boolean","text":"真偽","required":true},
+    "updates[].ahead": {"type":"integer","text":"整数","required":true},
+    "updates[].available": {"type":"boolean","text":"真偽","required":true},
+    "updates[].behind": {"type":"integer","text":"整数","required":true},
+    "updates[].branch": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "updates[].code": {"type":"string","text":"文字","required":true},
+    "updates[].dirty": {"type":"boolean","text":"真偽","required":true},
+    "updates[].note": {"type":["string","null"],"text":"文字 (空あり)","required":true}
+   },
+   "empty": ["来ている更新はありません。","このサービスは見つかりません。"],
+   "errors": {},
+   "parts": ["update-list"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "update.refresh",
+   "level": "write",
+   "about": "更新が来ているかを、取りに行く",
+   "route": "GET /api/v1/updates?fetch=1",
+   "planned": {"route":"GET /api/v1/updates?fetch=1","why":"今は Node 版 (src/update/router.ts) にだけある。読むだけの口に見えるが、全部のリポで取りに行くので、書く操作として分ける"},
+   "input": {},
+   "confirm": false,
+   "output": {},
+   "errors": {},
+   "parts": ["update-list"]
+  },
+  {
+   "op": "service.update",
+   "level": "human",
+   "about": "サービスを新しい版にして、動いていれば再起動する",
+   "route": "POST /api/v1/services/:code/update",
+   "planned": {"route":"POST /api/v1/services/:code/update","why":"今は Node 版 (src/update/router.ts) にだけある。途中で失敗した時は、error の無い 400 を返す"},
+   "input": {
+    "code": {"type":"string","maxLength":128,"required":true,"from":["{$props.code}"]},
+    "install": {"type":"boolean","required":false,"from":["true"]},
+    "restart": {"type":"boolean","required":false,"from":["true"]}
+   },
+   "confirm": true,
+   "output": {
+    "ok": {"type":"boolean","text":"真偽","required":true},
+    "steps[].detail": {"type":"string","text":"文字","required":true},
+    "steps[].ok": {"type":"boolean","text":"真偽","required":true},
+    "steps[].step": {"type":"string","text":"文字","required":true}
+   },
+   "errors": {"use_excubitor_service_target":"Excubitor の更新は、拠点の画面の「Excubitor」から頼んでください。","not_found":"見つかりません。消されたか、名前が変わっています。","invalid_body":"入れた値の形が違います。"},
+   "parts": ["update-apply"]
+  }
+ ],
+ "links": ["#daily-update"]
+}

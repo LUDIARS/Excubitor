@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "viewer-app",
+  "title": "サービスの画面",
+  "state": {"code":""},
+  "needs": [{"part":"viewer-frame","why":"選んだサービスの画面を、そのまま使います。"}],
+  "body": [{"type":"link","label":"ほかのサービスを選ぶ","go":"viewer"},{"type":"part","part":"viewer-frame","with":{"code":"{$state.code}"}}]
+}

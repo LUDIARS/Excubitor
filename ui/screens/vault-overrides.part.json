@@ -1,0 +1,35 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "vault-overrides",
+  "title": "この拠点の値を使う環境変数",
+  "own": true,
+  "reads": {"use":{"op":"vault.usage"},"all":{"op":"vault.read"},"services":{"op":"service.list"}},
+  "body": [
+    {"type":"text","value":"本社から受け取る値のうち、ここに挙げた名前だけ、この拠点の「みんなで使う Vault」の値を使います。本社には送りません。","tone":"soft"},
+    {
+      "type": "list",
+      "from": "$reads.use.overrides",
+      "key": "code",
+      "empty": "上書きはありません。",
+      "title": "{code}",
+      "lines": ["{names|join}",{"value":"値がないので起動できません: {missing|join}","when":{"path":"missing","empty":false},"tone":"bad"}]
+    },
+    {
+      "type": "form",
+      "title": "上書きを決める",
+      "fields": [
+        {"name":"code","label":"サービス","input":"select","required":true,"optionsFrom":{"from":"$reads.services.services","value":"{code}","label":"{name} ({code})"}},
+        {
+          "name": "names",
+          "label": "環境変数",
+          "input": "checks",
+          "optionsFrom": {"from":"$reads.all.entries","value":"{name}","label":"{name}"},
+          "blank": [],
+          "hint": "選んだ物だけになります。今の分も残すなら、上の一覧を見て、いっしょに選んでください。"
+        }
+      ],
+      "submit": {"label":"保存する","op":"vault.overrides.save","confirm":"「{$input.code}」で、本社の値よりこの拠点の値を使う物を、{$input.names|join|or:なし} だけにします。","done":"保存しました。次の起動から変わります。"}
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "site-services",
+ "title": "拠点とサービスの受け持ち",
+ "address": "#site-services",
+ "menu": false,
+ "own": true,
+ "state": {},
+ "needs": [{"part":"coverage-list","why":"だれも動かしていないサービスと、取り合っているサービスを見つけて直します。"}],
+ "parts": ["coverage-list"],
+ "reads": [
+  {
+   "op": "mesh.read",
+   "level": "read",
+   "about": "拠点、拠点どうしのつながり、どの拠点がどのサービスを見るか",
+   "route": "GET /api/v1/federation/mesh",
+   "planned": {
+    "route": "GET /api/v1/federation/mesh",
+    "why": "今は Node 版 (src/federation/mesh-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる。次の欄は、今は画面が組み立てるか決めているので、答えに足す: nodes の services (受け持つサービス。Excubitor 自身は除く) と can_ask (頼めるか)、links の id、coverage の has_issue (指摘があるか) と installs (まだ載っていない拠点と、入れられない訳。install-policy.ts)"
+   },
+   "input": {},
+   "output": {
+    "coverage[].code": {"type":"string","text":"文字","required":true},
+    "coverage[].has_issue": {"type":"boolean","text":"真偽","required":true},
+    "coverage[].installs": {"type":"array","text":"並び","required":true},
+    "coverage[].installs[].blocked": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "coverage[].installs[].node": {"type":"string","text":"文字","required":true},
+    "coverage[].installs[].peer_id": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "coverage[].name": {"type":"string","text":"文字","required":true},
+    "coverage[].nodes[].checked_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "coverage[].nodes[].covered": {"type":"boolean","text":"真偽","required":true},
+    "coverage[].nodes[].health": {"type":"string","enum":["up","down","unmonitored","unknown"],"text":"`up` `down` `unmonitored` `unknown`","required":true},
+    "coverage[].nodes[].kind": {"type":"string","enum":["managed","observed"],"text":"`managed` `observed`","required":true},
+    "coverage[].nodes[].node": {"type":"string","text":"文字","required":true},
+    "coverage[].nodes[].source": {"type":"string","enum":["catalog","override"],"text":"`catalog` `override`","required":true},
+    "coverage[].project_code": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "coverage[].repository": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "coverage[].server_install_candidate": {"type":["boolean","null"],"text":"真偽 (空あり)","required":true}
+   },
+   "empty": ["条件に合うサービスがありません。","どの拠点にもありません。"],
+   "errors": {"snapshot_pending":"最初の様子を集めている所です。少し待ってください。"},
+   "parts": ["coverage-list"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "coverage.save",
+   "level": "write",
+   "about": "この拠点がサービスを見るかを決める",
+   "route": "PUT /api/v1/federation/coverage/:code",
+   "planned": {"route":"PUT /api/v1/federation/coverage/:code","why":"今は Node 版 (src/federation/mesh-routes.ts) にだけある。"},
+   "input": {"code":{"type":"string","maxLength":128,"required":true,"from":["{code}"]},"covered":{"type":["boolean","null"],"required":true,"from":["null","true","false"]}},
+   "confirm": false,
+   "output": {},
+   "errors": {"not_found":"見つかりません。消されたか、名前が変わっています。","invalid_body":"入れた値の形が違います。"},
+   "parts": ["coverage-list"]
+  },
+  {
+   "op": "site.request",
+   "level": "human",
+   "about": "拠点に、更新や再起動などを頼む",
+   "route": "POST /api/v1/operations と POST /api/v1/peers/:id/operations",
+   "planned": {
+    "route": "POST /api/v1/operations と POST /api/v1/peers/:id/operations",
+    "why": "今は Node 版 (src/federation/operations/local-routes.ts、peer-operation-routes.ts) にだけある。C++ 版は、ブラウザからのこの 2 つの口を 403 で断る (http_relay.cpp)。今は、自分の拠点とほかの拠点で口が分かれ、対象を入れ子の組で送る。画面からは 1 つの操作にする。bootstrap の時は repository が要る"
+   },
+   "input": {
+    "peer_id": {"type":"string","maxLength":128,"required":false,"from":["{peer_id}"]},
+    "target_kind": {"type":"string","enum":["service","excubitor"],"required":true,"from":["service"]},
+    "code": {"type":"string","maxLength":200,"required":false,"from":["{$up.code}"]},
+    "action": {"type":"string","enum":["update","restart","deploy","reflect","start","stop","stash","bootstrap"],"required":true,"from":["bootstrap"]},
+    "repository": {"type":"string","maxLength":200,"required":false,"from":["{$up.repository}"]}
+   },
+   "confirm": true,
+   "output": {"operation.id":{"type":"string","text":"文字","required":true}},
+   "errors": {
+    "invalid_body": "入れた値の形が違います。",
+    "action_not_allowed_for_target": "Excubitor 自身には、この事は頼めません。",
+    "service_not_found": "このサービスは登録にありません。",
+    "service_not_covered_by_this_node": "その拠点は、このサービスを受け持っていません。",
+    "use_excubitor_service_target": "Excubitor の更新は、拠点の画面の「Excubitor」から頼んでください。",
+    "invalid_update_source_config": "その拠点の、更新の受け取り方の設定が正しくありません。",
+    "dirty_worktree": "コミットしていない変更があるので、取り込めません。先によけておいてください。",
+    "git_status_unavailable": "リポの様子を確かめられませんでした。",
+    "detached_head": "どのブランチにいるか分からないので、取り込めません。",
+    "not_fast_forward": "送っていない変更が手元にあるので、取り込めません。",
+    "mesh_source_unavailable": "頼んだ拠点から新しい版を受け取れません。",
+    "repo_not_found": "その拠点にリポがありません。",
+    "request_identity_conflict": "同じ番号で、違う事がもう頼まれています。",
+    "peer_not_found": "この拠点は登録にありません。"
+   },
+   "parts": ["coverage-list"]
+  }
+ ],
+ "links": ["#site-operation","#sites"]
+}

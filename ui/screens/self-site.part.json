@@ -1,0 +1,27 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "self-site",
+  "title": "この拠点の名前と入口",
+  "reads": {"me":{"op":"mesh.self"}},
+  "body": [
+    {"type":"text","value":"拠点どうしの認証: {$reads.me.mesh_auth.warning}","tone":"warn","when":{"path":"$reads.me.mesh_auth.warning","empty":false}},
+    {
+      "type": "text",
+      "value": "移行のために緩めています。訳は「{$reads.me.mesh_auth.reason}」、{$reads.me.mesh_auth.enabled_at|datetime} から。",
+      "tone": "soft",
+      "when": {"path":"$reads.me.mesh_auth.reason","empty":false}
+    },
+    {
+      "type": "detail",
+      "rows": [
+        {"label":"この拠点の名前","value":"{$reads.me.node}"},
+        {"label":"ほかの拠点からの入口","value":"{$reads.me.mesh_base_urls|join|or:まだ開いていない}","when":{"path":"$reads.me.listener.enabled","is":true}},
+        {"label":"ほかの拠点からの入口","value":"閉じている (ほかの拠点からは届きません)","when":[{"path":"$reads.me.listener.enabled","is":false},{"path":"$reads.me.listener.error","empty":true}]},
+        {"label":"入口の設定の誤り","value":"{$reads.me.listener.error}","when":{"path":"$reads.me.listener.error","empty":false}},
+        {"label":"合言葉を出すコマンド","value":"{$reads.me.token_command}","when":{"path":"$reads.me.token_command","empty":false}}
+      ]
+    },
+    {"type":"text","value":"ほかの拠点とつなぐには、上の入口と、コマンドで出した合言葉を相手の拠点に登録し、こちらでも相手を登録します。合言葉はこの画面には出ません。","tone":"soft"}
+  ]
+}

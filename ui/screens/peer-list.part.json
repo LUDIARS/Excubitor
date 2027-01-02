@@ -1,0 +1,67 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "peer-list",
+  "title": "つなぐ拠点の登録",
+  "own": true,
+  "reads": {"all":{"op":"peer.list"}},
+  "words": {"link":{"up":"つながっている","down":"届かない","unauthorized":"認証が通らない","unregistered":"相手の登録を待っている","pending":"まだ確かめていない"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.peers",
+      "key": "id",
+      "empty": "まだどの拠点も登録していません。",
+      "title": "{name}",
+      "badges": [
+        {"value":"使っている","tone":"good","when":{"path":"enabled","is":true}},
+        {"value":"止めている","tone":"soft","when":{"path":"enabled","is":false}},
+        {"value":"Cloudflare の守りを通る","tone":"accent","when":{"path":"cf_access_id","empty":false}}
+      ],
+      "lines": ["{base_url}","最後に届いた時刻 {last_ok_at|datetime|or:まだ}",{"value":"{last_error}","when":{"path":"last_error","empty":false},"tone":"bad"}],
+      "body": [
+        {
+          "type": "row",
+          "body": [
+            {
+              "type": "action",
+              "label": "届くかを確かめる",
+              "op": "peer.test",
+              "input": {"id":"{id}"},
+              "done": [{"when":{"path":"$result.ok","is":true},"value":"届きました ({$result.latency_ms} ミリ秒)。"},"届きませんでした: {$result.link|words:link} {$result.error}"]
+            },
+            {
+              "type": "action",
+              "when": {"path":"enabled","is":true},
+              "label": "つながりを止める",
+              "op": "peer.enable",
+              "input": {"id":"{id}","enabled":false},
+              "confirm": "「{name}」とのつながりを止めます。様子が届かなくなり、頼み事もできなくなります。",
+              "done": "止めました。"
+            },
+            {
+              "type": "action",
+              "when": {"path":"enabled","is":false},
+              "label": "またつなぐ",
+              "op": "peer.enable",
+              "input": {"id":"{id}","enabled":true},
+              "confirm": "「{name}」({base_url}) とまたつなぎます。相手からも、この拠点の様子が見えます。",
+              "done": "つなぎました。"
+            },
+            {
+              "type": "action",
+              "label": "登録を消す",
+              "op": "peer.delete",
+              "input": {"id":"{id}"},
+              "look": "danger",
+              "confirm": "「{name}」({base_url}) の登録を消します。合言葉も消えるので、つなぎ直すには、また相手から受け取る事になります。",
+              "done": "消しました。"
+            }
+          ]
+        }
+      ]
+    },
+    {"type":"text","value":"拠点を足す時は、相手の合言葉を入れるので、今の画面でします。相手の拠点でもこの拠点を登録するまで、つながりません。","tone":"soft"},
+    {"type":"link","label":"今の画面で拠点を足す","screen":"/#federation"}
+  ]
+}

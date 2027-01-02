@@ -1,0 +1,15 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "hub-measure",
+ "title": "計測",
+ "about": "重い物、遅い物、ぶつかっている物を調べます。",
+ "address": "#hub-measure",
+ "menu": true,
+ "own": false,
+ "state": {},
+ "needs": [],
+ "parts": [],
+ "reads": [],
+ "acts": [],
+ "links": ["#function-metrics","#memory","#ports"]
+}

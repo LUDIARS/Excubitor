@@ -1,0 +1,63 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "terminal-edit",
+ "title": "接続先を直す",
+ "address": "#terminal-edit",
+ "menu": false,
+ "own": true,
+ "state": {"id":""},
+ "needs": [{"part":"terminal-form","why":"サーバーの番地が変わった時に直します。"}],
+ "parts": ["terminal-form"],
+ "reads": [
+  {
+   "op": "terminal.list",
+   "level": "read",
+   "about": "SSH の接続先",
+   "route": "GET /api/v1/terminal/profiles",
+   "planned": {"route":"GET /api/v1/terminal/profiles","why":"今は Node 版 (src/terminal/router.ts) にだけある。"},
+   "input": {},
+   "output": {
+    "profiles[].auth": {"type":"string","enum":["password","key"],"text":"`password` `key`","required":true},
+    "profiles[].host": {"type":"string","text":"文字","required":true},
+    "profiles[].hostKey": {"type":"string","text":"文字","required":true},
+    "profiles[].id": {"type":"string","text":"文字","required":true},
+    "profiles[].network": {"type":"string","enum":["private","external"],"text":"`private` `external`","required":true},
+    "profiles[].port": {"type":"integer","text":"整数","required":true},
+    "profiles[].serverName": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["この接続先は見つかりません。"],
+   "errors": {"local_terminal_only":"Excubitor が動いている PC の画面から使ってください。","terminal_operation_failed":"できませんでした。接続先の様子を確かめてください。"},
+   "parts": ["terminal-form"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "terminal.save",
+   "level": "human",
+   "about": "接続先を変える",
+   "route": "PUT /api/v1/terminal/profiles/:id",
+   "planned": {"route":"PUT /api/v1/terminal/profiles/:id","why":"今は Node 版 (src/terminal/router.ts) にだけある。今の口は profile という組の中に入れて送る。ログイン名、パスワード、鍵も同じ口で受けるが、この画面からは送らない"},
+   "input": {
+    "serverName": {"type":"string","maxLength":100,"required":true,"from":["入力欄「名前」"]},
+    "host": {"type":"string","maxLength":253,"required":true,"from":["入力欄「ホスト名か IP アドレス」"]},
+    "port": {"type":"integer","required":true,"from":["入力欄「ポート」"]},
+    "network": {"type":"string","enum":["private","external"],"required":true,"from":["入力欄「つなぐ範囲」"]},
+    "auth": {"type":"string","enum":["password","key"],"required":true,"from":["入力欄「入り方」"]},
+    "hostKey": {"type":"string","maxLength":60,"required":true,"from":["入力欄「見比べたホスト鍵」"]},
+    "id": {"type":"string","maxLength":64,"required":true,"from":["{id}"]}
+   },
+   "confirm": true,
+   "output": {},
+   "errors": {
+    "local_terminal_only": "Excubitor が動いている PC の画面から使ってください。",
+    "terminal_operation_failed": "できませんでした。接続先の様子を確かめてください。",
+    "invalid_profile": "接続先の書き方が違います。外のサーバーには、SSH の鍵が要ります。",
+    "not_lan_or_vpn": "社内と VPN の中のアドレスではありません。外のサーバーは「外」を選んでください。",
+    "external_requires_key": "外のサーバーには、SSH の鍵が要ります。",
+    "dns_failed": "この名前のサーバーが見つかりません。"
+   },
+   "parts": ["terminal-form"]
+  }
+ ],
+ "links": ["#terminal","#terminal-key","/#terminal"]
+}

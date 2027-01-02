@@ -1,0 +1,78 @@
+{
+  "screens": [
+    {
+      "title": "サービスの一覧 (最初の画面)",
+      "route": "/#overview",
+      "file": "frontend/src/overview/Overview.tsx",
+      "scenes": ["services","sites","site","attention"],
+      "note": "名前の前の星 (お気に入り) は、ブラウザの中にだけ覚えているので落とした。上の「動いている数」は、数える口が C++ に無いので、今は今の画面を見る。拠点の様子は、拠点の画面に分けた。同じ役目の C++ の画面が / にある (web_ui.hpp)。"
+    },
+    {
+      "title": "サービスの詳細",
+      "route": "/#overview/{code}",
+      "file": "frontend/src/overview/ServiceDetail.tsx",
+      "scenes": ["service","service-unit","service-settings","service-security","logs"],
+      "note": "コミット、設定、弱点の調べは、場面に分けた。"
+    },
+    {
+      "title": "Monitor",
+      "route": "/#monitor",
+      "file": "frontend/src/pages/Monitor.tsx",
+      "scenes": ["services","service-unit","attention","launch","ports","logs"],
+      "note": "一覧は最初の画面とほとんど同じなので、部品を使い回した。起動の組は「まとめて起動」、ポートの取り合いは「ポート」へ分けた。起動中の細かい流れを線でつないで出す所は、読み直しに替えた。"
+    },
+    {"title":"Logs","route":"/#logs","file":"frontend/src/pages/Logs.tsx","scenes":["logs","ai-logs"],"note":"流れ続ける線 (SSE) は、読み直しに替えた。AI の使い方の記録は分けた。"},
+    {"title":"環境変数","route":"/#env","file":"frontend/src/pages/Env.tsx","scenes":["vault","vault-use","vault-source"],"note":"機密の値を入れる所は、今の画面に残した。サービスごとの割り当てを読む口が C++ に無い。"},
+    {
+      "title": "ターミナル",
+      "route": "/#terminal",
+      "file": "frontend/src/terminal/Terminal.tsx",
+      "scenes": ["terminal","terminal-edit","terminal-key"],
+      "note": "ログイン名、パスワード、鍵を入れる所と、接続先を足す所は、今の画面に残した。"
+    },
+    {
+      "title": "Config",
+      "route": "/#config",
+      "file": "frontend/src/pages/Config.tsx",
+      "scenes": ["domains","tunnel","notifications","daily-update","service-settings"],
+      "note": "送り先の URL を入れる所は、今の画面に残した。公開の道、DNS、ログインの守りをまとめて消すボタンは、3 つの操作に分けた。Genius の見本の文は落とした。"
+    },
+    {
+      "title": "AWS 計算",
+      "route": "/#aws-compute",
+      "file": "frontend/src/pages/AwsCompute.tsx",
+      "scenes": ["aws-jobs","aws-job","aws-targets","aws-target"],
+      "note": "次のページへ送るボタンは無くし、100 件までにした。同じ役目の C++ の画面が /ui/compute にある。"
+    },
+    {"title":"Colab 拠点","route":"/#colab-site","file":"frontend/src/pages/ColabSite.tsx","scenes":["colab"],"note":"同じ役目の C++ の画面が /ui/colab にある。"},
+    {
+      "title": "Catalog",
+      "route": "/#catalog",
+      "file": "frontend/src/pages/Catalog.tsx",
+      "scenes": ["services","service-unit","attention"],
+      "note": "登録の一覧は最初の画面と同じなので合わせた。未登録のプロセスは「気にする事」に置いた。"
+    },
+    {"title":"Dashboard","route":"/#dashboard","file":"frontend/src/pages/Dashboard.tsx","scenes":["attention","service-unit"],"note":"数をまとめた所と、手を入れる物だけを残した。死活の線は、サービスの部品の画面に置いた。"},
+    {"title":"Errors","route":"/#errors","file":"frontend/src/pages/Errors.tsx","scenes":["errors"]},
+    {"title":"Memory","route":"/#memory","file":"frontend/src/pages/Memory.tsx","scenes":["memory","service-unit"],"note":"同じ役目の C++ の画面が /ui/memory にある。"},
+    {"title":"Function Metrics","route":"/#function-metrics","file":"frontend/src/pages/FunctionMetrics.tsx","scenes":["function-metrics"]},
+    {
+      "title": "Federation",
+      "route": "/#federation",
+      "file": "frontend/src/pages/Federation.tsx",
+      "scenes": ["sites","site","site-services","site-operation","peers"],
+      "note": "拠点を足す時の合言葉は、今の画面で入れる。サービスと拠点の表は、サービスごとの一覧に替えた。"
+    },
+    {"title":"外から見る画面","route":"/ (外から見る用)","file":"frontend/src/viewer/Viewer.tsx","scenes":["viewer","viewer-app"],"note":"サービスの画面を映す枠は custom で描く。"},
+    {"title":"見るだけの Monitor","route":"/monitor (外から見る用)","file":"frontend/src/viewer/monitor-main.tsx","scenes":["viewer-monitor"]},
+    {"title":"ポート","route":"/ui/ports","file":"native/src/backend/web_ui.hpp","scenes":["ports"]},
+    {"title":"毎朝の更新","route":"/ui/daily","file":"native/src/backend/web_ui.hpp","scenes":["daily-update"],"note":"保存は HTML の入力からだけできる。JSON の口は C++ に無い。"},
+    {"title":"配る物の一覧","route":"/ui/releases","file":"native/src/backend/web_ui.hpp","scenes":["releases"]},
+    {"title":"配る物の中身","route":"/ui/releases/discutere-allinone","file":"native/src/backend/web_ui.hpp","scenes":["release"]},
+    {"title":"データベースの控え","route":"/ui/pg-backup","file":"native/src/backend/web_ui.hpp","scenes":["backup"]},
+    {"title":"起動に要る設定","route":"/ui/vault","file":"native/src/backend/settings_ui.hpp","scenes":["service-fields"],"note":"値を入れる所は、今の画面に残した。短い認可が要る。"},
+    {"title":"レビュー","route":"(道が無い)","file":"frontend/src/pages/Reviews.tsx","without":"どの画面からも開けない、使われていない部品。"},
+    {"title":"AI からの接続の同意","route":"/oauth/authorize","file":"native/src/remote_mcp/app.cpp","without":"AI の接続を許すための、ログインの途中の画面。画面の口の外で、ブラウザが直に開く。"},
+    {"title":"親の Concordia の初回設定","route":"(初回だけ)","file":"native/src/backend/owner_page.hpp","without":"1 回だけ使う認可で、秘密の値を入れる画面。"}
+  ]
+}

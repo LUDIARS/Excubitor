@@ -1,0 +1,73 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "function-metrics",
+  "title": "関数ごとの計測",
+  "props": {"code":{"type":"text"}},
+  "reads": {"all":{"op":"service.function-metrics","input":{"code":"{$props.code}","limit":30,"kind":"{$state.kind}","sort":"{$state.sort}"}}},
+  "state": {"kind":"","sort":"totalMs"},
+  "words": {"kind":{"api":"API","discord":"Discord","function":"関数","method":"メソッド"},"status":{"ok":"成功","error":"失敗"}},
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {
+          "type": "filter",
+          "state": "kind",
+          "label": "種類",
+          "as": "select",
+          "all": "全部",
+          "options": [{"value":"api","label":"API"},{"value":"discord","label":"Discord"},{"value":"function","label":"関数"},{"value":"method","label":"メソッド"}]
+        },
+        {
+          "type": "filter",
+          "state": "sort",
+          "label": "並べ方",
+          "as": "select",
+          "options": [
+            {"value":"totalMs","label":"かかった時間の合計"},
+            {"value":"calls","label":"呼ばれた回数"},
+            {"value":"avgMs","label":"平均の時間"},
+            {"value":"maxMs","label":"いちばん長い時間"},
+            {"value":"lastAt","label":"新しい順"}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "grid",
+      "columns": 3,
+      "body": [
+        {"type":"stat","label":"呼ばれた回数","value":"{$reads.all.snapshot.totals.calls|number}"},
+        {
+          "type": "stat",
+          "label": "失敗",
+          "value": "{$reads.all.snapshot.totals.errors|number}",
+          "tone": [{"when":{"path":"$reads.all.snapshot.totals.errors","not":0},"value":"bad"},"plain"]
+        },
+        {"type":"stat","label":"平均","value":"{$reads.all.snapshot.totals.avgMs|number} ミリ秒"}
+      ]
+    },
+    {
+      "type": "text",
+      "value": "成功 {$reads.all.snapshot.totals.ok|number} 回、合計 {$reads.all.snapshot.totals.totalMs|number} ミリ秒。{$reads.all.snapshot.generatedAt|datetime} の値。",
+      "tone": "soft"
+    },
+    {
+      "type": "table",
+      "from": "$reads.all.snapshot.rows",
+      "key": "key",
+      "empty": "計測はまだ届いていません。",
+      "columns": [
+        {"label":"種類","value":"{kind|words:kind}"},
+        {"label":"名前","value":"{target} ({domain})"},
+        {"label":"回数","value":"{calls|number}"},
+        {"label":"失敗","value":"{errors|number}"},
+        {"label":"平均 (ミリ秒)","value":"{avgMs|number}"},
+        {"label":"最長 (ミリ秒)","value":"{maxMs|number|or:-}"},
+        {"label":"合計 (ミリ秒)","value":"{totalMs|number}"},
+        {"label":"最後","value":"{lastStatus|words:status|or:-} {lastAt|time}"}
+      ]
+    }
+  ]
+}

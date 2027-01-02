@@ -1,0 +1,43 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "vault-source",
+  "title": "環境変数をどこから受け取るか",
+  "own": true,
+  "reads": {"all":{"op":"vault.read"},"peers":{"op":"peer.list"}},
+  "body": [
+    {"type":"text","value":[{"when":{"path":"$reads.all.source_peer_id","empty":true},"value":"この拠点が本社です。自分の Vault を使います。"},"ほかの拠点から受け取っています。届かない時は、前に受け取った控えを使います。"]},
+    {
+      "type": "list",
+      "when": {"path":"$reads.all.source_peer_id","empty":false},
+      "from": "$reads.peers.peers",
+      "key": "id",
+      "where": {"path":"id","is":"{$reads.all.source_peer_id}"},
+      "empty": "受け取る先の拠点は、登録にありません。",
+      "title": "受け取る先は「{name}」"
+    },
+    {
+      "type": "form",
+      "title": "受け取る先を変える",
+      "fields": [{"name":"peer_id","label":"拠点","input":"select","required":true,"optionsFrom":{"from":"$reads.peers.peers","value":"{id}","label":"{name}"}}],
+      "submit": {"label":"この拠点から受け取る","op":"vault.source.save","confirm":"環境変数を、選んだ拠点から受け取るようにします。次の起動から、この拠点の値は、上書きに挙げた物しか使いません。","done":"保存しました。"}
+    },
+    {
+      "type": "action",
+      "when": {"path":"$reads.all.source_peer_id","empty":false},
+      "label": "この拠点を本社にする",
+      "op": "vault.source.save",
+      "input": {"peer_id":null},
+      "confirm": "ほかの拠点から受け取るのをやめて、この拠点の Vault だけを使います。ここに無い値を使うサービスは、起動できなくなります。",
+      "done": "この拠点を本社にしました。"
+    },
+    {
+      "type": "list",
+      "when": {"path":"$reads.all.cached_services","empty":false},
+      "from": "$reads.all.cached_services",
+      "key": "code",
+      "title": "{code} の控え",
+      "lines": ["{fetched_at|datetime} に受け取った"]
+    }
+  ]
+}

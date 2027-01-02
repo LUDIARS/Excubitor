@@ -1,0 +1,67 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "colab",
+ "title": "Colab の計算",
+ "address": "#colab",
+ "menu": false,
+ "own": true,
+ "state": {},
+ "needs": [{"part":"colab-state","why":"借りた GPU が動きっぱなしになっていないかを見て、止めます。"}],
+ "parts": ["colab-state"],
+ "reads": [
+  {
+   "op": "colab.read",
+   "level": "read",
+   "about": "Colab の拠点の状態と、動いているジョブ",
+   "route": "GET /api/v1/colab/site",
+   "planned": {"route":"GET /api/v1/colab/site","why":"今は Node 版 (src/colab/local-routes.ts) にだけある。C++ 版の口 (native/src/backend/local_colab.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"},
+   "input": {},
+   "output": {
+    "enabled": {"type":"boolean","text":"真偽","required":true},
+    "job": {"type":["object","null"],"text":"組 (空あり)","required":true},
+    "job.deadlineAt": {"type":"integer","text":"時刻 (ミリ秒)","required":false},
+    "job.gpu": {"type":"string","text":"文字","required":false},
+    "job.id": {"type":"string","text":"文字","required":false},
+    "job.phase": {
+     "type": "string",
+     "enum": ["accepted","allocating","executing","collecting","releasing","release_unknown","released"],
+     "text": "`accepted` `allocating` `executing` `collecting` `releasing` `release_unknown` `released`",
+     "required": false
+    },
+    "job.programId": {"type":"string","text":"文字","required":false},
+    "job.stopReason": {"type":["string","null"],"enum":["cancelled","deadline","interrupted",null],"text":"`cancelled` `deadline` `interrupted` (空あり)","required":false},
+    "ready": {"type":"boolean","text":"真偽","required":true}
+   },
+   "empty": [],
+   "errors": {"colab_loopback_required":"Excubitor が動いている PC で開いてください。","colab_unavailable":"Colab の仕組みを、今は使えません。"},
+   "parts": ["colab-state"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "colab.check",
+   "level": "write",
+   "about": "Colab につながるかを確かめる",
+   "route": "POST /api/v1/colab/site/readiness",
+   "planned": {"route":"POST /api/v1/colab/site/readiness","why":"今は Node 版 (src/colab/local-routes.ts) にだけある。C++ 版の口 (native/src/backend/local_colab.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"},
+   "input": {},
+   "confirm": false,
+   "output": {"ready":{"type":"boolean","text":"真偽","required":true}},
+   "errors": {"colab_loopback_required":"Excubitor が動いている PC で開いてください。","colab_unavailable":"Colab の仕組みを、今は使えません。"},
+   "parts": ["colab-state"]
+  },
+  {
+   "op": "colab.job.cancel",
+   "level": "human",
+   "about": "Colab のジョブを止める",
+   "route": "POST /api/v1/colab/site/jobs/:id/cancel",
+   "planned": {"route":"POST /api/v1/colab/site/jobs/:id/cancel","why":"今は Node 版 (src/colab/local-routes.ts) にだけある。C++ 版の口 (native/src/backend/local_colab.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"},
+   "input": {"id":{"type":"string","maxLength":64,"required":true,"from":["{$reads.site.job.id}"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"colab_loopback_required":"Excubitor が動いている PC で開いてください。","colab_job_missing":"このジョブは、もうありません。","colab_unavailable":"Colab の仕組みを、今は使えません。"},
+   "parts": ["colab-state"]
+  }
+ ],
+ "links": []
+}

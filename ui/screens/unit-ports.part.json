@@ -1,0 +1,46 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "unit-ports",
+  "title": "部品のポートと、塞いでいるプロセス",
+  "own": true,
+  "props": {"code":{"type":"text"}},
+  "reads": {"all":{"op":"port.report"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.services",
+      "key": "port",
+      "where": {"path":"code","is":"{$props.code}"},
+      "empty": "決まったポートはありません。",
+      "title": "{role}: {port}",
+      "badges": [
+        {"value":"使われている","tone":"good","when":{"path":"listening","is":true}},
+        {"value":"使われていない","tone":"soft","when":{"path":"listening","is":false}},
+        {"value":"取り合いになっている","tone":"bad","when":{"path":"conflict","is":true}}
+      ],
+      "lines": [{"value":"プロセス {processNames|join} (番号 {pids|join})","when":{"path":"pids","empty":false}}],
+      "body": [
+        {
+          "type": "action",
+          "when": {"path":"pids","empty":false},
+          "label": "このプロセスを強制で終わらせる",
+          "op": "service.emergency",
+          "input": {"code":"{code}","action":"kill-port","port":"{port}"},
+          "look": "danger",
+          "confirm": "ポート {port} を使っている {processNames|join} (番号 {pids|join}) を、強制で終わらせます。保存していない内容は消えます。",
+          "done": "終わらせました (番号 {$result.pids|join|or:なし})。"
+        }
+      ]
+    },
+    {
+      "type": "action",
+      "label": "Claude にポートの問題を調べさせる",
+      "op": "service.emergency",
+      "input": {"code":"{$props.code}","action":"claude-port-fix"},
+      "confirm": "「{$props.code}」のポートが使えない訳を、この PC の Claude に調べさせます。Claude がファイルやプロセスを変えることがあります。",
+      "done": "頼みました。",
+      "show": [{"type":"text","value":"{$result.stdout}","tone":"soft","when":{"path":"$result.stdout","empty":false}}]
+    }
+  ]
+}

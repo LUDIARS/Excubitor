@@ -1,0 +1,13 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "host-key",
+  "title": "相手がいま出しているホスト鍵",
+  "props": {"host":{"type":"text"},"port":{"type":"text","default":"22"},"network":{"type":"text","default":"private"}},
+  "reads": {"one":{"op":"terminal.inspect","input":{"host":"{$props.host}","port":"{$props.port}","network":"{$props.network}","auth":"key"}}},
+  "body": [
+    {"type":"text","value":"{$props.host} のポート {$props.port} が出しているホスト鍵"},
+    {"type":"text","value":"{$reads.one.hostKey}"},
+    {"type":"text","value":"サーバーの管理者に聞いた物と同じかを、必ず見比べてください。違う時は、なりすましかもしれません。","tone":"soft"}
+  ]
+}

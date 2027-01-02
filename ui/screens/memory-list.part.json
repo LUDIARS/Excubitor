@@ -1,0 +1,38 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "memory-list",
+  "title": "メモリと CPU の一覧",
+  "about": "code を渡すと、そのサービスだけになる。",
+  "props": {"code":{"type":"text","default":""}},
+  "reads": {"all":{"op":"memory.summary"}},
+  "body": [
+    {
+      "type": "section",
+      "when": [{"path":"$props.code","empty":true},{"path":"$reads.all.host","empty":false}],
+      "title": "この PC",
+      "body": [{"type":"part","part":"memory-card","with":{"card":"{$reads.all.host}"}}]
+    },
+    {
+      "type": "section",
+      "title": "サービス",
+      "body": [
+        {
+          "type": "list",
+          "from": "$reads.all.services",
+          "key": "target_key",
+          "where": {"path":"target_key","is":"{$props.code}"},
+          "empty": "まだ測っていません。",
+          "title": "{name}",
+          "body": [{"type":"part","part":"memory-card","with":{"card":"{$item}"}}]
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "when": {"path":"$props.code","empty":true},
+      "title": "WSL",
+      "body": [{"type":"list","from":"$reads.all.wsl","key":"target_key","empty":"WSL は動いていません。","title":"{name}","body":[{"type":"part","part":"memory-card","with":{"card":"{$item}"}}]}]
+    }
+  ]
+}

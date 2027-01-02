@@ -1,0 +1,121 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "vault",
+ "title": "環境変数",
+ "about": "サービスに渡す鍵や設定の置き場所です。同じ名前がある時は、プロジェクトの物を使います。",
+ "address": "#vault",
+ "menu": false,
+ "own": true,
+ "state": {"project":""},
+ "needs": [{"part":"vault-entries","why":"どの値があり、どのサービスが使うかを見て、共有か機密かを決めます。"},{"part":"vault-shared","why":"AI が読める値に、まずい物が入っていないかを確かめます。"},{"part":"vault-pick","why":"みんなの物か、プロジェクトの物かを選びます。"}],
+ "parts": ["vault-entries","vault-entry-rows","vault-pick","vault-shared"],
+ "reads": [
+  {
+   "op": "vault.read",
+   "level": "read",
+   "about": "Vault にある名前、公開の範囲、使うサービス",
+   "route": "GET /api/v1/vault",
+   "input": {},
+   "output": {
+    "entries[].name": {"type":"string","text":"文字","required":true},
+    "entries[].updated_at": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "entries[].used_by": {"type":"array","text":"文字の並び","required":true},
+    "entries[].visibility": {"type":"string","enum":["secret","shared"],"text":"`secret` `shared`","required":true},
+    "keystore": {"type":"string","enum":["dpapi","file"],"text":"`dpapi` `file`","required":true},
+    "projects": {"type":"array","text":"並び","required":true},
+    "projects[].entries[].name": {"type":"string","text":"文字","required":true},
+    "projects[].entries[].updated_at": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "projects[].entries[].used_by": {"type":"array","text":"文字の並び","required":true},
+    "projects[].entries[].visibility": {"type":"string","enum":["secret","shared"],"text":"`secret` `shared`","required":true},
+    "projects[].id": {"type":"string","text":"文字","required":true},
+    "projects[].name": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["値はまだありません。","このプロジェクトは見つかりません。"],
+   "errors": {},
+   "parts": ["vault-entries","vault-pick"]
+  },
+  {
+   "op": "vault.shared.list",
+   "level": "read",
+   "about": "共有の印が付いた値",
+   "route": "GET /api/v1/vault/shared",
+   "input": {"project":{"type":"string","maxLength":128,"required":false,"from":["{$props.project}"]}},
+   "output": {
+    "entries[].name": {"type":"string","text":"文字","required":true},
+    "entries[].updated_at": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "entries[].value": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["共有している値はありません。"],
+   "errors": {"invalid_project":"この Vault は使えません。無いか、ほかの Vault にもうつないであります。"},
+   "note": "機密の値は入らない",
+   "parts": ["vault-shared"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "vault.project.save",
+   "level": "write",
+   "about": "プロジェクトの Vault を作るか、名前を変える",
+   "route": "PUT /api/v1/vault/projects/:id",
+   "input": {"id":{"type":"string","maxLength":128,"required":true,"from":["入力欄「プロジェクトの ID」"]},"name":{"type":"string","maxLength":128,"required":true,"from":["入力欄「名前」"]}},
+   "confirm": false,
+   "output": {},
+   "errors": {"invalid_body":"入れた値の形が違います。"},
+   "parts": ["vault-pick"]
+  },
+  {
+   "op": "vault.visibility.save",
+   "level": "human",
+   "about": "値を、AI に共有するか機密に戻す",
+   "route": "PUT /api/v1/vault/entries/:name/visibility",
+   "input": {
+    "name": {"type":"string","maxLength":256,"required":true,"from":["{name}"]},
+    "visibility": {"type":"string","enum":["secret","shared"],"required":true,"from":["shared","secret"]},
+    "project": {"type":"string","maxLength":128,"required":false,"from":["{$props.project}"]}
+   },
+   "confirm": true,
+   "output": {},
+   "errors": {
+    "local_origin_required": "この操作は、Excubitor の画面からだけできます。",
+    "invalid_body": "入れた値の形が違います。",
+    "invalid_name": "環境変数の名前に使えない字があります。",
+    "invalid_project": "この Vault は使えません。無いか、ほかの Vault にもうつないであります。",
+    "not_found": "見つかりません。消されたか、名前が変わっています。"
+   },
+   "parts": ["vault-entry-rows"]
+  },
+  {
+   "op": "vault.entry.delete",
+   "level": "human",
+   "about": "Vault の値を消す",
+   "route": "DELETE /api/v1/vault/entries/:name",
+   "input": {"name":{"type":"string","maxLength":256,"required":true,"from":["{name}"]},"project":{"type":"string","maxLength":128,"required":false,"from":["{$props.project}"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"invalid_name":"環境変数の名前に使えない字があります。","invalid_project":"この Vault は使えません。無いか、ほかの Vault にもうつないであります。","not_found":"見つかりません。消されたか、名前が変わっています。"},
+   "parts": ["vault-entry-rows"]
+  },
+  {
+   "op": "vault.shared.save",
+   "level": "write",
+   "about": "共有の値を書き換える",
+   "route": "PUT /api/v1/vault/shared/:name",
+   "input": {
+    "value": {"type":"string","maxLength":65536,"required":true,"from":["入力欄「新しい値」"]},
+    "name": {"type":"string","maxLength":256,"required":true,"from":["{name}"]},
+    "project": {"type":"string","maxLength":128,"required":false,"from":["{$props.project}"]}
+   },
+   "confirm": true,
+   "output": {},
+   "errors": {
+    "invalid_body": "入れた値の形が違います。",
+    "invalid_name": "環境変数の名前に使えない字があります。",
+    "invalid_value": "値が長すぎます。",
+    "invalid_project": "この Vault は使えません。無いか、ほかの Vault にもうつないであります。",
+    "secret_entry_exists": "同じ名前の機密の値があります。共有の値としては書けません。"
+   },
+   "parts": ["vault-shared"]
+  }
+ ],
+ "links": ["#vault","#vault-source","#vault-use","/#env"]
+}

@@ -1,0 +1,58 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "aws-jobs",
+ "title": "AWS の計算",
+ "address": "#aws-jobs",
+ "menu": false,
+ "own": false,
+ "state": {},
+ "needs": [{"part":"aws-job-list","why":"動きっぱなしのジョブがないかを見ます。"},{"part":"aws-sweep","why":"お金がかかり続ける、片付いていない機械を見つけます。"}],
+ "parts": ["aws-job-list","aws-sweep"],
+ "reads": [
+  {
+   "op": "aws.job.list",
+   "level": "read",
+   "about": "AWS の計算ジョブ",
+   "route": "GET /api/v1/aws-compute/jobs",
+   "input": {"active":{"type":"string","enum":["true","false"],"required":false,"from":["{$state.active}"]},"limit":{"type":"integer","required":false,"from":["100"]}},
+   "output": {
+    "jobs[].deadline": {"type":"string","text":"ISO 8601 の時刻","required":true},
+    "jobs[].issue": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "jobs[].job_id": {"type":"string","text":"文字","required":true},
+    "jobs[].operation_id": {"type":"string","text":"文字","required":true},
+    "jobs[].provider_state": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "jobs[].release": {"type":"string","enum":["pending","requested","confirmed","not_allocated"],"text":"`pending` `requested` `confirmed` `not_allocated`","required":true},
+    "jobs[].submission": {"type":"string","text":"文字","required":true},
+    "jobs[].target_id": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["ジョブはありません。"],
+   "errors": {"loopback_required":"Excubitor が動いている PC で開いてください。","invalid_query":"探し方の値が違います。","aws_compute_internal_error":"計算の記録を読めませんでした。"},
+   "note": "limit は 100 まで",
+   "parts": ["aws-job-list"]
+  },
+  {
+   "op": "aws.orphans",
+   "level": "read",
+   "about": "片付いていない AWS の機械の見回り",
+   "route": "GET /api/v1/aws-compute/orphans",
+   "planned": {"route":"GET /api/v1/aws-compute/orphans","why":"今は Node 版 (src/aws-compute/router.ts) にだけある。C++ 版の口 (native/src/backend/local_registry.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"},
+   "input": {},
+   "output": {
+    "sweep": {"type":["object","null"],"text":"組 (空あり)","required":true},
+    "sweep.completed_at": {"type":"string","text":"ISO 8601 の時刻","required":false},
+    "sweep.errors": {"type":"integer","text":"整数","required":false},
+    "sweep.expired": {"type":"integer","text":"整数","required":false},
+    "sweep.resources": {"type":"array","text":"並び","required":false},
+    "sweep.resources[].action": {"type":"string","text":"文字","required":false},
+    "sweep.resources[].expires_at": {"type":"string","text":"ISO 8601 の時刻","required":false},
+    "sweep.resources[].resource_id": {"type":"string","text":"文字","required":false},
+    "sweep.resources[].target_id": {"type":"string","text":"文字","required":false}
+   },
+   "empty": [],
+   "errors": {"loopback_required":"Excubitor が動いている PC で開いてください。","registry_unavailable":"実行先の登録を、今は読めません。"},
+   "parts": ["aws-sweep"]
+  }
+ ],
+ "acts": [],
+ "links": ["#aws-job","#aws-targets"]
+}

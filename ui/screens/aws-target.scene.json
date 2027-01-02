@@ -1,0 +1,10 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "aws-target",
+  "title": "AWS の実行先の設定",
+  "own": true,
+  "state": {"id":"","kind":""},
+  "needs": [{"part":"aws-target-form","why":"計算を動かす先を足すか、直します。"}],
+  "body": [{"type":"link","label":"実行先の一覧へ","go":"aws-targets"},{"type":"part","part":"aws-target-form","with":{"id":"{$state.id}","kind":"{$state.kind}"}}]
+}

@@ -1,0 +1,17 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "system-state",
+  "title": "Excubitor 自身の版と動き方",
+  "reads": {"me":{"op":"system.read"}},
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {"type":"text","value":"版 {$reads.me.runtime_version??$reads.me.build_version.version|or:分からない}","tone":"soft"},
+        {"type":"text","value":"安全な起動中です。何も自動で起動していません。","tone":"warn","when":{"path":"$reads.me.safe_mode","is":true}},
+        {"type":"text","value":"常駐で動いています。","tone":"soft","when":{"path":"$reads.me.service_mode","is":true}}
+      ]
+    }
+  ]
+}

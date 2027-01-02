@@ -1,0 +1,72 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "sites",
+ "title": "拠点",
+ "about": "ほかの PC にある Excubitor と、つながっているかを見ます。この画面を開いても、拠点どうしの通信は増えません。",
+ "address": "#sites",
+ "menu": false,
+ "own": false,
+ "state": {},
+ "needs": [{"part":"site-list","why":"どの拠点が届かないか、止まったサービスがあるかを見ます。"},{"part":"self-site","why":"つなぐ時に相手に渡す、この拠点の入口を見ます。"}],
+ "parts": ["self-site","site-links","site-list"],
+ "reads": [
+  {
+   "op": "mesh.read",
+   "level": "read",
+   "about": "拠点、拠点どうしのつながり、どの拠点がどのサービスを見るか",
+   "route": "GET /api/v1/federation/mesh",
+   "planned": {
+    "route": "GET /api/v1/federation/mesh",
+    "why": "今は Node 版 (src/federation/mesh-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる。次の欄は、今は画面が組み立てるか決めているので、答えに足す: nodes の services (受け持つサービス。Excubitor 自身は除く) と can_ask (頼めるか)、links の id、coverage の has_issue (指摘があるか) と installs (まだ載っていない拠点と、入れられない訳。install-policy.ts)"
+   },
+   "input": {},
+   "output": {
+    "links[].checked_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "links[].error": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "links[].from": {"type":"string","text":"文字","required":true},
+    "links[].id": {"type":"string","text":"文字","required":true},
+    "links[].latency_ms": {"type":["integer","null"],"text":"整数 (空あり)","required":true},
+    "links[].node": {"type":"string","text":"文字","required":true},
+    "links[].stale": {"type":"boolean","text":"真偽","required":true},
+    "links[].status": {"type":"string","enum":["up","down","unauthorized","unregistered","pending"],"text":"`up` `down` `unauthorized` `unregistered` `pending`","required":true},
+    "nodes[].checked_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "nodes[].covered_down": {"type":"integer","text":"整数","required":true},
+    "nodes[].covered_total": {"type":"integer","text":"整数","required":true},
+    "nodes[].error": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "nodes[].is_self": {"type":"boolean","text":"真偽","required":true},
+    "nodes[].latency_ms": {"type":["integer","null"],"text":"整数 (空あり)","required":true},
+    "nodes[].node": {"type":"string","text":"文字","required":true},
+    "nodes[].scan_completed_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "nodes[].services_total": {"type":"integer","text":"整数","required":true},
+    "nodes[].stale": {"type":"boolean","text":"真偽","required":true},
+    "nodes[].status": {"type":"string","enum":["up","down","unauthorized","unregistered","pending"],"text":"`up` `down` `unauthorized` `unregistered` `pending`","required":true}
+   },
+   "empty": ["拠点はまだありません。","ほかの拠点とは、まだつないでいません。"],
+   "errors": {"snapshot_pending":"最初の様子を集めている所です。少し待ってください。"},
+   "parts": ["site-links","site-list"]
+  },
+  {
+   "op": "mesh.self",
+   "level": "read",
+   "about": "この拠点の名前と、拠点どうしの入口",
+   "route": "GET /api/v1/federation/self",
+   "planned": {"route":"GET /api/v1/federation/self","why":"今は Node 版 (src/federation/mesh-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる"},
+   "input": {},
+   "output": {
+    "listener.enabled": {"type":"boolean","text":"真偽","required":true},
+    "listener.error": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "mesh_auth.enabled_at": {"type":["string","null"],"text":"ISO 8601 の時刻 (空あり)","required":true},
+    "mesh_auth.reason": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "mesh_auth.warning": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "mesh_base_urls": {"type":"array","text":"文字の並び","required":true},
+    "node": {"type":"string","text":"文字","required":true},
+    "token_command": {"type":["string","null"],"text":"文字 (空あり)","required":false}
+   },
+   "empty": [],
+   "errors": {},
+   "parts": ["self-site"]
+  }
+ ],
+ "acts": [],
+ "links": ["#peers","#site","#site-services"]
+}

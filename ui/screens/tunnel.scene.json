@@ -1,0 +1,14 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "tunnel",
+  "title": "外に公開している道",
+  "own": true,
+  "state": {"tunnel":""},
+  "needs": [{"part":"tunnel-routes","why":"外から開ける物を全部見て、要らない公開をやめます。"}],
+  "body": [
+    {"type":"link","label":"変えてよいホスト名を決める","go":"domains"},
+    {"type":"part","part":"tunnel-pick","with":{"tunnel":"{$state.tunnel}"},"on":{"pick":{"go":"tunnel","with":{"tunnel":"{$event.tunnel}"}}}},
+    {"type":"part","part":"tunnel-routes","with":{"tunnel":"{$state.tunnel}"}}
+  ]
+}

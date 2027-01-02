@@ -1,0 +1,95 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "vault-source",
+ "title": "環境変数の受け取り先",
+ "address": "#vault-source",
+ "menu": false,
+ "own": true,
+ "state": {},
+ "needs": [{"part":"vault-source","why":"本社の値を使うか、自分の値を使うかを決めます。"},{"part":"vault-overrides","why":"この拠点だけ違う値にする物を決めます。"}],
+ "parts": ["vault-overrides","vault-overrides-gate","vault-source"],
+ "reads": [
+  {
+   "op": "vault.read",
+   "level": "read",
+   "about": "Vault にある名前、公開の範囲、使うサービス",
+   "route": "GET /api/v1/vault",
+   "input": {},
+   "output": {
+    "cached_services": {"type":"array","text":"並び","required":true},
+    "cached_services[].code": {"type":"string","text":"文字","required":true},
+    "cached_services[].fetched_at": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "entries": {"type":"array","text":"並び","required":true},
+    "entries[].name": {"type":"string","text":"文字","required":true},
+    "source_peer_id": {"type":["string","null"],"text":"文字 (空あり)","required":true}
+   },
+   "empty": [],
+   "errors": {},
+   "parts": ["vault-overrides","vault-overrides-gate","vault-source"]
+  },
+  {
+   "op": "peer.list",
+   "level": "read",
+   "about": "つないでいる拠点",
+   "route": "GET /api/v1/peers",
+   "planned": {"route":"GET /api/v1/peers","why":"今は Node 版 (src/federation/peer-routes.ts) にだけある。C++ 版へ足す作業が、別の枝で進んでいる"},
+   "input": {},
+   "output": {"peers":{"type":"array","text":"並び","required":true},"peers[].id":{"type":"string","text":"文字","required":true},"peers[].name":{"type":"string","text":"文字","required":true}},
+   "empty": ["受け取る先の拠点は、登録にありません。"],
+   "errors": {},
+   "parts": ["vault-source"]
+  },
+  {
+   "op": "vault.usage",
+   "level": "read",
+   "about": "どのサービスに、どの環境変数を渡すか",
+   "route": "GET /api/v1/vault/usage",
+   "planned": {"route":"GET /api/v1/vault/usage","why":"今の口 (GET /api/v1/vault) は、サービスのコードを名前にした組で返す。画面は名前の決まらない組を並べられないので、並びの形で返す口が要る"},
+   "input": {},
+   "output": {
+    "overrides[].code": {"type":"string","text":"文字","required":true},
+    "overrides[].missing": {"type":"array","text":"文字の並び","required":true},
+    "overrides[].names": {"type":"array","text":"文字の並び","required":true}
+   },
+   "empty": ["上書きはありません。"],
+   "errors": {"invalid_project":"この Vault は使えません。無いか、ほかの Vault にもうつないであります。"},
+   "parts": ["vault-overrides"]
+  },
+  {
+   "op": "service.list",
+   "level": "read",
+   "about": "この PC のサービスの一覧",
+   "route": "GET /api/v1/services",
+   "input": {},
+   "output": {"services":{"type":"array","text":"並び","required":true},"services[].code":{"type":"string","text":"文字","required":true},"services[].name":{"type":"string","text":"文字","required":true}},
+   "empty": [],
+   "errors": {},
+   "parts": ["vault-overrides"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "vault.source.save",
+   "level": "human",
+   "about": "環境変数を、どこから受け取るかを決める",
+   "route": "PUT /api/v1/vault/source",
+   "input": {"peer_id":{"type":["string","null"],"required":true,"from":["入力欄「拠点」","null"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"invalid_body":"入れた値の形が違います。","unknown_peer":"この拠点は登録にありません。"},
+   "parts": ["vault-source"]
+  },
+  {
+   "op": "vault.overrides.save",
+   "level": "human",
+   "about": "本社の値より、この拠点の値を使う環境変数を決める",
+   "route": "PUT /api/v1/vault/overrides/:code",
+   "input": {"code":{"type":"string","maxLength":128,"required":true,"from":["入力欄「サービス」"]},"names":{"type":"array","items":{"type":"string"},"required":true,"from":["入力欄「環境変数」"]}},
+   "confirm": true,
+   "output": {},
+   "errors": {"invalid_body":"入れた値の形が違います。","invalid_name":"環境変数の名前に使えない字があります。","invalid_service":"サービスのコードの書き方が違います。"},
+   "parts": ["vault-overrides"]
+  }
+ ],
+ "links": ["#vault"]
+}

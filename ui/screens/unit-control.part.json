@@ -1,0 +1,45 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "unit-control",
+  "title": "部品を起動、停止、再起動する所",
+  "own": true,
+  "props": {"code":{"type":"text"}},
+  "reads": {"one":{"op":"service.read","input":{"code":"{$props.code}"}}},
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {
+          "type": "action",
+          "when": [{"path":"$reads.one.catalog_snapshot.disabled","not":true},{"path":"$reads.one.state","not":"running"}],
+          "label": "起動する",
+          "op": "service.control",
+          "input": {"code":"{$props.code}","action":"start"},
+          "look": "main",
+          "confirm": "「{$reads.one.name}」({$reads.one.code}) を起動します。要る時は、先にビルドします。",
+          "done": "起動しました。一覧の様子は、次に確かめた時に変わります。"
+        },
+        {
+          "type": "action",
+          "when": {"path":"$reads.one.catalog_snapshot.disabled","not":true},
+          "label": "再起動する",
+          "op": "service.control",
+          "input": {"code":"{$props.code}","action":"restart"},
+          "confirm": "「{$reads.one.name}」({$reads.one.code}) を止めて、もう一度起動します。その間、使っている人は使えなくなります。",
+          "done": "再起動しました。"
+        },
+        {
+          "type": "action",
+          "label": "止める",
+          "op": "service.control",
+          "input": {"code":"{$props.code}","action":"stop"},
+          "look": "danger",
+          "confirm": "「{$reads.one.name}」({$reads.one.code}) を止めます。もう一度起動するまで、だれも使えません。",
+          "done": "止めました。"
+        }
+      ]
+    },
+    {"type":"text","value":"使わない設定なので、起動はできません。","tone":"soft","when":{"path":"$reads.one.catalog_snapshot.disabled","is":true}}
+  ]
+}

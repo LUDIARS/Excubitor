@@ -1,0 +1,8 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "releases",
+  "title": "配る物",
+  "needs": [{"part":"release-list","why":"どのサービスを 1 つにまとめて配るかを見ます。"}],
+  "body": [{"type":"part","part":"release-list","on":{"open":{"go":"release","with":{"name":"{$event.name}"}}}}]
+}

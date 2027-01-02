@@ -1,0 +1,36 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "errors",
+ "title": "エラー",
+ "about": "ログから見つけた、まだ片付いていないエラーです。",
+ "address": "#errors",
+ "menu": true,
+ "own": false,
+ "state": {},
+ "needs": [{"part":"error-list","why":"どのサービスで何回起きたかを見て、サービスを開きます。"}],
+ "parts": ["error-list"],
+ "reads": [
+  {
+   "op": "error.list",
+   "level": "read",
+   "about": "ログから見つけたエラー",
+   "route": "GET /api/v1/error-tasks",
+   "input": {"state":{"type":"string","enum":["open","ack","resolved","dismissed","snoozed"],"required":false,"from":["open"]}},
+   "output": {
+    "tasks[].id": {"type":"string","text":"文字","required":true},
+    "tasks[].last_seen_at": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "tasks[].occurrence_count": {"type":"integer","text":"整数","required":true},
+    "tasks[].service_code": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "tasks[].service_name": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "tasks[].severity": {"type":"string","text":"文字","required":true},
+    "tasks[].summary": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["片付いていないエラーはありません。"],
+   "errors": {},
+   "note": "200 件まで",
+   "parts": ["error-list"]
+  }
+ ],
+ "acts": [],
+ "links": ["#service-unit"]
+}

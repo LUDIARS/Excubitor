@@ -1,0 +1,10 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "tunnel-pick",
+  "title": "見る Tunnel を選ぶ所",
+  "props": {"tunnel":{"type":"text","default":""}},
+  "emits": {"pick":["tunnel"]},
+  "state": {"tunnel":"{$props.tunnel}"},
+  "body": [{"type":"filter","state":"tunnel","label":"Tunnel の名前か ID (1 つしかなければ空のまま)","as":"text","emit":{"event":"pick","with":{"tunnel":"{$state.tunnel}"}}}]
+}

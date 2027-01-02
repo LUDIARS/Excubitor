@@ -1,0 +1,41 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "site-service-list",
+  "title": "拠点が受け持つサービス",
+  "own": true,
+  "props": {"node":{"type":"text"}},
+  "emits": {"asked":["id","peer"]},
+  "reads": {"mesh":{"op":"mesh.read"}},
+  "words": {"health":{"up":"動いている","down":"止まっている","unmonitored":"確かめ方が無い","unknown":"まだ確かめていない"},"healthTone":{"up":"good","down":"bad","unmonitored":"soft","unknown":"soft"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.mesh.nodes",
+      "key": "node",
+      "where": {"path":"node","is":"{$props.node}"},
+      "empty": "この拠点は見つかりません。",
+      "title": "{node} が受け持つサービス",
+      "body": [
+        {
+          "type": "list",
+          "from": "services",
+          "key": "code",
+          "empty": "受け持つサービスはありません。",
+          "title": "{name}",
+          "badges": [{"value":"{health|words:health}","tone":"{health|words:healthTone}"},{"value":"見ているだけ","tone":"soft","when":{"path":"kind","is":"observed"}}],
+          "lines": ["{code}",{"value":"起動の仕方が登録にないので、頼めません。","when":{"path":"kind","is":"observed"}}],
+          "body": [
+            {
+              "type": "part",
+              "when": {"path":"can_ask","is":true},
+              "part": "site-service-actions",
+              "with": {"node":"{$props.node}","peer":"{$up.peer_id}","code":"{code}"},
+              "on": {"asked":{"emit":{"event":"asked","with":{"id":"{$event.id}","peer":"{$event.peer}"}}}}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

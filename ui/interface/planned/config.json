@@ -1,0 +1,77 @@
+{
+  "config.cf-tunnel.add": {
+    "level": "human",
+    "about": "変えてよい公開ホスト名を 1 つ足す",
+    "route": "POST /api/v1/config/cf-tunnel/hostnames",
+    "input": {"hostname":"text:253"},
+    "output": {
+      "ok": "flag",
+      "cf_tunnel": {"allowed_hostnames":["text"],"allowed_hostnames_source":"=env|config|unset","stored":{"allowed_hostnames":["text"]},"direct_env_credentials":"flag","storePath":"text"}
+    },
+    "errors": ["invalid_body","invalid_cf_tunnel_settings","config_save_failed"],
+    "why": "今の口は全部の並びを置き換える形で、画面のフォームは新しい名前を並びに足せない"
+  },
+  "tunnel.routes": {
+    "level": "read",
+    "about": "Cloudflare Tunnel の公開ルート",
+    "route": "GET /api/v1/cf-tunnel/routes",
+    "input": {"tunnel?":"text:128"},
+    "output": {
+      "tunnel": {"id":"text","name":"text"},
+      "allowed_hostnames": ["text"],
+      "routes": [{"id":"text","hostname":"text?","path":"text?","service":"text","mutable":"flag","access_required":"flag"}]
+    },
+    "errors": ["cf_tunnel_list_failed"],
+    "why": "今は Node 版 (src/cf-tunnel/router.ts) にだけある。道を見分ける id を足す。行き先 (service) は同じ物が並び、hostname は空のことがあるので、どれも目印にならない"
+  },
+  "tunnel.route.delete": {
+    "level": "human",
+    "about": "公開ルートを 1 つ消す",
+    "route": "POST /api/v1/cf-tunnel/routes/remove",
+    "input": {"tunnel?":"text:128","hostname":"text:253","path?":"text:300"},
+    "output": {
+      "ok": "flag",
+      "tunnel": {"id":"text","name":"text"},
+      "allowed_hostnames": ["text"],
+      "routes": [{"id":"text","hostname":"text?","path":"text?","service":"text","mutable":"flag","access_required":"flag"}]
+    },
+    "errors": ["bad_request","cf_tunnel_remove_failed"],
+    "why": "今は Node 版 (src/cf-tunnel/router.ts) にだけある。"
+  },
+  "tunnel.dns.delete": {
+    "level": "human",
+    "about": "Tunnel を向いた DNS の記録を消す",
+    "route": "POST /api/v1/cf-tunnel/dns/remove",
+    "input": {"tunnel?":"text:128","hostname":"text:253"},
+    "output": {"ok":"flag","hostname":"text","zone":"text","removed":"flag"},
+    "errors": ["bad_request","cf_tunnel_dns_remove_failed"],
+    "why": "今は Node 版 (src/cf-tunnel/removal-router.ts) にだけある。"
+  },
+  "tunnel.access.delete": {
+    "level": "human",
+    "about": "公開ホスト名の、ログインの守りを消す",
+    "route": "POST /api/v1/cf-access/apps/remove",
+    "input": {"hostname":"text:253","service?":"text:128"},
+    "output": {"ok":"flag","removed":{"id":"text","name":"text","domain":"text"},"runtime_config":"any"},
+    "errors": ["bad_request","cf_access_app_remove_failed"],
+    "why": "今は Node 版 (src/cf-tunnel/access-router.ts) にだけある。"
+  },
+  "tunnel.delete": {
+    "level": "human",
+    "about": "Tunnel を消す",
+    "route": "POST /api/v1/cf-tunnel/tunnels/remove",
+    "input": {"tunnel":"text:128","confirm":"text:128"},
+    "output": {"ok":"flag","removed":"flag","tunnel":{"id":"text","name":"text"}},
+    "errors": ["bad_request","cf_tunnel_remove_tunnel_failed"],
+    "why": "今は Node 版 (src/cf-tunnel/removal-router.ts) にだけある。"
+  },
+  "vault.usage": {
+    "level": "read",
+    "about": "どのサービスに、どの環境変数を渡すか",
+    "route": "GET /api/v1/vault/usage",
+    "input": {"project?":"text:128"},
+    "output": {"bindings":[{"code":"text","names":["text"],"missing":["text"]}],"overrides":[{"code":"text","names":["text"],"missing":["text"]}]},
+    "errors": ["invalid_project"],
+    "why": "今の口 (GET /api/v1/vault) は、サービスのコードを名前にした組で返す。画面は名前の決まらない組を並べられないので、並びの形で返す口が要る"
+  }
+}

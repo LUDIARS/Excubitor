@@ -1,0 +1,8 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "ports",
+  "title": "ポート",
+  "needs": [{"part":"port-list","why":"どのサービスがどのポートを使うかを調べます。"},{"part":"port-conflicts","why":"取り合いになっているポートを見つけます。"}],
+  "body": [{"type":"section","title":"取り合い","body":[{"type":"part","part":"port-conflicts"}]},{"type":"section","title":"割り当て","body":[{"type":"part","part":"port-list"}]}]
+}

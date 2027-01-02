@@ -1,0 +1,26 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "launch-set-form",
+  "title": "まとめて起動する組を選ぶ所",
+  "reads": {"plan":{"op":"launch.plan"},"all":{"op":"service.list"}},
+  "body": [
+    {
+      "type": "form",
+      "title": "組を選ぶ",
+      "fields": [
+        {
+          "name": "selection",
+          "label": "まとめて起動するサービス",
+          "input": "checks",
+          "optionsFrom": {"from":"$reads.all.services","value":"{code}","label":"{name} ({code})"},
+          "value": "{$reads.plan.profile.selection}",
+          "blank": [],
+          "hint": "ここからは起動できない物も選べます。できるかどうかは、下の一覧に出ます。"
+        },
+        {"name":"auto_launch","label":"PC の起動と一緒に起動する","input":"checkbox","value":"{$reads.plan.profile.auto_launch}","blank":false}
+      ],
+      "submit": {"label":"組を保存する","op":"launch.save","done":"保存しました。{$result.profile.selection|count} 件です。"}
+    }
+  ]
+}

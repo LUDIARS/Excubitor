@@ -1,0 +1,14 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "sites",
+  "title": "拠点",
+  "about": "ほかの PC にある Excubitor と、つながっているかを見ます。この画面を開いても、拠点どうしの通信は増えません。",
+  "needs": [{"part":"site-list","why":"どの拠点が届かないか、止まったサービスがあるかを見ます。"},{"part":"self-site","why":"つなぐ時に相手に渡す、この拠点の入口を見ます。"}],
+  "body": [
+    {"type":"row","body":[{"type":"link","label":"どの拠点がどのサービスを受け持つか","go":"site-services"},{"type":"link","label":"つなぐ拠点の登録","go":"peers"}]},
+    {"type":"part","part":"site-list","on":{"open":{"go":"site","with":{"node":"{$event.node}"}}}},
+    {"type":"fold","title":"拠点どうしのつながり","body":[{"type":"part","part":"site-links"}]},
+    {"type":"section","title":"この拠点","body":[{"type":"part","part":"self-site"}]}
+  ]
+}

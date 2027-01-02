@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "service-security",
+  "title": "安全の調べ",
+  "state": {"code":""},
+  "needs": [{"part":"security-report","why":"このサービスに、気をつける弱点があるかを読みます。"}],
+  "body": [{"type":"link","label":"部品へ戻る","go":"service-unit","with":{"code":"{$state.code}"}},{"type":"part","part":"security-report","with":{"code":"{$state.code}"}}]
+}

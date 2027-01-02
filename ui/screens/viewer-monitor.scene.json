@@ -1,0 +1,8 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "viewer-monitor",
+  "title": "サービスの様子 (見るだけ)",
+  "needs": [{"part":"viewer-monitor","why":"外にいる時に、サービスが動いているかだけを確かめます。"}],
+  "body": [{"type":"part","part":"viewer-monitor"}]
+}

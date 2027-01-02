@@ -1,0 +1,16 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "service-settings",
+  "title": "サービスの公開と設定",
+  "own": true,
+  "state": {"code":""},
+  "needs": [{"part":"catalog-info-form","why":"サービスを開く番地を決めます。"},{"part":"runtime-config-state","why":"起動の時に渡す設定が登録してあるかを確かめます。"}],
+  "body": [
+    {"type":"link","label":"部品へ戻る","go":"service-unit","with":{"code":"{$state.code}"}},
+    {"type":"part","part":"catalog-info-form","with":{"code":"{$state.code}"}},
+    {"type":"section","title":"Corpus","body":[{"type":"part","part":"corpus-pref","with":{"code":"{$state.code}"}}]},
+    {"type":"section","title":"暗号化した設定","body":[{"type":"part","part":"runtime-config-state","with":{"code":"{$state.code}"}}]},
+    {"type":"row","body":[{"type":"link","label":"ドメインの基準を見る","go":"domains"},{"type":"link","label":"起動に要る設定がそろっているか","go":"service-fields","with":{"code":"{$state.code}"}}]}
+  ]
+}

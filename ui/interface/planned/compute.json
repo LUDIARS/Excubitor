@@ -1,0 +1,129 @@
+{
+  "aws.job.cancel": {
+    "level": "human",
+    "about": "AWS の計算ジョブを止める",
+    "route": "POST /api/v1/aws-compute/jobs/:id/cancel",
+    "input": {"id":"text:64"},
+    "output": {
+      "operation_id": "text",
+      "job_id": "text",
+      "target_id": "text",
+      "runner": "text",
+      "kind": "text",
+      "submission": "text",
+      "release": "=pending|requested|confirmed|not_allocated",
+      "resource_id": "text?",
+      "provider_state": "text?",
+      "containers": [{"name":"text","exit_code":"integer?"}],
+      "created_at": "iso",
+      "deadline": "iso",
+      "submitted_at": "iso?",
+      "observed_at": "iso?",
+      "provider_created_at": "iso?",
+      "started_at": "iso?",
+      "stopped_at": "iso?",
+      "stop_requested_at": "iso?",
+      "released_at": "iso?",
+      "issue": "text?"
+    },
+    "errors": ["loopback_required","job_not_found","queue_unavailable"],
+    "why": "今は Node 版 (src/aws-compute/router.ts) にだけある。C++ 版の口 (native/src/backend/local_queue.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"
+  },
+  "aws.orphans": {
+    "level": "read",
+    "about": "片付いていない AWS の機械の見回り",
+    "route": "GET /api/v1/aws-compute/orphans",
+    "output": {"sweep":{"?":true,"completed_at":"iso","errors":"integer","expired":"integer","resources":[{"resource_id":"text","target_id":"text","expires_at":"iso","action":"text"}]}},
+    "errors": ["loopback_required","registry_unavailable"],
+    "why": "今は Node 版 (src/aws-compute/router.ts) にだけある。C++ 版の口 (native/src/backend/local_registry.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"
+  },
+  "aws.target.list": {
+    "level": "read",
+    "about": "AWS の実行先",
+    "route": "GET /api/v1/aws-compute/targets",
+    "output": {
+      "targets": [{"id":"text","name":"text","kind":"=ec2|fargate","region":"text","maxRuntimeSeconds":"integer","orphanPolicy":"=report|terminate"}],
+      "owner": "text",
+      "credentials": {"configured":"flag"}
+    },
+    "errors": ["loopback_required","registry_unavailable"],
+    "why": "今は Node 版 (src/aws-compute/router.ts) にだけある。C++ 版の口 (native/src/backend/local_registry.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"
+  },
+  "aws.target.read-text": {
+    "level": "read",
+    "about": "実行先 1 つの設定を、文で読む",
+    "route": "GET /api/v1/aws-compute/targets/:id/text",
+    "input": {"id?":"text:64","kind?":"=ec2|fargate"},
+    "output": {"id":"text?","name":"text?","text":"text"},
+    "errors": ["target_not_found"],
+    "why": "実行先の設定は種類ごとに違う入れ子の組で、画面のフォームは文字しか送れない。文で読み書きする口が要る。id が無ければ、kind のひな形を返す (ひな形は、今は画面の frontend/src/aws-compute/TargetSettings.tsx が持つ)"
+  },
+  "aws.target.save-text": {
+    "level": "human",
+    "about": "実行先の設定を、文で保存する",
+    "route": "PUT /api/v1/aws-compute/targets/:id/text",
+    "input": {"id?":"text:64","text":"text:65536"},
+    "output": {"target":{"id":"text","name":"text","kind":"=ec2|fargate","region":"text","maxRuntimeSeconds":"integer","orphanPolicy":"=report|terminate"}},
+    "errors": ["invalid_target","target_id_mismatch","target_limit","target_busy","target_exists"],
+    "why": "上と同じ。今の口は Node 版 (src/aws-compute/router.ts) の PUT /targets/:id で、組のまま受ける。新しく足す時に同じ ID があれば断る事 (target_exists) も、今は画面がしている"
+  },
+  "aws.target.delete": {
+    "level": "human",
+    "about": "実行先の登録を消す",
+    "route": "DELETE /api/v1/aws-compute/targets/:id",
+    "input": {"id":"text:64"},
+    "output": {},
+    "errors": ["target_busy","target_not_found","registry_unavailable"],
+    "why": "今は Node 版 (src/aws-compute/router.ts) にだけある。C++ 版の口 (native/src/backend/local_registry.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"
+  },
+  "colab.read": {
+    "level": "read",
+    "about": "Colab の拠点の状態と、動いているジョブ",
+    "route": "GET /api/v1/colab/site",
+    "output": {
+      "enabled": "flag",
+      "ready": "flag",
+      "job": {
+        "?": true,
+        "id": "text",
+        "programId": "text",
+        "sourceRevision": "text",
+        "gpu": "text",
+        "phase": "=accepted|allocating|executing|collecting|releasing|release_unknown|released",
+        "outcome": "text?",
+        "stopReason": "=cancelled|deadline|interrupted?",
+        "createdAt": "ms",
+        "deadlineAt": "ms"
+      }
+    },
+    "errors": ["colab_loopback_required","colab_unavailable"],
+    "why": "今は Node 版 (src/colab/local-routes.ts) にだけある。C++ 版の口 (native/src/backend/local_colab.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"
+  },
+  "colab.check": {
+    "level": "write",
+    "about": "Colab につながるかを確かめる",
+    "route": "POST /api/v1/colab/site/readiness",
+    "output": {"ready":"flag"},
+    "errors": ["colab_loopback_required","colab_unavailable"],
+    "why": "今は Node 版 (src/colab/local-routes.ts) にだけある。C++ 版の口 (native/src/backend/local_colab.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"
+  },
+  "colab.job.cancel": {
+    "level": "human",
+    "about": "Colab のジョブを止める",
+    "route": "POST /api/v1/colab/site/jobs/:id/cancel",
+    "input": {"id":"text:64"},
+    "output": {
+      "id": "text",
+      "programId": "text",
+      "sourceRevision": "text",
+      "gpu": "text",
+      "phase": "=accepted|allocating|executing|collecting|releasing|release_unknown|released",
+      "outcome": "text?",
+      "stopReason": "=cancelled|deadline|interrupted?",
+      "createdAt": "ms",
+      "deadlineAt": "ms"
+    },
+    "errors": ["colab_loopback_required","colab_job_missing","colab_unavailable"],
+    "why": "今は Node 版 (src/colab/local-routes.ts) にだけある。C++ 版の口 (native/src/backend/local_colab.hpp) は、隔離した試験の環境でだけ働き、ふだんは 503 を返す"
+  }
+}

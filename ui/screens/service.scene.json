@@ -1,0 +1,17 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "service",
+  "title": "サービスの部品",
+  "state": {"site":"local","code":""},
+  "needs": [{"part":"service-components","why":"どの部品が止まっているかを見て、その部品を開きます。"}],
+  "body": [
+    {"type":"link","label":"サービスの一覧へ","go":"services"},
+    {
+      "type": "part",
+      "part": "service-components",
+      "with": {"site":"{$state.site}","code":"{$state.code}"},
+      "on": {"open":{"go":"service-unit","with":{"code":"{$event.code}"}},"site":{"go":"sites"}}
+    }
+  ]
+}

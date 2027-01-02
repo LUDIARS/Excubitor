@@ -1,0 +1,26 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "aws-job-list",
+  "title": "AWS の計算ジョブの一覧",
+  "emits": {"open":["id"]},
+  "reads": {"all":{"op":"aws.job.list","input":{"active":"{$state.active}","limit":100}}},
+  "state": {"active":"true"},
+  "words": {
+    "rel": {"pending":"まだ片付いていない","requested":"止めるよう頼んだ","confirmed":"片付いた","not_allocated":"機械は使わなかった"},
+    "relTone": {"pending":"warn","requested":"accent","confirmed":"good","not_allocated":"soft"}
+  },
+  "body": [
+    {"type":"filter","state":"active","label":"出す物","as":"buttons","options":[{"value":"true","label":"片付いていない物"},{"value":"false","label":"終わった物も"}]},
+    {
+      "type": "list",
+      "from": "$reads.all.jobs",
+      "key": "operation_id",
+      "empty": "ジョブはありません。",
+      "title": "{job_id}",
+      "badges": [{"value":"{release|words:rel}","tone":"{release|words:relTone}"}],
+      "lines": ["実行先 {target_id}、様子は {provider_state??submission}","期限 {deadline|datetime}",{"value":"{issue}","when":{"path":"issue","empty":false},"tone":"bad"}],
+      "body": [{"type":"link","label":"くわしく見る・止める","emit":{"event":"open","with":{"id":"{operation_id}"}}}]
+    }
+  ]
+}

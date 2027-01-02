@@ -1,0 +1,48 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "site-info",
+  "title": "拠点 1 つの様子",
+  "props": {"node":{"type":"text"}},
+  "reads": {"mesh":{"op":"mesh.read"}},
+  "words": {
+    "link": {"up":"つながっている","down":"届かない","unauthorized":"認証が通らない","unregistered":"相手の登録を待っている","pending":"まだ確かめていない"},
+    "linkTone": {"up":"good","down":"bad","unauthorized":"bad","unregistered":"warn","pending":"soft"},
+    "from": {"origin":"GitHub から","mesh":"頼んだ拠点から"}
+  },
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.mesh.nodes",
+      "key": "node",
+      "where": {"path":"node","is":"{$props.node}"},
+      "empty": "この拠点は見つかりません。",
+      "title": "{node}",
+      "badges": [
+        {"value":"この拠点","tone":"accent","when":{"path":"is_self","is":true}},
+        {"value":"{status|words:link}","tone":"{status|words:linkTone}"},
+        {"value":"古い値","tone":"warn","when":[{"path":"stale","is":true},{"path":"is_self","is":false}]}
+      ],
+      "lines": [{"value":"拠点の様子は、まだ届いていません。{error}","when":{"path":"node_info","empty":true},"tone":"warn"}],
+      "body": [
+        {
+          "type": "detail",
+          "when": {"path":"node_info","empty":false},
+          "rows": [
+            {"label":"Excubitor の版","value":"{node_info.excubitor.version} ({node_info.excubitor.git_branch|or:-} {node_info.excubitor.git_hash|truncate:10})"},
+            {"label":"起動した時刻","value":"{node_info.excubitor.started_at|datetime}"},
+            {"label":"PC","value":"{node_info.platform.os} {node_info.platform.release}、{node_info.platform.arch}、{node_info.platform.hostname}"},
+            {"label":"Node.js の版","value":"{node_info.platform.node_version|or:使っていない}"},
+            {"label":"ほかの拠点からの入口","value":"{node_info.listener.listening|join|or:開いていない}"},
+            {"label":"入口の誤り","value":"{node_info.listener.error}","when":{"path":"node_info.listener.error","empty":false}},
+            {"label":"つないでいる拠点","value":"{node_info.peers.registered} か所 (使っているのは {node_info.peers.enabled} か所)"},
+            {"label":"受け持つサービス","value":"{node_info.services.covered} / {node_info.services.catalog_total} 件 (動かす所まで {node_info.services.managed} 件)"},
+            {"label":"更新の受け取り方","value":"{node_info.update_source|words:from|or:設定が正しくない}"},
+            {"label":"CPU","value":"{host.cpu_pct|number}%","when":{"path":"host.cpu_pct","empty":false}},
+            {"label":"メモリ","value":"{host.used_mem_bytes|number} / {host.totalMemBytes|number} バイト","when":{"path":"host.used_mem_bytes","empty":false}}
+          ]
+        }
+      ]
+    }
+  ]
+}

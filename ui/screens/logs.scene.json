@@ -1,0 +1,13 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "logs",
+  "title": "ログ",
+  "state": {"codes":""},
+  "needs": [{"part":"log-lines","why":"何が起きたかを、新しい順に読みます。"},{"part":"service-pick","why":"見たいサービスのログだけにします。"}],
+  "body": [
+    {"type":"link","label":"AI を呼んだ記録を見る","go":"ai-logs","with":{"codes":"{$state.codes}"}},
+    {"type":"part","part":"service-pick","with":{"codes":"{$state.codes}"},"on":{"pick":{"go":"logs","with":{"codes":"{$event.codes}"}}}},
+    {"type":"part","part":"log-lines","with":{"codes":"{$state.codes}"}}
+  ]
+}

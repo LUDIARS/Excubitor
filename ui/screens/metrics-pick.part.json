@@ -1,0 +1,20 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "metrics-pick",
+  "title": "計測を見るサービスを選ぶ所",
+  "props": {"code":{"type":"text","default":""}},
+  "emits": {"pick":["code"]},
+  "reads": {"all":{"op":"service.list"}},
+  "state": {"code":"{$props.code}"},
+  "body": [
+    {
+      "type": "filter",
+      "state": "code",
+      "label": "サービス",
+      "as": "select",
+      "optionsFrom": {"from":"$reads.all.services","value":"{code}","label":"{name} ({code})"},
+      "emit": {"event":"pick","with":{"code":"{$state.code}"}}
+    }
+  ]
+}

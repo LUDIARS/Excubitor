@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "peers",
+  "title": "つなぐ拠点の登録",
+  "own": true,
+  "needs": [{"part":"peer-list","why":"つないでよい拠点だけが登録してあるかを見て、止めるか消します。"}],
+  "body": [{"type":"link","label":"拠点の一覧へ","go":"sites"},{"type":"part","part":"peer-list"}]
+}

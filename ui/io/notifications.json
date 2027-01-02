@@ -1,0 +1,91 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "notifications",
+ "title": "知らせ",
+ "address": "#notifications",
+ "menu": false,
+ "own": true,
+ "state": {},
+ "needs": [{"part":"notify-down","why":"サービスが止まった時に、気づけるようにします。"},{"part":"notify-packages","why":"使っている部品の弱点の報告を、別の場所に送ります。"}],
+ "parts": ["notify-down","notify-packages"],
+ "reads": [
+  {
+   "op": "config.notifications.read",
+   "level": "read",
+   "about": "Discord への知らせの設定",
+   "route": "GET /api/v1/config/notifications",
+   "input": {},
+   "output": {
+    "discord.configured": {"type":"boolean","text":"真偽","required":true},
+    "discord.downtime_threshold_sec": {"type":"integer","text":"整数","required":true},
+    "discord.enabled": {"type":"boolean","text":"真偽","required":true},
+    "discord.notify_recovery": {"type":"boolean","text":"真偽","required":true},
+    "discord.peer_alerts": {"type":"boolean","text":"真偽","required":true},
+    "discord.source": {"type":"string","enum":["env","config","unset"],"text":"`env` `config` `unset`","required":true},
+    "discord.storePath": {"type":"string","text":"文字","required":true},
+    "package_audit_discord.configured": {"type":"boolean","text":"真偽","required":true},
+    "package_audit_discord.enabled": {"type":"boolean","text":"真偽","required":true},
+    "package_audit_discord.source": {"type":"string","enum":["env","config","unset"],"text":"`env` `config` `unset`","required":true},
+    "package_audit_discord.storePath": {"type":"string","text":"文字","required":true}
+   },
+   "empty": [],
+   "errors": {},
+   "note": "送り先の URL は返さない",
+   "parts": ["notify-down","notify-packages"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "config.discord.save",
+   "level": "write",
+   "about": "止まった時の知らせ方を変える",
+   "route": "PUT /api/v1/config/notifications/discord",
+   "input": {
+    "enabled": {"type":"boolean","required":true,"from":["入力欄「止まったら知らせる」"]},
+    "downtime_threshold_sec": {"type":"integer","required":false,"from":["入力欄「何秒止まったら知らせるか」"]},
+    "notify_recovery": {"type":"boolean","required":false,"from":["入力欄「直った時も知らせる」"]},
+    "peer_alerts": {"type":"boolean","required":false,"from":["入力欄「本社として、ほかの拠点の事も知らせる」"]}
+   },
+   "confirm": false,
+   "output": {},
+   "errors": {"invalid_body":"入れた値の形が違います。","invalid_discord_webhook":"送り先が登録されていないので、知らせを始められません。","config_save_failed":"設定のファイルに書けませんでした。"},
+   "note": "送り先の URL (webhook_url) も受けるが、秘密なので、この画面からは送らない",
+   "parts": ["notify-down"]
+  },
+  {
+   "op": "config.discord.test",
+   "level": "human",
+   "about": "止まった時の知らせを試しに送る",
+   "route": "POST /api/v1/config/notifications/discord/test",
+   "input": {},
+   "confirm": true,
+   "output": {},
+   "errors": {"notifications_disabled":"知らせを止めているので、送れません。","webhook_test_failed":"Discord に送れませんでした。送り先を確かめてください。"},
+   "parts": ["notify-down"]
+  },
+  {
+   "op": "config.package-audit.save",
+   "level": "write",
+   "about": "部品の更新と弱点の報告を送るかを変える",
+   "route": "PUT /api/v1/config/notifications/package-audit/discord",
+   "input": {"enabled":{"type":"boolean","required":true,"from":["入力欄「毎日の報告を送る」"]}},
+   "confirm": false,
+   "output": {},
+   "errors": {"invalid_body":"入れた値の形が違います。","invalid_discord_webhook":"送り先が登録されていないので、知らせを始められません。","config_save_failed":"設定のファイルに書けませんでした。"},
+   "note": "送り先の URL (webhook_url) も受けるが、秘密なので、この画面からは送らない",
+   "parts": ["notify-packages"]
+  },
+  {
+   "op": "config.package-audit.test",
+   "level": "human",
+   "about": "部品の報告を試しに送る",
+   "route": "POST /api/v1/config/notifications/package-audit/discord/test",
+   "input": {},
+   "confirm": true,
+   "output": {},
+   "errors": {"notifications_disabled":"知らせを止めているので、送れません。","webhook_test_failed":"Discord に送れませんでした。送り先を確かめてください。"},
+   "parts": ["notify-packages"]
+  }
+ ],
+ "links": ["/#config"]
+}

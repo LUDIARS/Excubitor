@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "notifications",
+  "title": "知らせ",
+  "own": true,
+  "needs": [{"part":"notify-down","why":"サービスが止まった時に、気づけるようにします。"},{"part":"notify-packages","why":"使っている部品の弱点の報告を、別の場所に送ります。"}],
+  "body": [{"type":"section","title":"止まった時の知らせ","body":[{"type":"part","part":"notify-down"}]},{"type":"section","title":"部品の更新と弱点の報告","body":[{"type":"part","part":"notify-packages"}]}]
+}

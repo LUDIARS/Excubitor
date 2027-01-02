@@ -1,0 +1,51 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "overview-sites",
+  "title": "拠点ごとのサービスの一覧",
+  "emits": {"open":["site","code"]},
+  "reads": {"all":{"op":"overview.read"}},
+  "state": {"word":"","hide":"","startup":""},
+  "words": {"state":{"up":"動いている","partial":"一部だけ動いている","down":"止まっているか、確かめられない"},"stateTone":{"up":"good","partial":"warn","down":"bad"}},
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {"type":"filter","state":"word","label":"サービスを探す","as":"text"},
+        {"type":"filter","state":"hide","label":"状態","as":"select","all":"全部","options":[{"value":"up","label":"動いていない物がある"}]},
+        {"type":"filter","state":"startup","label":"起動の仕方","as":"select","all":"全部","options":[{"value":"true","label":"PC と一緒に起動する物"}]}
+      ]
+    },
+    {"type":"text","value":"{$reads.all.generated_at|datetime} の様子。拠点は {$reads.all.sites|count} か所。","tone":"soft"},
+    {
+      "type": "list",
+      "from": "$reads.all.sites",
+      "key": "id",
+      "empty": "拠点はまだありません。",
+      "title": "{name}",
+      "badges": [
+        {"value":"この PC","tone":"accent","when":{"path":"local","is":true}},
+        {"value":"つながらない","tone":"bad","when":{"path":"connected","is":false}},
+        {"value":"様子が古い","tone":"warn","when":[{"path":"connected","is":true},{"path":"stale","is":true}]}
+      ],
+      "lines": ["サービス {services|count} 件",{"value":"{checked_at|datetime} に確かめた","when":{"path":"checked_at","empty":false}}],
+      "body": [
+        {
+          "type": "list",
+          "from": "services",
+          "key": "code",
+          "where": [{"any":[{"path":"name","has":"{$state.word}"},{"path":"code","has":"{$state.word}"}]},{"path":"state","not":"{$state.hide}"},{"path":"startup","is":"{$state.startup}"}],
+          "empty": "条件に合うサービスがありません。",
+          "title": "{name}",
+          "badges": [
+            {"value":"{state|words:state}","tone":"{state|words:stateTone}"},
+            {"value":"PC と一緒に起動","tone":"accent","when":{"path":"startup","is":true}},
+            {"value":"まだ確かめていない物がある","tone":"soft","when":{"path":"observed","is":false}}
+          ],
+          "lines": ["{code}、部品 {components|count} 個",{"value":"版 {versions|join}","when":{"path":"versions","empty":false}}],
+          "body": [{"type":"link","label":"開く","emit":{"event":"open","with":{"site":"{$up.id}","code":"{code}"}}}]
+        }
+      ]
+    }
+  ]
+}

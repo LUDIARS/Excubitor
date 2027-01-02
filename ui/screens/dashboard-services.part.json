@@ -1,0 +1,30 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "dashboard-services",
+  "title": "気をつけるサービス",
+  "emits": {"open":["code"]},
+  "reads": {"all":{"op":"dashboard.read"}},
+  "words": {
+    "state": {"running":"動いている","stopped":"止まっている","crashed":"落ちた","exited":"終わった","pending":"確かめている","unknown":"分からない","stale":"確かめた結果が古い","starting":"起動中"},
+    "stateTone": {"running":"good","stopped":"bad","crashed":"bad","exited":"bad","pending":"soft","unknown":"soft","stale":"warn","starting":"accent"},
+    "metric": {"none":"計測の口は無い","idle":"計測していない","ok":"計測は問題なし","errors":"計測に誤りがある","failed":"計測を読めない"}
+  },
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.services",
+      "key": "code",
+      "empty": "気をつけるサービスはありません。",
+      "title": "{name}",
+      "badges": [{"value":"{state|words:state}","tone":"{state|words:stateTone}"},{"value":"エラー {open_errors} 件","tone":"bad","when":{"path":"open_errors","not":0}}],
+      "lines": [
+        "{reasons|join}",
+        "{code} ({project_code})、ポート {port|or:なし}",
+        "{metric_state|words:metric}",
+        {"value":"CPU {cpu_pct|number}%、メモリ {memory_mib|number} MiB","when":{"path":"memory_mib","empty":false}}
+      ],
+      "body": [{"type":"link","label":"開く","emit":{"event":"open","with":{"code":"{code}"}}}]
+    }
+  ]
+}

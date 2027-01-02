@@ -1,0 +1,141 @@
+{
+  "log.recent": {
+    "level": "read",
+    "about": "サービスの、さいきんのログ",
+    "route": "GET /api/v1/logs/recent",
+    "at": "native/src/backend/log_routes.cpp",
+    "input": {"codes?":"text:2000","limit?":"integer"},
+    "output": {"logs":[{"id":"integer","code":"text","channel":"text","ts":"ms","level":"text?","line":"text"}]},
+    "note": "codes は、コードをカンマで並べた文字。空なら全部。limit は 5000 まで"
+  },
+  "log.llm": {
+    "level": "read",
+    "about": "サービスが AI を呼んだ記録",
+    "route": "GET /api/v1/logs/llm",
+    "at": "native/src/backend/log_routes.cpp",
+    "input": {"codes?":"text:2000","limit?":"integer"},
+    "output": {"logs":[{"ts":"ms","level":"text","service":"text","channel":"text","msg":"text","pid?":"integer","ctx?":"any"}]},
+    "note": "1 件ずつを見分ける番号が無い"
+  },
+  "error.list": {
+    "level": "read",
+    "about": "ログから見つけたエラー",
+    "route": "GET /api/v1/error-tasks",
+    "at": "native/src/backend/log_routes.cpp",
+    "input": {"state?":"=open|ack|resolved|dismissed|snoozed"},
+    "output": {
+      "tasks": [
+        {
+          "id": "text",
+          "rule_id": "text?",
+          "service_instance_id": "text?",
+          "severity": "text",
+          "summary": "text",
+          "log_excerpt": "text?",
+          "occurrence_count": "integer",
+          "first_seen_at": "ms",
+          "last_seen_at": "ms",
+          "state": "text",
+          "note": "text?",
+          "service_code": "text?",
+          "service_name": "text?"
+        }
+      ]
+    },
+    "note": "200 件まで"
+  },
+  "memory.summary": {
+    "level": "read",
+    "about": "PC、サービス、WSL のメモリと CPU",
+    "route": "GET /api/v1/memory/summary",
+    "at": "native/src/backend/memory_routes.cpp",
+    "output": {
+      "services": [
+        {
+          "target_kind": "=service|wsl|host",
+          "target_key": "text",
+          "name": "text",
+          "primary_source": "text",
+          "rss_bytes": "integer?",
+          "heap_used_bytes": "integer?",
+          "heap_total_bytes": "integer?",
+          "external_bytes": "integer?",
+          "array_buffers_bytes": "integer?",
+          "cpu_pct": "number?",
+          "pid": "integer?",
+          "detail": "any",
+          "sampled_at": "ms",
+          "leak": {
+            "verdict": "=insufficient|ok|suspect|leaking",
+            "slopeBytesPerHour": "number",
+            "monotonicRatio": "number",
+            "baselineBytes": "number?",
+            "latestBytes": "number?",
+            "samples": "integer",
+            "spanMs": "number"
+          },
+          "spark": [{"t":"ms","rss":"number"}],
+          "cpu_spark": [{"t":"ms","cpu":"number"}],
+          "budget": {"rss_budget_bytes":"number?","cpu_budget_pct":"number?","rss_ok":"flag?","cpu_ok":"flag?","ok":"flag?"}
+        }
+      ],
+      "wsl": [
+        {
+          "target_kind": "=service|wsl|host",
+          "target_key": "text",
+          "name": "text",
+          "primary_source": "text",
+          "rss_bytes": "integer?",
+          "heap_used_bytes": "integer?",
+          "heap_total_bytes": "integer?",
+          "external_bytes": "integer?",
+          "array_buffers_bytes": "integer?",
+          "cpu_pct": "number?",
+          "pid": "integer?",
+          "detail": "any",
+          "sampled_at": "ms",
+          "leak": {
+            "verdict": "=insufficient|ok|suspect|leaking",
+            "slopeBytesPerHour": "number",
+            "monotonicRatio": "number",
+            "baselineBytes": "number?",
+            "latestBytes": "number?",
+            "samples": "integer",
+            "spanMs": "number"
+          },
+          "spark": [{"t":"ms","rss":"number"}],
+          "cpu_spark": [{"t":"ms","cpu":"number"}],
+          "budget": {"rss_budget_bytes":"number?","cpu_budget_pct":"number?","rss_ok":"flag?","cpu_ok":"flag?","ok":"flag?"}
+        }
+      ],
+      "host": {
+        "?": true,
+        "target_kind": "=service|wsl|host",
+        "target_key": "text",
+        "name": "text",
+        "primary_source": "text",
+        "rss_bytes": "integer?",
+        "heap_used_bytes": "integer?",
+        "heap_total_bytes": "integer?",
+        "external_bytes": "integer?",
+        "array_buffers_bytes": "integer?",
+        "cpu_pct": "number?",
+        "pid": "integer?",
+        "detail": "any",
+        "sampled_at": "ms",
+        "leak": {
+          "verdict": "=insufficient|ok|suspect|leaking",
+          "slopeBytesPerHour": "number",
+          "monotonicRatio": "number",
+          "baselineBytes": "number?",
+          "latestBytes": "number?",
+          "samples": "integer",
+          "spanMs": "number"
+        },
+        "spark": [{"t":"ms","rss":"number"}],
+        "cpu_spark": [{"t":"ms","cpu":"number"}],
+        "budget": {"rss_budget_bytes":"number?","cpu_budget_pct":"number?","rss_ok":"flag?","cpu_ok":"flag?","ok":"flag?"}
+      }
+    }
+  }
+}

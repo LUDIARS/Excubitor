@@ -1,0 +1,42 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "notify-down",
+  "title": "止まった時の Discord への知らせ",
+  "own": true,
+  "reads": {"conf":{"op":"config.notifications.read"}},
+  "words": {"from":{"env":"PC の環境変数で決まっている","config":"この画面で決めた","unset":"まだ決めていない"}},
+  "body": [
+    {"type":"text","value":[{"when":{"path":"$reads.conf.discord.configured","is":true},"value":"送り先は登録してあります。"},"送り先が、まだ登録されていません。"]},
+    {"type":"text","value":[{"when":{"path":"$reads.conf.discord.enabled","is":true},"value":"知らせを送っています。"},"知らせは止めています。"]},
+    {"type":"text","value":"送り先の決め方: {$reads.conf.discord.source|words:from}。保存先は {$reads.conf.discord.storePath}","tone":"soft"},
+    {
+      "type": "form",
+      "title": "知らせ方",
+      "fields": [
+        {"name":"enabled","label":"止まったら知らせる","input":"checkbox","value":"{$reads.conf.discord.enabled}","blank":false},
+        {"name":"downtime_threshold_sec","label":"何秒止まったら知らせるか","input":"number","required":true,"value":"{$reads.conf.discord.downtime_threshold_sec}","hint":"60 から 86400 まで。"},
+        {"name":"notify_recovery","label":"直った時も知らせる","input":"checkbox","value":"{$reads.conf.discord.notify_recovery}","blank":false},
+        {
+          "name": "peer_alerts",
+          "label": "本社として、ほかの拠点の事も知らせる",
+          "input": "checkbox",
+          "value": "{$reads.conf.discord.peer_alerts}",
+          "blank": false,
+          "hint": "拠点が返事をしない時と、空き容量、メモリ、CPU が危ない時です。1 か所だけで入れてください。"
+        }
+      ],
+      "submit": {"label":"保存する","op":"config.discord.save","done":"保存しました。"}
+    },
+    {
+      "type": "action",
+      "when": {"path":"$reads.conf.discord.enabled","is":true},
+      "label": "試しに送る",
+      "op": "config.discord.test",
+      "confirm": "登録してある Discord のチャンネルに、試しの文を 1 つ送ります。そこにいる人の全員に見えます。",
+      "done": "送りました。"
+    },
+    {"type":"text","value":"送り先の URL は、知っている人ならだれでも書き込める秘密の値なので、ここには出ません。入れる時と変える時は、今の画面でします。","tone":"soft"},
+    {"type":"link","label":"今の画面で送り先を入れる","screen":"/#config"}
+  ]
+}

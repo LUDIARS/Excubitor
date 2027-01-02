@@ -1,0 +1,9 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "vault-overrides-gate",
+  "title": "上書きは、ほかの拠点から受け取る時だけ要る",
+  "own": true,
+  "reads": {"all":{"op":"vault.read"}},
+  "body": [{"type":"section","when":{"path":"$reads.all.source_peer_id","empty":false},"title":"この拠点の上書き","body":[{"type":"part","part":"vault-overrides"}]}]
+}

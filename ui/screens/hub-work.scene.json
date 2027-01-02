@@ -1,0 +1,40 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "hub-work",
+  "title": "更新と計算",
+  "own": true,
+  "about": "新しい版を入れ、配る物をまとめ、重い計算を動かします。",
+  "body": [
+    {
+      "type": "grid",
+      "columns": 3,
+      "body": [
+        {"type":"section","body":[{"type":"link","label":"毎朝の更新","go":"daily-update"},{"type":"text","value":"ゆうべの更新の結果と、する時刻","tone":"soft"}]},
+        {"type":"section","body":[{"type":"link","label":"配る物","go":"releases"},{"type":"text","value":"まとめて配る物の中身とビルドの順","tone":"soft"}]},
+        {"type":"section","body":[{"type":"link","label":"AWS の計算","go":"aws-jobs"},{"type":"text","value":"動いているジョブと、片付いていない機械","tone":"soft"}]}
+      ]
+    },
+    {
+      "type": "fold",
+      "title": "まだ動かない画面",
+      "body": [
+        {"type":"text","value":"要る口が、今の C++ の Excubitor にまだありません。","tone":"soft"},
+        {
+          "type": "grid",
+          "columns": 3,
+          "body": [
+            {"type":"section","body":[{"type":"link","label":"更新","go":"updates"},{"type":"text","value":"来ている更新を見て、当てる","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"拠点","go":"sites"},{"type":"text","value":"ほかの PC の様子を見て、頼む","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"AWS の実行先","go":"aws-targets"},{"type":"text","value":"計算を動かす先と、時間の上限","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"Colab の計算","go":"colab"},{"type":"text","value":"借りた GPU のジョブ","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"サーバーへの接続","go":"terminal"},{"type":"text","value":"SSH でコマンドを 1 回ずつ動かす","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"データベースの控え","go":"backup"},{"type":"text","value":"戻せる控えがあるか","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"ほかのサービスを見る","go":"viewer"},{"type":"text","value":"1 つの画面で、サービスを切り替える","tone":"soft"}]},
+            {"type":"section","body":[{"type":"link","label":"サービスの様子 (見るだけ)","go":"viewer-monitor"},{"type":"text","value":"外から見るための、動かせない一覧","tone":"soft"}]}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "catalog-info-form",
+  "title": "サービスの公開の設定を直す所",
+  "own": true,
+  "props": {"code":{"type":"text"}},
+  "reads": {"one":{"op":"service.read","input":{"code":"{$props.code}"}}},
+  "body": [
+    {
+      "type": "form",
+      "title": "公開の設定",
+      "fields": [
+        {"name":"project_code","label":"まとめるプロジェクトのコード","input":"text","required":true,"max":80,"value":"{$reads.one.catalog_snapshot.project_code??$reads.one.code}"},
+        {"name":"subdomain","label":"サブドメイン","input":"text","max":120,"value":"{$reads.one.catalog_snapshot.subdomain}","blank":"","hint":"英小文字、数字、- だけ。後ろに、設定のドメインの基準が付きます。"},
+        {"name":"frontend_url","label":"公開 URL","input":"text","max":300,"value":"{$reads.one.catalog_snapshot.frontend_url}","blank":"","hint":"空にすると消えます。"}
+      ],
+      "submit": {
+        "label": "保存する",
+        "op": "service.catalog-info.save",
+        "input": {"code":"{$props.code}"},
+        "confirm": "「{$reads.one.name}」の公開の設定を、サービスの定義のファイルに書きます。サブドメインは「{$input.subdomain|or:なし}」、公開 URL は「{$input.frontend_url|or:なし}」になります。",
+        "done": [{"when":{"path":"$result.warning","empty":false},"value":"保存しましたが、読み直せませんでした: {$result.message}"},"保存しました。一覧には次の更新で出ます。"]
+      }
+    }
+  ]
+}

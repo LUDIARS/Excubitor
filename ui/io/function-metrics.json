@@ -1,0 +1,66 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "function-metrics",
+ "title": "関数ごとの計測",
+ "address": "#function-metrics",
+ "menu": false,
+ "own": false,
+ "state": {"code":"concordia"},
+ "needs": [{"part":"function-metrics","why":"遅い関数と、失敗の多い関数を見つけます。"},{"part":"metrics-pick","why":"見るサービスを選びます。"}],
+ "parts": ["function-metrics","metrics-pick"],
+ "reads": [
+  {
+   "op": "service.list",
+   "level": "read",
+   "about": "この PC のサービスの一覧",
+   "route": "GET /api/v1/services",
+   "input": {},
+   "output": {"services":{"type":"array","text":"並び","required":true},"services[].code":{"type":"string","text":"文字","required":true},"services[].name":{"type":"string","text":"文字","required":true}},
+   "empty": [],
+   "errors": {},
+   "parts": ["metrics-pick"]
+  },
+  {
+   "op": "service.function-metrics",
+   "level": "read",
+   "about": "サービスの関数ごとの計測",
+   "route": "GET /api/v1/services/:code/function-metrics",
+   "input": {
+    "code": {"type":"string","maxLength":128,"required":true,"from":["{$props.code}"]},
+    "limit": {"type":"integer","required":false,"from":["30"]},
+    "kind": {"type":"string","maxLength":40,"required":false,"from":["{$state.kind}"]},
+    "sort": {"type":"string","enum":["totalMs","calls","avgMs","maxMs","lastAt"],"required":false,"from":["{$state.sort}"]}
+   },
+   "output": {
+    "snapshot.generatedAt": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "snapshot.rows[].avgMs": {"type":"number","text":"数","required":true},
+    "snapshot.rows[].calls": {"type":"integer","text":"整数","required":true},
+    "snapshot.rows[].domain": {"type":"string","text":"文字","required":true},
+    "snapshot.rows[].errors": {"type":"integer","text":"整数","required":true},
+    "snapshot.rows[].key": {"type":"string","text":"文字","required":true},
+    "snapshot.rows[].kind": {"type":"string","text":"文字","required":true},
+    "snapshot.rows[].lastAt": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "snapshot.rows[].lastStatus": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "snapshot.rows[].maxMs": {"type":["number","null"],"text":"数 (空あり)","required":true},
+    "snapshot.rows[].target": {"type":"string","text":"文字","required":true},
+    "snapshot.rows[].totalMs": {"type":"number","text":"数","required":true},
+    "snapshot.totals.avgMs": {"type":"number","text":"数","required":true},
+    "snapshot.totals.calls": {"type":"integer","text":"整数","required":true},
+    "snapshot.totals.errors": {"type":"integer","text":"整数","required":true},
+    "snapshot.totals.ok": {"type":"integer","text":"整数","required":true},
+    "snapshot.totals.totalMs": {"type":"number","text":"数","required":true}
+   },
+   "empty": ["計測はまだ届いていません。"],
+   "errors": {
+    "service_not_found": "このサービスは登録にありません。",
+    "function_metrics_unavailable": "このサービスには、計測を読む口がありません。",
+    "function_metrics_request_failed": "サービスに計測を聞けませんでした。止まっているかもしれません。",
+    "function_metrics_upstream_failed": "サービスが計測を返しませんでした。計測に対応していないかもしれません。"
+   },
+   "note": "snapshot は、相手のサービスの答えをそのまま渡した物。形は今の画面 (frontend/src/lib/api.ts) の読み方による",
+   "parts": ["function-metrics"]
+  }
+ ],
+ "acts": [],
+ "links": ["#function-metrics"]
+}

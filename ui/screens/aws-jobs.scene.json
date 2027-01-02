@@ -1,0 +1,12 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "aws-jobs",
+  "title": "AWS の計算",
+  "needs": [{"part":"aws-job-list","why":"動きっぱなしのジョブがないかを見ます。"},{"part":"aws-sweep","why":"お金がかかり続ける、片付いていない機械を見つけます。"}],
+  "body": [
+    {"type":"link","label":"実行先の設定","go":"aws-targets"},
+    {"type":"part","part":"aws-job-list","on":{"open":{"go":"aws-job","with":{"id":"{$event.id}"}}}},
+    {"type":"section","title":"見回り","body":[{"type":"part","part":"aws-sweep"}]}
+  ]
+}

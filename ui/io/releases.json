@@ -1,0 +1,33 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "releases",
+ "title": "配る物",
+ "address": "#releases",
+ "menu": false,
+ "own": false,
+ "state": {},
+ "needs": [{"part":"release-list","why":"どのサービスを 1 つにまとめて配るかを見ます。"}],
+ "parts": ["release-list"],
+ "reads": [
+  {
+   "op": "release.list",
+   "level": "read",
+   "about": "配れる形にまとめる物の一覧",
+   "route": "GET /api/v1/releases",
+   "input": {},
+   "output": {
+    "releases[].components": {"type":"array","text":"並び","required":true},
+    "releases[].description": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "releases[].display_name": {"type":"string","text":"文字","required":true},
+    "releases[].error": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "releases[].name": {"type":"string","text":"文字","required":true},
+    "releases[].primary": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["まとめる物はありません。"],
+   "errors": {"forbidden":"この PC からだけ見られます。","manifest_unavailable":"まとめ方のファイルを読めません。中身が変わっているかもしれません。"},
+   "parts": ["release-list"]
+  }
+ ],
+ "acts": [],
+ "links": ["#release"]
+}

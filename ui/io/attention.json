@@ -1,0 +1,106 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "attention",
+ "title": "気をつける物",
+ "about": "いま手を入れるべき物だけを集めた画面です。",
+ "address": "#attention",
+ "menu": true,
+ "own": false,
+ "state": {},
+ "needs": [{"part":"dashboard-services","why":"止まった、落ちた、誤りが出ているサービスを、急ぐ順に見ます。"},{"part":"error-list","why":"ログから見つけたエラーを読みます。"},{"part":"port-conflicts","why":"起動できない訳になるポートの取り合いを見つけます。"}],
+ "parts": ["dashboard-numbers","dashboard-services","discovery-list","error-list","port-conflicts"],
+ "reads": [
+  {
+   "op": "dashboard.read",
+   "level": "read",
+   "about": "気をつけるサービスと、全体の数",
+   "route": "GET /api/v1/dashboard",
+   "planned": {"route":"GET /api/v1/dashboard","why":"今は、画面 (frontend/src/pages/Dashboard.tsx) が 6 つの口の答えを足し合わせ、気をつける物か、確かめた結果が古いかを自分で決めている。画面に判断を持たせないために、1 つの答えにする。services は、気をつける物だけを、急ぐ順に返す"},
+   "input": {},
+   "output": {
+    "services[].code": {"type":"string","text":"文字","required":true},
+    "services[].cpu_pct": {"type":["number","null"],"text":"数 (空あり)","required":true},
+    "services[].memory_mib": {"type":["integer","null"],"text":"整数 (空あり)","required":true},
+    "services[].metric_state": {"type":"string","enum":["none","idle","ok","errors","failed"],"text":"`none` `idle` `ok` `errors` `failed`","required":true},
+    "services[].name": {"type":"string","text":"文字","required":true},
+    "services[].open_errors": {"type":"integer","text":"整数","required":true},
+    "services[].port": {"type":["integer","null"],"text":"整数 (空あり)","required":true},
+    "services[].project_code": {"type":"string","text":"文字","required":true},
+    "services[].reasons": {"type":"array","text":"文字の並び","required":true},
+    "services[].state": {"type":"string","enum":["running","stopped","stale","unknown","pending","crashed","exited"],"text":"`running` `stopped` `stale` `unknown` `pending` `crashed` `exited`","required":true},
+    "summary.cpu_pct": {"type":["number","null"],"text":"数 (空あり)","required":true},
+    "summary.current_downtime_minutes": {"type":"integer","text":"整数","required":true},
+    "summary.down": {"type":"integer","text":"整数","required":true},
+    "summary.downtime_minutes": {"type":"integer","text":"整数","required":true},
+    "summary.memory_mib": {"type":"integer","text":"整数","required":true},
+    "summary.metric_error_services": {"type":"integer","text":"整数","required":true},
+    "summary.open_errors": {"type":"integer","text":"整数","required":true},
+    "summary.partial": {"type":"integer","text":"整数","required":true},
+    "summary.up": {"type":"integer","text":"整数","required":true}
+   },
+   "empty": ["気をつけるサービスはありません。"],
+   "errors": {},
+   "parts": ["dashboard-numbers","dashboard-services"]
+  },
+  {
+   "op": "port.report",
+   "level": "read",
+   "about": "ポートの割り当てと、使っているプロセス",
+   "route": "GET /api/v1/ports",
+   "input": {},
+   "output": {
+    "declaredConflicts": {"type":"array","text":"並び","required":true},
+    "declaredConflicts[].codes": {"type":"array","text":"文字の並び","required":true},
+    "declaredConflicts[].port": {"type":"integer","text":"整数","required":true},
+    "services[].code": {"type":"string","text":"文字","required":true},
+    "services[].conflict": {"type":"boolean","text":"真偽","required":true},
+    "services[].name": {"type":"string","text":"文字","required":true},
+    "services[].pids": {"type":"array","text":"整数の並び","required":true},
+    "services[].port": {"type":"integer","text":"整数","required":true},
+    "services[].processNames": {"type":"array","text":"文字の並び","required":true},
+    "services[].role": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["ポートの取り合いはありません。"],
+   "errors": {},
+   "parts": ["port-conflicts"]
+  },
+  {
+   "op": "error.list",
+   "level": "read",
+   "about": "ログから見つけたエラー",
+   "route": "GET /api/v1/error-tasks",
+   "input": {"state":{"type":"string","enum":["open","ack","resolved","dismissed","snoozed"],"required":false,"from":["open"]}},
+   "output": {
+    "tasks[].id": {"type":"string","text":"文字","required":true},
+    "tasks[].last_seen_at": {"type":"integer","text":"時刻 (ミリ秒)","required":true},
+    "tasks[].occurrence_count": {"type":"integer","text":"整数","required":true},
+    "tasks[].service_code": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "tasks[].service_name": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "tasks[].severity": {"type":"string","text":"文字","required":true},
+    "tasks[].summary": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["片付いていないエラーはありません。"],
+   "errors": {},
+   "note": "200 件まで",
+   "parts": ["error-list"]
+  },
+  {
+   "op": "discovery.read",
+   "level": "read",
+   "about": "まだ登録していないリポと、見つからないリポ",
+   "route": "GET /api/v1/discovery",
+   "input": {},
+   "output": {
+    "candidates[].name": {"type":"string","text":"文字","required":true},
+    "candidates[].suggestedRuntime": {"type":"string","enum":["docker-compose","node","unknown"],"text":"`docker-compose` `node` `unknown`","required":true},
+    "missing": {"type":"array","text":"並び","required":true},
+    "missing[].code": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["全部登録してあります。"],
+   "errors": {},
+   "parts": ["discovery-list"]
+  }
+ ],
+ "acts": [],
+ "links": ["#service-unit"]
+}

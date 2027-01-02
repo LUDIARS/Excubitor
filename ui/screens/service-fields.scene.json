@@ -1,0 +1,12 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "service-fields",
+  "title": "起動に要る設定",
+  "state": {"code":"concordia"},
+  "needs": [{"part":"service-fields","why":"サービスが起動できない時に、足りない設定を見つけます。"},{"part":"fields-pick","why":"見るサービスを選びます。"}],
+  "body": [
+    {"type":"part","part":"fields-pick","with":{"code":"{$state.code}"},"on":{"pick":{"go":"service-fields","with":{"code":"{$event.code}"}}}},
+    {"type":"part","part":"service-fields","with":{"code":"{$state.code}"}}
+  ]
+}

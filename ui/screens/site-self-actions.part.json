@@ -1,0 +1,76 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "site-self-actions",
+  "title": "拠点の Excubitor に頼む所",
+  "own": true,
+  "props": {"node":{"type":"text"}},
+  "emits": {"asked":["id","peer"]},
+  "reads": {"mesh":{"op":"mesh.read"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.mesh.nodes",
+      "key": "node",
+      "where": {"path":"node","is":"{$props.node}"},
+      "empty": "この拠点は見つかりません。",
+      "title": "{node} の Excubitor",
+      "lines": [{"value":"つながっていないので、頼めません。","when":{"path":"can_ask","is":false},"tone":"warn"}],
+      "body": [
+        {
+          "type": "row",
+          "when": {"path":"can_ask","is":true},
+          "body": [
+            {
+              "type": "action",
+              "label": "新しい版を取り込む",
+              "op": "site.request",
+              "input": {"peer_id":"{peer_id}","target_kind":"excubitor","action":"update"},
+              "confirm": "{node} の Excubitor に、新しい版を取り込みます。動いている物は、まだ変わりません。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{peer_id}"}}
+            },
+            {
+              "type": "action",
+              "label": "取り込んで入れ替える",
+              "op": "site.request",
+              "input": {"peer_id":"{peer_id}","target_kind":"excubitor","action":"deploy"},
+              "look": "main",
+              "confirm": "{node} の Excubitor に新しい版を取り込み、再起動します。その間、この拠点の様子は見えません。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{peer_id}"}}
+            },
+            {
+              "type": "action",
+              "label": "取り込んだ版を反映する",
+              "op": "site.request",
+              "input": {"peer_id":"{peer_id}","target_kind":"excubitor","action":"reflect"},
+              "confirm": "{node} の Excubitor に、取り込んである版を反映します。再起動することがあります。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{peer_id}"}}
+            },
+            {
+              "type": "action",
+              "label": "再起動する",
+              "op": "site.request",
+              "input": {"peer_id":"{peer_id}","target_kind":"excubitor","action":"restart"},
+              "confirm": "{node} の Excubitor を再起動します。その間、この拠点の様子は見えません。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{peer_id}"}}
+            },
+            {
+              "type": "action",
+              "label": "変更をよけておく",
+              "op": "site.request",
+              "input": {"peer_id":"{peer_id}","target_kind":"excubitor","action":"stash"},
+              "look": "danger",
+              "confirm": "{node} の Excubitor に残っている、コミットしていない変更と新しいファイルを、よけて保存し、作業の場所から取り除きます。入れ替えは、この後で別に頼みます。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{peer_id}"}}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

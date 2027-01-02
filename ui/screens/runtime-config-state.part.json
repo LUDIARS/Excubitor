@@ -1,0 +1,26 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "runtime-config-state",
+  "title": "暗号化した設定の、項目の名前",
+  "own": true,
+  "props": {"code":{"type":"text"}},
+  "reads": {"conf":{"op":"config.runtime.read","input":{"code":"{$props.code}"}}},
+  "body": [
+    {"type":"text","value":[{"when":{"path":"$reads.conf.runtime_config.configured","is":true},"value":"登録済みの項目: {$reads.conf.runtime_config.keys|join}"},"まだ登録していません。"]},
+    {"type":"text","value":"値は出ません。中身には鍵が入ることがあるので、書き換えは今の画面でします。書き換えると、前の中身は全部置き換わります。","tone":"soft"},
+    {"type":"text","value":"Genius は、まだこの設定を読みません。保存しても動きは変わらないので、元の設定ファイルは消さないでください。","tone":"warn","when":{"path":"$props.code","is":"genius"}},
+    {"type":"link","when":{"path":"$props.code","not":"genius"},"label":"今の画面で書き換える","screen":"/#overview/local/{$props.code}"},
+    {"type":"link","when":{"path":"$props.code","is":"genius"},"label":"今の画面で書き換える","screen":"/#config"},
+    {
+      "type": "action",
+      "when": [{"path":"$props.code","is":"genius"},{"path":"$reads.conf.runtime_config.configured","is":true}],
+      "label": "設定を消す",
+      "op": "config.runtime.clear",
+      "input": {"code":"{$props.code}"},
+      "look": "danger",
+      "confirm": "「{$props.code}」の暗号化した設定 ({$reads.conf.runtime_config.keys|join}) を消します。元には戻せません。",
+      "done": "消しました。"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "launch-run",
+  "title": "組をまとめて起動、停止する所",
+  "own": true,
+  "reads": {"plan":{"op":"launch.plan"}},
+  "body": [
+    {
+      "type": "text",
+      "value": [
+        {"when":{"path":"$reads.plan.profile.selection","empty":false},"value":"保存してある組は {$reads.plan.profile.selection|count} 件: {$reads.plan.profile.selection|join}"},
+        "組はまだ選んでいません。"
+      ]
+    },
+    {"type":"text","value":"最後に保存したのは {$reads.plan.profile.updated_at|datetime}。","tone":"soft","when":{"path":"$reads.plan.profile.updated_at","empty":false}},
+    {
+      "type": "row",
+      "when": {"path":"$reads.plan.profile.selection","empty":false},
+      "body": [
+        {
+          "type": "action",
+          "label": "組を起動する",
+          "op": "launch.start",
+          "look": "main",
+          "confirm": "保存してある組を、順に起動します。組が使うほかのサービスも、先に起動します。\n{$reads.plan.profile.selection|join}",
+          "done": "終わりました。",
+          "show": [
+            {
+              "type": "list",
+              "from": "$result.results",
+              "key": "code",
+              "empty": "起動した物はありませんでした。",
+              "title": "{code}",
+              "badges": [
+                {"value":"できた","tone":"good","when":{"path":"ok","is":true}},
+                {"value":"飛ばした","tone":"soft","when":[{"path":"ok","is":false},{"path":"skipped","is":true}]},
+                {"value":"できなかった","tone":"bad","when":[{"path":"ok","is":false},{"path":"skipped","is":false}]}
+              ],
+              "lines": [{"value":"{message}","when":{"path":"message","empty":false}}]
+            }
+          ]
+        },
+        {
+          "type": "action",
+          "label": "組を止める",
+          "op": "launch.stop",
+          "look": "danger",
+          "confirm": "保存してある組を、全部止めます。もう一度起動するまで、だれも使えません。\n{$reads.plan.profile.selection|join}",
+          "done": "終わりました。",
+          "show": [
+            {
+              "type": "list",
+              "from": "$result.results",
+              "key": "code",
+              "empty": "止めた物はありませんでした。",
+              "title": "{code}",
+              "badges": [
+                {"value":"できた","tone":"good","when":{"path":"ok","is":true}},
+                {"value":"飛ばした","tone":"soft","when":[{"path":"ok","is":false},{"path":"skipped","is":true}]},
+                {"value":"できなかった","tone":"bad","when":[{"path":"ok","is":false},{"path":"skipped","is":false}]}
+              ],
+              "lines": [{"value":"{message}","when":{"path":"message","empty":false}}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

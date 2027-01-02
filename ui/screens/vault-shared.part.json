@@ -1,0 +1,37 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "vault-shared",
+  "title": "AI に共有している値",
+  "props": {"project":{"type":"text","default":""}},
+  "reads": {"all":{"op":"vault.shared.list","input":{"project":"{$props.project}"}}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.entries",
+      "key": "name",
+      "empty": "共有している値はありません。",
+      "title": "{name}",
+      "lines": ["{value}","{updated_at|datetime} に変えた"],
+      "body": [
+        {
+          "type": "fold",
+          "title": "値を変える",
+          "body": [
+            {
+              "type": "form",
+              "fields": [{"name":"value","label":"新しい値","input":"textarea","required":true,"max":65536,"value":"{value}","hint":"AI が読める値です。鍵やパスワードは入れないでください。"}],
+              "submit": {
+                "label": "保存する",
+                "op": "vault.shared.save",
+                "input": {"name":"{name}","project":"{$props.project}"},
+                "confirm": "「{name}」の値を書き換えます。前の値は残りません。使うサービスには、次の起動から渡ります。",
+                "done": "保存しました。"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

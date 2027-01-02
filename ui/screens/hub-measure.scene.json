@@ -1,0 +1,18 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "hub-measure",
+  "title": "計測",
+  "about": "重い物、遅い物、ぶつかっている物を調べます。",
+  "body": [
+    {
+      "type": "grid",
+      "columns": 3,
+      "body": [
+        {"type":"section","body":[{"type":"link","label":"メモリと CPU","go":"memory"},{"type":"text","value":"増え続けている物と、上限を超えた物","tone":"soft"}]},
+        {"type":"section","body":[{"type":"link","label":"関数ごとの計測","go":"function-metrics"},{"type":"text","value":"遅い関数と、失敗の多い関数","tone":"soft"}]},
+        {"type":"section","body":[{"type":"link","label":"ポート","go":"ports"},{"type":"text","value":"だれがどのポートを使っているか","tone":"soft"}]}
+      ]
+    }
+  ]
+}

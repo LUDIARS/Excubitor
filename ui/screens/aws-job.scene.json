@@ -1,0 +1,10 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "aws-job",
+  "title": "AWS の計算ジョブ",
+  "own": true,
+  "state": {"id":""},
+  "needs": [{"part":"aws-job-view","why":"ジョブの様子を見て、止めます。"}],
+  "body": [{"type":"link","label":"一覧へ戻る","go":"aws-jobs"},{"type":"part","part":"aws-job-view","with":{"id":"{$state.id}"}}]
+}

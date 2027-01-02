@@ -1,0 +1,87 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "site-service-actions",
+  "title": "拠点のサービス 1 つに頼む所",
+  "own": true,
+  "props": {"node":{"type":"text"},"peer":{"type":"text","default":""},"code":{"type":"text"}},
+  "emits": {"asked":["id","peer"]},
+  "body": [
+    {
+      "type": "fold",
+      "title": "頼む",
+      "body": [
+        {
+          "type": "row",
+          "body": [
+            {
+              "type": "action",
+              "label": "新しい版を取り込む",
+              "op": "site.request",
+              "input": {"peer_id":"{$props.peer}","target_kind":"service","code":"{$props.code}","action":"update"},
+              "confirm": "{$props.node} の「{$props.code}」に、新しい版を取り込みます。動いている物は、まだ変わりません。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{$props.peer}"}}
+            },
+            {
+              "type": "action",
+              "label": "取り込んで入れ替える",
+              "op": "site.request",
+              "input": {"peer_id":"{$props.peer}","target_kind":"service","code":"{$props.code}","action":"deploy"},
+              "confirm": "{$props.node} の「{$props.code}」に新しい版を取り込み、再起動します。その間は使えません。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{$props.peer}"}}
+            },
+            {
+              "type": "action",
+              "label": "取り込んだ版を反映する",
+              "op": "site.request",
+              "input": {"peer_id":"{$props.peer}","target_kind":"service","code":"{$props.code}","action":"reflect"},
+              "confirm": "{$props.node} の「{$props.code}」に、取り込んである版を反映します。再起動することがあります。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{$props.peer}"}}
+            },
+            {
+              "type": "action",
+              "label": "起動する",
+              "op": "site.request",
+              "input": {"peer_id":"{$props.peer}","target_kind":"service","code":"{$props.code}","action":"start"},
+              "confirm": "{$props.node} の「{$props.code}」を起動します。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{$props.peer}"}}
+            },
+            {
+              "type": "action",
+              "label": "再起動する",
+              "op": "site.request",
+              "input": {"peer_id":"{$props.peer}","target_kind":"service","code":"{$props.code}","action":"restart"},
+              "confirm": "{$props.node} の「{$props.code}」を再起動します。その間は使えません。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{$props.peer}"}}
+            },
+            {
+              "type": "action",
+              "label": "止める",
+              "op": "site.request",
+              "input": {"peer_id":"{$props.peer}","target_kind":"service","code":"{$props.code}","action":"stop"},
+              "look": "danger",
+              "confirm": "{$props.node} の「{$props.code}」を止めます。もう一度起動するまで使えません。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{$props.peer}"}}
+            },
+            {
+              "type": "action",
+              "label": "変更をよけておく",
+              "op": "site.request",
+              "input": {"peer_id":"{$props.peer}","target_kind":"service","code":"{$props.code}","action":"stash"},
+              "look": "danger",
+              "confirm": "{$props.node} の「{$props.code}」に残っている、コミットしていない変更と新しいファイルを、よけて保存し、作業の場所から取り除きます。入れ替えは、この後で別に頼みます。",
+              "done": "頼みました。",
+              "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{$props.peer}"}}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "release-plan",
+  "title": "まとめ 1 つの置き場所とビルドの順",
+  "props": {"name":{"type":"text"}},
+  "reads": {"one":{"op":"release.read","input":{"name":"{$props.name}"}}},
+  "words": {"role":{"primary":"本体","cli":"コマンド","optional":"付けても付けなくてもよい","lib":"部品"}},
+  "body": [
+    {
+      "type": "section",
+      "title": "{$reads.one.manifest.display_name}",
+      "body": [
+        {"type":"text","value":"{$reads.one.manifest.description}","tone":"soft","when":{"path":"$reads.one.manifest.description","empty":false}},
+        {"type":"text","value":"リポがそろっているか、変更が残っていないかは確かめていません。ビルドできるかは、まだ分かりません。","tone":"warn","when":{"path":"$reads.one.plan.errors","empty":false}}
+      ]
+    },
+    {
+      "type": "list",
+      "from": "$reads.one.plan.components",
+      "key": "code",
+      "title": "{code}",
+      "badges": [{"value":"{role|words:role}","tone":"accent","when":{"path":"role","is":"primary"}},{"value":"{role|words:role}","tone":"soft","when":{"path":"role","not":"primary"}}],
+      "lines": [
+        "置き場所は {bundleSubdir}",
+        {"value":"{git.branch} の {git.commit|truncate:10}","when":{"path":"git","empty":false}},
+        {"value":"コミットしていない変更があります。","when":{"path":"git.dirty","is":true},"tone":"warn"}
+      ]
+    },
+    {"type":"text","value":"ビルドの順: {$reads.one.plan.buildOrder|join:→}"}
+  ]
+}

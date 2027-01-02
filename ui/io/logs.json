@@ -1,0 +1,45 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "logs",
+ "title": "ログ",
+ "address": "#logs",
+ "menu": true,
+ "own": false,
+ "state": {"codes":""},
+ "needs": [{"part":"log-lines","why":"何が起きたかを、新しい順に読みます。"},{"part":"service-pick","why":"見たいサービスのログだけにします。"}],
+ "parts": ["log-lines","service-pick"],
+ "reads": [
+  {
+   "op": "service.list",
+   "level": "read",
+   "about": "この PC のサービスの一覧",
+   "route": "GET /api/v1/services",
+   "input": {},
+   "output": {"services":{"type":"array","text":"並び","required":true},"services[].code":{"type":"string","text":"文字","required":true},"services[].name":{"type":"string","text":"文字","required":true}},
+   "empty": [],
+   "errors": {},
+   "parts": ["service-pick"]
+  },
+  {
+   "op": "log.recent",
+   "level": "read",
+   "about": "サービスの、さいきんのログ",
+   "route": "GET /api/v1/logs/recent",
+   "input": {"codes":{"type":"string","maxLength":2000,"required":false,"from":["{$props.codes}"]},"limit":{"type":"integer","required":false,"from":["{$props.size}"]}},
+   "output": {
+    "logs[].channel": {"type":"string","text":"文字","required":true},
+    "logs[].code": {"type":"string","text":"文字","required":true},
+    "logs[].id": {"type":"integer","text":"整数","required":true},
+    "logs[].level": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "logs[].line": {"type":"string","text":"文字","required":true},
+    "logs[].ts": {"type":"integer","text":"時刻 (ミリ秒)","required":true}
+   },
+   "empty": ["ログはまだありません。"],
+   "errors": {},
+   "note": "codes は、コードをカンマで並べた文字。空なら全部。limit は 5000 まで",
+   "parts": ["log-lines"]
+  }
+ ],
+ "acts": [],
+ "links": ["#ai-logs","#logs"]
+}

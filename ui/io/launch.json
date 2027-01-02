@@ -1,0 +1,97 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "launch",
+ "title": "まとめて起動",
+ "about": "よく使うサービスを組にして、いっぺんに起動し、止めます。",
+ "address": "#launch",
+ "menu": true,
+ "own": true,
+ "state": {},
+ "needs": [{"part":"launch-run","why":"保存してある組を起動し、止めます。"},{"part":"launch-set-form","why":"組に入れるサービスを選びます。"},{"part":"launch-plan-list","why":"選んだ物が起動できるか、もう動いているかを見ます。"}],
+ "parts": ["launch-plan-list","launch-run","launch-set-form"],
+ "reads": [
+  {
+   "op": "launch.plan",
+   "level": "read",
+   "about": "まとめて起動する組と、起動できるサービス",
+   "route": "GET /api/v1/launch/plan",
+   "input": {},
+   "output": {
+    "profile.auto_launch": {"type":"boolean","text":"真偽","required":true},
+    "profile.selection": {"type":"array","text":"文字の並び","required":true},
+    "profile.updated_at": {"type":["integer","null"],"text":"時刻 (ミリ秒) (空あり)","required":true},
+    "projects[].project_code": {"type":"string","text":"文字","required":true},
+    "projects[].services[].code": {"type":"string","text":"文字","required":true},
+    "projects[].services[].depends_on": {"type":"array","text":"文字の並び","required":true},
+    "projects[].services[].disabled": {"type":"boolean","text":"真偽","required":true},
+    "projects[].services[].name": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "projects[].services[].runtime": {"type":"string","text":"文字","required":true},
+    "projects[].services[].selected": {"type":"boolean","text":"真偽","required":true},
+    "projects[].services[].startable": {"type":"boolean","text":"真偽","required":true},
+    "projects[].services[].state": {"type":"string","text":"文字","required":true}
+   },
+   "empty": ["サービスは登録していません。","組に入れた物はありません。"],
+   "errors": {},
+   "parts": ["launch-plan-list","launch-run","launch-set-form"]
+  },
+  {
+   "op": "service.list",
+   "level": "read",
+   "about": "この PC のサービスの一覧",
+   "route": "GET /api/v1/services",
+   "input": {},
+   "output": {"services":{"type":"array","text":"並び","required":true},"services[].code":{"type":"string","text":"文字","required":true},"services[].name":{"type":"string","text":"文字","required":true}},
+   "empty": [],
+   "errors": {},
+   "parts": ["launch-set-form"]
+  }
+ ],
+ "acts": [
+  {
+   "op": "launch.start",
+   "level": "human",
+   "about": "組のサービスを、順にまとめて起動する",
+   "route": "POST /api/v1/launch/start",
+   "input": {},
+   "confirm": true,
+   "output": {
+    "results[].code": {"type":"string","text":"文字","required":true},
+    "results[].message": {"type":"string","text":"文字","required":true},
+    "results[].ok": {"type":"boolean","text":"真偽","required":true},
+    "results[].skipped": {"type":"boolean","text":"真偽","required":true}
+   },
+   "errors": {"invalid_body":"入れた値の形が違います。"},
+   "note": "codes が無ければ、保存した組を使う。1 つが失敗しても 200 で、results に訳が入る",
+   "parts": ["launch-run"]
+  },
+  {
+   "op": "launch.stop",
+   "level": "human",
+   "about": "組のサービスを、まとめて止める",
+   "route": "POST /api/v1/launch/stop",
+   "input": {},
+   "confirm": true,
+   "output": {
+    "results[].code": {"type":"string","text":"文字","required":true},
+    "results[].message": {"type":"string","text":"文字","required":true},
+    "results[].ok": {"type":"boolean","text":"真偽","required":true},
+    "results[].skipped": {"type":"boolean","text":"真偽","required":true}
+   },
+   "errors": {"invalid_body":"入れた値の形が違います。"},
+   "note": "codes が無ければ、保存した組を使う",
+   "parts": ["launch-run"]
+  },
+  {
+   "op": "launch.save",
+   "level": "write",
+   "about": "まとめて起動する組を保存する",
+   "route": "PUT /api/v1/launch/profile",
+   "input": {"selection":{"type":"array","items":{"type":"string"},"required":true,"from":["入力欄「まとめて起動するサービス」"]},"auto_launch":{"type":"boolean","required":false,"from":["入力欄「PC の起動と一緒に起動する」"]}},
+   "confirm": false,
+   "output": {"profile.selection":{"type":"array","text":"文字の並び","required":true}},
+   "errors": {"invalid_body":"入れた値の形が違います。"},
+   "parts": ["launch-set-form"]
+  }
+ ],
+ "links": ["#service-unit"]
+}

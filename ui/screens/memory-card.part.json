@@ -1,0 +1,46 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "memory-card",
+  "title": "1 つの対象のメモリと CPU",
+  "props": {"card":{"type":"object"}},
+  "words": {"leak":{"insufficient":"まだ分からない","ok":"問題なし","suspect":"増え続けているかもしれない","leaking":"増え続けている"},"leakTone":{"insufficient":"soft","ok":"good","suspect":"warn","leaking":"bad"}},
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {"type":"text","value":"{$props.card.leak.verdict|words:leak}","tone":"{$props.card.leak.verdict|words:leakTone}","when":{"path":"$props.card.target_kind","not":"host"}},
+        {"type":"text","value":"決めた上限を超えています","tone":"bad","when":{"path":"$props.card.budget.ok","is":false}},
+        {"type":"text","value":"CPU {$props.card.cpu_pct|number}%","tone":"plain","when":{"path":"$props.card.cpu_pct","empty":false}}
+      ]
+    },
+    {
+      "type": "custom",
+      "draw": "resource-trend",
+      "with": {"kind":"memory","now":"{$props.card.rss_bytes}","limit":"{$props.card.budget.rss_budget_bytes}","total":"{$props.card.detail.totalMemBytes}","points":"{$props.card.spark}"}
+    },
+    {"type":"custom","draw":"resource-trend","with":{"kind":"cpu","now":"{$props.card.cpu_pct}","limit":"{$props.card.budget.cpu_budget_pct}","points":"{$props.card.cpu_spark}"}},
+    {
+      "type": "detail",
+      "rows": [
+        {"label":"確かめた時刻","value":"{$props.card.sampled_at|datetime}"},
+        {"label":"プロセス番号","value":"{$props.card.pid}","when":{"path":"$props.card.pid","empty":false}},
+        {"label":"測り方","value":"{$props.card.primary_source}"},
+        {"label":"CPU の数","value":"{$props.card.detail.cpuCount}","when":{"path":"$props.card.detail.cpuCount","empty":false}},
+        {
+          "label": "使っているヒープ",
+          "value": "{$props.card.heap_used_bytes|number} バイト / {$props.card.heap_total_bytes|number} バイト",
+          "when": {"path":"$props.card.heap_used_bytes","empty":false}
+        },
+        {"label":"ヒープの外","value":"{$props.card.external_bytes|number} バイト","when":{"path":"$props.card.external_bytes","empty":false}},
+        {
+          "label": "メモリの増え方",
+          "value": "1 時間に {$props.card.leak.slopeBytesPerHour|number} バイト",
+          "when": [{"path":"$props.card.target_kind","not":"host"},{"path":"$props.card.leak.verdict","not":"insufficient"}]
+        },
+        {"label":"メモリの上限","value":"{$props.card.budget.rss_budget_bytes|number} バイト","when":{"path":"$props.card.budget.rss_budget_bytes","empty":false}},
+        {"label":"CPU の上限","value":"{$props.card.budget.cpu_budget_pct}%","when":{"path":"$props.card.budget.cpu_budget_pct","empty":false}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "coverage-list",
+  "title": "どの拠点がどのサービスを受け持つか",
+  "own": true,
+  "emits": {"asked":["id","peer","node"]},
+  "reads": {"mesh":{"op":"mesh.read"}},
+  "state": {"word":"","issue":"","server":"true"},
+  "words": {
+    "health": {"up":"動いている","down":"止まっている","unmonitored":"確かめ方が無い","unknown":"まだ確かめていない"},
+    "healthTone": {"up":"good","down":"bad","unmonitored":"soft","unknown":"soft"},
+    "issue": {"duplicate_managed":"2 つ以上の拠点が動かしている","uncovered":"受け持つ拠点がない","down":"止まっている"}
+  },
+  "body": [
+    {
+      "type": "row",
+      "body": [
+        {"type":"filter","state":"word","label":"サービスを探す","as":"text"},
+        {"type":"filter","state":"server","label":"種類","as":"select","all":"全部","options":[{"value":"true","label":"サーバーで動かすサービスだけ"}]},
+        {"type":"filter","state":"issue","label":"出す物","as":"select","all":"全部","options":[{"value":"true","label":"直す所がある物だけ"}]}
+      ]
+    },
+    {
+      "type": "list",
+      "from": "$reads.mesh.coverage",
+      "key": "code",
+      "where": [
+        {
+          "any": [{"path":"name","has":"{$state.word}"},{"path":"code","has":"{$state.word}"},{"path":"project_code","has":"{$state.word}"},{"path":"repository","has":"{$state.word}"}]
+        },
+        {"path":"has_issue","is":"{$state.issue}"},
+        {"path":"server_install_candidate","is":"{$state.server}"}
+      ],
+      "empty": "条件に合うサービスがありません。",
+      "title": "{name}",
+      "badges": [{"value":"直す所がある","tone":"warn","when":{"path":"has_issue","is":true}}],
+      "lines": ["{code}"],
+      "body": [
+        {
+          "type": "table",
+          "from": "nodes",
+          "key": "node",
+          "empty": "どの拠点にもありません。",
+          "columns": [
+            {"label":"拠点","value":"{node}"},
+            {"label":"受け持ち","value":[{"when":{"path":"covered","is":false},"value":"受け持たない"},{"when":{"path":"kind","is":"managed"},"value":"動かす"},"見ているだけ"]},
+            {"label":"様子","value":"{health|words:health}"},
+            {"label":"決め方","value":[{"when":{"path":"source","is":"override"},"value":"人が決めた"},"登録のとおり"]},
+            {"label":"確かめた時刻","value":"{checked_at|datetime|or:まだ}"}
+          ]
+        },
+        {
+          "type": "fold",
+          "title": "この拠点の受け持ちを変える",
+          "body": [
+            {
+              "type": "row",
+              "body": [
+                {"type":"action","label":"登録のとおりに戻す","op":"coverage.save","input":{"code":"{code}","covered":null},"done":"登録のとおりにしました。"},
+                {"type":"action","label":"受け持つ","op":"coverage.save","input":{"code":"{code}","covered":true},"done":"この拠点が受け持つようにしました。"},
+                {"type":"action","label":"受け持たない","op":"coverage.save","input":{"code":"{code}","covered":false},"done":"この拠点は受け持たないようにしました。"}
+              ]
+            }
+          ]
+        },
+        {
+          "type": "fold",
+          "when": {"path":"installs","empty":false},
+          "title": "ほかの拠点に入れる",
+          "body": [
+            {
+              "type": "list",
+              "from": "installs",
+              "key": "node",
+              "title": "{node}",
+              "lines": [{"value":"入れられません: {blocked}","when":{"path":"blocked","empty":false}}],
+              "body": [
+                {
+                  "type": "action",
+                  "when": {"path":"blocked","empty":true},
+                  "label": "この拠点に入れる",
+                  "op": "site.request",
+                  "input": {"peer_id":"{peer_id}","target_kind":"service","code":"{$up.code}","action":"bootstrap","repository":"{$up.repository}"},
+                  "confirm": "{node} に「{$up.name}」を入れます。{$up.repository} を取ってきて、準備をした後に起動します。",
+                  "done": "頼みました。届いたか分からない時は、もう一度押す前に、その拠点の履歴を見てください。",
+                  "emit": {"event":"asked","with":{"id":"{$result.operation.id}","peer":"{peer_id}","node":"{node}"}}
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

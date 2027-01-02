@@ -1,0 +1,60 @@
+{
+  "update.list": {
+    "level": "read",
+    "about": "サービスの更新が来ているか",
+    "route": "GET /api/v1/updates",
+    "output": {
+      "updates": [{"code":"text","repoDir":"text?","branch":"text?","behind":"integer","ahead":"integer","dirty":"flag","available":"flag","note":"text?","fetched":"flag"}],
+      "fetched": "flag",
+      "refreshing": "flag"
+    },
+    "why": "今は Node 版 (src/update/router.ts) にだけある。"
+  },
+  "update.refresh": {
+    "level": "write",
+    "about": "更新が来ているかを、取りに行く",
+    "route": "GET /api/v1/updates?fetch=1",
+    "output": {
+      "updates": [{"code":"text","repoDir":"text?","branch":"text?","behind":"integer","ahead":"integer","dirty":"flag","available":"flag","note":"text?","fetched":"flag"}],
+      "fetched": "flag",
+      "refreshing": "flag"
+    },
+    "why": "今は Node 版 (src/update/router.ts) にだけある。読むだけの口に見えるが、全部のリポで取りに行くので、書く操作として分ける"
+  },
+  "service.update": {
+    "level": "human",
+    "about": "サービスを新しい版にして、動いていれば再起動する",
+    "route": "POST /api/v1/services/:code/update",
+    "input": {"code":"text:128","install?":"flag","restart?":"flag"},
+    "output": {"code":"text","ok":"flag","steps":[{"step":"text","ok":"flag","detail":"text"}]},
+    "errors": ["use_excubitor_service_target","not_found","invalid_body"],
+    "why": "今は Node 版 (src/update/router.ts) にだけある。途中で失敗した時は、error の無い 400 を返す"
+  },
+  "daily.save": {
+    "level": "human",
+    "about": "毎朝の更新の設定を変える",
+    "route": "PUT /api/v1/daily-update",
+    "input": {"enabled":"flag","time":"text:5","timezone":"text:100"},
+    "output": {"settings":{"enabled":"flag","time":"text","timezone":"text"}},
+    "errors": ["invalid_settings","recovery_requires_attention"],
+    "why": "今は Node 版 (src/update/daily/router.ts) にだけある。C++ 版にあるのは、HTML を返すフォームの口 (POST /ui/daily/save、web_ui.hpp) だけ"
+  },
+  "daily.recover": {
+    "level": "human",
+    "about": "失敗した更新を、前の版に戻し直す",
+    "route": "POST /api/v1/daily-update/runs/:id/recover",
+    "input": {"id":"text:128"},
+    "output": {"accepted":"flag"},
+    "errors": ["recovery_unavailable_or_busy"],
+    "why": "今は Node 版 (src/update/daily/router.ts) にだけある。C++ 版には処理 (daily_save.cpp) があるが、口が無い"
+  },
+  "backup.inspect": {
+    "level": "read",
+    "about": "データベースの控えが、戻せる形でそろっているか",
+    "route": "GET /api/v1/pg-backup/inspect",
+    "input": {"target":"=drill|concordia|revisor|expiry"},
+    "output": {"kind":"=files|expiry","ok":"flag","stamp?":"text","databases?":["text"],"days?":"integer","total?":"integer","expired?":["text"]},
+    "errors": ["inventory_unavailable"],
+    "why": "C++ 版は、HTML の画面 (/ui/pg-backup、web_ui.hpp) が中の検査を直に呼んでいて、データで返す口が無い。今の画面も、隔離した試験の環境でだけ出る"
+  }
+}

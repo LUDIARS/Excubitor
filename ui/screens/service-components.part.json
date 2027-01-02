@@ -1,0 +1,52 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "service-components",
+  "title": "サービスを作っている部品の一覧",
+  "props": {"site":{"type":"text"},"code":{"type":"text"}},
+  "emits": {"open":["code"],"site":[]},
+  "reads": {"all":{"op":"overview.read"}},
+  "words": {"state":{"up":"動いている","partial":"一部だけ動いている","down":"止まっているか、確かめられない"},"stateTone":{"up":"good","partial":"warn","down":"bad"}},
+  "body": [
+    {
+      "type": "list",
+      "from": "$reads.all.sites",
+      "key": "id",
+      "where": {"path":"id","is":"{$props.site}"},
+      "empty": "この拠点は見つかりません。",
+      "title": "{name}",
+      "badges": [{"value":"つながらない","tone":"bad","when":{"path":"connected","is":false}},{"value":"様子が古い","tone":"warn","when":{"path":"stale","is":true}}],
+      "lines": [{"value":"最新の様子ではありません。前に確かめた結果です。","when":{"any":[{"path":"stale","is":true},{"path":"connected","is":false}]},"tone":"warn"}],
+      "body": [
+        {
+          "type": "list",
+          "from": "services",
+          "key": "code",
+          "where": {"path":"code","is":"{$props.code}"},
+          "empty": "このサービスは見つかりません。",
+          "title": "{name}",
+          "badges": [{"value":"{state|words:state}","tone":"{state|words:stateTone}"}],
+          "lines": ["部品 {components|count} 個"],
+          "body": [
+            {
+              "type": "list",
+              "from": "components",
+              "key": "code",
+              "empty": "部品がありません。",
+              "title": "{name}",
+              "badges": [
+                {"value":"{state|words:state}","tone":"{state|words:stateTone}","when":{"path":"observed","is":true}},
+                {"value":"まだ確かめていない","tone":"soft","when":{"path":"observed","is":false}},
+                {"value":"使わない設定","tone":"soft","when":{"path":"disabled","is":true}},
+                {"value":"PC と一緒に起動","tone":"accent","when":{"path":"startup","is":true}}
+              ],
+              "lines": ["{code}、版 {version|or:分からない}",{"value":"{checked_at|datetime} に確かめた","when":{"path":"checked_at","empty":false}}],
+              "body": [{"type":"link","when":{"path":"$props.site","is":"local"},"label":"動かす・調べる","emit":{"event":"open","with":{"code":"{code}"}}}]
+            }
+          ]
+        },
+        {"type":"link","when":{"path":"local","not":true},"label":"この拠点に頼む","emit":{"event":"site"}}
+      ]
+    }
+  ]
+}

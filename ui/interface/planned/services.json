@@ -1,0 +1,95 @@
+{
+  "dashboard.read": {
+    "level": "read",
+    "about": "気をつけるサービスと、全体の数",
+    "route": "GET /api/v1/dashboard",
+    "output": {
+      "generated_at": "ms",
+      "summary": {
+        "up": "integer",
+        "partial": "integer",
+        "down": "integer",
+        "cpu_pct": "number?",
+        "memory_mib": "integer",
+        "downtime_minutes": "integer",
+        "current_downtime_minutes": "integer",
+        "metric_error_services": "integer",
+        "open_errors": "integer"
+      },
+      "services": [
+        {
+          "code": "text",
+          "name": "text",
+          "project_code": "text",
+          "state": "=running|stopped|stale|unknown|pending|crashed|exited",
+          "reasons": ["text"],
+          "cpu_pct": "number?",
+          "memory_mib": "integer?",
+          "metric_state": "=none|idle|ok|errors|failed",
+          "metric_errors": "integer?",
+          "open_errors": "integer",
+          "port": "integer?"
+        }
+      ]
+    },
+    "why": "今は、画面 (frontend/src/pages/Dashboard.tsx) が 6 つの口の答えを足し合わせ、気をつける物か、確かめた結果が古いかを自分で決めている。画面に判断を持たせないために、1 つの答えにする。services は、気をつける物だけを、急ぐ順に返す"
+  },
+  "service.commits": {
+    "level": "read",
+    "about": "サービスのリポの、さいきんの変更",
+    "route": "GET /api/v1/services/:code/commits",
+    "input": {"code":"text:128","limit?":"integer"},
+    "output": {"code":"text","commits":[{"hash":"text","subject":"text","author":"text","date":"iso","relative":"text"}],"note?":"text"},
+    "errors": ["not_found"],
+    "why": "今は Node 版 (src/update/router.ts) にだけある。"
+  },
+  "service.security-report": {
+    "level": "read",
+    "about": "サービスの安全の調べの記録",
+    "route": "GET /api/v1/services/:code/security-report",
+    "input": {"code":"text:100"},
+    "output": {
+      "report": {
+        "?": true,
+        "id": "text",
+        "service": "text",
+        "observedAt": "iso",
+        "recordedAt": "iso",
+        "author": "text",
+        "scope": "text",
+        "dependencies": {"status":"=reviewed|findings|unverified","summary":"text","details":"text"},
+        "communications": {"status":"=reviewed|findings|unverified","summary":"text","details":"text"},
+        "vulnerabilities": {"status":"=reviewed|findings|unverified","summary":"text","details":"text"},
+        "coverage": {"status":"=reviewed|findings|unverified","summary":"text","details":"text"}
+      }
+    },
+    "errors": ["invalid_service","not_found","report_read_failed"],
+    "why": "今は Node 版 (src/security-reports/router.ts) にだけある。"
+  },
+  "service.settings": {
+    "level": "read",
+    "about": "サービスの起動に要る設定が、そろっているか",
+    "route": "POST /api/v1/settings (op は describe)",
+    "input": {"service":"text:96"},
+    "output": {
+      "fields": [
+        {
+          "name": "text",
+          "type": "=label|authority|routing|environment|port|loopback|https|ephemeral|secret",
+          "required": "flag",
+          "editable": "flag",
+          "registered": "flag?",
+          "bound": "flag?",
+          "effective": "flag?",
+          "decryptable": "flag?",
+          "applied": "flag?",
+          "source": "=local|project|peer|local-override|runtime|settings|catalog"
+        }
+      ],
+      "missing": ["text"],
+      "running": "flag"
+    },
+    "errors": ["denied","unavailable"],
+    "why": "C++ 版の口 (native/src/backend/settings_ui.hpp) は Linux にだけあり、本人用の短い認可 (鍵) を毎回送る形。画面の口でログインした本人を確かめて、鍵の欄なしで読めるようにする。値は返さない"
+  }
+}

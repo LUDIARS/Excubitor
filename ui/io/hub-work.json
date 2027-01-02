@@ -1,0 +1,15 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "hub-work",
+ "title": "更新と計算",
+ "about": "新しい版を入れ、配る物をまとめ、重い計算を動かします。",
+ "address": "#hub-work",
+ "menu": true,
+ "own": true,
+ "state": {},
+ "needs": [],
+ "parts": [],
+ "reads": [],
+ "acts": [],
+ "links": ["#aws-jobs","#aws-targets","#backup","#colab","#daily-update","#releases","#sites","#terminal","#updates","#viewer","#viewer-monitor"]
+}

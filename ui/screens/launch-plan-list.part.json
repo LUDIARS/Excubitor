@@ -1,0 +1,42 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "part",
+  "name": "launch-plan-list",
+  "title": "起動できるサービスの一覧",
+  "emits": {"open":["code"]},
+  "reads": {"plan":{"op":"launch.plan"}},
+  "state": {"only":""},
+  "words": {
+    "state": {"running":"動いている","stopped":"止まっている","crashed":"落ちた","exited":"終わった","pending":"確かめている","unknown":"分からない","stale":"確かめた結果が古い","starting":"起動中"},
+    "stateTone": {"running":"good","stopped":"bad","crashed":"bad","exited":"bad","pending":"soft","unknown":"soft","stale":"warn","starting":"accent"},
+    "runtime": {"node":"Node","native":"C++ のプログラム","docker":"Docker","docker-compose":"Docker Compose","app":"アプリ","dev-process-md":"手順書どおりに起動","android":"Android"}
+  },
+  "body": [
+    {"type":"filter","state":"only","label":"組","as":"select","all":"全部","options":[{"value":"true","label":"組に入れた物だけ"}]},
+    {
+      "type": "list",
+      "from": "$reads.plan.projects",
+      "key": "project_code",
+      "empty": "サービスは登録していません。",
+      "title": "{project_code}",
+      "body": [
+        {
+          "type": "list",
+          "from": "services",
+          "key": "code",
+          "where": {"path":"selected","is":"{$state.only}"},
+          "empty": "組に入れた物はありません。",
+          "title": "{name??code}",
+          "badges": [
+            {"value":"{state|words:state}","tone":"{state|words:stateTone}"},
+            {"value":"組に入っている","tone":"accent","when":{"path":"selected","is":true}},
+            {"value":"ここからは起動できない","tone":"soft","when":{"path":"startable","is":false}},
+            {"value":"使わない設定","tone":"soft","when":{"path":"disabled","is":true}}
+          ],
+          "lines": ["{code}、{runtime|words:runtime}",{"value":"先に要る物: {depends_on|join}","when":{"path":"depends_on","empty":false}}],
+          "body": [{"type":"link","label":"開く","emit":{"event":"open","with":{"code":"{code}"}}}]
+        }
+      ]
+    }
+  ]
+}

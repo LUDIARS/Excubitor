@@ -1,0 +1,12 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "function-metrics",
+  "title": "関数ごとの計測",
+  "state": {"code":"concordia"},
+  "needs": [{"part":"function-metrics","why":"遅い関数と、失敗の多い関数を見つけます。"},{"part":"metrics-pick","why":"見るサービスを選びます。"}],
+  "body": [
+    {"type":"part","part":"metrics-pick","with":{"code":"{$state.code}"},"on":{"pick":{"go":"function-metrics","with":{"code":"{$event.code}"}}}},
+    {"type":"part","part":"function-metrics","with":{"code":"{$state.code}"}}
+  ]
+}

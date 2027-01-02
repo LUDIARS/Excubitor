@@ -1,0 +1,39 @@
+{
+ "format": "excubitor-ui-io/1",
+ "scene": "release",
+ "title": "配る物の中身",
+ "address": "#release",
+ "menu": false,
+ "own": false,
+ "state": {"name":""},
+ "needs": [{"part":"release-plan","why":"どこに何を置き、どの順にビルドするかを見ます。"}],
+ "parts": ["release-plan"],
+ "reads": [
+  {
+   "op": "release.read",
+   "level": "read",
+   "about": "まとめ 1 つの、置き場所とビルドの順",
+   "route": "GET /api/v1/releases/:name",
+   "input": {"name":{"type":"string","maxLength":64,"required":true,"from":["{$props.name}"]}},
+   "output": {
+    "manifest.description": {"type":["string","null"],"text":"文字 (空あり)","required":true},
+    "manifest.display_name": {"type":"string","text":"文字","required":true},
+    "plan.buildOrder": {"type":"array","text":"文字の並び","required":true},
+    "plan.components[].bundleSubdir": {"type":"string","text":"文字","required":true},
+    "plan.components[].code": {"type":"string","text":"文字","required":true},
+    "plan.components[].git": {"type":"object","text":"組","required":false},
+    "plan.components[].git.branch": {"type":"string","text":"文字","required":false},
+    "plan.components[].git.commit": {"type":"string","text":"文字","required":false},
+    "plan.components[].git.dirty": {"type":"boolean","text":"真偽","required":false},
+    "plan.components[].role": {"type":"string","enum":["primary","cli","optional","lib"],"text":"`primary` `cli` `optional` `lib`","required":true},
+    "plan.errors": {"type":"array","text":"文字の並び","required":true}
+   },
+   "empty": [],
+   "errors": {"forbidden":"この PC からだけ見られます。","not_found":"見つかりません。消されたか、名前が変わっています。","manifest_unavailable":"まとめ方のファイルを読めません。中身が変わっているかもしれません。","metadata_unavailable":"リポの様子を読めませんでした。"},
+   "note": "C++ 版は git を読まないので、今は git が付かない。リポがそろっているかも確かめていない",
+   "parts": ["release-plan"]
+  }
+ ],
+ "acts": [],
+ "links": ["#releases"]
+}

@@ -1,0 +1,15 @@
+{
+  "format": "ludiars-ui/1",
+  "kind": "scene",
+  "name": "attention",
+  "title": "気をつける物",
+  "about": "いま手を入れるべき物だけを集めた画面です。",
+  "needs": [{"part":"dashboard-services","why":"止まった、落ちた、誤りが出ているサービスを、急ぐ順に見ます。"},{"part":"error-list","why":"ログから見つけたエラーを読みます。"},{"part":"port-conflicts","why":"起動できない訳になるポートの取り合いを見つけます。"}],
+  "body": [
+    {"type":"part","part":"dashboard-numbers"},
+    {"type":"section","title":"気をつけるサービス","body":[{"type":"part","part":"dashboard-services","on":{"open":{"go":"service-unit","with":{"code":"{$event.code}"}}}}]},
+    {"type":"section","title":"ポート","body":[{"type":"part","part":"port-conflicts"}]},
+    {"type":"section","title":"エラー","body":[{"type":"part","part":"error-list","on":{"open":{"go":"service-unit","with":{"code":"{$event.code}"}}}}]},
+    {"type":"fold","title":"まだ登録していないリポ","body":[{"type":"part","part":"discovery-list"}]}
+  ]
+}
