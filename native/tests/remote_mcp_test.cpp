@@ -242,6 +242,27 @@ LAPILLI_TEST("the overview counts and names what should run; the problems carry 
                                                                      "\"first_seen_at\":\"2026-01-01T00:00:00.000Z\",\"last_seen_at\":\"2026-01-01T00:00:01.000Z\"}]}"));
 }
 
+LAPILLI_TEST("overview keeps unobserved services out of confirmed stops and attention") {
+    Json answers = Json::object();
+    answers["GET /api/v1/overview"] = Json::array({200, R"({"sites":[
+        {"name":"old","local":true,"connected":true,"stale":true,"services":[
+            {"code":"old","state":"down","observed":false,"startup":true,"components":[{"code":"old","state":"down","observed":false}]}]},
+        {"name":"current","local":false,"connected":true,"stale":false,"services":[
+            {"code":"missing","state":"down","observed":false,"startup":true,"components":[{"code":"missing","state":"down","observed":false}]},
+            {"code":"failed","state":"down","observed":false,"startup":true,"components":[{"code":"failed","state":"down","observed":true},{"code":"unknown","state":"down","observed":false}]}]}]})"});
+    Session session(kSection, answers);
+    const Json overview = call_tool(session, token_for(session, {"excubitor.read"}), "ex_overview");
+    const auto& old = overview["sites"][0];
+    LAPILLI_CHECK_EQ(old["services"]["down"].get<int>(), 0);
+    LAPILLI_CHECK_EQ(old["services"]["unknown"].get<int>(), 1);
+    LAPILLI_CHECK(old["needs_attention"].empty());
+    const auto& current = overview["sites"][1];
+    LAPILLI_CHECK_EQ(current["services"]["down"].get<int>(), 1);
+    LAPILLI_CHECK_EQ(current["services"]["unknown"].get<int>(), 1);
+    LAPILLI_CHECK_EQ(current["needs_attention"].size(), std::size_t{1});
+    LAPILLI_CHECK_EQ(current["needs_attention"][0]["not_running"], Json::array({"failed"}));
+}
+
 LAPILLI_TEST("a body over 1 MiB is refused") {
     Session session(kSection);
     LAPILLI_CHECK_EQ(session.ask("POST", "/mcp", {}, std::string(1024 * 1024 + 1, 'x')).status, 413);
